@@ -1,0 +1,9 @@
+{
+  "name": "Pathline Diagnostics",
+  "short_name": "Pathline",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#FFCC00",
+  "description": "Book trusted lab tests, schedule doorstep sample collection, and access verified reports securely."
+}

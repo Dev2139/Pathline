@@ -1,0 +1,476 @@
+import 'dotenv/config';
+import mongoose from 'mongoose';
+import argon2 from 'argon2';
+import { env } from '../config/env.js';
+import { UserModel } from '../models/User.js';
+import { RoleModel } from '../models/Role.js';
+import { CityModel, ServiceAreaModel } from '../models/Location.js';
+import { CollectionAgentModel, LaboratoryModel } from '../models/Partner.js';
+import { HealthCategoryModel, HealthPackageModel, TestModel } from '../models/Catalogue.js';
+import { BookingModel, MedicalReportModel, SampleModel } from '../models/Operations.js';
+import { CouponModel, SettlementModel, SupportTicketModel, TransactionModel } from '../models/Finance.js';
+import { FeatureFlagModel, PlatformSettingModel } from '../models/Governance.js';
+import {
+  EscalationModel,
+  PhleboAreaRequestModel,
+  PricingRuleModel,
+  RewardLedgerModel,
+  TroubleshootingArticleModel,
+} from '../models/ControlTower.js';
+
+export async function runSeed(): Promise<void> {
+  if (env.NODE_ENV === 'production') {
+    throw new Error('Seed script must not run in production');
+  }
+
+  await mongoose.connect(env.MONGO_URI);
+
+  const superHash = await argon2.hash('SuperAdmin#2026');
+  const adminHash = await argon2.hash('OpsAdmin#2026');
+
+  const adminPerms = [
+    'bookings.read',
+    'bookings.manage',
+    'bookings.assign',
+    'customers.read',
+    'laboratories.read',
+    'agents.read',
+    'catalogue.read',
+    'catalogue.manage',
+    'samples.read',
+    'samples.manage',
+    'reports.metadata.read',
+    'payments.read',
+    'refunds.request',
+    'analytics.read',
+  ];
+
+  await UserModel.findOneAndUpdate(
+    { email: 'superadmin@pathlinehealth.in' },
+    {
+      email: 'superadmin@pathlinehealth.in',
+      fullName: 'Vikramaditya Mehta (Super Admin)',
+      passwordHash: superHash,
+      role: 'SUPER_ADMIN',
+      portalScope: 'super-admin',
+      scopeType: 'GLOBAL',
+      assignedStates: [],
+      assignedCities: [],
+      assignedPincodes: [],
+      permissions: ['*'],
+      assignedRegions: ['*'],
+      mfaEnabled: true,
+      status: 'ACTIVE',
+    },
+    { upsert: true },
+  );
+
+  await UserModel.findOneAndUpdate(
+    { email: 'ops.admin@pathlinehealth.in' },
+    {
+      email: 'ops.admin@pathlinehealth.in',
+      fullName: 'Ananya Kulkarni (Maharashtra & Gujarat Admin)',
+      passwordHash: adminHash,
+      role: 'REGIONAL_ADMIN',
+      portalScope: 'admin',
+      scopeType: 'REGIONAL',
+      assignedStates: ['Maharashtra', 'Gujarat'],
+      assignedCities: [],
+      assignedPincodes: [],
+      permissions: adminPerms,
+      assignedRegions: ['Maharashtra', 'Gujarat'],
+      mfaEnabled: true,
+      status: 'ACTIVE',
+    },
+    { upsert: true },
+  );
+
+  await UserModel.findOneAndUpdate(
+    { email: 'gujarat.admin@pathlinehealth.in' },
+    {
+      email: 'gujarat.admin@pathlinehealth.in',
+      fullName: 'Karan Desai (Gujarat State Admin)',
+      passwordHash: adminHash,
+      role: 'REGIONAL_ADMIN',
+      portalScope: 'admin',
+      scopeType: 'REGIONAL',
+      assignedStates: ['Gujarat'],
+      assignedCities: [],
+      assignedPincodes: [],
+      permissions: adminPerms,
+      assignedRegions: ['Gujarat'],
+      mfaEnabled: true,
+      status: 'ACTIVE',
+    },
+    { upsert: true },
+  );
+
+  await UserModel.findOneAndUpdate(
+    { email: 'ahmedabad.admin@pathlinehealth.in' },
+    {
+      email: 'ahmedabad.admin@pathlinehealth.in',
+      fullName: 'Priya Shah (Ahmedabad City Admin)',
+      passwordHash: adminHash,
+      role: 'REGIONAL_ADMIN',
+      portalScope: 'admin',
+      scopeType: 'REGIONAL',
+      assignedStates: [],
+      assignedCities: ['Ahmedabad'],
+      assignedPincodes: [],
+      permissions: adminPerms,
+      assignedRegions: ['Ahmedabad'],
+      mfaEnabled: true,
+      status: 'ACTIVE',
+    },
+    { upsert: true },
+  );
+
+  const roles = [
+    { code: 'SUPER_ADMIN', name: 'Super Admin', portal: 'super-admin', description: 'Full platform governance', permissions: ['*'], isSystem: true },
+    { code: 'REGIONAL_ADMIN', name: 'Regional Admin', portal: 'admin', description: 'Jurisdiction-scoped regional operations', permissions: adminPerms, isSystem: true },
+    { code: 'DISPATCH_MANAGER', name: 'Dispatch Manager', portal: 'admin', description: 'Agent assignment and sample logistics', permissions: ['bookings.read', 'bookings.assign', 'agents.read', 'samples.read', 'samples.manage'], isSystem: false },
+    { code: 'FINANCE_MANAGER', name: 'Finance Manager', portal: 'super-admin', description: 'Settlements, payouts, refunds & taxes', permissions: ['payments.read', 'refunds.approve', 'settlements.manage', 'analytics.read'], isSystem: false },
+  ];
+  for (const r of roles) {
+    await RoleModel.findOneAndUpdate({ code: r.code }, r, { upsert: true });
+  }
+
+  const cityDocs = [
+    { name: 'Ahmedabad', slug: 'ahmedabad', state: 'Gujarat', aliases: ['amdavad'], landmarkName: 'Sidi Saiyyed Jali', landmarkIconKey: 'ahmedabad', isPopular: true, isActive: true, displayOrder: 1 },
+    { name: 'Mumbai', slug: 'mumbai', state: 'Maharashtra', aliases: ['bombay'], landmarkName: 'Gateway of India', landmarkIconKey: 'mumbai', isPopular: true, isActive: true, displayOrder: 2 },
+    { name: 'Delhi NCR', slug: 'delhi-ncr', state: 'Delhi', aliases: ['delhi', 'new delhi'], landmarkName: 'India Gate', landmarkIconKey: 'delhi', isPopular: true, isActive: true, displayOrder: 3 },
+    { name: 'Bengaluru', slug: 'bengaluru', state: 'Karnataka', aliases: ['bangalore'], landmarkName: 'Vidhana Soudha', landmarkIconKey: 'bengaluru', isPopular: true, isActive: true, displayOrder: 4 },
+    { name: 'Surat', slug: 'surat', state: 'Gujarat', aliases: [], landmarkName: 'Surat Castle', landmarkIconKey: 'surat', isPopular: true, isActive: true, displayOrder: 5 },
+    { name: 'Vadodara', slug: 'vadodara', state: 'Gujarat', aliases: ['baroda'], landmarkName: 'Lakshmi Vilas Palace', landmarkIconKey: 'vadodara', isPopular: true, isActive: true, displayOrder: 6 },
+  ];
+
+  const amdCity = await CityModel.findOneAndUpdate({ slug: 'ahmedabad' }, cityDocs[0], { upsert: true, new: true });
+  for (const c of cityDocs.slice(1)) {
+    await CityModel.findOneAndUpdate({ slug: c.slug }, c, { upsert: true });
+  }
+
+  if (amdCity) {
+    await ServiceAreaModel.findOneAndUpdate(
+      { cityId: amdCity._id, pincode: '380015' },
+      { cityId: amdCity._id, locality: 'Satellite', pincode: '380015', isActive: true, homeCollectionAvailable: true },
+      { upsert: true },
+    );
+    await ServiceAreaModel.findOneAndUpdate(
+      { cityId: amdCity._id, pincode: '380009' },
+      { cityId: amdCity._id, locality: 'Navrangpura', pincode: '380009', isActive: true, homeCollectionAvailable: true },
+      { upsert: true },
+    );
+  }
+
+  const labs = [
+    { name: 'Arogya Central Diagnostics (Demo)', slug: 'arogya-central-diagnostics', state: 'Maharashtra', city: 'Mumbai', branchArea: 'Bandra West', pincodes: ['400050', '400001'], accreditations: ['NABL (Demo)'], verificationStatus: 'APPROVED', isActive: true, rating: 4.8, reviewCount: 412, reportTurnaroundHours: 12, commissionBps: 1500 },
+    { name: 'Kaveri Pathology Lab (Demo)', slug: 'kaveri-pathology-lab', state: 'Gujarat', city: 'Ahmedabad', branchArea: 'Satellite', pincodes: ['380015', '380009'], accreditations: ['NABL (Demo)'], verificationStatus: 'APPROVED', isActive: true, rating: 4.7, reviewCount: 289, reportTurnaroundHours: 14, commissionBps: 1400 },
+    { name: 'Sabarmati Reference Lab (Demo)', slug: 'sabarmati-reference-lab', state: 'Gujarat', city: 'Ahmedabad', branchArea: 'Navrangpura', pincodes: ['380009', '380054'], accreditations: ['ISO 15189 (Demo)'], verificationStatus: 'PENDING', isActive: false, rating: null, reviewCount: 0, reportTurnaroundHours: 18, commissionBps: 1500 },
+    { name: 'Tapi Diagnostic Centre (Demo)', slug: 'tapi-diagnostic-centre', state: 'Gujarat', city: 'Surat', branchArea: 'Adajan', pincodes: ['395009'], accreditations: ['NABL (Demo)'], verificationStatus: 'APPROVED', isActive: true, rating: 4.6, reviewCount: 155, reportTurnaroundHours: 16, commissionBps: 1500 },
+  ];
+  for (const l of labs) {
+    await LaboratoryModel.findOneAndUpdate({ slug: l.slug }, l, { upsert: true });
+  }
+
+  const agents = [
+    { fullName: 'Rohan Deshmukh (Demo)', phone: '9876500001', agentType: 'PHLEBOTOMIST', qualification: 'DMLT Certified Phlebotomist', state: 'Maharashtra', city: 'Mumbai', zone: 'Bandra-Khar', pincodes: ['400050', '400001'], approvalStatus: 'APPROVED', availability: 'ONLINE', activeAssignments: 1, completedCollections: 142 },
+    { fullName: 'Prakash Patel (Demo)', phone: '9876500002', agentType: 'PHLEBOTOMIST', qualification: 'B.Sc MLT Phlebotomist', state: 'Gujarat', city: 'Ahmedabad', zone: 'Satellite-Vastrapur', pincodes: ['380015', '380009'], approvalStatus: 'APPROVED', availability: 'ONLINE', activeAssignments: 0, completedCollections: 96 },
+    { fullName: 'Suresh Parmar (Demo)', phone: '9876500003', agentType: 'COURIER', qualification: 'Specimen Logistics Courier', state: 'Gujarat', city: 'Ahmedabad', zone: 'Central Transit', pincodes: ['380009'], approvalStatus: 'APPROVED', availability: 'BUSY', activeAssignments: 2, completedCollections: 210 },
+    { fullName: 'Neha Joshi (Demo)', phone: '9876500004', agentType: 'PHLEBOTOMIST', qualification: 'DMLT Certified Phlebotomist', state: 'Karnataka', city: 'Bengaluru', zone: 'Koramangala', pincodes: ['560034'], approvalStatus: 'PENDING', availability: 'OFFLINE', activeAssignments: 0, completedCollections: 0 },
+  ];
+  for (const a of agents) {
+    await CollectionAgentModel.findOneAndUpdate({ phone: a.phone }, a, { upsert: true });
+  }
+
+  const categories = [
+    { name: 'Full Body Checkup', slug: 'full-body-checkup', description: 'Preventive panels', displayOrder: 1, isActive: true },
+    { name: 'Diabetes', slug: 'diabetes', description: 'Glycemic panels', displayOrder: 2, isActive: true },
+    { name: 'Thyroid', slug: 'thyroid', description: 'Thyroid hormone tests', displayOrder: 3, isActive: true },
+    { name: 'Heart Health', slug: 'heart-health', description: 'Lipid & cardiac markers', displayOrder: 4, isActive: true },
+  ];
+  for (const c of categories) {
+    await HealthCategoryModel.findOneAndUpdate({ slug: c.slug }, c, { upsert: true });
+  }
+
+  const tests = [
+    { code: 'CBC-01', name: 'Complete Blood Count (CBC)', slug: 'complete-blood-count-cbc', categorySlug: 'full-body-checkup', sampleType: 'EDTA Whole Blood', parameterCount: 24, fastingRequired: false, reportTurnaroundHours: 8, mrpPaise: 45000, pricePaise: 29900, laboratoryName: 'Arogya Central Diagnostics (Demo)' },
+    { code: 'HBA1C-01', name: 'HbA1c (Glycated Hemoglobin)', slug: 'hba1c-glycated-hemoglobin', categorySlug: 'diabetes', sampleType: 'EDTA Whole Blood', parameterCount: 2, fastingRequired: false, reportTurnaroundHours: 12, mrpPaise: 65000, pricePaise: 44900, laboratoryName: 'Kaveri Pathology Lab (Demo)' },
+    { code: 'LIPID-01', name: 'Lipid Profile', slug: 'lipid-profile', categorySlug: 'heart-health', sampleType: 'Serum', parameterCount: 8, fastingRequired: true, reportTurnaroundHours: 12, mrpPaise: 90000, pricePaise: 54900, laboratoryName: 'Arogya Central Diagnostics (Demo)' },
+  ];
+  for (const t of tests) {
+    await TestModel.findOneAndUpdate({ code: t.code }, t, { upsert: true });
+  }
+
+  await HealthPackageModel.findOneAndUpdate(
+    { slug: 'comprehensive-full-body-checkup' },
+    {
+      name: 'Comprehensive Full Body Checkup',
+      slug: 'comprehensive-full-body-checkup',
+      categorySlug: 'full-body-checkup',
+      parameterCount: 72,
+      includedTestNames: ['CBC', 'Lipid Profile', 'LFT', 'KFT', 'Thyroid', 'HbA1c'],
+      laboratoryName: 'Kaveri Pathology Lab (Demo)',
+      mrpPaise: 399900,
+      pricePaise: 179900,
+      isActive: true,
+    },
+    { upsert: true },
+  );
+
+  const twentyFiveMinsAgo = new Date(Date.now() - 25 * 60_000);
+
+  const bk1 = await BookingModel.findOneAndUpdate(
+    { bookingNumber: 'PL-2026-1042' },
+    {
+      bookingNumber: 'PL-2026-1042',
+      customerName: 'Aarav Sharma (Demo)',
+      customerPhoneMasked: '+91-98****3210',
+      patientName: 'Aarav Sharma (Demo)',
+      state: 'Maharashtra',
+      city: 'Mumbai',
+      pincode: '400050',
+      addressSummary: 'Bandra West, Mumbai',
+      laboratoryName: 'Arogya Central Diagnostics (Demo)',
+      assignedAgentName: 'Rohan Deshmukh (Demo)',
+      testsSummary: ['Complete Blood Count (CBC)', 'HbA1c'],
+      appointmentDate: '2026-12-10',
+      appointmentSlot: '7:00 AM – 8:00 AM',
+      dispatchEligibleAt: twentyFiveMinsAgo,
+      status: 'AGENT_EN_ROUTE',
+      paymentStatus: 'PAID',
+      totalPaise: 74800,
+    },
+    { upsert: true, new: true },
+  );
+
+  await BookingModel.findOneAndUpdate(
+    { bookingNumber: 'PL-2026-1043' },
+    {
+      bookingNumber: 'PL-2026-1043',
+      customerName: 'Diya Patel (Demo)',
+      customerPhoneMasked: '+91-97****1120',
+      patientName: 'Diya Patel (Demo)',
+      state: 'Gujarat',
+      city: 'Ahmedabad',
+      pincode: '380015',
+      addressSummary: 'Satellite, Ahmedabad',
+      laboratoryName: 'Kaveri Pathology Lab (Demo)',
+      testsSummary: ['Lipid Profile'],
+      appointmentDate: '2026-12-10',
+      appointmentSlot: '8:00 AM – 9:00 AM',
+      dispatchEligibleAt: twentyFiveMinsAgo,
+      status: 'AGENT_ASSIGNMENT_PENDING',
+      paymentStatus: 'PAID',
+      totalPaise: 54900,
+    },
+    { upsert: true },
+  );
+
+  await BookingModel.findOneAndUpdate(
+    { bookingNumber: 'PL-2026-1044' },
+    {
+      bookingNumber: 'PL-2026-1044',
+      customerName: 'Nikhil Mehta (Demo)',
+      customerPhoneMasked: '+91-96****4411',
+      patientName: 'Nikhil Mehta (Demo)',
+      state: 'Gujarat',
+      city: 'Surat',
+      pincode: '395009',
+      addressSummary: 'Adajan, Surat',
+      laboratoryName: 'Tapi Diagnostic Centre (Demo)',
+      testsSummary: ['Complete Blood Count (CBC)'],
+      appointmentDate: '2026-12-10',
+      appointmentSlot: '9:00 AM – 10:00 AM',
+      dispatchEligibleAt: twentyFiveMinsAgo,
+      status: 'AGENT_ASSIGNMENT_PENDING',
+      paymentStatus: 'PAID',
+      totalPaise: 29900,
+    },
+    { upsert: true },
+  );
+
+  if (bk1) {
+    await SampleModel.findOneAndUpdate(
+      { sampleCode: 'SMP-2026-8801' },
+      {
+        sampleCode: 'SMP-2026-8801',
+        bookingId: bk1._id,
+        bookingNumber: bk1.bookingNumber,
+        sampleType: 'EDTA Whole Blood (2 ml)',
+        laboratoryName: bk1.laboratoryName,
+        currentCustodyHolder: 'Rohan Deshmukh (Demo)',
+        status: 'COLLECTED',
+        custodyEvents: [
+          { eventType: 'LABEL_GENERATED', actorName: 'System', actorRole: 'SYSTEM', timestamp: new Date() },
+          { eventType: 'COLLECTED', actorName: 'Rohan Deshmukh (Demo)', actorRole: 'COLLECTION_AGENT', timestamp: new Date() },
+        ],
+      },
+      { upsert: true },
+    );
+  }
+
+  await MedicalReportModel.findOneAndUpdate(
+    { reportNumber: 'REP-2026-501' },
+    {
+      reportNumber: 'REP-2026-501',
+      bookingNumber: 'PL-2026-1042',
+      laboratoryName: 'Arogya Central Diagnostics (Demo)',
+      testName: 'Complete Blood Count (CBC)',
+      patientReference: 'PAT-DEMO-001',
+      status: 'AWAITING_CLINICAL_REVIEW',
+      version: 1,
+      storageKey: 'private/reports/demo/rep-2026-501.pdf',
+    },
+    { upsert: true },
+  );
+
+  await TransactionModel.findOneAndUpdate(
+    { transactionRef: 'TXN-RZP-9001' },
+    {
+      transactionRef: 'TXN-RZP-9001',
+      bookingNumber: 'PL-2026-1042',
+      customerName: 'Aarav Sharma (Demo)',
+      gateway: 'Razorpay (Sandbox)',
+      method: 'UPI',
+      amountPaise: 74800,
+      commissionPaise: 11220,
+      status: 'SUCCESS',
+      reconciled: true,
+    },
+    { upsert: true },
+  );
+
+  await SettlementModel.findOneAndUpdate(
+    { settlementRef: 'STL-2026-W49-01' },
+    {
+      settlementRef: 'STL-2026-W49-01',
+      laboratoryName: 'Arogya Central Diagnostics (Demo)',
+      periodLabel: 'Dec 01 – Dec 07, 2026',
+      grossPaise: 4250000,
+      commissionPaise: 637500,
+      netPayablePaise: 3612500,
+      status: 'PENDING',
+    },
+    { upsert: true },
+  );
+
+  await CouponModel.findOneAndUpdate(
+    { code: 'FIRSTCARE15' },
+    { code: 'FIRSTCARE15', discountType: 'PERCENT', value: 15, minOrderPaise: 99900, isActive: true, usageCount: 42 },
+    { upsert: true },
+  );
+
+  await SupportTicketModel.findOneAndUpdate(
+    { ticketNumber: 'SUP-2026-312' },
+    {
+      ticketNumber: 'SUP-2026-312',
+      customerName: 'Diya Patel (Demo)',
+      bookingNumber: 'PL-2026-1043',
+      category: 'Collection',
+      priority: 'HIGH',
+      status: 'OPEN',
+      subject: 'Requesting early morning slot confirmation',
+    },
+    { upsert: true },
+  );
+
+  await PricingRuleModel.findOneAndUpdate(
+    { name: 'Standard Metro Diagnostic Slab (Demo)' },
+    {
+      name: 'Standard Metro Diagnostic Slab (Demo)',
+      scope: 'GLOBAL',
+      regionValue: 'All India',
+      markupPaise: 15000,
+      commissionBps: 1500,
+      collectionChargePaise: 9900,
+      phleboPayoutPaise: 8000,
+      isActive: true,
+    },
+    { upsert: true },
+  );
+
+  await PhleboAreaRequestModel.findOneAndUpdate(
+    { requestCode: 'PAR-2026-011' },
+    {
+      requestCode: 'PAR-2026-011',
+      phlebotomistName: 'Prakash Patel (Demo)',
+      state: 'Gujarat',
+      city: 'Ahmedabad',
+      currentArea: 'Satellite (380015)',
+      requestedArea: 'Bopal & South Bopal',
+      requestedPincodes: ['380058'],
+      reason: 'Expanding morning slot coverage in West Ahmedabad.',
+      status: 'PENDING',
+    },
+    { upsert: true },
+  );
+
+  await EscalationModel.findOneAndUpdate(
+    { escalationCode: 'ESC-2026-004' },
+    {
+      escalationCode: 'ESC-2026-004',
+      bookingNumber: 'PL-2026-1044',
+      state: 'Gujarat',
+      city: 'Surat',
+      category: 'No Available Phlebotomists',
+      priority: 'HIGH',
+      description: 'Morning 9 AM slot in Adajan (395009) requires backup phlebotomist assignment.',
+      raisedBy: 'gujarat.admin@pathlinehealth.in',
+      status: 'OPEN',
+    },
+    { upsert: true },
+  );
+
+  await TroubleshootingArticleModel.findOneAndUpdate(
+    { title: 'Handling Unaccepted Booking SLA Breaches' },
+    {
+      title: 'Handling Unaccepted Booking SLA Breaches',
+      category: 'Booking assignment issues',
+      summary: 'Steps for Regional Admins when a booking exceeds the 10-minute acceptance SLA.',
+      steps: [
+        'Open the SLA Breach panel at the top of the Control Tower.',
+        'Click Assign to inspect phlebotomists matching the target PIN code.',
+        'If no phlebotomist is available, escalate to Super Admin or coordinate rescheduling.',
+      ],
+      published: true,
+    },
+    { upsert: true },
+  );
+
+  await RewardLedgerModel.findOneAndUpdate(
+    { entryCode: 'RWD-2026-101' },
+    {
+      entryCode: 'RWD-2026-101',
+      customerName: 'Aarav Sharma (Demo)',
+      type: 'REWARD_POINTS',
+      amountPaise: 10000,
+      points: 100,
+      reason: 'First preventive health package completion bonus (Demo)',
+      createdBy: 'system',
+    },
+    { upsert: true },
+  );
+
+  const flags = [
+    { key: 'prescription_ocr_assistant', description: 'Enable OCR-assisted prescription parsing (requires confirmation)', enabled: false, updatedBy: 'system' },
+    { key: 'multilingual_gu_hi', description: 'Enable Gujarati and Hindi UI localization', enabled: true, updatedBy: 'system' },
+    { key: 'abdm_health_locker', description: 'Optional ABDM integration (requires approval)', enabled: false, updatedBy: 'system' },
+  ];
+  for (const f of flags) {
+    await FeatureFlagModel.findOneAndUpdate({ key: f.key }, f, { upsert: true });
+  }
+
+  await PlatformSettingModel.findOneAndUpdate(
+    { key: 'dispatch_sla_minutes' },
+    { key: 'dispatch_sla_minutes', category: 'Operations', value: '10', description: 'Unaccepted booking SLA threshold in minutes' },
+    { upsert: true },
+  );
+
+  console.log('Seed completed successfully.');
+  await mongoose.disconnect();
+}
+
+runSeed().catch((err) => {
+  console.error('Seed failed:', err);
+  process.exit(1);
+});

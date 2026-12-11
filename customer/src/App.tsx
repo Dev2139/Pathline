@@ -1,0 +1,286 @@
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { io } from 'socket.io-client';
+import { Toaster } from 'sonner';
+import { BRAND } from './config/brand';
+import { LoadingSkeleton } from './components/ui/Primitives';
+
+const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
+const TestsPage = lazy(() => import('./pages/TestsPage').then((m) => ({ default: m.TestsPage })));
+const TestDetailsPage = lazy(() =>
+  import('./pages/TestDetailsPage').then((m) => ({ default: m.TestDetailsPage })),
+);
+const PackagesPage = lazy(() =>
+  import('./pages/PackagesPage').then((m) => ({ default: m.PackagesPage })),
+);
+const PackageDetailsPage = lazy(() =>
+  import('./pages/PackageDetailsPage').then((m) => ({ default: m.PackageDetailsPage })),
+);
+const LabsPage = lazy(() => import('./pages/LabsPage').then((m) => ({ default: m.LabsPage })));
+const LabStorefrontPage = lazy(() =>
+  import('./pages/LabStorefrontPage').then((m) => ({ default: m.LabStorefrontPage })),
+);
+const ComparePage = lazy(() =>
+  import('./pages/ComparePage').then((m) => ({ default: m.ComparePage })),
+);
+const SearchPage = lazy(() => import('./pages/SearchPage').then((m) => ({ default: m.SearchPage })));
+const OffersPage = lazy(() => import('./pages/OffersPage').then((m) => ({ default: m.OffersPage })));
+const AuthPage = lazy(() => import('./pages/AuthPage').then((m) => ({ default: m.AuthPage })));
+const CartPage = lazy(() => import('./pages/CartPage').then((m) => ({ default: m.CartPage })));
+const CheckoutPage = lazy(() =>
+  import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage })),
+);
+const BookingSuccessPage = lazy(() =>
+  import('./pages/BookingSuccessPage').then((m) => ({ default: m.BookingSuccessPage })),
+);
+const TrackBookingPage = lazy(() =>
+  import('./pages/TrackBookingPage').then((m) => ({ default: m.TrackBookingPage })),
+);
+const PrescriptionUploadPage = lazy(() =>
+  import('./pages/PrescriptionUploadPage').then((m) => ({ default: m.PrescriptionUploadPage })),
+);
+const AccountOverviewPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.AccountOverviewPage })),
+);
+const AccountBookingsPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.AccountBookingsPage })),
+);
+const AccountBookingDetailsPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.AccountBookingDetailsPage })),
+);
+const AccountReportsPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.AccountReportsPage })),
+);
+const AccountReportViewerPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.AccountReportViewerPage })),
+);
+const AccountPatientsPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.AccountPatientsPage })),
+);
+const AccountAddressesPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.AccountAddressesPage })),
+);
+const AccountPaymentsPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.AccountPaymentsPage })),
+);
+const AccountNotificationsPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.AccountNotificationsPage })),
+);
+const AccountSimpleSectionPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.AccountSimpleSectionPage })),
+);
+const SupportPage = lazy(() =>
+  import('./pages/SupportPage').then((m) => ({ default: m.SupportPage })),
+);
+const InfoPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.InfoPage })));
+const FaqPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.FaqPage })));
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 60_000, retry: 1 },
+  },
+});
+
+export function App() {
+  useEffect(() => {
+    const socketUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1').replace(
+      /\/api\/v1\/?$/,
+      '',
+    );
+    const socket = io(socketUrl, { withCredentials: true });
+    socket.on('catalog:updated', () => {
+      void queryClient.invalidateQueries({ queryKey: ['tests'] });
+      void queryClient.invalidateQueries({ queryKey: ['packages'] });
+      void queryClient.invalidateQueries({ queryKey: ['labs'] });
+    });
+    socket.on('booking:updated', () => {
+      void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      void queryClient.invalidateQueries({ queryKey: ['booking'] });
+    });
+    socket.on('location:updated', () => {
+      void queryClient.invalidateQueries({ queryKey: ['locations'] });
+    });
+    return () => {
+      socket.disconnect();
+    };
+  }, []);
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Toaster position="top-right" richColors />
+      <BrowserRouter>
+        <Suspense
+          fallback={
+            <div className="mx-auto max-w-[1440px] p-8">
+              <LoadingSkeleton count={4} />
+            </div>
+          }
+        >
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/login" element={<AuthPage mode="login" />} />
+            <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route path="/forgot-password" element={<AuthPage mode="forgot-password" />} />
+
+            <Route path="/tests" element={<TestsPage />} />
+            <Route path="/tests/:slug" element={<TestDetailsPage />} />
+            <Route path="/categories/:slug" element={<TestsPage />} />
+            <Route path="/packages" element={<PackagesPage />} />
+            <Route path="/packages/:slug" element={<PackageDetailsPage />} />
+            <Route path="/labs" element={<LabsPage />} />
+            <Route path="/labs/:slug" element={<LabStorefrontPage />} />
+            <Route path="/compare" element={<ComparePage />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/offers" element={<OffersPage />} />
+
+            <Route path="/cart" element={<CartPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/booking-success/:id" element={<BookingSuccessPage />} />
+            <Route path="/track/:id" element={<TrackBookingPage />} />
+            <Route path="/prescription/upload" element={<PrescriptionUploadPage />} />
+
+            <Route path="/account" element={<AccountOverviewPage />} />
+            <Route
+              path="/account/profile"
+              element={
+                <AccountSimpleSectionPage
+                  title="Profile"
+                  subtitle="Manage your primary contact details."
+                  body="Update your verified mobile number, email address, and preferred communication language."
+                />
+              }
+            />
+            <Route path="/account/patients" element={<AccountPatientsPage />} />
+            <Route path="/account/addresses" element={<AccountAddressesPage />} />
+            <Route path="/account/bookings" element={<AccountBookingsPage />} />
+            <Route path="/account/bookings/:id" element={<AccountBookingDetailsPage />} />
+            <Route path="/account/reports" element={<AccountReportsPage />} />
+            <Route path="/account/reports/:id" element={<AccountReportViewerPage />} />
+            <Route path="/account/payments" element={<AccountPaymentsPage />} />
+            <Route path="/account/notifications" element={<AccountNotificationsPage />} />
+            <Route
+              path="/account/settings"
+              element={
+                <AccountSimpleSectionPage
+                  title="Account Settings"
+                  subtitle="Session management and notification preferences."
+                  body="Manage active device sessions, sign out from all devices, and configure transactional alert channels."
+                />
+              }
+            />
+            <Route
+              path="/account/privacy"
+              element={
+                <AccountSimpleSectionPage
+                  title="Privacy & Data Rights"
+                  subtitle="Manage consent, data access, correction, and deletion requests."
+                  body="You can review granted consents, request a copy of your personal data, or submit a data correction/deletion request to our grievance officer."
+                />
+              }
+            />
+
+            <Route path="/support" element={<SupportPage />} />
+            <Route path="/support/tickets" element={<SupportPage />} />
+
+            <Route
+              path="/about"
+              element={
+                <InfoPage
+                  title={`About ${BRAND.name}`}
+                  subtitle="Transparent diagnostic healthcare discovery and doorstep sample collection."
+                  sections={[
+                    {
+                      heading: 'Our Mission',
+                      content: `${BRAND.name} helps patients compare partner diagnostic laboratories, schedule doorstep sample collection by qualified phlebotomists, and access verified digital reports privately online.`,
+                    },
+                  ]}
+                />
+              }
+            />
+            <Route
+              path="/contact"
+              element={
+                <InfoPage
+                  title="Contact Us"
+                  subtitle="Reach our patient support and grievance desk."
+                  sections={[
+                    {
+                      heading: 'Patient Support',
+                      content: `Phone: ${BRAND.supportPhone} • Email: ${BRAND.supportEmail} • Grievance Officer: ${BRAND.grievanceEmail}`,
+                    },
+                  ]}
+                />
+              }
+            />
+            <Route path="/faq" element={<FaqPage />} />
+            <Route
+              path="/privacy-policy"
+              element={
+                <InfoPage
+                  title="Privacy Policy (Draft)"
+                  subtitle="Subject to legal review prior to production launch."
+                  sections={[
+                    {
+                      heading: 'Medical Data Confidentiality',
+                      content:
+                        'Diagnostic reports and prescriptions are encrypted in transit and at rest and accessible only to the patient or explicitly authorized representatives.',
+                    },
+                  ]}
+                />
+              }
+            />
+            <Route
+              path="/terms"
+              element={
+                <InfoPage
+                  title="Terms & Conditions (Draft)"
+                  subtitle="Subject to legal review prior to production launch."
+                  sections={[
+                    {
+                      heading: 'Marketplace Role',
+                      content: `${BRAND.name} facilitates booking and doorstep sample logistics between patients and independent partner diagnostic laboratories.`,
+                    },
+                  ]}
+                />
+              }
+            />
+            <Route
+              path="/refund-policy"
+              element={
+                <InfoPage
+                  title="Refund Policy (Draft)"
+                  subtitle="Subject to legal review prior to production launch."
+                  sections={[
+                    {
+                      heading: 'Eligible Refunds',
+                      content:
+                        'Refunds for eligible cancellations prior to sample collection are processed back to the original payment instrument.',
+                    },
+                  ]}
+                />
+              }
+            />
+            <Route
+              path="/cancellation-policy"
+              element={
+                <InfoPage
+                  title="Cancellation Policy (Draft)"
+                  subtitle="Subject to legal review prior to production launch."
+                  sections={[
+                    {
+                      heading: 'Before Sample Collection',
+                      content:
+                        'Appointments may be rescheduled or cancelled before the phlebotomist collects the sample.',
+                    },
+                  ]}
+                />
+              }
+            />
+            <Route path="*" element={<HomePage />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </QueryClientProvider>
+  );
+}

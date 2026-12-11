@@ -1,0 +1,137 @@
+import { Router, type Router as RouterType } from 'express';
+import { z } from 'zod';
+import { CityModel, ServiceAreaModel } from '../../models/Location.js';
+import { authenticatePortal, recordAuditLog, requirePermission } from '../../middleware/auth.js';
+import { sendSuccess } from '../../utils/response.js';
+import { emitSyncEvent } from '../../sockets/realtime.js';
+
+export const locationsRouter: RouterType = Router();
+
+locationsRouter.get('/cities', async (req, res, next) => {
+  try {
+    const popularOnly = req.query.popular === 'true';
+    const filter: Record<string, unknown> = { isActive: true };
+    if (popularOnly) filter.isPopular = true;
+    const cities = await CityModel.find(filter).sort({ displayOrder: 1, name: 1 }).lean();
+    sendSuccess(req, res, cities);
+  } catch (err) {
+    next(err);
+  }
+});
+
+locationsRouter.get('/search', async (req, res, next) => {
+  try {
+    const q = String(req.query.q ?? '').trim();
+    if (!q) {
+      sendSuccess(req, res, []);
+      return;
+    }
+    const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const [cities, areas] = await Promise.all([
+      CityModel.find({ isActive: true, $or: [{ name: regex }, { aliases: regex }, { state: regex }] })
+        .limit(6)
+        .lean(),
+      ServiceAreaModel.find({ isActive: true, $or: [{ locality: regex }, { pincode: regex }] })
+        .populate('cityId')
+        .limit(8)
+        .lean(),
+    ]);
+    sendSuccess(req, res, { cities, areas });
+  } catch (err) {
+    next(err);
+  }
+});
+
+locationsRouter.get('/cities/:cityId/areas', async (req, res, next) => {
+  try {
+    const areas = await ServiceAreaModel.find({ cityId: req.params.cityId, isActive: true }).lean();
+    sendSuccess(req, res, areas);
+  } catch (err) {
+    next(err);
+  }
+});
+
+locationsRouter.get('/serviceability', async (req, res, next) => {
+  try {
+    const pincode = String(req.query.pincode ?? '').trim();
+    const area = await ServiceAreaModel.findOne({ pincode, isActive: true }).populate('cityId').lean();
+    if (area && area.homeCollectionAvailable) {
+      sendSuccess(req, res, {
+        serviceable: true,
+        pincode,
+        locality: area.locality,
+        city: area.cityId,
+        message: 'Great! Home sample collection is available in your area.',
+      });
+      return;
+    }
+    sendSuccess(req, res, {
+      serviceable: false,
+      pincode,
+      message: "We haven't reached your area yet.",
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const createCitySchema = z.object({
+  name: z.string().min(2),
+  state: z.string().min(2),
+  aliases: z.array(z.string()).default([]),
+  landmarkName: z.string().min(2),
+  landmarkIconKey: z.string().min(2),
+  isPopular: z.boolean().default(false),
+  displayOrder: z.number().int().default(50),
+});
+
+locationsRouter.post(
+  '/cities',
+  authenticatePortal(['super-admin']),
+  requirePermission('locations.manage'),
+  async (req, res, next) => {
+    try {
+      const body = createCitySchema.parse(req.body);
+      const slug = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const created = await CityModel.create({ ...body, slug, isActive: true });
+      await recordAuditLog(req, {
+        action: 'CREATE_CITY',
+        resourceType: 'City',
+        resourceId: String(created._id),
+        summary: `Added city ${created.name}, ${created.state}`,
+      });
+      emitSyncEvent('location:updated', { cityId: String(created._id) });
+      sendSuccess(req, res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+const createAreaSchema = z.object({
+  cityId: z.string().min(1),
+  locality: z.string().min(2),
+  pincode: z.string().regex(/^[1-9][0-9]{5}$/),
+  homeCollectionAvailable: z.boolean().default(true),
+});
+
+locationsRouter.post(
+  '/areas',
+  authenticatePortal(['super-admin']),
+  requirePermission('locations.manage'),
+  async (req, res, next) => {
+    try {
+      const body = createAreaSchema.parse(req.body);
+      const created = await ServiceAreaModel.create({ ...body, isActive: true });
+      await recordAuditLog(req, {
+        action: 'CREATE_SERVICE_AREA',
+        resourceType: 'ServiceArea',
+        resourceId: String(created._id),
+        summary: `Added PIN ${created.pincode} (${created.locality})`,
+      });
+      sendSuccess(req, res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);

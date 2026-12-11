@@ -1,0 +1,163 @@
+import type { BookingState } from '@pathline/shared-types';
+
+export interface HealthCategory {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  iconName: string;
+  testCount: number;
+}
+
+export interface DiagnosticTest {
+  id: string;
+  slug: string;
+  name: string;
+  shortName: string;
+  categorySlug: string;
+  sampleType: string;
+  parameterCount: number;
+  parameters: string[];
+  fastingRequired: boolean;
+  fastingHours?: number;
+  preparation: string;
+  reportTurnaroundHours: number;
+  homeCollection: boolean;
+  mrpPaise: number;
+  pricePaise: number;
+  labId: string;
+  labName: string;
+  description: string;
+  faqs: Array<{ q: string; a: string }>;
+}
+
+export interface HealthPackage {
+  id: string;
+  slug: string;
+  name: string;
+  categorySlug: string;
+  shortDescription: string;
+  parameterCount: number;
+  includedTests: string[];
+  fastingRequired: boolean;
+  preparation: string;
+  reportTurnaroundHours: number;
+  homeCollection: boolean;
+  mrpPaise: number;
+  pricePaise: number;
+  labId: string;
+  labName: string;
+  imageUrl?: string;
+}
+
+export interface PartnerLab {
+  id: string;
+  slug: string;
+  name: string;
+  branchArea: string;
+  city: string;
+  pincodes: string[];
+  accreditations: string[];
+  rating: number | null;
+  reviewCount: number;
+  startingPricePaise: number;
+  reportTurnaroundHours: number;
+  homeCollection: boolean;
+  nextSlotLabel: string;
+  operatingHours: string;
+  description: string;
+  coverImageUrl?: string;
+}
+
+export interface LabComparisonRow {
+  labId: string;
+  labName: string;
+  branchArea: string;
+  accreditations: string[];
+  pricePaise: number;
+  parameterCount: number;
+  methodologyNote: string;
+  clinicallyEquivalent: boolean;
+  reportTurnaroundHours: number;
+  nextSlotLabel: string;
+  rating: number | null;
+}
+
+export interface PatientProfile {
+  id: string;
+  fullName: string;
+  dob: string;
+  gender: 'Male' | 'Female' | 'Other';
+  relationship: 'Self' | 'Spouse' | 'Parent' | 'Child' | 'Other';
+  isMinor: boolean;
+  authorizationStatus: 'OWNER' | 'AUTHORIZED' | 'PENDING_CONSENT';
+}
+
+export interface SavedAddress {
+  id: string;
+  label: 'Home' | 'Work' | 'Other';
+  line1: string;
+  area: string;
+  city: string;
+  pincode: string;
+  isDefault: boolean;
+  serviceable: boolean;
+}
+
+export interface CustomerBooking {
+  id: string;
+  bookingNumber: string;
+  status: BookingState;
+  createdAt: string;
+  appointmentDate: string;
+  appointmentSlot: string;
+  patientName: string;
+  labName: string;
+  addressLabel: string;
+  items: Array<{ name: string; pricePaise: number }>;
+  totalPaise: number;
+  agentName?: string;
+  agentEta?: string;
+}
+
+export interface MedicalReportSummary {
+  id: string;
+  bookingNumber: string;
+  testName: string;
+  patientName: string;
+  labName: string;
+  publishedAt: string;
+  status: 'AVAILABLE' | 'AMENDED' | 'PROCESSING';
+  version: number;
+  signatoryName: string;
+}
+
+export interface CouponOffer {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  discountLabel: string;
+  minOrderPaise: number;
+  validUntil: string;
+  terms: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  ticketNumber: string;
+  category: string;
+  subject: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+  createdAt: string;
+}
+
+export interface CustomerNotification {
+  id: string;
+  category: 'Bookings' | 'Collection Updates' | 'Report Availability' | 'Payments' | 'Offers';
+  title: string;
+  message: string;
+  timestamp: string;
+  read: boolean;
+  actionPath?: string;
+}

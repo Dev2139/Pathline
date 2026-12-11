@@ -1,0 +1,30 @@
+{
+  "name": "pathline-diagnostic-marketplace",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev:backend": "corepack pnpm --filter @pathline/backend dev",
+    "dev:customer": "corepack pnpm --filter @pathline/customer dev",
+    "dev:admin": "corepack pnpm --filter @pathline/admin dev",
+    "dev:agent": "corepack pnpm --filter @pathline/collection-agent dev",
+    "dev:lab": "corepack pnpm --filter @pathline/laboratory dev",
+    "build": "corepack pnpm -r --workspace-concurrency=2 build",
+    "typecheck": "corepack pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "corepack pnpm -r test",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css}\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "eslint": "^9.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.1"
+  }
+}

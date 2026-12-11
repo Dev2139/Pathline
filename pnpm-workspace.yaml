@@ -1,0 +1,7 @@
+packages:
+  - 'packages/*'
+  - 'backend'
+  - 'customer'
+  - 'admin'
+  - 'collection-agent'
+  - 'laboratory'

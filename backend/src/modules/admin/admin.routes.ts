@@ -1,0 +1,711 @@
+import { Router, type Router as RouterType } from 'express';
+import { z } from 'zod';
+import { canTransitionBookingState, type BookingState } from '@pathline/shared-types';
+import {
+  authenticatePortal,
+  buildRegionQuery,
+  isResourceInRegion,
+  recordAuditLog,
+  requirePermission,
+} from '../../middleware/auth.js';
+import { AppError } from '../../middleware/errorHandler.js';
+import { sendSuccess } from '../../utils/response.js';
+import { emitSyncEvent } from '../../sockets/realtime.js';
+import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
+import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
+import { HealthCategoryModel, HealthPackageModel, TestModel } from '../../models/Catalogue.js';
+import { SupportTicketModel, TransactionModel } from '../../models/Finance.js';
+import {
+  EscalationModel,
+  PhleboAreaRequestModel,
+  PricingRuleModel,
+  RewardLedgerModel,
+  TroubleshootingArticleModel,
+} from '../../models/ControlTower.js';
+
+export const adminRouter: RouterType = Router();
+adminRouter.use(authenticatePortal(['admin', 'super-admin']));
+
+const DEFAULT_SLA_MINUTES = 10;
+
+function getRequestedRegion(query: Record<string, unknown>) {
+  return {
+    state: query.state ? String(query.state) : undefined,
+    city: query.city ? String(query.city) : undefined,
+    pincode: query.pincode ? String(query.pincode) : undefined,
+  };
+}
+
+adminRouter.get('/dashboard', requirePermission('analytics.read'), async (req, res, next) => {
+  try {
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const slaCutoff = new Date(Date.now() - DEFAULT_SLA_MINUTES * 60_000);
+
+    const [
+      totalBookings,
+      pendingAssignments,
+      activeCollections,
+      inTransit,
+      completedBookings,
+      pendingReports,
+      activeLabs,
+      onlineAgents,
+      slaBreachCount,
+      recentBookings,
+      statusGroups,
+    ] = await Promise.all([
+      BookingModel.countDocuments(rFilter),
+      BookingModel.countDocuments({
+        ...rFilter,
+        status: { $in: ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'] },
+      }),
+      BookingModel.countDocuments({
+        ...rFilter,
+        status: { $in: ['AGENT_ASSIGNED', 'AGENT_EN_ROUTE', 'AGENT_ARRIVED'] },
+      }),
+      BookingModel.countDocuments({ ...rFilter, status: 'SAMPLE_IN_TRANSIT' }),
+      BookingModel.countDocuments({
+        ...rFilter,
+        status: { $in: ['COMPLETED', 'REPORT_PUBLISHED'] },
+      }),
+      MedicalReportModel.countDocuments({
+        status: { $in: ['PROCESSING', 'AWAITING_CLINICAL_REVIEW', 'DELAYED'] },
+      }),
+      LaboratoryModel.countDocuments({ ...rFilter, verificationStatus: 'APPROVED', isActive: true }),
+      CollectionAgentModel.countDocuments({
+        ...rFilter,
+        approvalStatus: 'APPROVED',
+        availability: 'ONLINE',
+      }),
+      BookingModel.countDocuments({
+        ...rFilter,
+        status: { $in: ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'] },
+        dispatchEligibleAt: { $lte: slaCutoff },
+      }),
+      BookingModel.find(rFilter).sort({ createdAt: -1 }).limit(8).lean(),
+      BookingModel.aggregate([
+        { $match: rFilter },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
+    ]);
+
+    const revenueAgg = await BookingModel.aggregate([
+      { $match: { ...rFilter, paymentStatus: 'PAID' } },
+      { $group: { _id: null, totalPaise: { $sum: '$totalPaise' } } },
+    ]);
+
+    sendSuccess(req, res, {
+      kpis: {
+        totalBookings,
+        pendingAssignments,
+        activeCollections,
+        inTransit,
+        completedBookings,
+        pendingReports,
+        activeLabs,
+        onlineAgents,
+        slaBreachCount,
+        authorizedRevenuePaise: revenueAgg[0]?.totalPaise ?? 0,
+      },
+      statusDistribution: statusGroups.map((g: { _id: string; count: number }) => ({
+        status: g._id,
+        count: g.count,
+      })),
+      recentBookings,
+      lastUpdated: new Date().toISOString(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/sla-breaches', requirePermission('bookings.read'), async (req, res, next) => {
+  try {
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const slaCutoff = new Date(Date.now() - DEFAULT_SLA_MINUTES * 60_000);
+
+    const breached = await BookingModel.find({
+      ...rFilter,
+      status: { $in: ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'] },
+      dispatchEligibleAt: { $lte: slaCutoff },
+    })
+      .sort({ dispatchEligibleAt: 1 })
+      .lean();
+
+    const nowMs = Date.now();
+    const enriched = await Promise.all(
+      breached.map(async (b) => {
+        const elapsedMinutes = Math.max(
+          1,
+          Math.floor((nowMs - new Date(b.dispatchEligibleAt).getTime()) / 60_000),
+        );
+        const matchingCount = await CollectionAgentModel.countDocuments({
+          approvalStatus: 'APPROVED',
+          agentType: 'PHLEBOTOMIST',
+          $or: [{ pincodes: b.pincode }, { city: b.city }],
+        });
+        return {
+          ...b,
+          elapsedMinutes,
+          severity: elapsedMinutes >= 30 ? 'CRITICAL' : elapsedMinutes >= 15 ? 'HIGH' : 'MEDIUM',
+          matchingPhlebotomistCount: matchingCount,
+        };
+      }),
+    );
+
+    sendSuccess(req, res, enriched);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/matching-phlebotomists', requirePermission('agents.read'), async (req, res, next) => {
+  try {
+    const bookingId = String(req.query.bookingId ?? '');
+    const booking = await BookingModel.findById(bookingId).lean();
+    if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
+    if (!isResourceInRegion(req.principal, booking)) {
+      throw new AppError('Booking is outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
+    }
+
+    const agents = await CollectionAgentModel.find({
+      approvalStatus: 'APPROVED',
+      agentType: 'PHLEBOTOMIST',
+      $or: [{ pincodes: booking.pincode }, { city: booking.city }, { state: booking.state }],
+    })
+      .sort({ availability: 1, activeAssignments: 1 })
+      .lean();
+
+    const scored = agents.map((a) => ({
+      ...a,
+      pincodeMatch: a.pincodes.includes(booking.pincode),
+      cityMatch: a.city === booking.city,
+    }));
+
+    sendSuccess(req, res, scored);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/lab-performance', requirePermission('laboratories.read'), async (req, res, next) => {
+  try {
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const [labs, bookingStats] = await Promise.all([
+      LaboratoryModel.find(rFilter).lean(),
+      BookingModel.aggregate([
+        { $match: rFilter },
+        {
+          $group: {
+            _id: '$laboratoryName',
+            bookings: { $sum: 1 },
+            grossPaise: { $sum: '$totalPaise' },
+            testsSold: { $sum: { $size: '$testsSummary' } },
+          },
+        },
+      ]),
+    ]);
+
+    const totalGross = bookingStats.reduce(
+      (sum: number, s: { grossPaise: number }) => sum + s.grossPaise,
+      0,
+    );
+
+    const rows = labs.map((lab) => {
+      const stat = bookingStats.find((s: { _id: string }) => s._id === lab.name) ?? {
+        bookings: 0,
+        grossPaise: 0,
+        testsSold: 0,
+      };
+      const commissionPaise = Math.round((stat.grossPaise * (lab.commissionBps ?? 1500)) / 10000);
+      const labPayablePaise = Math.max(0, stat.grossPaise - commissionPaise);
+      const contributionPct =
+        totalGross > 0 ? Math.round((stat.grossPaise / totalGross) * 100) : 0;
+
+      return {
+        _id: lab._id,
+        name: lab.name,
+        state: lab.state,
+        city: lab.city,
+        branchArea: lab.branchArea,
+        verificationStatus: lab.verificationStatus,
+        reportTurnaroundHours: lab.reportTurnaroundHours,
+        testsSold: stat.testsSold,
+        bookings: stat.bookings,
+        grossPaise: stat.grossPaise,
+        commissionPaise,
+        labPayablePaise,
+        contributionPct,
+      };
+    });
+
+    sendSuccess(req, res, rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/bookings', requirePermission('bookings.read'), async (req, res, next) => {
+  try {
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const status = req.query.status ? String(req.query.status) : undefined;
+    const q = req.query.q ? String(req.query.q).trim() : undefined;
+    const clauses: Record<string, unknown>[] = [rFilter];
+    if (status && status !== 'ALL') clauses.push({ status });
+    if (q) {
+      const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      clauses.push({ $or: [{ bookingNumber: regex }, { customerName: regex }, { laboratoryName: regex }] });
+    }
+    const bookings = await BookingModel.find({ $and: clauses })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+    sendSuccess(req, res, bookings);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/bookings/:id', requirePermission('bookings.read'), async (req, res, next) => {
+  try {
+    const booking = await BookingModel.findById(req.params.id).lean();
+    if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
+    if (!isResourceInRegion(req.principal, booking)) {
+      throw new AppError('Booking is outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
+    }
+    const samples = await SampleModel.find({ bookingId: booking._id }).lean();
+    sendSuccess(req, res, { booking, samples });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const manualBookingSchema = z.object({
+  customerName: z.string().min(2),
+  customerPhoneMasked: z.string().min(4),
+  patientName: z.string().min(2),
+  state: z.string().min(2),
+  city: z.string().min(2),
+  pincode: z.string().regex(/^[1-9][0-9]{5}$/),
+  addressSummary: z.string().min(4),
+  laboratoryName: z.string().min(2),
+  testsSummary: z.array(z.string()).min(1),
+  appointmentDate: z.string().min(4),
+  appointmentSlot: z.string().min(3),
+  totalPaise: z.coerce.number().int().min(100),
+});
+
+adminRouter.post(
+  '/bookings/manual',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const body = manualBookingSchema.parse(req.body);
+      if (!isResourceInRegion(req.principal, body)) {
+        throw new AppError('Cannot create booking outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
+      }
+      const bookingNumber = `PL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const created = await BookingModel.create({
+        ...body,
+        bookingNumber,
+        status: 'AGENT_ASSIGNMENT_PENDING',
+        paymentStatus: 'PENDING',
+        dispatchEligibleAt: new Date(),
+        createdByAdminId: req.principal?.userId,
+        statusHistory: [
+          {
+            from: 'DRAFT',
+            to: 'AGENT_ASSIGNMENT_PENDING',
+            actorId: req.principal!.userId,
+            actorRole: req.principal!.role,
+            reason: 'Manual administrative booking',
+            timestamp: new Date(),
+          },
+        ],
+      });
+
+      await recordAuditLog(req, {
+        action: 'CREATE_MANUAL_BOOKING',
+        resourceType: 'Booking',
+        resourceId: String(created._id),
+        summary: `Manual booking ${created.bookingNumber} created for ${created.city}`,
+      });
+      sendSuccess(req, res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.post(
+  '/bookings/:id/assign',
+  requirePermission('bookings.assign'),
+  async (req, res, next) => {
+    try {
+      const { agentId, allowReassign } = z
+        .object({ agentId: z.string().min(1), allowReassign: z.boolean().optional() })
+        .parse(req.body);
+      const [booking, agent] = await Promise.all([
+        BookingModel.findById(req.params.id),
+        CollectionAgentModel.findById(agentId),
+      ]);
+      if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, booking)) {
+        throw new AppError('Booking is outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
+      }
+      if (!agent || agent.approvalStatus !== 'APPROVED') {
+        throw new AppError('Approved collection professional not found', 400, 'INVALID_AGENT');
+      }
+      if (agent.agentType !== 'PHLEBOTOMIST') {
+        throw new AppError(
+          'Only qualified phlebotomists can be assigned to blood sample collection',
+          400,
+          'UNQUALIFIED_AGENT',
+        );
+      }
+      if (!isResourceInRegion(req.principal, agent)) {
+        throw new AppError('Phlebotomist is outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
+      }
+      if (booking.assignedAgentId && !allowReassign) {
+        throw new AppError('Booking already has an assigned phlebotomist', 409, 'ALREADY_ASSIGNED');
+      }
+
+      const prevStatus = booking.status;
+      booking.assignedAgentId = agent._id as typeof booking.assignedAgentId;
+      booking.assignedAgentName = agent.fullName;
+      booking.status = 'AGENT_ASSIGNED';
+      booking.statusHistory.push({
+        from: prevStatus,
+        to: 'AGENT_ASSIGNED',
+        actorId: req.principal!.userId,
+        actorRole: req.principal!.role,
+        reason: `Assigned to ${agent.fullName}`,
+        timestamp: new Date(),
+      });
+      await booking.save();
+
+      await recordAuditLog(req, {
+        action: 'ASSIGN_AGENT',
+        resourceType: 'Booking',
+        resourceId: String(booking._id),
+        summary: `Assigned ${agent.fullName} to ${booking.bookingNumber}`,
+      });
+      emitSyncEvent('booking:updated', { bookingNumber: booking.bookingNumber, status: booking.status });
+
+      sendSuccess(req, res, booking);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.post(
+  '/bookings/:id/transition',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const { nextStatus, reason } = z
+        .object({ nextStatus: z.string().min(1), reason: z.string().optional() })
+        .parse(req.body);
+
+      const booking = await BookingModel.findById(req.params.id);
+      if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, booking)) {
+        throw new AppError('Booking is outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
+      }
+
+      if (!canTransitionBookingState(booking.status, nextStatus as BookingState)) {
+        throw new AppError(
+          `Invalid booking transition from ${booking.status} to ${nextStatus}`,
+          400,
+          'INVALID_TRANSITION',
+        );
+      }
+
+      const prev = booking.status;
+      booking.status = nextStatus as BookingState;
+      booking.statusHistory.push({
+        from: prev,
+        to: nextStatus,
+        actorId: req.principal!.userId,
+        actorRole: req.principal!.role,
+        reason,
+        timestamp: new Date(),
+      });
+      await booking.save();
+
+      await recordAuditLog(req, {
+        action: 'BOOKING_TRANSITION',
+        resourceType: 'Booking',
+        resourceId: String(booking._id),
+        summary: `${booking.bookingNumber}: ${prev} -> ${nextStatus}`,
+      });
+
+      sendSuccess(req, res, booking);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.get('/laboratories', requirePermission('laboratories.read'), async (req, res, next) => {
+  try {
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const labs = await LaboratoryModel.find(rFilter).sort({ createdAt: -1 }).lean();
+    sendSuccess(req, res, labs);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/agents', requirePermission('agents.read'), async (req, res, next) => {
+  try {
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const agents = await CollectionAgentModel.find(rFilter).sort({ createdAt: -1 }).lean();
+    sendSuccess(req, res, agents);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/area-requests', requirePermission('agents.read'), async (req, res, next) => {
+  try {
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const list = await PhleboAreaRequestModel.find(rFilter).sort({ createdAt: -1 }).lean();
+    sendSuccess(req, res, list);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post(
+  '/area-requests/:id/review',
+  requirePermission('agents.read'),
+  async (req, res, next) => {
+    try {
+      const { decision, note } = z
+        .object({ decision: z.enum(['APPROVED', 'REJECTED', 'ESCALATED']), note: z.string().optional() })
+        .parse(req.body);
+      const areaReq = await PhleboAreaRequestModel.findById(req.params.id);
+      if (!areaReq) throw new AppError('Area request not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, areaReq)) {
+        throw new AppError('Area request is outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
+      }
+      areaReq.status = decision;
+      areaReq.reviewedBy = req.principal!.email;
+      areaReq.reviewNote = note;
+      await areaReq.save();
+
+      await recordAuditLog(req, {
+        action: 'REVIEW_PHLEBO_AREA_REQUEST',
+        resourceType: 'PhleboAreaRequest',
+        resourceId: String(areaReq._id),
+        summary: `${areaReq.requestCode} marked ${decision}`,
+      });
+      sendSuccess(req, res, areaReq);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.get('/escalations', requirePermission('bookings.read'), async (req, res, next) => {
+  try {
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const list = await EscalationModel.find(rFilter).sort({ createdAt: -1 }).lean();
+    sendSuccess(req, res, list);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/escalations', requirePermission('bookings.read'), async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        bookingNumber: z.string().optional(),
+        state: z.string().min(2),
+        city: z.string().min(2),
+        category: z.string().min(2),
+        priority: z.enum(['MEDIUM', 'HIGH', 'CRITICAL']).default('HIGH'),
+        description: z.string().min(4),
+      })
+      .parse(req.body);
+    if (!isResourceInRegion(req.principal, body)) {
+      throw new AppError('Cannot raise escalation outside your assigned region', 403, 'FORBIDDEN_REGION');
+    }
+    const created = await EscalationModel.create({
+      ...body,
+      escalationCode: `ESC-${Date.now().toString().slice(-6)}`,
+      raisedBy: req.principal!.email,
+      status: 'OPEN',
+    });
+    await recordAuditLog(req, {
+      action: 'CREATE_ESCALATION',
+      resourceType: 'Escalation',
+      resourceId: String(created._id),
+      summary: `Escalation ${created.escalationCode}: ${created.category}`,
+    });
+    sendSuccess(req, res, created, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/pricing-slabs', requirePermission('catalogue.read'), async (req, res, next) => {
+  try {
+    const slabs = await PricingRuleModel.find().sort({ createdAt: -1 }).lean();
+    sendSuccess(req, res, slabs);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/troubleshooting', requirePermission('bookings.read'), async (req, res, next) => {
+  try {
+    const articles = await TroubleshootingArticleModel.find({ published: true }).lean();
+    sendSuccess(req, res, articles);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/rewards', requirePermission('payments.read'), async (req, res, next) => {
+  try {
+    const entries = await RewardLedgerModel.find().sort({ createdAt: -1 }).limit(50).lean();
+    sendSuccess(req, res, entries);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/samples', requirePermission('samples.read'), async (req, res, next) => {
+  try {
+    const samples = await SampleModel.find().sort({ createdAt: -1 }).limit(100).lean();
+    sendSuccess(req, res, samples);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Operational report metadata ONLY (storageKey excluded by schema select:false)
+adminRouter.get('/reports', requirePermission('reports.metadata.read'), async (req, res, next) => {
+  try {
+    const reports = await MedicalReportModel.find().sort({ createdAt: -1 }).limit(100).lean();
+    sendSuccess(req, res, reports);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/catalogue/tests', requirePermission('catalogue.read'), async (req, res, next) => {
+  try {
+    const tests = await TestModel.find().sort({ createdAt: -1 }).lean();
+    sendSuccess(req, res, tests);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const createTestSchema = z.object({
+  code: z.string().min(2),
+  name: z.string().min(2),
+  categorySlug: z.string().min(2),
+  sampleType: z.string().min(2),
+  parameterCount: z.coerce.number().int().min(1),
+  fastingRequired: z.boolean().default(false),
+  preparation: z.string().default('No special preparation required.'),
+  reportTurnaroundHours: z.coerce.number().int().min(1).default(12),
+  mrpPaise: z.coerce.number().int().min(100),
+  pricePaise: z.coerce.number().int().min(100),
+  laboratoryName: z.string().min(2),
+});
+
+adminRouter.post(
+  '/catalogue/tests',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const body = createTestSchema.parse(req.body);
+      const slug = `${body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString().slice(-4)}`;
+      const created = await TestModel.create({ ...body, slug, clinicalReviewed: true, isActive: true });
+      await recordAuditLog(req, {
+        action: 'CREATE_TEST',
+        resourceType: 'Test',
+        resourceId: String(created._id),
+        summary: `Created test ${created.code} (${created.name})`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'test', code: created.code });
+      sendSuccess(req, res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.get('/catalogue/packages', requirePermission('catalogue.read'), async (req, res, next) => {
+  try {
+    const packages = await HealthPackageModel.find().sort({ createdAt: -1 }).lean();
+    sendSuccess(req, res, packages);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/catalogue/categories', requirePermission('catalogue.read'), async (req, res, next) => {
+  try {
+    const categories = await HealthCategoryModel.find().sort({ displayOrder: 1 }).lean();
+    sendSuccess(req, res, categories);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/finance/transactions', requirePermission('payments.read'), async (req, res, next) => {
+  try {
+    const txs = await TransactionModel.find().sort({ createdAt: -1 }).limit(100).lean();
+    sendSuccess(req, res, txs);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/support/tickets', requirePermission('bookings.read'), async (req, res, next) => {
+  try {
+    const tickets = await SupportTicketModel.find().sort({ createdAt: -1 }).limit(100).lean();
+    sendSuccess(req, res, tickets);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/global-search', requirePermission('bookings.read'), async (req, res, next) => {
+  try {
+    const q = String(req.query.q ?? '').trim();
+    if (!q) {
+      sendSuccess(req, res, { bookings: [], labs: [], tests: [] });
+      return;
+    }
+    const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const rFilter = buildRegionQuery(req.principal);
+    const [bookings, labs, tests] = await Promise.all([
+      BookingModel.find({
+        $and: [rFilter, { $or: [{ bookingNumber: regex }, { customerName: regex }] }],
+      })
+        .limit(5)
+        .select('bookingNumber customerName status city state')
+        .lean(),
+      LaboratoryModel.find({ $and: [rFilter, { name: regex }] })
+        .limit(5)
+        .select('name city state verificationStatus')
+        .lean(),
+      TestModel.find({ $or: [{ name: regex }, { code: regex }] })
+        .limit(5)
+        .select('code name pricePaise')
+        .lean(),
+    ]);
+    sendSuccess(req, res, { bookings, labs, tests });
+  } catch (err) {
+    next(err);
+  }
+});

@@ -1,0 +1,154 @@
+import mongoose, { Schema, type Document } from 'mongoose';
+
+export interface IPricingRule extends Document {
+  name: string;
+  scope: 'GLOBAL' | 'STATE' | 'CITY' | 'LABORATORY';
+  regionValue: string;
+  laboratoryName?: string;
+  markupPaise: number;
+  commissionBps: number;
+  collectionChargePaise: number;
+  phleboPayoutPaise: number;
+  isActive: boolean;
+}
+
+const pricingRuleSchema = new Schema<IPricingRule>(
+  {
+    name: { type: String, required: true },
+    scope: { type: String, enum: ['GLOBAL', 'STATE', 'CITY', 'LABORATORY'], default: 'GLOBAL' },
+    regionValue: { type: String, default: 'All India' },
+    laboratoryName: { type: String },
+    markupPaise: { type: Number, required: true, min: 0 },
+    commissionBps: { type: Number, required: true, min: 0 },
+    collectionChargePaise: { type: Number, required: true, min: 0 },
+    phleboPayoutPaise: { type: Number, required: true, min: 0 },
+    isActive: { type: Boolean, default: true },
+  },
+  { timestamps: true },
+);
+
+export const PricingRuleModel = mongoose.model<IPricingRule>('PricingRule', pricingRuleSchema);
+
+export interface IPhleboAreaRequest extends Document {
+  requestCode: string;
+  phlebotomistName: string;
+  state: string;
+  city: string;
+  currentArea: string;
+  requestedArea: string;
+  requestedPincodes: string[];
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'ESCALATED';
+  reviewedBy?: string;
+  reviewNote?: string;
+}
+
+const areaReqSchema = new Schema<IPhleboAreaRequest>(
+  {
+    requestCode: { type: String, required: true, unique: true },
+    phlebotomistName: { type: String, required: true },
+    state: { type: String, required: true, index: true },
+    city: { type: String, required: true, index: true },
+    currentArea: { type: String, required: true },
+    requestedArea: { type: String, required: true },
+    requestedPincodes: { type: [String], default: [] },
+    reason: { type: String, required: true },
+    status: {
+      type: String,
+      enum: ['PENDING', 'APPROVED', 'REJECTED', 'ESCALATED'],
+      default: 'PENDING',
+    },
+    reviewedBy: { type: String },
+    reviewNote: { type: String },
+  },
+  { timestamps: true },
+);
+
+export const PhleboAreaRequestModel = mongoose.model<IPhleboAreaRequest>(
+  'PhleboAreaRequest',
+  areaReqSchema,
+);
+
+export interface IEscalation extends Document {
+  escalationCode: string;
+  bookingNumber?: string;
+  state: string;
+  city: string;
+  category: string;
+  priority: 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  description: string;
+  raisedBy: string;
+  status: 'OPEN' | 'IN_REVIEW' | 'RESOLVED';
+  resolutionNote?: string;
+}
+
+const escalationSchema = new Schema<IEscalation>(
+  {
+    escalationCode: { type: String, required: true, unique: true },
+    bookingNumber: { type: String },
+    state: { type: String, required: true, index: true },
+    city: { type: String, required: true, index: true },
+    category: { type: String, required: true },
+    priority: { type: String, enum: ['MEDIUM', 'HIGH', 'CRITICAL'], default: 'HIGH' },
+    description: { type: String, required: true },
+    raisedBy: { type: String, required: true },
+    status: { type: String, enum: ['OPEN', 'IN_REVIEW', 'RESOLVED'], default: 'OPEN' },
+    resolutionNote: { type: String },
+  },
+  { timestamps: true },
+);
+
+export const EscalationModel = mongoose.model<IEscalation>('Escalation', escalationSchema);
+
+export interface ITroubleshootingArticle extends Document {
+  title: string;
+  category: string;
+  summary: string;
+  steps: string[];
+  published: boolean;
+}
+
+const troubleshootingSchema = new Schema<ITroubleshootingArticle>(
+  {
+    title: { type: String, required: true },
+    category: { type: String, required: true },
+    summary: { type: String, required: true },
+    steps: { type: [String], default: [] },
+    published: { type: Boolean, default: true },
+  },
+  { timestamps: true },
+);
+
+export const TroubleshootingArticleModel = mongoose.model<ITroubleshootingArticle>(
+  'TroubleshootingArticle',
+  troubleshootingSchema,
+);
+
+export interface IRewardLedger extends Document {
+  entryCode: string;
+  customerName: string;
+  type: 'REWARD_POINTS' | 'REFERRAL_CREDIT' | 'GIFT_VOUCHER' | 'ADJUSTMENT';
+  amountPaise: number;
+  points: number;
+  reason: string;
+  createdBy: string;
+}
+
+const rewardLedgerSchema = new Schema<IRewardLedger>(
+  {
+    entryCode: { type: String, required: true, unique: true },
+    customerName: { type: String, required: true },
+    type: {
+      type: String,
+      enum: ['REWARD_POINTS', 'REFERRAL_CREDIT', 'GIFT_VOUCHER', 'ADJUSTMENT'],
+      required: true,
+    },
+    amountPaise: { type: Number, required: true },
+    points: { type: Number, default: 0 },
+    reason: { type: String, required: true },
+    createdBy: { type: String, required: true },
+  },
+  { timestamps: true },
+);
+
+export const RewardLedgerModel = mongoose.model<IRewardLedger>('RewardLedger', rewardLedgerSchema);

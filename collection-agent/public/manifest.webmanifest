@@ -1,0 +1,9 @@
+{
+  "name": "[BRAND_NAME] Collection Agent",
+  "short_name": "Agent Field",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#FACC15",
+  "description": "Mobile-first field operations PWA for qualified phlebotomists and specimen couriers."
+}

@@ -1,0 +1,68 @@
+import { useQuery } from '@tanstack/react-query';
+import { marketplaceService } from '../services/marketplaceService';
+
+export function useCategories() {
+  return useQuery({
+    queryKey: ['categories'],
+    queryFn: () => marketplaceService.getCategories(),
+  });
+}
+
+export function useTests(params?: { category?: string; q?: string; labId?: string }) {
+  return useQuery({
+    queryKey: ['tests', params],
+    queryFn: () => marketplaceService.getTests(params),
+  });
+}
+
+export function useTestBySlug(slug: string) {
+  return useQuery({
+    queryKey: ['test', slug],
+    queryFn: () => marketplaceService.getTestBySlug(slug),
+    enabled: Boolean(slug),
+  });
+}
+
+export function usePackages(params?: { category?: string; q?: string }) {
+  return useQuery({
+    queryKey: ['packages', params],
+    queryFn: () => marketplaceService.getPackages(params),
+  });
+}
+
+export function usePackageBySlug(slug: string) {
+  return useQuery({
+    queryKey: ['package', slug],
+    queryFn: () => marketplaceService.getPackageBySlug(slug),
+    enabled: Boolean(slug),
+  });
+}
+
+export function useLabs(params?: { city?: string; pincode?: string; q?: string }) {
+  return useQuery({
+    queryKey: ['labs', params],
+    queryFn: () => marketplaceService.getLabs(params),
+  });
+}
+
+export function useLabBySlug(slug: string) {
+  return useQuery({
+    queryKey: ['lab', slug],
+    queryFn: () => marketplaceService.getLabBySlug(slug),
+    enabled: Boolean(slug),
+  });
+}
+
+export function useBookings() {
+  return useQuery({
+    queryKey: ['bookings'],
+    queryFn: () => marketplaceService.getBookings(),
+  });
+}
+
+export function useReports() {
+  return useQuery({
+    queryKey: ['reports'],
+    queryFn: () => marketplaceService.getReports(),
+  });
+}

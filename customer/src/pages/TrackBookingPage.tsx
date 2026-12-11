@@ -1,0 +1,140 @@
+import React from 'react';
+import { useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { CheckCircle2, Clock, MapPin, ShieldCheck, UserCheck } from 'lucide-react';
+import { MainLayout } from '../layouts/MainLayout';
+import { EmptyState, LoadingSkeleton, StatusBadge } from '../components/ui/Primitives';
+import { marketplaceService } from '../services/marketplaceService';
+
+const TIMELINE_STAGES = [
+  'Booking Confirmed',
+  'Collection Professional Assigned',
+  'On the Way',
+  'Arrived',
+  'Sample Collected',
+  'Sample in Transit',
+  'Received by Laboratory',
+  'Testing in Progress',
+  'Report Under Review',
+  'Report Available',
+];
+
+export const TrackBookingPage: React.FC = () => {
+  const { id = 'bk-101' } = useParams<{ id: string }>();
+  const { data: booking, isLoading } = useQuery({
+    queryKey: ['booking', id],
+    queryFn: () => marketplaceService.getBookingById(id),
+  });
+
+  if (isLoading) {
+    return (
+      <MainLayout>
+        <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 lg:px-16">
+          <LoadingSkeleton count={2} className="lg:grid-cols-2" />
+        </div>
+      </MainLayout>
+    );
+  }
+
+  if (!booking) {
+    return (
+      <MainLayout>
+        <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:px-16">
+          <EmptyState title="Booking not found" description="Check your booking reference ID." />
+        </div>
+      </MainLayout>
+    );
+  }
+
+  const activeStageIndex = booking.status === 'COMPLETED' ? 9 : 2;
+
+  return (
+    <MainLayout>
+      <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 lg:px-16">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E7EC] pb-5">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#A16207]">
+              Live Booking Tracker
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold text-[#101828] sm:text-3xl">
+              {booking.bookingNumber}
+            </h1>
+            <p className="mt-1 text-sm text-[#667085]">
+              {booking.labName} • {booking.appointmentDate} ({booking.appointmentSlot})
+            </p>
+          </div>
+          <StatusBadge tone="yellow">{booking.status.replace(/_/g, ' ')}</StatusBadge>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 lg:col-span-7">
+            <h2 className="text-lg font-bold text-[#101828]">Collection & Lab Timeline</h2>
+            <ol className="mt-6 space-y-5">
+              {TIMELINE_STAGES.map((stage, idx) => {
+                const done = idx < activeStageIndex;
+                const active = idx === activeStageIndex;
+                return (
+                  <li key={stage} className="flex items-start gap-3.5">
+                    <span
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                        done
+                          ? 'bg-[#DCFCE7] text-[#15803D]'
+                          : active
+                            ? 'bg-[#FFCC00] text-[#101828] ring-4 ring-[#FFF4C2]'
+                            : 'bg-[#F8FAFC] text-[#667085] border border-[#E4E7EC]'
+                      }`}
+                    >
+                      {done ? <CheckCircle2 className="h-4 w-4" /> : idx + 1}
+                    </span>
+                    <div>
+                      <p
+                        className={`text-sm font-semibold ${
+                          done || active ? 'text-[#101828]' : 'text-[#667085]'
+                        }`}
+                      >
+                        {stage}
+                      </p>
+                      {active && booking.agentEta ? (
+                        <p className="text-xs font-medium text-[#A16207]">
+                          ETA: {booking.agentEta}
+                        </p>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+
+          <div className="space-y-5 lg:col-span-5">
+            <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
+              <h2 className="flex items-center gap-2 text-base font-bold text-[#101828]">
+                <UserCheck className="h-5 w-5 text-[#A16207]" />
+                Collection Professional
+              </h2>
+              <p className="mt-3 text-sm font-semibold text-[#101828]">
+                {booking.agentName ?? 'Assignment in progress'}
+              </p>
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-[#667085]">
+                <Clock className="h-3.5 w-3.5" />
+                Authorized live location is shared only during the active collection window.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#E4E7EC] bg-[#FFF9E5] p-6">
+              <h3 className="flex items-center gap-2 text-base font-bold text-[#101828]">
+                <MapPin className="h-5 w-5 text-[#A16207]" />
+                Collection Address
+              </h3>
+              <p className="mt-2 text-sm text-[#344054]">{booking.addressLabel}</p>
+              <p className="mt-3 flex items-center gap-1.5 text-xs text-[#15803D]">
+                <ShieldCheck className="h-4 w-4" />
+                OTP & specimen barcode verification enforced at doorstep.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </MainLayout>
+  );
+};

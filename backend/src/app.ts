@@ -1,0 +1,87 @@
+import express, { type Express } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
+import swaggerUi from 'swagger-ui-express';
+import mongoose from 'mongoose';
+import { env } from './config/env.js';
+import { openApiSpec } from './config/swagger.js';
+import { correlationIdMiddleware } from './middleware/correlationId.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { sendSuccess } from './utils/response.js';
+import { authRouter } from './modules/auth/auth.routes.js';
+import { locationsRouter } from './modules/locations/locations.routes.js';
+import { adminRouter } from './modules/admin/admin.routes.js';
+import { superAdminRouter } from './modules/superAdmin/superAdmin.routes.js';
+import { catalogRouter } from './modules/catalog/catalog.routes.js';
+import { customerRouter } from './modules/customer/customer.routes.js';
+
+export function createApp(): Express {
+  const app = express();
+  const allowedOrigins = env.CORS_ORIGINS.split(',').map((origin) => origin.trim());
+
+  app.use(correlationIdMiddleware);
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error('Origin not allowed by CORS'));
+      },
+      credentials: true,
+    }),
+  );
+  app.use(express.json({ limit: '2mb' }));
+  app.use(cookieParser());
+  app.use(
+    rateLimit({
+      windowMs: 60 * 1000,
+      max: 120,
+      standardHeaders: true,
+      legacyHeaders: false,
+    }),
+  );
+
+  const apiV1 = express.Router();
+
+  apiV1.get('/health', (req, res) => {
+    sendSuccess(req, res, {
+      status: 'ok',
+      service: 'pathline-backend',
+      brand: env.BRAND_NAME,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  apiV1.get('/ready', (req, res) => {
+    const mongoReady = mongoose.connection.readyState === 1;
+    sendSuccess(
+      req,
+      res,
+      {
+        status: mongoReady ? 'ready' : 'degraded',
+        dependencies: {
+          mongodb: mongoReady ? 'connected' : 'disconnected',
+        },
+      },
+      mongoReady ? 200 : 503,
+    );
+  });
+
+  apiV1.use('/auth', authRouter);
+  apiV1.use('/locations', locationsRouter);
+  apiV1.use('/catalog', catalogRouter);
+  apiV1.use('/customer', customerRouter);
+  apiV1.use('/admin', adminRouter);
+  apiV1.use('/super-admin', superAdminRouter);
+  apiV1.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+
+  app.use('/api/v1', apiV1);
+  app.use(errorHandler);
+
+  return app;
+}
