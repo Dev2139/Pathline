@@ -217,10 +217,22 @@ export async function runSeed(): Promise<void> {
   }
 
   const categories = [
-    { name: 'Full Body Checkup', slug: 'full-body-checkup', description: 'Preventive panels', displayOrder: 1, isActive: true },
-    { name: 'Diabetes', slug: 'diabetes', description: 'Glycemic panels', displayOrder: 2, isActive: true },
-    { name: 'Thyroid', slug: 'thyroid', description: 'Thyroid hormone tests', displayOrder: 3, isActive: true },
-    { name: 'Heart Health', slug: 'heart-health', description: 'Lipid & cardiac markers', displayOrder: 4, isActive: true },
+    // Health Concerns
+    { name: 'Diabetes', slug: 'diabetes', categoryType: 'HEALTH_CONCERN', illustrationKey: 'diabetes', featuredTestName: 'HbA1c', description: 'Blood glucose & glycemic monitoring', displayOrder: 1, isActive: true },
+    { name: 'Thyroid Disorders', slug: 'thyroid', categoryType: 'HEALTH_CONCERN', illustrationKey: 'thyroid', featuredTestName: 'Thyroid Profile', description: 'T3, T4 & TSH hormone evaluation', displayOrder: 2, isActive: true },
+    { name: 'Vitamin Deficiency', slug: 'vitamin-deficiency', categoryType: 'HEALTH_CONCERN', illustrationKey: 'vitamins', featuredTestName: 'Vitamin D & B12', description: 'Nutritional & bone health markers', displayOrder: 3, isActive: true },
+    { name: 'Fever & Infection', slug: 'fever-infection', categoryType: 'HEALTH_CONCERN', illustrationKey: 'fever', featuredTestName: 'Complete Blood Count', description: 'Infection & hematology screening', displayOrder: 4, isActive: true },
+    { name: 'Allergy', slug: 'allergy', categoryType: 'HEALTH_CONCERN', illustrationKey: 'allergy', featuredTestName: 'Total IgE', description: 'Respiratory & food allergy panels', displayOrder: 5, isActive: true },
+    // Organs & Body Systems
+    { name: 'Heart', slug: 'heart-health', categoryType: 'ORGAN', illustrationKey: 'heart', featuredTestName: 'Lipid Profile', description: 'Explore diagnostic tests used to assess heart health and function.', displayOrder: 6, isActive: true },
+    { name: 'Liver', slug: 'liver-health', categoryType: 'ORGAN', illustrationKey: 'liver', featuredTestName: 'Liver Function Test', description: 'Assess hepatic enzymes, bilirubin and protein balance.', displayOrder: 7, isActive: true },
+    { name: 'Kidney', slug: 'kidney-health', categoryType: 'ORGAN', illustrationKey: 'kidney', featuredTestName: 'Kidney Function Test', description: 'Evaluate renal filtration, creatinine and electrolytes.', displayOrder: 8, isActive: true },
+    { name: 'Thyroid Gland', slug: 'thyroid-organ', categoryType: 'ORGAN', illustrationKey: 'thyroid-organ', featuredTestName: 'TSH Ultrasensitive', description: 'Endocrine & metabolic hormone regulation.', displayOrder: 9, isActive: true },
+    // Life Stages
+    { name: 'Active Adults', slug: 'full-body-checkup', categoryType: 'LIFE_STAGE', illustrationKey: 'adults', ageRangeLabel: '18 – 40 Yrs', description: 'Preventive baseline checkups for busy lifestyles.', displayOrder: 10, isActive: true },
+    { name: "Women's Health", slug: 'womens-health', categoryType: 'LIFE_STAGE', illustrationKey: 'women', ageRangeLabel: 'All Ages', description: 'Hormonal, iron, thyroid & preventive wellness.', displayOrder: 11, isActive: true },
+    { name: "Men's Health", slug: 'mens-health', categoryType: 'LIFE_STAGE', illustrationKey: 'men', ageRangeLabel: 'All Ages', description: 'Cardiac, metabolic & routine health panels.', displayOrder: 12, isActive: true },
+    { name: 'Senior Citizens', slug: 'senior-citizens', categoryType: 'LIFE_STAGE', illustrationKey: 'seniors', ageRangeLabel: '60+ Yrs', description: 'Comprehensive geriatric & organ function screening.', displayOrder: 13, isActive: true },
   ];
   for (const c of categories) {
     await HealthCategoryModel.findOneAndUpdate({ slug: c.slug }, c, { upsert: true });
@@ -235,8 +247,7 @@ export async function runSeed(): Promise<void> {
     await TestModel.findOneAndUpdate({ code: t.code }, t, { upsert: true });
   }
 
-  await HealthPackageModel.findOneAndUpdate(
-    { slug: 'comprehensive-full-body-checkup' },
+  const packages = [
     {
       name: 'Comprehensive Full Body Checkup',
       slug: 'comprehensive-full-body-checkup',
@@ -248,8 +259,43 @@ export async function runSeed(): Promise<void> {
       pricePaise: 179900,
       isActive: true,
     },
-    { upsert: true },
-  );
+    {
+      name: 'Diabetes & Heart Care Panel',
+      slug: 'diabetes-heart-care-panel',
+      categorySlug: 'diabetes',
+      parameterCount: 38,
+      includedTestNames: ['HbA1c', 'Fasting Glucose', 'Lipid Profile', 'KFT'],
+      laboratoryName: 'Arogya Central Diagnostics (Demo)',
+      mrpPaise: 249900,
+      pricePaise: 119900,
+      isActive: true,
+    },
+    {
+      name: "Women's Wellness Advance Package",
+      slug: 'womens-wellness-advance',
+      categorySlug: 'womens-health',
+      parameterCount: 54,
+      includedTestNames: ['CBC', 'Thyroid Profile', 'Vitamin D', 'Vitamin B12', 'Ferritin'],
+      laboratoryName: 'Kaveri Pathology Lab (Demo)',
+      mrpPaise: 349900,
+      pricePaise: 159900,
+      isActive: true,
+    },
+    {
+      name: 'Senior Citizen Vital Care',
+      slug: 'senior-citizen-vital-care',
+      categorySlug: 'senior-citizens',
+      parameterCount: 84,
+      includedTestNames: ['CBC', 'LFT', 'KFT', 'Lipid Profile', 'HbA1c', 'Thyroid', 'Vitamin D'],
+      laboratoryName: 'Tapi Diagnostic Centre (Demo)',
+      mrpPaise: 499900,
+      pricePaise: 219900,
+      isActive: true,
+    },
+  ];
+  for (const pkg of packages) {
+    await HealthPackageModel.findOneAndUpdate({ slug: pkg.slug }, pkg, { upsert: true });
+  }
 
   const twentyFiveMinsAgo = new Date(Date.now() - 25 * 60_000);
 

@@ -1,4 +1,4 @@
-import { Router, type Router as RouterType } from 'express';
+import { Router, type NextFunction, type Request, type Response, type Router as RouterType } from 'express';
 import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
@@ -22,11 +22,7 @@ interface LabTokenPayload {
   laboratoryName: string;
 }
 
-function authenticateLab(
-  req: Parameters<RouterType['use']>[0] extends (req: infer R, ...args: never[]) => unknown ? R : never,
-  _res: unknown,
-  next: (err?: unknown) => void,
-) {
+function authenticateLab(req: Request, _res: Response, next: NextFunction): void {
   const authHeader = req.header('Authorization');
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
   if (!token) {

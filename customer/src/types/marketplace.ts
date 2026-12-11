@@ -1,5 +1,7 @@
 import type { BookingState } from '@pathline/shared-types';
 
+export type CategoryType = 'HEALTH_CONCERN' | 'ORGAN' | 'LIFE_STAGE';
+
 export interface HealthCategory {
   id: string;
   slug: string;
@@ -7,6 +9,26 @@ export interface HealthCategory {
   description: string;
   iconName: string;
   testCount: number;
+  categoryType?: CategoryType;
+  illustrationKey?: string;
+  featuredTestName?: string;
+  ageRangeLabel?: string;
+}
+
+export interface CallbackRequestPayload {
+  fullName: string;
+  phone: string;
+  testOrPackage?: string;
+  state: string;
+  city: string;
+}
+
+export interface CallbackRequestResponse {
+  id: string;
+  requestCode: string;
+  status: string;
+  city: string;
+  state: string;
 }
 
 export interface DiagnosticTest {

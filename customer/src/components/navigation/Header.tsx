@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
+  Building2,
   CalendarCheck,
+  ChevronDown,
   FileText,
   FlaskConical,
+  HelpCircle,
   Home,
   Menu,
   ShoppingCart,
+  Truck,
   User,
   X,
 } from 'lucide-react';
 import { BrandMark } from '../common/BrandMark';
-import { AnnouncementBar } from './AnnouncementBar';
 import { SearchAutocomplete } from './SearchAutocomplete';
 import { LocationModal } from '../location/LocationModal';
 import { LocationSelector } from '../location/LocationSelector';
@@ -25,82 +28,125 @@ const SECONDARY_LINKS = [
   { to: '/packages', label: 'Health Packages' },
   { to: '/labs', label: 'Partner Labs' },
   { to: '/prescription/upload', label: 'Upload Prescription' },
-  { to: '/offers', label: 'Offers' },
+  { to: '/account/reports', label: 'View Reports', prominent: true },
+  { to: '/track/PL-2026-1042', label: 'Track Booking' },
 ];
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
   const [locationOpen, setLocationOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [partnerOpen, setPartnerOpen] = useState(false);
 
   const itemsCount = useCartStore((s) => s.items.length);
   const { isAuthenticated, user, logout } = useAuthStore();
 
   return (
     <>
-      <AnnouncementBar />
-      <header className="sticky top-0 z-30 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-8 lg:px-16">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open navigation menu"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E7EC] text-[#101828] lg:hidden"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <BrandMark />
-            <LocationSelector onOpen={() => setLocationOpen(true)} variant="desktop" />
-          </div>
+      <header className="sticky top-0 z-30 border-b border-[#E4E7EC] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
+        {/* Primary Navigation Row */}
+        <div className="mx-auto flex max-w-[1400px] items-center gap-3 px-4 py-3 sm:px-6 lg:px-10">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation menu"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4E7EC] text-[#101828] lg:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
 
-          <div className="hidden max-w-xl flex-1 lg:block">
+          <BrandMark />
+          <LocationSelector onOpen={() => setLocationOpen(true)} variant="desktop" />
+
+          {/* Large Search Bar occupying largest horizontal space */}
+          <div className="hidden flex-1 lg:block">
             <SearchAutocomplete />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link
-              to="/account/reports"
-              className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[#344054] hover:bg-[#FFF9E5] hover:text-[#101828] lg:inline-flex"
+          {/* Partner With Us Dropdown */}
+          <div className="relative hidden xl:block">
+            <button
+              type="button"
+              onClick={() => setPartnerOpen((v) => !v)}
+              aria-expanded={partnerOpen}
+              className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-xs font-semibold text-[#344054] hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
             >
-              <FileText className="h-4 w-4 text-[#A16207]" />
-              <span>My Reports</span>
-            </Link>
-
-            <Link
-              to="/cart"
-              aria-label={`Shopping cart with ${itemsCount} items`}
-              className="relative flex h-11 items-center gap-2 rounded-xl border border-[#E4E7EC] bg-white px-3 text-sm font-semibold text-[#101828] hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
-            >
-              <ShoppingCart className="h-4 w-4" />
-              <span className="hidden sm:inline">Cart</span>
-              {itemsCount > 0 ? (
-                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#FFCC00] px-1.5 text-xs font-bold text-[#101828]">
-                  {itemsCount}
-                </span>
-              ) : null}
-            </Link>
-
-            {isAuthenticated && user ? (
-              <div className="flex items-center gap-2">
-                <YellowButton variant="outline" size="sm" onClick={() => navigate('/account')}>
-                  <User className="h-4 w-4" />
-                  <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
-                </YellowButton>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="hidden text-xs font-medium text-[#667085] hover:text-[#DC2626] sm:inline"
+              <span>Partner With Us</span>
+              <ChevronDown className="h-3.5 w-3.5 text-[#667085]" />
+            </button>
+            {partnerOpen ? (
+              <div
+                onMouseLeave={() => setPartnerOpen(false)}
+                className="absolute right-0 top-full z-40 mt-1.5 w-64 rounded-2xl border border-[#E4E7EC] bg-white p-2 shadow-xl"
+              >
+                <Link
+                  to="/partner/laboratory"
+                  onClick={() => setPartnerOpen(false)}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#101828] hover:bg-[#FFF9E5]"
                 >
-                  Logout
-                </button>
+                  <Building2 className="h-4 w-4 text-[#A16207]" /> Become a Laboratory Partner
+                </Link>
+                <Link
+                  to="/partner/collection"
+                  onClick={() => setPartnerOpen(false)}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#101828] hover:bg-[#FFF9E5]"
+                >
+                  <Truck className="h-4 w-4 text-[#A16207]" /> Become a Collection Partner
+                </Link>
+                <div className="my-1 border-t border-[#E4E7EC]" />
+                <a
+                  href="http://localhost:3004"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block rounded-xl px-3 py-2 text-xs text-[#667085] hover:bg-[#F8FAFC] hover:text-[#101828]"
+                >
+                  Laboratory Partner Login →
+                </a>
+                <a
+                  href="http://localhost:3003"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block rounded-xl px-3 py-2 text-xs text-[#667085] hover:bg-[#F8FAFC] hover:text-[#101828]"
+                >
+                  Collection Partner Login →
+                </a>
               </div>
-            ) : (
-              <YellowButton size="sm" onClick={() => navigate('/login')}>
-                Login / Sign Up
-              </YellowButton>
-            )}
+            ) : null}
           </div>
+
+          <Link
+            to="/cart"
+            aria-label={`Shopping cart with ${itemsCount} items`}
+            className="relative ml-auto flex h-11 items-center gap-2 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-sm font-semibold text-[#101828] hover:border-[#FFCC00] hover:bg-[#FFF9E5] lg:ml-0"
+          >
+            <ShoppingCart className="h-4 w-4" />
+            <span className="hidden sm:inline">Cart</span>
+            {itemsCount > 0 ? (
+              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#FFCC00] px-1.5 text-xs font-bold text-[#101828]">
+                {itemsCount}
+              </span>
+            ) : null}
+          </Link>
+
+          {isAuthenticated && user ? (
+            <div className="flex items-center gap-2">
+              <YellowButton variant="outline" size="sm" onClick={() => navigate('/account')}>
+                <User className="h-4 w-4" />
+                <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
+              </YellowButton>
+              <button
+                type="button"
+                onClick={logout}
+                className="hidden text-xs font-medium text-[#667085] hover:text-[#DC2626] sm:inline"
+              >
+                Logout
+              </button>
+            </div>
+          ) : (
+            <YellowButton size="sm" onClick={() => navigate('/login')}>
+              Login / Sign Up
+            </YellowButton>
+          )}
         </div>
 
         {/* Mobile location + search bar */}
@@ -109,35 +155,57 @@ export const Header: React.FC = () => {
           <SearchAutocomplete />
         </div>
 
-        {/* Secondary desktop nav */}
+        {/* Secondary Navigation Row */}
         <nav
           aria-label="Primary categories"
-          className="hidden border-t border-[#E4E7EC] bg-white lg:block"
+          className="hidden border-t border-[#E4E7EC] bg-[#FFFDF7] lg:block"
         >
-          <div className="mx-auto flex max-w-[1440px] items-center gap-1 px-8 py-1.5 lg:px-16">
-            {SECONDARY_LINKS.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.to === '/'}
-                className={({ isActive }) =>
-                  `rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-[#FFF4C2] font-semibold text-[#101828]'
-                      : 'text-[#344054] hover:bg-[#FFF9E5] hover:text-[#101828]'
-                  }`
-                }
-              >
-                {link.label}
-              </NavLink>
-            ))}
+          <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-1.5 lg:px-10">
+            <div className="flex items-center gap-1">
+              {SECONDARY_LINKS.map((link) => (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  end={link.to === '/'}
+                  className={({ isActive }) =>
+                    link.prominent
+                      ? `ml-1 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                          isActive
+                            ? 'bg-[#F5B800] text-[#101828]'
+                            : 'bg-[#FFCC00] text-[#101828] hover:bg-[#F5B800]'
+                        }`
+                      : `rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                          isActive
+                            ? 'border-b-2 border-[#FFCC00] bg-[#FFF4C2]/60 font-semibold text-[#101828]'
+                            : 'text-[#344054] hover:bg-[#FFF9E5] hover:text-[#101828]'
+                        }`
+                  }
+                >
+                  {link.prominent ? <FileText className="h-3.5 w-3.5" /> : null}
+                  {link.label}
+                </NavLink>
+              ))}
+            </div>
+
+            <Link
+              to="/support"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#344054] hover:text-[#A16207]"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-[#A16207]" />
+              <span>Help & Support</span>
+            </Link>
           </div>
         </nav>
       </header>
 
       {/* Mobile Drawer */}
       {mobileMenuOpen ? (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Mobile navigation">
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation"
+        >
           <div className="fixed inset-0 bg-black/40" onClick={() => setMobileMenuOpen(false)} />
           <div className="relative z-10 flex w-80 max-w-[85vw] flex-col bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-4">
@@ -167,6 +235,20 @@ export const Header: React.FC = () => {
                   {link.label}
                 </NavLink>
               ))}
+              <Link
+                to="/partner-with-us"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-xl px-4 py-3 text-sm font-medium text-[#344054]"
+              >
+                Partner With Us
+              </Link>
+              <Link
+                to="/support"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-xl px-4 py-3 text-sm font-medium text-[#344054]"
+              >
+                Help & Support
+              </Link>
             </nav>
             <div className="border-t border-[#E4E7EC] pt-4">
               <YellowButton

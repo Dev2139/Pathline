@@ -1,6 +1,9 @@
 import { createApiClient } from '@pathline/api-client';
 import { PORTAL_AUDIENCES } from '@pathline/shared-types';
 import type {
+  CallbackRequestPayload,
+  CallbackRequestResponse,
+  CategoryType,
   CouponOffer,
   CustomerBooking,
   CustomerNotification,
@@ -29,6 +32,10 @@ interface BackendCategory {
   slug: string;
   name: string;
   description: string;
+  categoryType?: CategoryType;
+  illustrationKey?: string;
+  featuredTestName?: string;
+  ageRangeLabel?: string;
 }
 
 interface BackendTest {
@@ -196,8 +203,9 @@ export const marketplaceService = {
     return customerApiClient.get<{ status: string }>('/health');
   },
 
-  async getCategories(): Promise<HealthCategory[]> {
-    const rows = await customerApiClient.get<BackendCategory[]>('/catalog/categories');
+  async getCategories(type?: CategoryType): Promise<HealthCategory[]> {
+    const qs = type ? `?type=${encodeURIComponent(type)}` : '';
+    const rows = await customerApiClient.get<BackendCategory[]>(`/catalog/categories${qs}`);
     return rows.map((c) => ({
       id: c._id,
       slug: c.slug,
@@ -205,7 +213,15 @@ export const marketplaceService = {
       description: c.description,
       iconName: CATEGORY_ICONS[c.slug] ?? 'Activity',
       testCount: 1,
+      categoryType: c.categoryType,
+      illustrationKey: c.illustrationKey,
+      featuredTestName: c.featuredTestName,
+      ageRangeLabel: c.ageRangeLabel,
     }));
+  },
+
+  async createCallback(payload: CallbackRequestPayload): Promise<CallbackRequestResponse> {
+    return customerApiClient.post<CallbackRequestResponse>('/customer/callbacks', payload);
   },
 
   async getTests(params?: { category?: string; q?: string; labId?: string }): Promise<DiagnosticTest[]> {

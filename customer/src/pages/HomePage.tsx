@@ -1,407 +1,486 @@
-import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { MainLayout } from '../layouts/MainLayout';
 import {
-  BadgeCheck,
-  CheckCircle2,
+  CalendarCheck,
+  ChevronDown,
   FileText,
   FlaskConical,
   Lock,
-  Package,
+  Navigation,
+  Scale,
   ShieldCheck,
-  Upload,
+  TestTube2,
   UserCheck,
-  Users,
 } from 'lucide-react';
-import { MainLayout } from '../layouts/MainLayout';
-import {
-  AccordionItem,
-  LoadingSkeleton,
-  SectionHeading,
-  YellowButton,
-} from '../components/ui/Primitives';
-import { HealthCategoryCard } from '../components/categories/HealthCategoryCard';
-import { PackageCard } from '../components/packages/PackageCard';
-import { TestCard } from '../components/tests/TestCard';
-import { LaboratoryCard } from '../components/laboratories/LaboratoryCard';
 import { useCategories, useLabs, usePackages, useTests } from '../hooks/useMarketplace';
 import { useLocationStore } from '../stores/locationStore';
-import heroImg from '../assets/images/hero-home-collection.jpg';
-import wellnessImg from '../assets/images/health-package-wellness.jpg';
+import { CardCarousel } from '../components/common/CardCarousel';
+import { HeroWithCallback } from '../components/homepage/HeroWithCallback';
+import {
+  HealthConcernCard,
+  LabTestCard,
+  LifeStageCard,
+  OrganCategoryCard,
+  PartnerOpportunityCard,
+  QuickServiceCard,
+  RecommendedPackageCard,
+} from '../components/homepage/HomepageCards';
+import { LaboratoryCard } from '../components/laboratories/LaboratoryCard';
+import { LoadingSkeleton } from '../components/ui/Primitives';
 
-const QUICK_ACTIONS = [
+const JOURNEY_STEPS = [
   {
-    to: '/tests',
-    title: 'Book Lab Tests',
-    desc: 'Compare individual tests & partner labs',
-    icon: FlaskConical,
+    step: '01',
+    title: 'Choose Tests & Lab',
+    description: 'Search tests or health packages and compare verified partner laboratories.',
+    Icon: FlaskConical,
   },
   {
-    to: '/packages',
-    title: 'Health Packages',
-    desc: 'Preventive checkups for every stage',
-    icon: Package,
+    step: '02',
+    title: 'Pick Time & Location',
+    description: 'Select your doorstep address and a convenient morning or daytime slot.',
+    Icon: CalendarCheck,
   },
   {
-    to: '/prescription/upload',
-    title: 'Upload Prescription',
-    desc: 'Assisted test selection from Rx',
-    icon: Upload,
+    step: '03',
+    title: 'Home Sample Collection',
+    description: 'A trained phlebotomist visits your home and collects samples safely.',
+    Icon: TestTube2,
   },
   {
-    to: '/account/reports',
-    title: 'View Reports',
-    desc: 'Private encrypted digital locker',
-    icon: FileText,
+    step: '04',
+    title: 'Lab Processing',
+    description: 'Samples are transported under controlled conditions to your selected lab.',
+    Icon: Navigation,
+  },
+  {
+    step: '05',
+    title: 'Verified Digital Report',
+    description: 'Download clinically authorized reports securely from your Pathline account.',
+    Icon: FileText,
   },
 ];
 
-const LIFE_STAGES = [
+const WHY_CHOOSE_ITEMS = [
   {
-    slug: 'womens-health',
-    title: "Women's Health",
-    desc: 'Hormonal, thyroid, iron & preventive screening.',
+    title: 'Verified Partner Laboratories',
+    description:
+      'Every laboratory on Pathline goes through onboarding verification with transparent accreditation disclosures.',
+    Icon: ShieldCheck,
   },
   {
-    slug: 'mens-health',
-    title: "Men's Health",
-    desc: 'Cardiac, metabolic & routine wellness panels.',
+    title: 'Transparent Marketplace Pricing',
+    description:
+      'Compare test prices, included parameters and turnaround times upfront before you confirm your booking.',
+    Icon: Scale,
   },
   {
-    slug: 'senior-citizens',
-    title: 'Senior Citizen Care',
-    desc: 'Comprehensive geriatric & organ function checks.',
+    title: 'Qualified Phlebotomists',
+    description:
+      'Doorstep sample collection is performed by vetted professionals following standard clinical hygiene.',
+    Icon: UserCheck,
   },
   {
-    slug: 'full-body-checkup',
-    title: 'Family Wellness',
-    desc: 'Essential annual preventive health packages.',
-  },
-];
-
-const HOW_IT_WORKS = [
-  { step: '01', title: 'Choose Your Test', desc: 'Browse tests and health packages.' },
-  { step: '02', title: 'Select Lab & Slot', desc: 'Pick an eligible partner lab and time.' },
-  { step: '03', title: 'Home Sample Collection', desc: 'Qualified phlebotomist visits your home.' },
-  { step: '04', title: 'Laboratory Testing', desc: 'Sample is processed by your chosen lab.' },
-  { step: '05', title: 'Secure Digital Report', desc: 'Verified PDF delivered to your locker.' },
-];
-
-const WHY_PATHLINE = [
-  {
-    icon: ShieldCheck,
-    title: 'Verified Laboratory Partners',
-    desc: 'Every listed diagnostic laboratory undergoes credential verification before going live.',
-  },
-  {
-    icon: UserCheck,
-    title: 'Qualified Collection Professionals',
-    desc: 'Trained phlebotomists follow approved sample collection and barcode custody protocols.',
-  },
-  {
-    icon: BadgeCheck,
-    title: 'Transparent Pricing',
-    desc: 'Compare laboratory prices, included parameters, and turnaround times upfront.',
-  },
-  {
-    icon: Lock,
-    title: 'Secure Digital Reports',
-    desc: 'Reports are stored privately and never shared in SMS, email bodies, or public URLs.',
+    title: 'Private Report Access',
+    description:
+      'Medical reports are stored securely and remain accessible only to authorized account holders.',
+    Icon: Lock,
   },
 ];
 
-const FAQS = [
+const HOMEPAGE_FAQS = [
   {
-    question: 'How do I book a blood test with home sample collection?',
-    answer:
-      'Select your city and PIN code, choose a test or health package, select an eligible partner laboratory, pick a collection slot, and confirm your booking.',
+    q: 'How does Pathline Diagnostics work with partner laboratories?',
+    a: 'Pathline is a diagnostic healthcare marketplace. You choose the test or health package, compare eligible partner laboratories in your PIN code, and book doorstep sample collection. Your selected laboratory processes the sample and publishes your verified report.',
   },
   {
-    question: 'Can I choose my preferred diagnostic laboratory?',
-    answer:
-      'Yes. Pathline is a multi-laboratory marketplace—you can compare partner laboratories and select the lab that best fits your needs.',
+    q: 'Can I book a test for a family member from my account?',
+    a: 'Yes. During checkout or from your Account -> Family Members section, you can add patient profiles for parents, children or family members and manage their appointments in one place.',
   },
   {
-    question: 'Do I need to fast before my test?',
-    answer:
-      'Fasting depends on the test. Any fasting or preparation requirement is clearly displayed on each test card and during checkout.',
+    q: 'Do I need to fast before my blood sample collection?',
+    a: 'Fasting depends on the test you book (for example, fasting blood sugar or lipid profile typically require 8–12 hours of fasting). Preparation instructions are clearly shown on each test card and booking summary.',
   },
   {
-    question: 'How do I access my medical reports securely?',
-    answer:
-      'Once verified and published by the laboratory signatory, your report is available exclusively inside your authenticated My Reports locker.',
+    q: 'How will I receive my diagnostic reports?',
+    a: 'Once the partner laboratory authorizes your report, it becomes available for secure download in the View Reports section of your Pathline account.',
+  },
+  {
+    q: 'What if I am unsure which test to book?',
+    a: 'You can upload your doctor prescription for guided assistance or submit the Request Callback form on this page so our support team can help you find the right available test.',
   },
 ];
 
-export const HomePage: React.FC = () => {
-  const navigate = useNavigate();
+function CarouselSkeletonRow() {
+  return <LoadingSkeleton count={4} />;
+}
+
+export function HomePage() {
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
-  const { data: categories = [], isLoading: catLoading } = useCategories();
-  const { data: tests = [], isLoading: testLoading } = useTests();
-  const { data: packages = [], isLoading: pkgLoading } = usePackages();
-  const { data: labs = [], isLoading: labLoading } = useLabs(
-    selectedLocation?.cityName ? { city: selectedLocation.cityName } : undefined,
+
+  const { data: packages, isLoading: packagesLoading } = usePackages();
+  const { data: tests, isLoading: testsLoading } = useTests();
+  const { data: labs, isLoading: labsLoading } = useLabs(
+    selectedLocation ? { city: selectedLocation.cityName } : undefined,
   );
+  const { data: lifeStageCategories, isLoading: lifeStageLoading } = useCategories('LIFE_STAGE');
+  const { data: concernCategories, isLoading: concernsLoading } = useCategories('HEALTH_CONCERN');
+  const { data: organCategories, isLoading: organsLoading } = useCategories('ORGAN');
+
+  const safePackages = packages ?? [];
+  const safeTests = tests ?? [];
+  const safeLabs = labs ?? [];
+  const safeLifeStages = lifeStageCategories ?? [];
+  const safeConcerns = concernCategories ?? [];
+  const safeOrgans = organCategories ?? [];
 
   return (
     <MainLayout>
-      {/* 01. Main Promotional Hero (60:40 layout) */}
-      <section className="border-b border-[#FDE68A]/70 bg-[#FFF9E5]">
-        <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-8 px-4 py-8 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:px-16 lg:py-10">
-          <div className="lg:col-span-7">
-            <h1 className="font-heading text-3xl font-extrabold tracking-tight text-[#101828] sm:text-5xl lg:text-[52px] lg:leading-[1.1]">
-              Trusted lab tests.{' '}
-              <span className="text-[#A16207]">Collected at home.</span>
-            </h1>
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-[#344054]">
-              Choose from trusted partner laboratories, book convenient home sample collection and
-              access your reports securely online.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <YellowButton size="lg" onClick={() => navigate('/tests')}>
-                Book a Lab Test
-              </YellowButton>
-              <YellowButton variant="outline" size="lg" onClick={() => navigate('/packages')}>
-                Explore Health Packages
-              </YellowButton>
-            </div>
-            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-[#344054]">
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#15803D]" /> Verified partner labs
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#15803D]" /> Qualified phlebotomists
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#15803D]" /> Private digital reports
-              </span>
-            </div>
-          </div>
+      <div className="bg-[#F8FAFC]">
+      {/* 1. Hero Promotional Banner + Callback Form */}
+      <HeroWithCallback />
 
-          <div className="lg:col-span-5">
-            <div className="overflow-hidden rounded-[20px] border-4 border-white bg-white shadow-lg">
-              <img
-                src={heroImg}
-                alt="Qualified healthcare professional preparing a home sample collection kit"
-                className="h-[260px] w-full object-cover sm:h-[320px] lg:h-[350px]"
-              />
-            </div>
+      {/* 2. Quick Service Actions */}
+      <section className="bg-white pb-8 pt-2">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <QuickServiceCard
+              title="Book Home Collection"
+              subtitle="Browse tests & schedule slots"
+              href="/tests"
+              icon="collection"
+              tone="cream"
+            />
+            <QuickServiceCard
+              title="Upload Prescription"
+              subtitle="Get help booking prescribed tests"
+              href="/prescription/upload"
+              icon="prescription"
+              tone="white"
+            />
+            <QuickServiceCard
+              title="Compare Laboratories"
+              subtitle="Check prices & turnaround"
+              href="/compare"
+              icon="compare"
+              tone="cream"
+            />
+            <QuickServiceCard
+              title="View My Reports"
+              subtitle="Access verified digital reports"
+              href="/account/reports"
+              icon="reports"
+              tone="white"
+            />
           </div>
         </div>
       </section>
 
-      {/* 02. Quick Service Actions */}
-      <section className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 lg:px-16">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {QUICK_ACTIONS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="group flex items-center gap-3.5 rounded-2xl border border-[#E4E7EC] bg-white p-4 transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5]/60"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207] group-hover:bg-[#FFCC00] group-hover:text-[#101828]">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-bold text-[#101828] truncate">{item.title}</h2>
-                  <p className="text-xs text-[#667085] line-clamp-1">{item.desc}</p>
-                </div>
-              </Link>
-            );
-          })}
+      {/* 3. Short Service Introduction */}
+      <section className="border-y border-[#E4E7EC] bg-[#FFFDF7] py-8">
+        <div className="mx-auto max-w-[1400px] px-4 text-center sm:px-6 lg:px-8">
+          <h2 className="font-heading text-2xl font-bold tracking-tight text-[#101828] sm:text-[28px]">
+            Book Blood Tests &amp; Health Checkups at Home
+          </h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-[#667085] sm:text-[15px]">
+            Discover diagnostic tests from trusted partner laboratories, schedule convenient home
+            sample collection and access verified reports securely.
+          </p>
         </div>
       </section>
 
-      {/* 03. Shop by Health Concern */}
-      <section className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 lg:px-16">
-        <SectionHeading
-          title="Explore Tests by Health Concern"
-          subtitle="Find available tests and checkups by health category."
-          action={
-            <Link to="/tests" className="text-sm font-bold text-[#A16207] hover:underline">
-              View All Categories →
-            </Link>
-          }
-        />
-        <div className="mt-5">
-          {catLoading ? (
-            <LoadingSkeleton count={4} />
+      {/* 4. Recommended Health Tests & Packages */}
+      <section className="bg-[#F8FAFC] py-12 sm:py-14">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+          {packagesLoading ? (
+            <CarouselSkeletonRow />
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-              {categories.slice(0, 10).map((cat) => (
-                <HealthCategoryCard key={cat.id} category={cat} />
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 04. Most-Booked / Popular Lab Tests */}
-      <section className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 lg:px-16">
-        <SectionHeading
-          title="Popular Lab Tests"
-          subtitle="Individual pathology tests with transparent turnaround and partner lab pricing."
-          action={
-            <Link to="/tests" className="text-sm font-bold text-[#A16207] hover:underline">
-              View All Tests →
-            </Link>
-          }
-        />
-        <div className="mt-5">
-          {testLoading ? (
-            <LoadingSkeleton count={4} />
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {tests.slice(0, 8).map((test) => (
-                <TestCard key={test.id} test={test} />
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 05. Popular Health Packages */}
-      <section className="border-y border-[#E4E7EC] bg-white py-10">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-16">
-          <SectionHeading
-            title="Health Checkup Packages"
-            subtitle="Explore preventive health packages from our partner laboratories."
-            action={
-              <YellowButton variant="outline" size="sm" onClick={() => navigate('/packages')}>
-                View All Packages
-              </YellowButton>
-            }
-          />
-          <div className="mt-5">
-            {pkgLoading ? (
-              <LoadingSkeleton count={4} />
-            ) : (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {packages.slice(0, 4).map((pkg) => (
-                  <PackageCard key={pkg.id} pkg={pkg} />
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* 06. Packages for Every Life Stage */}
-      <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 lg:px-16">
-        <SectionHeading
-          title="Packages for Every Life Stage"
-          subtitle="Curated preventive checkups tailored for different age and wellness needs."
-        />
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {LIFE_STAGES.map((stage) => (
-            <Link
-              key={stage.slug}
-              to={`/categories/${stage.slug}`}
-              className="group overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white transition-all hover:border-[#FFCC00] hover:shadow-md"
+            <CardCarousel
+              title="Recommended Health Tests & Packages"
+              description="Explore curated diagnostic tests and preventive health packages from our partner laboratories."
+              viewAllLabel="View All"
+              viewAllHref="/packages"
             >
-              <div className="h-32 overflow-hidden bg-[#FFF9E5]">
-                <img
-                  src={wellnessImg}
-                  alt={stage.title}
-                  className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                  loading="lazy"
-                />
-              </div>
-              <div className="p-4">
-                <h3 className="flex items-center gap-1.5 text-base font-bold text-[#101828]">
-                  <Users className="h-4 w-4 text-[#A16207]" />
-                  {stage.title}
-                </h3>
-                <p className="mt-1 text-xs text-[#667085]">{stage.desc}</p>
-              </div>
-            </Link>
-          ))}
+              {safePackages.map((pkg) => (
+                <RecommendedPackageCard key={pkg.id} pkg={pkg} />
+              ))}
+            </CardCarousel>
+          )}
         </div>
       </section>
 
-      {/* 07. Partner Laboratory Showcase */}
-      <section className="border-y border-[#FDE68A]/70 bg-[#FFF9E5]/55 py-10">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-16">
-          <SectionHeading
-            title={
-              selectedLocation?.cityName
-                ? `Trusted Laboratories in ${selectedLocation.cityName}`
-                : 'Trusted Laboratories in Your City'
-            }
-            subtitle="Choose the diagnostic laboratory that best suits your requirements."
-            action={
-              <YellowButton size="sm" onClick={() => navigate('/labs')}>
-                View All Labs
-              </YellowButton>
-            }
-          />
-          <div className="mt-5">
-            {labLoading ? (
-              <LoadingSkeleton count={4} />
-            ) : (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {labs.slice(0, 4).map((lab) => (
-                  <LaboratoryCard key={lab.id} lab={lab} />
-                ))}
+      {/* 5. Packages for Every Life Stage */}
+      <section className="bg-[#FFF9E5] py-12 sm:py-14">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+          {lifeStageLoading ? (
+            <CarouselSkeletonRow />
+          ) : (
+            <CardCarousel
+              title="Packages for Every Life Stage"
+              description="Explore health checkups organized around different ages, lifestyles and healthcare needs."
+              viewAllLabel="View All Packages"
+              viewAllHref="/packages"
+            >
+              {safeLifeStages.map((cat) => {
+                const matching = safePackages.filter((p) => p.categorySlug === cat.slug);
+                const minPrice =
+                  matching.length > 0
+                    ? Math.min(...matching.map((m) => m.pricePaise))
+                    : undefined;
+                return (
+                  <LifeStageCard
+                    key={cat.id}
+                    category={cat}
+                    matchingPackagesCount={matching.length}
+                    startingPricePaise={minPrice}
+                  />
+                );
+              })}
+            </CardCarousel>
+          )}
+        </div>
+      </section>
+
+      {/* 6. Tests for Your Health Concerns */}
+      <section className="bg-white py-12 sm:py-14">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+          {concernsLoading ? (
+            <CarouselSkeletonRow />
+          ) : (
+            <CardCarousel
+              title="Tests for Your Health Concerns"
+              description="Browse diagnostic tests focused on everyday health conditions, nutrition and preventive care."
+              viewAllLabel="Explore All Tests"
+              viewAllHref="/tests"
+            >
+              {safeConcerns.map((cat) => (
+                <HealthConcernCard key={cat.id} category={cat} />
+              ))}
+            </CardCarousel>
+          )}
+        </div>
+      </section>
+
+      {/* 7. Tests by Organ & Body System */}
+      <section className="bg-[#FFFDF7] py-12 sm:py-14">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+          {organsLoading ? (
+            <CarouselSkeletonRow />
+          ) : (
+            <CardCarousel
+              title="Tests by Organ & Body System"
+              description="Targeted organ-specific diagnostic panels reviewed by partner laboratories."
+              viewAllLabel="Browse All Categories"
+              viewAllHref="/tests"
+            >
+              {safeOrgans.map((cat) => {
+                const related = safeTests.filter((t) => t.categorySlug === cat.slug);
+                return (
+                  <OrganCategoryCard key={cat.id} category={cat} relatedTests={related} />
+                );
+              })}
+            </CardCarousel>
+          )}
+        </div>
+      </section>
+
+      {/* 8. Popular Individual Lab Tests */}
+      <section className="bg-[#F8FAFC] py-12 sm:py-14">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+          {testsLoading ? (
+            <CarouselSkeletonRow />
+          ) : (
+            <CardCarousel
+              title="Popular Individual Lab Tests"
+              description="Compare parameters, fasting instructions and transparent prices across partner laboratories."
+              viewAllLabel="View All Tests"
+              viewAllHref="/tests"
+            >
+              {safeTests.map((test) => (
+                <LabTestCard key={test.id} test={test} />
+              ))}
+            </CardCarousel>
+          )}
+        </div>
+      </section>
+
+      {/* 9. Trusted Partner Laboratories Near You */}
+      <section className="bg-white py-12 sm:py-14">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+          {labsLoading ? (
+            <CarouselSkeletonRow />
+          ) : (
+            <CardCarousel
+              title={
+                selectedLocation
+                  ? `Trusted Partner Laboratories in ${selectedLocation.cityName}`
+                  : 'Trusted Partner Laboratories Near You'
+              }
+              description="Discover verified diagnostic laboratories offering doorstep sample collection."
+              viewAllLabel="Explore All Labs"
+              viewAllHref="/labs"
+            >
+              {safeLabs.map((lab) => (
+                <LaboratoryCard key={lab.id} lab={lab} />
+              ))}
+            </CardCarousel>
+          )}
+        </div>
+      </section>
+
+      {/* 10. How Pathline Works */}
+      <section className="border-y border-[#E4E7EC] bg-[#FFF9E5] py-12 sm:py-14">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#101828] sm:text-[32px]">
+              Your Health Journey, Made Simple
+            </h2>
+            <p className="mt-2 text-[15px] text-[#344054]">
+              From selecting a partner laboratory to receiving verified reports, every step is
+              coordinated for clarity and safety.
+            </p>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {JOURNEY_STEPS.map(({ step, title, description, Icon }) => (
+              <div
+                key={step}
+                className="flex flex-col rounded-[16px] border border-[#E4E7EC] bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.04)]"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <span className="font-heading text-xs font-extrabold text-[#A16207]">
+                    STEP {step}
+                  </span>
+                </div>
+                <h3 className="mt-4 font-heading text-base font-bold text-[#101828]">{title}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#667085]">{description}</p>
               </div>
-            )}
+            ))}
           </div>
         </div>
       </section>
 
-      {/* 08. How Pathline Works (5 steps) */}
-      <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 lg:px-16">
-        <SectionHeading
-          title="How Pathline Works"
-          subtitle="Five clear steps from choosing your test to receiving your verified report."
-        />
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {HOW_IT_WORKS.map((item) => (
-            <div key={item.step} className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFCC00] font-heading text-xs font-extrabold text-[#101828]">
-                {item.step}
-              </span>
-              <h3 className="mt-3 text-sm font-bold text-[#101828]">{item.title}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#667085]">{item.desc}</p>
-            </div>
-          ))}
+      {/* 11. Why Choose Pathline */}
+      <section className="bg-white py-12 sm:py-14">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#101828] sm:text-[32px]">
+              Why Choose Pathline Diagnostics
+            </h2>
+            <p className="mt-2 text-[15px] text-[#667085]">
+              Built for transparent diagnostic discovery, reliable home collection and clinical
+              privacy.
+            </p>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {WHY_CHOOSE_ITEMS.map(({ title, description, Icon }) => (
+              <div
+                key={title}
+                className="rounded-[16px] border border-[#E4E7EC] bg-[#F8FAFC] p-6"
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FFCC00] text-[#101828]">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h3 className="mt-4 font-heading text-[17px] font-bold text-[#101828]">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#667085]">{description}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* 09. Why Choose Pathline */}
-      <section className="border-y border-[#E4E7EC] bg-white py-10">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-16">
-          <SectionHeading title="Why Choose Pathline" />
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {WHY_PATHLINE.map((item) => {
-              const Icon = item.icon;
+      {/* 12. Partner With Pathline */}
+      <section className="bg-[#FFFDF7] py-12 sm:py-14">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#101828] sm:text-[32px]">
+              Grow With Pathline
+            </h2>
+            <p className="mt-2 text-[15px] text-[#667085]">
+              Collaborate with our diagnostic marketplace as an accredited laboratory or certified
+              collection professional.
+            </p>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <PartnerOpportunityCard
+              type="lab"
+              title="Partner as a Diagnostic Laboratory"
+              description="Reach patients across your serviceable PIN codes with digital booking workflows, sample tracking and report publishing."
+              highlights={[
+                'Standardized test & package catalogue visibility',
+                'Verified sample chain-of-custody handoff',
+                'Dedicated Laboratory Partner Portal',
+              ]}
+              ctaLabel="Register Your Laboratory"
+              href="/partner/laboratory"
+            />
+            <PartnerOpportunityCard
+              type="agent"
+              title="Join as a Phlebotomist / Collection Partner"
+              description="Manage assigned doorstep sample collections efficiently with PIN-code routing and transparent payout tracking."
+              highlights={[
+                'Location-matched collection assignments',
+                'Step-by-step sample verification workflow',
+                'Dedicated Collection Agent Portal',
+              ]}
+              ctaLabel="Apply as Collection Partner"
+              href="/partner/collection"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* 13. Frequently Asked Questions */}
+      <section className="border-t border-[#E4E7EC] bg-white py-12 sm:py-14">
+        <div className="mx-auto max-w-[960px] px-4 sm:px-6 lg:px-8">
+          <div className="text-center">
+            <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#101828] sm:text-[32px]">
+              Frequently Asked Questions
+            </h2>
+            <p className="mt-2 text-[15px] text-[#667085]">
+              Answers to common questions about home sample collection, partner laboratories and
+              reports.
+            </p>
+          </div>
+
+          <div className="mt-8 divide-y divide-[#E4E7EC] rounded-[16px] border border-[#E4E7EC] bg-white">
+            {HOMEPAGE_FAQS.map((item, idx) => {
+              const isOpen = openFaqIdx === idx;
               return (
-                <div key={item.title} className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-5">
-                  <Icon className="h-6 w-6 text-[#A16207]" />
-                  <h3 className="mt-3 text-sm font-bold text-[#101828]">{item.title}</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#344054]">{item.desc}</p>
+                <div key={item.q}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[#FFFDF7] sm:px-6"
+                  >
+                    <span className="font-heading text-[15px] font-bold text-[#101828] sm:text-base">
+                      {item.q}
+                    </span>
+                    <ChevronDown
+                      className={`h-5 w-5 shrink-0 text-[#667085] transition-transform ${
+                        isOpen ? 'rotate-180 text-[#A16207]' : ''
+                      }`}
+                    />
+                  </button>
+                  {isOpen ? (
+                    <div className="px-5 pb-5 text-sm leading-relaxed text-[#344054] sm:px-6">
+                      {item.a}
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
           </div>
         </div>
       </section>
-
-      {/* 10. Frequently Asked Questions */}
-      <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 lg:px-16">
-        <SectionHeading title="Frequently Asked Questions" />
-        <div className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {FAQS.map((item, idx) => (
-            <AccordionItem
-              key={item.question}
-              question={item.question}
-              answer={item.answer}
-              defaultOpen={idx === 0}
-            />
-          ))}
-        </div>
-      </section>
+      </div>
     </MainLayout>
   );
-};
+}

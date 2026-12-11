@@ -13,7 +13,10 @@ export const catalogRouter: RouterType = Router();
 
 catalogRouter.get('/categories', async (req, res, next) => {
   try {
-    const categories = await HealthCategoryModel.find({ isActive: true })
+    const type = req.query.type ? String(req.query.type) : undefined;
+    const filter: Record<string, unknown> = { isActive: true };
+    if (type) filter.categoryType = type;
+    const categories = await HealthCategoryModel.find(filter)
       .sort({ displayOrder: 1, name: 1 })
       .lean();
     sendSuccess(req, res, categories);

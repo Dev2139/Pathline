@@ -196,3 +196,35 @@ export const PartnerApplicationModel = mongoose.model<IPartnerApplication>(
   'PartnerApplication',
   partnerAppSchema,
 );
+
+export interface ICallbackRequest extends Document {
+  requestCode: string;
+  fullName: string;
+  phone: string;
+  testOrPackage?: string;
+  state: string;
+  city: string;
+  status: 'PENDING' | 'CONTACTED' | 'CONVERTED' | 'CLOSED';
+}
+
+const callbackSchema = new Schema<ICallbackRequest>(
+  {
+    requestCode: { type: String, required: true, unique: true },
+    fullName: { type: String, required: true, trim: true },
+    phone: { type: String, required: true, trim: true },
+    testOrPackage: { type: String, trim: true },
+    state: { type: String, default: 'Gujarat', index: true },
+    city: { type: String, default: 'Ahmedabad', index: true },
+    status: {
+      type: String,
+      enum: ['PENDING', 'CONTACTED', 'CONVERTED', 'CLOSED'],
+      default: 'PENDING',
+    },
+  },
+  { timestamps: true },
+);
+
+export const CallbackRequestModel = mongoose.model<ICallbackRequest>(
+  'CallbackRequest',
+  callbackSchema,
+);

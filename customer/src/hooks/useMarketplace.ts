@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { marketplaceService } from '../services/marketplaceService';
+import type { CategoryType } from '../types/marketplace';
 
-export function useCategories() {
+export function useCategories(type?: CategoryType) {
   return useQuery({
-    queryKey: ['categories'],
-    queryFn: () => marketplaceService.getCategories(),
+    queryKey: ['categories', type ?? 'ALL'],
+    queryFn: () => marketplaceService.getCategories(type),
   });
 }
 

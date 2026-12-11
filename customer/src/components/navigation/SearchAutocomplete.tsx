@@ -57,7 +57,7 @@ export const SearchAutocomplete: React.FC<{ className?: string }> = ({ className
             setQuery(e.target.value);
             setOpen(true);
           }}
-          placeholder="Search lab tests, health packages, or partner labs..."
+          placeholder="Search tests, health packages or laboratories"
           aria-label="Search diagnostic tests, packages, and laboratories"
           className="h-11 w-full rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] pl-10 pr-20 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFCC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFF4C2]"
         />

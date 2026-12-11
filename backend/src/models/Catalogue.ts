@@ -3,7 +3,11 @@ import mongoose, { Schema, type Document } from 'mongoose';
 export interface IHealthCategory extends Document {
   name: string;
   slug: string;
+  categoryType: 'HEALTH_CONCERN' | 'ORGAN' | 'LIFE_STAGE';
   description: string;
+  illustrationKey: string;
+  featuredTestName?: string;
+  ageRangeLabel?: string;
   displayOrder: number;
   isActive: boolean;
 }
@@ -12,7 +16,16 @@ const categorySchema = new Schema<IHealthCategory>(
   {
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true },
+    categoryType: {
+      type: String,
+      enum: ['HEALTH_CONCERN', 'ORGAN', 'LIFE_STAGE'],
+      default: 'HEALTH_CONCERN',
+      index: true,
+    },
     description: { type: String, default: '' },
+    illustrationKey: { type: String, default: 'default' },
+    featuredTestName: { type: String },
+    ageRangeLabel: { type: String },
     displayOrder: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
   },

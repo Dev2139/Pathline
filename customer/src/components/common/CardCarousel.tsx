@@ -1,0 +1,124 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+
+interface CardCarouselProps {
+  title: string;
+  description?: string;
+  viewAllLabel?: string;
+  viewAllHref?: string;
+  children: ReactNode[];
+  itemClassName?: string;
+  ariaLabel?: string;
+}
+
+/**
+ * Responsive horizontal card carousel: 4 cards per desktop viewport, 2 on tablet,
+ * snap-scrolling cards on mobile, with accessible prev/next controls.
+ */
+export function CardCarousel({
+  title,
+  description,
+  viewAllLabel = 'View All',
+  viewAllHref,
+  children,
+  itemClassName = 'w-[82%] shrink-0 snap-start sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)]',
+  ariaLabel,
+}: CardCarouselProps) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
+
+  const updateScrollButtons = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    setCanPrev(el.scrollLeft > 4);
+    setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateScrollButtons();
+    window.addEventListener('resize', updateScrollButtons);
+    return () => window.removeEventListener('resize', updateScrollButtons);
+  }, [updateScrollButtons, children.length]);
+
+  const scrollByPage = (direction: 'prev' | 'next') => {
+    const el = trackRef.current;
+    if (!el) return;
+    const step = Math.max(el.clientWidth * 0.78, 280);
+    el.scrollBy({
+      left: direction === 'next' ? step : -step,
+      behavior: 'smooth',
+    });
+  };
+
+  return (
+    <div aria-label={ariaLabel ?? title}>
+      <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="max-w-2xl">
+          <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#101828] sm:text-[32px]">
+            {title}
+          </h2>
+          {description ? (
+            <p className="mt-2 text-[15px] leading-relaxed text-[#667085]">{description}</p>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-3 self-start sm:self-end">
+          {viewAllHref ? (
+            <Link
+              to={viewAllHref}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4E7EC] bg-white px-4 py-2 text-sm font-semibold text-[#101828] transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
+            >
+              <span>{viewAllLabel}</span>
+              <ArrowRight className="h-4 w-4 text-[#A16207]" />
+            </Link>
+          ) : null}
+
+          <div className="hidden items-center gap-2 sm:flex">
+            <button
+              type="button"
+              onClick={() => scrollByPage('prev')}
+              disabled={!canPrev}
+              aria-label={`Previous ${title}`}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollByPage('next')}
+              disabled={!canNext}
+              aria-label={`Next ${title}`}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        ref={trackRef}
+        onScroll={updateScrollButtons}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            scrollByPage('next');
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            scrollByPage('prev');
+          }
+        }}
+        className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-2 focus:outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {children.map((child, idx) => (
+          <div key={idx} className={itemClassName}>
+            {child}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

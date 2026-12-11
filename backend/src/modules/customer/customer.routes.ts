@@ -2,7 +2,7 @@ import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
 import { SupportTicketModel } from '../../models/Finance.js';
-import { PartnerApplicationModel } from '../../models/ControlTower.js';
+import { PartnerApplicationModel, CallbackRequestModel } from '../../models/ControlTower.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
@@ -149,6 +149,29 @@ customerRouter.post('/partner-applications', async (req, res, next) => {
       ...body,
       applicationCode: `APP-${Date.now().toString().slice(-6)}`,
       status: 'SUBMITTED',
+    });
+    sendSuccess(req, res, created, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+customerRouter.post('/callbacks', async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        fullName: z.string().min(2),
+        phone: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
+        testOrPackage: z.string().optional(),
+        state: z.string().default('Gujarat'),
+        city: z.string().default('Ahmedabad'),
+      })
+      .parse(req.body);
+
+    const created = await CallbackRequestModel.create({
+      ...body,
+      requestCode: `CB-${Date.now().toString().slice(-6)}`,
+      status: 'PENDING',
     });
     sendSuccess(req, res, created, 201);
   } catch (err) {
