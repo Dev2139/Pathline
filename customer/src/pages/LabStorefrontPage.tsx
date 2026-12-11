@@ -21,7 +21,7 @@ export const LabStorefrontPage: React.FC = () => {
   if (isLoading) {
     return (
       <MainLayout>
-        <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 lg:px-16">
+        <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8 lg:px-16">
           <LoadingSkeleton count={3} className="lg:grid-cols-3" />
         </div>
       </MainLayout>
@@ -31,7 +31,7 @@ export const LabStorefrontPage: React.FC = () => {
   if (!lab) {
     return (
       <MainLayout>
-        <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:px-16">
+        <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-8 lg:px-16">
           <EmptyState
             title="Laboratory not found"
             description="Explore all verified partner laboratories on our marketplace."

@@ -153,18 +153,59 @@ const rewardLedgerSchema = new Schema<IRewardLedger>(
 
 export const RewardLedgerModel = mongoose.model<IRewardLedger>('RewardLedger', rewardLedgerSchema);
 
+export type PartnerApplicationStatus =
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'CONTACTED'
+  | 'DOCUMENTS_PENDING'
+  | 'VERIFICATION_IN_PROGRESS'
+  | 'COMMERCIAL_DISCUSSION'
+  | 'TRAINING_PENDING'
+  | 'READINESS_VERIFICATION'
+  | 'APPROVED'
+  | 'ONBOARDING_IN_PROGRESS'
+  | 'ACTIVATED'
+  | 'REJECTED'
+  | 'WITHDRAWN';
+
 export interface IPartnerApplication extends Document {
   applicationCode: string;
   partnerType: 'COLLECTION_PARTNER' | 'LABORATORY_PARTNER';
+  applyingRole?: 'PHLEBOTOMIST' | 'SPECIMEN_TRANSPORTATION';
   applicantName: string;
+  designation?: string;
   organizationName?: string;
+  laboratoryType?: string;
+  branchCount?: number;
+  website?: string;
+  yearsOfOperation?: number;
   phone: string;
+  alternatePhone?: string;
   email: string;
   state: string;
   city: string;
+  primaryPincode?: string;
+  laboratoryAddress?: string;
   pincodes: string[];
   roleOrBranches: string;
-  status: 'SUBMITTED' | 'DOCUMENTS_PENDING' | 'VERIFICATION_IN_PROGRESS' | 'APPROVED' | 'REJECTED';
+  qualification?: string;
+  otherQualification?: string;
+  collectionExperience?: string;
+  currentOrganization?: string;
+  transportationMode?: string;
+  drivingLicenceAvailable?: boolean;
+  vehicleAvailable?: boolean;
+  logisticsExperience?: string;
+  availabilityPreference?: string;
+  testingCategories?: string[];
+  accreditationStatus?: string;
+  dailyTestingCapacity?: number;
+  additionalInformation?: string;
+  consentAccepted?: boolean;
+  privacyPolicyAccepted?: boolean;
+  marketingConsent?: boolean;
+  consentTimestamp?: Date;
+  status: PartnerApplicationStatus;
 }
 
 const partnerAppSchema = new Schema<IPartnerApplication>(
@@ -175,17 +216,60 @@ const partnerAppSchema = new Schema<IPartnerApplication>(
       enum: ['COLLECTION_PARTNER', 'LABORATORY_PARTNER'],
       required: true,
     },
+    applyingRole: {
+      type: String,
+      enum: ['PHLEBOTOMIST', 'SPECIMEN_TRANSPORTATION'],
+    },
     applicantName: { type: String, required: true, trim: true },
+    designation: { type: String, trim: true },
     organizationName: { type: String, trim: true },
+    laboratoryType: { type: String, trim: true },
+    branchCount: { type: Number, min: 1 },
+    website: { type: String, trim: true },
+    yearsOfOperation: { type: Number, min: 0 },
     phone: { type: String, required: true, trim: true },
-    email: { type: String, required: true, trim: true },
-    state: { type: String, required: true, trim: true },
-    city: { type: String, required: true, trim: true },
+    alternatePhone: { type: String, trim: true },
+    email: { type: String, required: true, trim: true, lowercase: true },
+    state: { type: String, required: true, trim: true, index: true },
+    city: { type: String, required: true, trim: true, index: true },
+    primaryPincode: { type: String, trim: true },
+    laboratoryAddress: { type: String, trim: true },
     pincodes: { type: [String], default: [] },
     roleOrBranches: { type: String, default: 'Phlebotomist' },
+    qualification: { type: String, trim: true },
+    otherQualification: { type: String, trim: true },
+    collectionExperience: { type: String, trim: true },
+    currentOrganization: { type: String, trim: true },
+    transportationMode: { type: String, trim: true },
+    drivingLicenceAvailable: { type: Boolean },
+    vehicleAvailable: { type: Boolean },
+    logisticsExperience: { type: String, trim: true },
+    availabilityPreference: { type: String, trim: true },
+    testingCategories: { type: [String], default: [] },
+    accreditationStatus: { type: String, trim: true },
+    dailyTestingCapacity: { type: Number, min: 0 },
+    additionalInformation: { type: String, trim: true, maxlength: 1500 },
+    consentAccepted: { type: Boolean, default: false },
+    privacyPolicyAccepted: { type: Boolean, default: false },
+    marketingConsent: { type: Boolean, default: false },
+    consentTimestamp: { type: Date },
     status: {
       type: String,
-      enum: ['SUBMITTED', 'DOCUMENTS_PENDING', 'VERIFICATION_IN_PROGRESS', 'APPROVED', 'REJECTED'],
+      enum: [
+        'SUBMITTED',
+        'UNDER_REVIEW',
+        'CONTACTED',
+        'DOCUMENTS_PENDING',
+        'VERIFICATION_IN_PROGRESS',
+        'COMMERCIAL_DISCUSSION',
+        'TRAINING_PENDING',
+        'READINESS_VERIFICATION',
+        'APPROVED',
+        'ONBOARDING_IN_PROGRESS',
+        'ACTIVATED',
+        'REJECTED',
+        'WITHDRAWN',
+      ],
       default: 'SUBMITTED',
     },
   },
@@ -200,8 +284,10 @@ export const PartnerApplicationModel = mongoose.model<IPartnerApplication>(
 export interface ICallbackRequest extends Document {
   requestCode: string;
   fullName: string;
+  organizationName?: string;
   phone: string;
   testOrPackage?: string;
+  preferredTime?: string;
   state: string;
   city: string;
   status: 'PENDING' | 'CONTACTED' | 'CONVERTED' | 'CLOSED';
@@ -211,8 +297,10 @@ const callbackSchema = new Schema<ICallbackRequest>(
   {
     requestCode: { type: String, required: true, unique: true },
     fullName: { type: String, required: true, trim: true },
+    organizationName: { type: String, trim: true },
     phone: { type: String, required: true, trim: true },
     testOrPackage: { type: String, trim: true },
+    preferredTime: { type: String, trim: true },
     state: { type: String, default: 'Gujarat', index: true },
     city: { type: String, default: 'Ahmedabad', index: true },
     status: {

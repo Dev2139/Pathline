@@ -9,7 +9,7 @@ export const InfoPage: React.FC<{
   sections: Array<{ heading: string; content: string }>;
 }> = ({ title, subtitle, sections }) => (
   <MainLayout>
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-8">
+    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-8">
       <div className="border-b border-[#E4E7EC] pb-6">
         <h1 className="text-3xl font-extrabold text-[#101828]">{title}</h1>
         <p className="mt-2 text-sm text-[#667085]">{subtitle}</p>
@@ -28,7 +28,7 @@ export const InfoPage: React.FC<{
 
 export const FaqPage: React.FC = () => (
   <MainLayout>
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-8">
+    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-8">
       <h1 className="text-3xl font-extrabold text-[#101828]">Frequently Asked Questions</h1>
       <p className="mt-2 text-sm text-[#667085]">
         Answers to common questions about {BRAND.name} bookings, sample collection, and reports.

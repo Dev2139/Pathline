@@ -36,7 +36,7 @@ export const PrescriptionUploadPage: React.FC = () => {
 
   return (
     <MainLayout>
-      <div className="mx-auto max-w-3xl px-4 py-10 sm:px-8">
+      <div className="mx-auto max-w-3xl px-4 py-6 sm:px-8">
         <div className="rounded-[20px] border border-[#E4E7EC] bg-white p-6 shadow-sm sm:p-10">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF4C2] px-3 py-1 text-xs font-bold text-[#A16207]">
             <Lock className="h-3.5 w-3.5" />

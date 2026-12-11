@@ -10,7 +10,7 @@ export const PartnerOverviewPage: React.FC = () => {
   const navigate = useNavigate();
   return (
     <MainLayout>
-      <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:px-16">
+      <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-8 lg:px-16">
         <div className="max-w-2xl">
           <h1 className="text-3xl font-extrabold text-[#101828] sm:text-4xl">
             Partner with Pathline Diagnostics
@@ -101,7 +101,7 @@ export const PartnerApplicationPage: React.FC<{
 
   return (
     <MainLayout>
-      <div className="mx-auto max-w-3xl px-4 py-10 sm:px-8">
+      <div className="mx-auto max-w-3xl px-4 py-6 sm:px-8">
         <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 shadow-sm sm:p-10">
           <h1 className="text-2xl font-extrabold text-[#101828] sm:text-3xl">
             {isLab

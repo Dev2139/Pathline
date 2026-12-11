@@ -17,7 +17,7 @@ export const TestDetailsPage: React.FC = () => {
   if (isLoading) {
     return (
       <MainLayout>
-        <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 lg:px-16">
+        <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8 lg:px-16">
           <LoadingSkeleton count={2} className="lg:grid-cols-2" />
         </div>
       </MainLayout>
@@ -27,7 +27,7 @@ export const TestDetailsPage: React.FC = () => {
   if (!test) {
     return (
       <MainLayout>
-        <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:px-16">
+        <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-8 lg:px-16">
           <EmptyState
             title="Diagnostic test not found"
             description="The requested test could not be found. Explore our catalog for available tests."

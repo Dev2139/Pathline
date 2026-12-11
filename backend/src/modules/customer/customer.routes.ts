@@ -163,19 +163,84 @@ customerRouter.post('/partner-applications', async (req, res, next) => {
     const body = z
       .object({
         partnerType: z.enum(['COLLECTION_PARTNER', 'LABORATORY_PARTNER']),
+        applyingRole: z.enum(['PHLEBOTOMIST', 'SPECIMEN_TRANSPORTATION']).optional(),
         applicantName: z.string().min(2),
+        designation: z.string().optional(),
         organizationName: z.string().optional(),
+        laboratoryType: z.string().optional(),
+        branchCount: z.coerce.number().int().min(1).optional(),
+        website: z.string().optional(),
+        yearsOfOperation: z.coerce.number().int().min(0).optional(),
         phone: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
+        alternatePhone: z
+          .string()
+          .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number')
+          .optional()
+          .or(z.literal('')),
         email: z.string().email(),
         state: z.string().min(2),
         city: z.string().min(2),
+        primaryPincode: z
+          .string()
+          .regex(/^[1-9][0-9]{5}$/, 'Enter a valid 6-digit PIN code')
+          .optional(),
+        laboratoryAddress: z.string().optional(),
         pincodes: z.array(z.string()).default([]),
-        roleOrBranches: z.string().min(2),
+        roleOrBranches: z.string().min(1).default('1 Branch'),
+        qualification: z.string().optional(),
+        otherQualification: z.string().optional(),
+        collectionExperience: z.string().optional(),
+        currentOrganization: z.string().optional(),
+        transportationMode: z.string().optional(),
+        drivingLicenceAvailable: z.boolean().optional(),
+        vehicleAvailable: z.boolean().optional(),
+        logisticsExperience: z.string().optional(),
+        availabilityPreference: z.string().optional(),
+        testingCategories: z.array(z.string()).default([]),
+        accreditationStatus: z.string().optional(),
+        dailyTestingCapacity: z.coerce.number().int().min(0).optional(),
+        additionalInformation: z.string().max(1500).optional(),
+        consentAccepted: z.boolean().optional(),
+        privacyPolicyAccepted: z.boolean().optional(),
+        marketingConsent: z.boolean().optional(),
       })
       .parse(req.body);
 
+    if (body.applyingRole === 'PHLEBOTOMIST' && !body.qualification) {
+      throw new AppError(
+        'Qualification is required for clinical collection applicants',
+        400,
+        'QUALIFICATION_REQUIRED',
+      );
+    }
+    if (body.applyingRole === 'SPECIMEN_TRANSPORTATION' && !body.transportationMode) {
+      throw new AppError(
+        'Transportation mode is required for specimen transportation applicants',
+        400,
+        'TRANSPORT_MODE_REQUIRED',
+      );
+    }
+
+    const normalizedEmail = body.email.toLowerCase().trim();
+    const duplicate = await PartnerApplicationModel.findOne({
+      email: normalizedEmail,
+      partnerType: body.partnerType,
+      status: { $nin: ['REJECTED', 'WITHDRAWN'] },
+      createdAt: { $gte: new Date(Date.now() - 5000) },
+    }).lean();
+    if (duplicate) {
+      throw new AppError(
+        `An active application (${duplicate.applicationCode}) already exists for this email address`,
+        409,
+        'DUPLICATE_APPLICATION',
+      );
+    }
+
     const created = await PartnerApplicationModel.create({
       ...body,
+      alternatePhone: body.alternatePhone || undefined,
+      email: normalizedEmail,
+      consentTimestamp: body.consentAccepted ? new Date() : undefined,
       applicationCode: `APP-${Date.now().toString().slice(-6)}`,
       status: 'SUBMITTED',
     });
@@ -190,8 +255,10 @@ customerRouter.post('/callbacks', async (req, res, next) => {
     const body = z
       .object({
         fullName: z.string().min(2),
+        organizationName: z.string().optional(),
         phone: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
         testOrPackage: z.string().optional(),
+        preferredTime: z.string().optional(),
         state: z.string().default('Gujarat'),
         city: z.string().default('Ahmedabad'),
       })

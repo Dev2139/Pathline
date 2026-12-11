@@ -54,7 +54,7 @@ export function CardCarousel({
 
   return (
     <div aria-label={ariaLabel ?? title}>
-      <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="max-w-2xl">
           <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#101828] sm:text-[32px]">
             {title}

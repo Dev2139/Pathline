@@ -38,7 +38,7 @@ export const CheckoutPage: React.FC = () => {
   if (items.length === 0) {
     return (
       <MainLayout>
-        <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:px-16">
+        <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-8 lg:px-16">
           <EmptyState
             title="Your cart is empty"
             description="Add diagnostic tests or health packages before proceeding to checkout."

@@ -3,13 +3,12 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   CheckCircle2,
-  FileUp,
   Loader2,
   MapPin,
-  PhoneCall,
 } from 'lucide-react';
 import { useLocationStore } from '../../stores/locationStore';
 import { marketplaceService } from '../../services/marketplaceService';
+import { supportImages } from '../../config/illustrationRegistry';
 
 export function BookingAssistanceSection() {
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
@@ -72,8 +71,13 @@ export function BookingAssistanceSection() {
       {/* Left Card: Upload Prescription */}
       <div className="flex flex-col justify-between rounded-[16px] border border-[#E5E7EB] bg-[#FFFBEB] p-6 sm:p-8 lg:col-span-5">
         <div>
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FACC15] text-[#111827]">
-            <FileUp className="h-6 w-6" />
+          <div className="h-14 w-14 overflow-hidden rounded-2xl bg-white ring-1 ring-[#FEF3C7]">
+            <img
+              src={supportImages.prescriptionUpload}
+              alt="Prescription Upload"
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
           </div>
           <h2 className="mt-5 font-heading text-2xl font-bold text-[#111827]">
             Have a Doctor Prescription?
@@ -107,8 +111,13 @@ export function BookingAssistanceSection() {
               booking.
             </p>
           </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#A16207]">
-            <PhoneCall className="h-5 w-5" />
+          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#FFFBEB] ring-1 ring-[#FEF3C7]">
+            <img
+              src={supportImages.customerSupport}
+              alt="Booking Assistance Support"
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
           </div>
         </div>
 

@@ -135,7 +135,7 @@ export function CustomerReviewsSection() {
     <section
       ref={sectionRef}
       aria-label="Customer Reviews"
-      className="overflow-hidden border-y border-[#E5E7EB] bg-[#FFFBEB] py-14"
+      className="overflow-hidden border-y border-[#E5E7EB] bg-[#FFFBEB] py-7 sm:py-8"
     >
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

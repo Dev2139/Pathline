@@ -18,6 +18,7 @@ import { SupportTicketModel, TransactionModel } from '../../models/Finance.js';
 import {
   CustomerReviewModel,
   EscalationModel,
+  PartnerApplicationModel,
   PhleboAreaRequestModel,
   PricingRuleModel,
   RewardLedgerModel,
@@ -756,3 +757,58 @@ adminRouter.patch('/reviews/:id/moderate', requirePermission('bookings.manage'),
     next(err);
   }
 });
+
+adminRouter.get('/partner-applications', requirePermission('laboratories.read'), async (req, res, next) => {
+  try {
+    const rFilter = buildRegionQuery(req.principal);
+    const rows = await PartnerApplicationModel.find(rFilter).sort({ createdAt: -1 }).limit(100).lean();
+    sendSuccess(req, res, rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch(
+  '/partner-applications/:id/status',
+  requirePermission('laboratories.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          status: z.enum([
+            'SUBMITTED',
+            'UNDER_REVIEW',
+            'CONTACTED',
+            'DOCUMENTS_PENDING',
+            'VERIFICATION_IN_PROGRESS',
+            'COMMERCIAL_DISCUSSION',
+            'APPROVED',
+            'ONBOARDING_IN_PROGRESS',
+            'ACTIVATED',
+            'REJECTED',
+            'WITHDRAWN',
+          ]),
+        })
+        .parse(req.body);
+
+      const app = await PartnerApplicationModel.findById(req.params.id);
+      if (!app) {
+        throw new AppError('Application not found', 404, 'APPLICATION_NOT_FOUND');
+      }
+      if (!isResourceInRegion(req.principal, { state: app.state, city: app.city })) {
+        throw new AppError('Application is outside your assigned region', 403, 'REGION_FORBIDDEN');
+      }
+      app.status = body.status;
+      await app.save();
+      await recordAuditLog(req, {
+        action: 'UPDATE_PARTNER_APPLICATION_STATUS',
+        resourceType: 'PartnerApplication',
+        resourceId: String(app._id),
+        summary: `Updated ${app.applicationCode} status to ${body.status}`,
+      });
+      sendSuccess(req, res, app);
+    } catch (err) {
+      next(err);
+    }
+  },
+);

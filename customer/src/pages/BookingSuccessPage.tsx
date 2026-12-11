@@ -10,7 +10,7 @@ export const BookingSuccessPage: React.FC = () => {
 
   return (
     <MainLayout>
-      <div className="mx-auto max-w-2xl px-4 py-14 sm:px-8">
+      <div className="mx-auto max-w-2xl px-4 py-7 sm:py-8 sm:px-8">
         <div className="rounded-[20px] border border-[#BBF7D0] bg-white p-8 text-center shadow-sm">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D]">
             <CheckCircle2 className="h-9 w-9" />

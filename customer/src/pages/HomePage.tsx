@@ -2,12 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  Building2,
   ChevronDown,
   FileCheck2,
-  Lock,
-  Scale,
-  UserCheck,
 } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { useCategories, useLabs, usePackages, useTests } from '../hooks/useMarketplace';
@@ -15,6 +11,7 @@ import { useLocationStore } from '../stores/locationStore';
 import { CardCarousel } from '../components/common/CardCarousel';
 import { HeroSearchBanner } from '../components/homepage/HeroSearchBanner';
 import { PackageDiscoveryTabs } from '../components/homepage/PackageDiscoveryTabs';
+import { LifestyleHabitsSection } from '../components/homepage/LifestyleHabitsSection';
 import { CustomerReviewsSection } from '../components/homepage/CustomerReviewsSection';
 import { BookingAssistanceSection } from '../components/homepage/BookingAssistanceSection';
 import {
@@ -28,57 +25,96 @@ import {
 } from '../components/homepage/HomepageCards';
 import { LaboratoryCard } from '../components/laboratories/LaboratoryCard';
 import { LoadingSkeleton } from '../components/ui/Primitives';
-import heroHomeImg from '../assets/images/hero-home-collection.jpg';
-import wellnessImg from '../assets/images/health-package-wellness.jpg';
-import partnerLabImg from '../assets/images/partner-lab-modern.jpg';
-import packageShieldImg from '../assets/illustrations/packages/package-shield.jpg';
-import lifestageImg from '../assets/illustrations/life-stages/lifestage-wellness.jpg';
+import {
+  bookingJourneyImages,
+  quickServiceImages,
+  supportImages,
+} from '../config/illustrationRegistry';
 
 const JOURNEY_STEPS = [
   {
-    step: '01',
-    label: 'Book',
-    title: 'Choose Your Test & Laboratory',
+    step: '1',
+    label: 'BOOK',
+    title: 'Book a Test',
     description:
-      'Search for a diagnostic test, compare available laboratories and choose your preferred option.',
-    imageSrc: wellnessImg,
-    imageAlt: 'Customer browsing diagnostic packages on Pathline',
+      'Choose your diagnostic tests or packages and compare available partner laboratories.',
+    imageSrc: bookingJourneyImages.stepBookTest,
+    imageAlt: 'Customer selecting diagnostic tests',
+    pillClass: 'bg-[#FEF3C7] text-[#A16207]',
+    stepBgClass: 'bg-[#111827]',
+    stepNumClass: 'text-[#FACC15]/30',
+    stepLabelClass: 'text-[#FACC15]',
+    cardBgClass: 'bg-white',
   },
   {
-    step: '02',
-    label: 'Schedule & Track',
-    title: 'Schedule Home Collection',
+    step: '2',
+    label: 'TRACK',
+    title: 'Track Your Collection',
     description:
-      'Choose your collection address and an available appointment slot. Follow your booking status online.',
-    imageSrc: packageShieldImg,
-    imageAlt: 'Appointment scheduling and booking status tracking',
+      'Follow your booking confirmation and collection assignment status updates online.',
+    imageSrc: bookingJourneyImages.stepTrackCollection,
+    imageAlt: 'Booking status tracking illustration',
+    pillClass: 'bg-[#FEF3C7] text-[#A16207]',
+    stepBgClass: 'bg-[#FACC15]',
+    stepNumClass: 'text-[#111827]/20',
+    stepLabelClass: 'text-[#111827]',
+    cardBgClass: 'bg-[#FFFDF7]',
   },
   {
-    step: '03',
-    label: 'Collect',
-    title: 'Professional Sample Collection',
+    step: '3',
+    label: 'COLLECT',
+    title: 'Home Sample Collection',
     description:
-      'An assigned qualified collection professional visits your address to collect the required samples.',
-    imageSrc: heroHomeImg,
-    imageAlt: 'Qualified phlebotomist collecting sample at home',
+      'A qualified collection professional visits your address during your chosen slot.',
+    imageSrc: bookingJourneyImages.stepSampleCollection,
+    imageAlt: 'Qualified collection professional illustration',
+    pillClass: 'bg-[#DCFCE7] text-[#15803D]',
+    stepBgClass: 'bg-[#15803D]',
+    stepNumClass: 'text-white/25',
+    stepLabelClass: 'text-white',
+    cardBgClass: 'bg-white',
   },
   {
-    step: '04',
-    label: 'Test',
+    step: '4',
+    label: 'HANDOVER',
+    title: 'Deliver Sample to Lab',
+    description:
+      'Your sealed sample container is transported safely to the selected laboratory.',
+    imageSrc: bookingJourneyImages.stepLabDelivery,
+    imageAlt: 'Sealed medical sample transport illustration',
+    pillClass: 'bg-[#FEF3C7] text-[#A16207]',
+    stepBgClass: 'bg-[#A16207]',
+    stepNumClass: 'text-[#FEF3C7]/30',
+    stepLabelClass: 'text-[#FEF3C7]',
+    cardBgClass: 'bg-[#FFFDF7]',
+  },
+  {
+    step: '5',
+    label: 'TEST',
     title: 'Laboratory Testing',
     description:
-      'Your samples are delivered to the selected laboratory for diagnostic testing.',
-    imageSrc: partnerLabImg,
-    imageAlt: 'Partner laboratory processing diagnostic samples',
+      'Partner laboratory personnel process and test your samples.',
+    imageSrc: bookingJourneyImages.stepLabTesting,
+    imageAlt: 'Diagnostic laboratory testing illustration',
+    pillClass: 'bg-[#FEF3C7] text-[#A16207]',
+    stepBgClass: 'bg-[#1E293B]',
+    stepNumClass: 'text-[#FACC15]/30',
+    stepLabelClass: 'text-[#FACC15]',
+    cardBgClass: 'bg-white',
   },
   {
-    step: '05',
-    label: 'Report',
-    title: 'Receive Your Digital Report',
+    step: '6',
+    label: 'REPORT',
+    title: 'Receive Digital Reports',
     description:
-      'Access the released diagnostic report securely through your Pathline account.',
-    imageSrc: lifestageImg,
-    imageAlt: 'Patient reviewing released digital diagnostic report',
+      'Access clinically verified reports securely inside your Pathline account.',
+    imageSrc: bookingJourneyImages.stepDigitalReport,
+    imageAlt: 'Verified digital diagnostic report ready',
+    pillClass: 'bg-[#FEF3C7] text-[#A16207]',
+    stepBgClass: 'bg-[#111827]',
+    stepNumClass: 'text-[#FACC15]/30',
+    stepLabelClass: 'text-[#FACC15]',
+    cardBgClass: 'bg-[#FFFDF7]',
   },
 ];
 
@@ -86,22 +122,22 @@ const WHY_CHOOSE_ITEMS = [
   {
     title: 'Choose Your Laboratory',
     description: 'Compare available diagnostic laboratories before booking.',
-    Icon: Building2,
+    imageSrc: quickServiceImages.prescription,
   },
   {
     title: 'Professional Home Collection',
     description: 'Schedule sample collection with qualified professionals.',
-    Icon: UserCheck,
+    imageSrc: supportImages.customerSupport,
   },
   {
     title: 'Transparent Pricing',
     description: 'Know your selected laboratory and applicable charges before confirming.',
-    Icon: Scale,
+    imageSrc: quickServiceImages.compare,
   },
   {
     title: 'Private Digital Reports',
     description: 'Access your released diagnostic reports securely through your account.',
-    Icon: Lock,
+    imageSrc: quickServiceImages.reports,
   },
 ];
 
@@ -194,7 +230,7 @@ export function HomePage() {
 
         {/* 4. Explore Health Checkup Categories (Compact horizontal strip) */}
         {stripCategories.length > 0 ? (
-          <section className="border-t border-[#E5E7EB] bg-[#FFFBEB] py-9">
+          <section className="border-t border-[#E5E7EB] bg-[#FFFBEB] py-6">
             <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
               <div className="mb-5 flex items-center justify-between gap-4">
                 <h2 className="font-heading text-[22px] font-bold tracking-tight text-[#111827] sm:text-[26px]">
@@ -218,7 +254,7 @@ export function HomePage() {
         ) : null}
 
         {/* 5. Popular Health Checkup Packages (Tab-based product discovery) */}
-        <section className="bg-[#F8FAFC] py-12">
+        <section className="bg-[#F8FAFC] py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             {packagesLoading ? (
               <CarouselSkeletonRow />
@@ -231,33 +267,20 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 6. Find the Right Health Package (Compact Life-Stage Banners) */}
+        {/* 6. Packages for Every Life Stage */}
         {lifeStageLoading || safeLifeStages.length > 0 ? (
-          <section className="bg-white py-12">
+          <section className="bg-white py-7">
             <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-              <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-                <div>
-                  <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#111827] sm:text-[30px]">
-                    Find the Right Health Package
-                  </h2>
-                  <p className="mt-1.5 text-sm text-[#64748B] sm:text-[15px]">
-                    Explore packages based on age, lifestyle and healthcare needs.
-                  </p>
-                </div>
-                <Link
-                  to="/packages"
-                  className="inline-flex items-center gap-1 text-sm font-semibold text-[#A16207] hover:text-[#111827]"
-                >
-                  <span>All Packages</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-
               {lifeStageLoading ? (
                 <CarouselSkeletonRow />
               ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {safeLifeStages.map((cat, idx) => {
+                <CardCarousel
+                  title="Packages for Every Life Stage"
+                  description="Curated health checkups designed for every age and lifestyle. Choose the package that best matches your needs."
+                  viewAllLabel="View all packages"
+                  viewAllHref="/packages"
+                >
+                  {safeLifeStages.map((cat) => {
                     const matching = safePackages.filter((p) => p.categorySlug === cat.slug);
                     const minPrice =
                       matching.length > 0
@@ -267,12 +290,12 @@ export function HomePage() {
                       <LifeStageBannerCard
                         key={cat.id}
                         category={cat}
-                        index={idx}
+                        matchingPackagesCount={matching.length}
                         startingPricePaise={minPrice}
                       />
                     );
                   })}
-                </div>
+                </CardCarousel>
               )}
             </div>
           </section>
@@ -280,7 +303,7 @@ export function HomePage() {
 
         {/* 7. Tests for Your Health Concerns */}
         {concernsLoading || safeConcerns.length > 0 ? (
-          <section className="bg-[#FFFBEB] py-12">
+          <section className="bg-[#FFFBEB] py-7">
             <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
               {concernsLoading ? (
                 <CarouselSkeletonRow />
@@ -302,7 +325,7 @@ export function HomePage() {
 
         {/* 8. Tests by Organ & Body System */}
         {organsLoading || safeOrgans.length > 0 ? (
-          <section className="bg-white py-12">
+          <section className="bg-white py-7">
             <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
               {organsLoading ? (
                 <CarouselSkeletonRow />
@@ -325,8 +348,11 @@ export function HomePage() {
           </section>
         ) : null}
 
+        {/* 8b. Lifestyle & Daily Habits */}
+        {!packagesLoading ? <LifestyleHabitsSection packages={safePackages} /> : null}
+
         {/* 9. Popular Individual Lab Tests */}
-        <section className="bg-[#F8FAFC] py-12">
+        <section className="bg-[#F8FAFC] py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             {testsLoading ? (
               <CarouselSkeletonRow />
@@ -346,7 +372,7 @@ export function HomePage() {
         </section>
 
         {/* 10. Find Trusted Laboratories Near You */}
-        <section className="bg-white py-12">
+        <section className="bg-white py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             {labsLoading ? (
               <CarouselSkeletonRow />
@@ -369,46 +395,61 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 12. 5 Simple Steps to Get Tested with Pathline */}
-        <section className="border-y border-[#E5E7EB] bg-[#FFFBEB] py-12">
+        {/* 12. 6 Simple Steps to Get Tested with Pathline */}
+        <section className="border-y border-[#E5E7EB] bg-[#FFFBEB] py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <div className="max-w-2xl">
               <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#111827] sm:text-[30px]">
-                5 Simple Steps to Get Tested with Pathline
+                How Pathline Works
               </h2>
               <p className="mt-1.5 text-sm text-[#344054] sm:text-[15px]">
-                From booking your test to receiving your report, everything in one place.
+                From booking your test to receiving your digital report, every step is coordinated in one place.
               </p>
             </div>
 
-            <div className="mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-5 lg:overflow-visible">
+            <div className="mt-8 flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-2 lg:grid lg:grid-cols-3 lg:overflow-visible xl:grid-cols-6">
               {JOURNEY_STEPS.map((item) => (
                 <article
                   key={item.step}
-                  className="flex w-[76%] shrink-0 snap-start flex-col overflow-hidden rounded-[16px] border border-[#E5E7EB] bg-white sm:w-[46%] lg:w-auto"
+                  className={`flex w-[78%] shrink-0 snap-start flex-col items-center rounded-[20px] border border-[#E5E7EB] p-3.5 text-center shadow-[0_2px_10px_rgba(17,24,39,0.04)] sm:w-[46%] lg:w-auto ${item.cardBgClass}`}
                 >
-                  <div className="relative h-32 overflow-hidden bg-[#FEF3C7]">
-                    <img
-                      src={item.imageSrc}
-                      alt={item.imageAlt}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
-                    <span className="absolute left-3 top-3 rounded-md bg-[#FACC15] px-2 py-0.5 text-[11px] font-bold text-[#111827]">
-                      {item.label}
-                    </span>
-                    <span className="absolute bottom-2 right-3 font-heading text-2xl font-extrabold text-white drop-shadow">
-                      {item.step}
-                    </span>
+                  <span
+                    className={`inline-block rounded-full px-3 py-0.5 text-[10px] font-bold tracking-wider ${item.pillClass}`}
+                  >
+                    {item.label}
+                  </span>
+
+                  {/* Split Step Number + Edge-to-Edge Visual Banner */}
+                  <div className="mt-3 grid h-[112px] w-full grid-cols-12 overflow-hidden rounded-[14px] border border-[#E5E7EB]/80">
+                    <div
+                      className={`relative col-span-5 flex items-center justify-center overflow-hidden ${item.stepBgClass}`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none select-none font-heading text-[68px] font-black leading-none ${item.stepNumClass}`}
+                      >
+                        {item.step}
+                      </span>
+                      <span
+                        className={`absolute inset-0 z-10 flex items-center justify-center text-[10px] font-extrabold tracking-[0.18em] ${item.stepLabelClass}`}
+                      >
+                        STEP
+                      </span>
+                    </div>
+                    <div className="col-span-7 h-full w-full overflow-hidden bg-[#FFFBEB]">
+                      <img
+                        src={item.imageSrc}
+                        alt={item.imageAlt}
+                        loading="lazy"
+                        className="h-full w-full object-cover object-center"
+                      />
+                    </div>
                   </div>
-                  <div className="flex flex-1 flex-col p-4">
-                    <h3 className="font-heading text-[15px] font-bold leading-snug text-[#111827]">
-                      {item.title}
-                    </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#64748B]">
-                      {item.description}
-                    </p>
-                  </div>
+
+                  <h3 className="mt-3.5 font-heading text-[15px] font-bold leading-snug text-[#111827]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#64748B]">{item.description}</p>
                 </article>
               ))}
             </div>
@@ -416,19 +457,19 @@ export function HomePage() {
         </section>
 
         {/* 13. Why Choose Pathline? (Compact service benefits) */}
-        <section className="bg-white py-11">
+        <section className="bg-white py-6">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <h2 className="font-heading text-[24px] font-bold tracking-tight text-[#111827] sm:text-[28px]">
               Why Choose Pathline?
             </h2>
             <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {WHY_CHOOSE_ITEMS.map(({ title, description, Icon }) => (
+              {WHY_CHOOSE_ITEMS.map(({ title, description, imageSrc }) => (
                 <div
                   key={title}
-                  className="flex items-start gap-3.5 rounded-[14px] border border-[#E5E7EB] bg-[#F8FAFC] p-4"
+                  className="flex items-start gap-3.5 rounded-[16px] border border-[#E5E7EB] bg-[#F8FAFC] p-4"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FACC15] text-[#111827]">
-                    <Icon className="h-5 w-5" />
+                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#FFFBEB] ring-1 ring-[#FEF3C7]">
+                    <img src={imageSrc} alt={title} loading="lazy" className="h-full w-full object-cover" />
                   </div>
                   <div>
                     <h3 className="font-heading text-[15px] font-bold text-[#111827]">{title}</h3>
@@ -444,14 +485,14 @@ export function HomePage() {
         <CustomerReviewsSection />
 
         {/* 14. Booking Assistance & Prescription Upload */}
-        <section className="bg-[#F8FAFC] py-12">
+        <section className="bg-[#F8FAFC] py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <BookingAssistanceSection />
           </div>
         </section>
 
         {/* 15. Partner With Pathline */}
-        <section className="bg-white py-12">
+        <section className="bg-white py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <div className="mb-6 flex items-center gap-2">
               <FileCheck2 className="h-5 w-5 text-[#A16207]" />
@@ -480,7 +521,7 @@ export function HomePage() {
         </section>
 
         {/* 16. Frequently Asked Questions */}
-        <section className="border-t border-[#E5E7EB] bg-[#F8FAFC] py-12">
+        <section className="border-t border-[#E5E7EB] bg-[#F8FAFC] py-7">
           <div className="mx-auto max-w-[920px] px-4 sm:px-6 lg:px-10">
             <h2 className="text-center font-heading text-[24px] font-bold tracking-tight text-[#111827] sm:text-[28px]">
               Frequently Asked Questions

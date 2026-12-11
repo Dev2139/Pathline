@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { BrandMark } from '../components/common/BrandMark';
 import { YellowButton } from '../components/ui/Primitives';
 import { useAuthStore } from '../stores/authStore';
-import heroImg from '../assets/images/hero-home-collection.jpg';
+import heroImg from '../assets/illustrations/life-stages/lifestage-wellness.jpg';
 
 export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password' }> = ({ mode }) => {
   const navigate = useNavigate();
@@ -96,7 +96,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
         <p className="text-xs text-[#667085]">Protected by portal-isolated session security.</p>
       </div>
 
-      <div className="flex flex-col justify-center px-4 py-10 sm:px-8 lg:col-span-7 lg:px-20">
+      <div className="flex flex-col justify-center px-4 py-6 sm:px-8 lg:col-span-7 lg:px-20">
         <div className="mx-auto w-full max-w-md rounded-2xl border border-[#E4E7EC] bg-white p-6 shadow-sm sm:p-8">
           <div className="mb-6 lg:hidden">
             <BrandMark />
