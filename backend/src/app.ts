@@ -1,8 +1,8 @@
-import express, { type Express } from 'express';
+import express, { type Express, type RequestHandler } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import swaggerUi from 'swagger-ui-express';
 import mongoose from 'mongoose';
 import { env } from './config/env.js';
@@ -23,8 +23,12 @@ export function createApp(): Express {
   const app = express();
   const allowedOrigins = env.CORS_ORIGINS.split(',').map((origin) => origin.trim());
 
+  const helmetFn =
+    (helmet as unknown as { default?: () => RequestHandler }).default ??
+    (helmet as unknown as () => RequestHandler);
+
   app.use(correlationIdMiddleware);
-  app.use(helmet());
+  app.use(helmetFn());
   app.use(
     cors({
       origin: (origin, callback) => {
