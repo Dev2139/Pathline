@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 172" fill="none">
+  <rect width="180" height="172" rx="16" fill="#FFF9E5"/>
+  <circle cx="90" cy="88" r="58" fill="#FEF3C7" opacity="0.7"/>
+  <!-- Senior Woman -->
+  <circle cx="62" cy="64" r="21" fill="#E2E8F0"/>
+  <circle cx="62" cy="70" r="17" fill="#F1C27D"/>
+  <path d="M46 66C46 56 54 50 62 50C70 50 78 56 78 66" fill="#CBD5E1"/>
+  <circle cx="56" cy="70" r="2.2" fill="#1E293B"/>
+  <circle cx="68" cy="70" r="2.2" fill="#1E293B"/>
+  <circle cx="56" cy="70" r="4.5" stroke="#475569" stroke-width="1.4"/>
+  <circle cx="68" cy="70" r="4.5" stroke="#475569" stroke-width="1.4"/>
+  <line x1="60.5" y1="70" x2="63.5" y2="70" stroke="#475569" stroke-width="1.4"/>
+  <path d="M57 78C59.5 80.5 64.5 80.5 67 78" stroke="#9A3412" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M38 124C38 103 48 93 62 93C76 93 86 103 86 124V142H38V124Z" fill="#0F766E"/>
+  <path d="M53 94L62 106L71 94" fill="#FEF3C7"/>
+  <!-- Senior Man -->
+  <circle cx="116" cy="68" r="18" fill="#E5B887"/>
+  <path d="M98 63C99 52 108 47 116 47C124 47 133 52 134 63" fill="#CBD5E1"/>
+  <path d="M108 77C111 75 121 75 124 77" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="110" cy="67" r="2.2" fill="#1E293B"/>
+  <circle cx="122" cy="67" r="2.2" fill="#1E293B"/>
+  <path d="M111 75C113.5 77.2 118.5 77.2 121 75" stroke="#9A3412" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M92 124C92 102 102 92 116 92C130 92 140 102 140 124V142H92V124Z" fill="#1E293B"/>
+  <path d="M108 93L116 108L124 93" fill="#FFFFFF"/>
+  <!-- Wellness Heart Badge -->
+  <circle cx="90" cy="126" r="14" fill="#FACC15" stroke="#FFFFFF" stroke-width="3"/>
+  <path d="M90 132.5L85.2 127.9C83.5 126.2 83.5 123.5 85.2 121.8C86.7 120.3 89 120.5 90 122C91 120.5 93.3 120.3 94.8 121.8C96.5 123.5 96.5 126.2 94.8 127.9L90 132.5Z" fill="#111827"/>
+</svg>

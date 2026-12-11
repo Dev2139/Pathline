@@ -1,13 +1,36 @@
-import { Router, type Router as RouterType } from 'express';
+import { Router, type Request, type Router as RouterType } from 'express';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
+import { env } from '../../config/env.js';
 import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
 import { SupportTicketModel } from '../../models/Finance.js';
-import { PartnerApplicationModel, CallbackRequestModel } from '../../models/ControlTower.js';
+import {
+  CallbackRequestModel,
+  CustomerReviewModel,
+  PartnerApplicationModel,
+} from '../../models/ControlTower.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 
 export const customerRouter: RouterType = Router();
+
+function extractCustomerUserId(req: Request): string {
+  const authHeader = req.header('Authorization');
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+  if (!token) {
+    throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
+  }
+  try {
+    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as { userId?: string };
+    if (!decoded.userId) {
+      throw new AppError('Invalid customer session token', 401, 'INVALID_TOKEN');
+    }
+    return decoded.userId;
+  } catch {
+    throw new AppError('Invalid or expired session token', 401, 'INVALID_TOKEN');
+  }
+}
 
 const createCustomerBookingSchema = z.object({
   customerName: z.string().min(2),
@@ -69,7 +92,10 @@ customerRouter.get('/bookings', async (req, res, next) => {
 customerRouter.get('/bookings/:id', async (req, res, next) => {
   try {
     const booking = await BookingModel.findOne({
-      $or: [{ bookingNumber: req.params.id }, { _id: req.params.id.match(/^[0-9a-fA-F]{24}$/) ? req.params.id : null }],
+      $or: [
+        { bookingNumber: req.params.id },
+        { _id: req.params.id.match(/^[0-9a-fA-F]{24}$/) ? req.params.id : null },
+      ],
     }).lean();
     if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
     sendSuccess(req, res, booking);
@@ -90,7 +116,10 @@ customerRouter.get('/reports', async (req, res, next) => {
 customerRouter.get('/reports/:id', async (req, res, next) => {
   try {
     const report = await MedicalReportModel.findOne({
-      $or: [{ reportNumber: req.params.id }, { _id: req.params.id.match(/^[0-9a-fA-F]{24}$/) ? req.params.id : null }],
+      $or: [
+        { reportNumber: req.params.id },
+        { _id: req.params.id.match(/^[0-9a-fA-F]{24}$/) ? req.params.id : null },
+      ],
     }).lean();
     if (!report) throw new AppError('Report not found', 404, 'NOT_FOUND');
     sendSuccess(req, res, report);
@@ -174,6 +203,107 @@ customerRouter.post('/callbacks', async (req, res, next) => {
       status: 'PENDING',
     });
     sendSuccess(req, res, created, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+customerRouter.get('/reviews', async (req, res, next) => {
+  try {
+    const reviews = await CustomerReviewModel.find({
+      moderationStatus: 'APPROVED',
+      consentToPublicDisplay: true,
+    })
+      .sort({ createdAt: -1 })
+      .limit(24)
+      .select('displayName city state rating comment reviewTarget verifiedBooking createdAt isDevSeed')
+      .lean();
+
+    const totalCount = reviews.length;
+    const averageRating =
+      totalCount > 0
+        ? Number((reviews.reduce((sum, r) => sum + r.rating, 0) / totalCount).toFixed(1))
+        : 0;
+
+    sendSuccess(req, res, {
+      reviews,
+      aggregate: { averageRating, totalCount },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+customerRouter.post('/reviews', async (req, res, next) => {
+  try {
+    const customerId = extractCustomerUserId(req);
+    const body = z
+      .object({
+        bookingId: z.string().min(4),
+        displayName: z.string().min(2).max(60),
+        rating: z.coerce.number().int().min(1).max(5),
+        comment: z.string().min(10).max(600),
+        reviewTarget: z.enum(['PLATFORM', 'COLLECTION', 'LABORATORY']).default('PLATFORM'),
+        consentToPublicDisplay: z.boolean().default(false),
+      })
+      .parse(req.body);
+
+    const booking = await BookingModel.findById(body.bookingId).lean();
+    if (!booking) {
+      throw new AppError('Booking not found', 404, 'BOOKING_NOT_FOUND');
+    }
+    if (!['COMPLETED', 'REPORT_PUBLISHED'].includes(booking.status)) {
+      throw new AppError(
+        'Reviews can be submitted after booking completion or report release',
+        400,
+        'BOOKING_NOT_ELIGIBLE',
+      );
+    }
+
+    const sanitizedComment = body.comment.replace(/[<>]/g, '').trim();
+    const existing = await CustomerReviewModel.findOne({
+      bookingId: body.bookingId,
+      reviewTarget: body.reviewTarget,
+    });
+    if (existing) {
+      throw new AppError('A review already exists for this booking', 409, 'DUPLICATE_REVIEW');
+    }
+
+    const created = await CustomerReviewModel.create({
+      bookingId: body.bookingId,
+      customerId,
+      displayName: body.displayName.replace(/[<>]/g, '').trim(),
+      city: booking.city,
+      state: booking.state,
+      rating: body.rating,
+      comment: sanitizedComment,
+      reviewTarget: body.reviewTarget,
+      verifiedBooking: true,
+      consentToPublicDisplay: body.consentToPublicDisplay,
+      moderationStatus: 'PENDING',
+      isDevSeed: false,
+    });
+
+    sendSuccess(req, res, created, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+customerRouter.patch('/reviews/:id/consent', async (req, res, next) => {
+  try {
+    const customerId = extractCustomerUserId(req);
+    const body = z.object({ consentToPublicDisplay: z.boolean() }).parse(req.body);
+    const review = await CustomerReviewModel.findById(req.params.id);
+    if (!review) {
+      throw new AppError('Review not found', 404, 'REVIEW_NOT_FOUND');
+    }
+    if (review.customerId !== customerId) {
+      throw new AppError('You can only update consent on your own review', 403, 'FORBIDDEN');
+    }
+    review.consentToPublicDisplay = body.consentToPublicDisplay;
+    await review.save();
+    sendSuccess(req, res, review);
   } catch (err) {
     next(err);
   }

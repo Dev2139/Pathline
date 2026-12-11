@@ -67,3 +67,10 @@ export function useReports() {
     queryFn: () => marketplaceService.getReports(),
   });
 }
+
+export function usePublicReviews() {
+  return useQuery({
+    queryKey: ['public-reviews'],
+    queryFn: () => marketplaceService.getPublicReviews(),
+  });
+}

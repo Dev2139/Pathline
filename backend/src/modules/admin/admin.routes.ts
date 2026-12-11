@@ -16,6 +16,7 @@ import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { HealthCategoryModel, HealthPackageModel, TestModel } from '../../models/Catalogue.js';
 import { SupportTicketModel, TransactionModel } from '../../models/Finance.js';
 import {
+  CustomerReviewModel,
   EscalationModel,
   PhleboAreaRequestModel,
   PricingRuleModel,
@@ -705,6 +706,52 @@ adminRouter.get('/global-search', requirePermission('bookings.read'), async (req
         .lean(),
     ]);
     sendSuccess(req, res, { bookings, labs, tests });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/reviews', requirePermission('bookings.read'), async (req, res, next) => {
+  try {
+    const rFilter = buildRegionQuery(req.principal);
+    const reviews = await CustomerReviewModel.find(rFilter).sort({ createdAt: -1 }).limit(100).lean();
+    sendSuccess(req, res, reviews);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/reviews/:id/moderate', requirePermission('bookings.manage'), async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        moderationStatus: z.enum(['APPROVED', 'REJECTED', 'PENDING']),
+        moderationNote: z.string().max(300).optional(),
+      })
+      .parse(req.body);
+
+    const review = await CustomerReviewModel.findById(req.params.id);
+    if (!review) {
+      throw new AppError('Review not found', 404, 'REVIEW_NOT_FOUND');
+    }
+    if (!isResourceInRegion(req.principal, { state: review.state, city: review.city })) {
+      throw new AppError('Review is outside your assigned region', 403, 'REGION_FORBIDDEN');
+    }
+
+    review.moderationStatus = body.moderationStatus;
+    review.moderationNote = body.moderationNote;
+    review.moderatedBy = req.principal?.email;
+    review.moderatedAt = new Date();
+    await review.save();
+
+    await recordAuditLog(req, {
+      action: 'MODERATE_REVIEW',
+      resourceType: 'CustomerReview',
+      resourceId: String(review._id),
+      summary: `Set review ${review._id} moderation status to ${body.moderationStatus}`,
+    });
+
+    sendSuccess(req, res, review);
   } catch (err) {
     next(err);
   }

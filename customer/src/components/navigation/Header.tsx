@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
   CalendarCheck,
@@ -27,16 +27,27 @@ const SECONDARY_LINKS = [
   { to: '/tests', label: 'Lab Tests' },
   { to: '/packages', label: 'Health Packages' },
   { to: '/labs', label: 'Partner Labs' },
-  { to: '/prescription/upload', label: 'Upload Prescription' },
-  { to: '/account/reports', label: 'View Reports', prominent: true },
-  { to: '/track/PL-2026-1042', label: 'Track Booking' },
+  { to: '/account/bookings', label: 'My Bookings' },
+  { to: '/account/reports', label: 'My Reports', prominent: true },
 ];
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [locationOpen, setLocationOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [partnerOpen, setPartnerOpen] = useState(false);
+  const [scrolledPastHero, setScrolledPastHero] = useState(false);
+
+  const isHome = location.pathname === '/';
+  useEffect(() => {
+    const onScroll = () => setScrolledPastHero(window.scrollY > 240);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const showHeaderSearch = !isHome || scrolledPastHero;
 
   const itemsCount = useCartStore((s) => s.items.length);
   const { isAuthenticated, user, logout } = useAuthStore();
@@ -58,9 +69,9 @@ export const Header: React.FC = () => {
           <BrandMark />
           <LocationSelector onOpen={() => setLocationOpen(true)} variant="desktop" />
 
-          {/* Large Search Bar occupying largest horizontal space */}
+          {/* Large Search Bar occupying largest horizontal space (hidden on / until hero search scrolls out) */}
           <div className="hidden flex-1 lg:block">
-            <SearchAutocomplete />
+            {showHeaderSearch ? <SearchAutocomplete /> : null}
           </div>
 
           {/* Partner With Us Dropdown */}

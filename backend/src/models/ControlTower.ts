@@ -228,3 +228,61 @@ export const CallbackRequestModel = mongoose.model<ICallbackRequest>(
   'CallbackRequest',
   callbackSchema,
 );
+
+export interface ICustomerReview extends Document {
+  bookingId?: string;
+  customerId?: string;
+  displayName: string;
+  city: string;
+  state: string;
+  rating: number;
+  comment: string;
+  reviewTarget: 'PLATFORM' | 'COLLECTION' | 'LABORATORY';
+  verifiedBooking: boolean;
+  consentToPublicDisplay: boolean;
+  moderationStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+  moderatedBy?: string;
+  moderationNote?: string;
+  moderatedAt?: Date;
+  isDevSeed: boolean;
+}
+
+const customerReviewSchema = new Schema<ICustomerReview>(
+  {
+    bookingId: { type: String, index: true },
+    customerId: { type: String, index: true },
+    displayName: { type: String, required: true, trim: true },
+    city: { type: String, required: true, trim: true, index: true },
+    state: { type: String, required: true, trim: true, index: true },
+    rating: { type: Number, required: true, min: 1, max: 5 },
+    comment: { type: String, required: true, trim: true, maxlength: 600 },
+    reviewTarget: {
+      type: String,
+      enum: ['PLATFORM', 'COLLECTION', 'LABORATORY'],
+      default: 'PLATFORM',
+    },
+    verifiedBooking: { type: Boolean, default: false },
+    consentToPublicDisplay: { type: Boolean, default: false },
+    moderationStatus: {
+      type: String,
+      enum: ['PENDING', 'APPROVED', 'REJECTED'],
+      default: 'PENDING',
+      index: true,
+    },
+    moderatedBy: { type: String },
+    moderationNote: { type: String },
+    moderatedAt: { type: Date },
+    isDevSeed: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+);
+
+customerReviewSchema.index(
+  { bookingId: 1, reviewTarget: 1 },
+  { unique: true, partialFilterExpression: { bookingId: { $type: 'string' } } },
+);
+
+export const CustomerReviewModel = mongoose.model<ICustomerReview>(
+  'CustomerReview',
+  customerReviewSchema,
+);

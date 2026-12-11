@@ -31,6 +31,27 @@ export interface CallbackRequestResponse {
   state: string;
 }
 
+export interface PublicCustomerReview {
+  _id: string;
+  displayName: string;
+  city: string;
+  state: string;
+  rating: number;
+  comment: string;
+  reviewTarget: 'PLATFORM' | 'COLLECTION' | 'LABORATORY';
+  verifiedBooking: boolean;
+  createdAt: string;
+  isDevSeed?: boolean;
+}
+
+export interface CustomerReviewsResponse {
+  reviews: PublicCustomerReview[];
+  aggregate: {
+    averageRating: number;
+    totalCount: number;
+  };
+}
+
 export interface DiagnosticTest {
   id: string;
   slug: string;

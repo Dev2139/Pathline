@@ -1,9 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, FlaskConical, Package, Search, Tag } from 'lucide-react';
+import { Building2, FlaskConical, Loader2, Package, Search, Tag } from 'lucide-react';
 import { useCategories, useLabs, usePackages, useTests } from '../../hooks/useMarketplace';
+import { formatInr } from '../../utils/format';
 
-export const SearchAutocomplete: React.FC<{ className?: string }> = ({ className = '' }) => {
+export const SearchAutocomplete: React.FC<{
+  className?: string;
+  inputClassName?: string;
+  placeholder?: string;
+}> = ({
+  className = '',
+  inputClassName = '',
+  placeholder = 'Search tests, packages or laboratories',
+}) => {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -26,10 +35,17 @@ export const SearchAutocomplete: React.FC<{ className?: string }> = ({ className
     return () => document.removeEventListener('mousedown', onClickOutside);
   }, []);
 
-  const { data: tests = [] } = useTests(debounced ? { q: debounced } : undefined);
-  const { data: packages = [] } = usePackages(debounced ? { q: debounced } : undefined);
-  const { data: labs = [] } = useLabs(debounced ? { q: debounced } : undefined);
+  const { data: tests = [], isFetching: testsFetching } = useTests(
+    debounced ? { q: debounced } : undefined,
+  );
+  const { data: packages = [], isFetching: packagesFetching } = usePackages(
+    debounced ? { q: debounced } : undefined,
+  );
+  const { data: labs = [], isFetching: labsFetching } = useLabs(
+    debounced ? { q: debounced } : undefined,
+  );
   const { data: categories = [] } = useCategories();
+  const isSearching = Boolean(debounced) && (testsFetching || packagesFetching || labsFetching);
 
   const submitSearch = (value: string) => {
     const trimmed = value.trim();
@@ -57,10 +73,13 @@ export const SearchAutocomplete: React.FC<{ className?: string }> = ({ className
             setQuery(e.target.value);
             setOpen(true);
           }}
-          placeholder="Search tests, health packages or laboratories"
+          placeholder={placeholder}
           aria-label="Search diagnostic tests, packages, and laboratories"
-          className="h-11 w-full rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] pl-10 pr-20 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFCC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFF4C2]"
+          className={`h-11 w-full rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] pl-10 pr-24 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFCC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFF4C2] ${inputClassName}`}
         />
+        {isSearching ? (
+          <Loader2 className="absolute right-20 h-4 w-4 animate-spin text-[#A16207]" />
+        ) : null}
         <button
           type="submit"
           className="absolute right-1.5 rounded-lg bg-[#FFCC00] px-3 py-1.5 text-xs font-semibold text-[#101828] hover:bg-[#F5B800]"
@@ -133,7 +152,9 @@ export const SearchAutocomplete: React.FC<{ className?: string }> = ({ className
                         <FlaskConical className="h-4 w-4 text-[#A16207]" />
                         {t.name}
                       </span>
-                      <span className="text-xs text-[#667085]">{t.parameterCount} params</span>
+                      <span className="text-xs font-semibold text-[#101828]">
+                        {formatInr(t.pricePaise)} · {t.parameterCount} params
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -158,7 +179,9 @@ export const SearchAutocomplete: React.FC<{ className?: string }> = ({ className
                         <Package className="h-4 w-4 text-[#A16207]" />
                         {p.name}
                       </span>
-                      <span className="text-xs text-[#667085]">{p.parameterCount} params</span>
+                      <span className="text-xs font-semibold text-[#101828]">
+                        {formatInr(p.pricePaise)} · {p.parameterCount} params
+                      </span>
                     </button>
                   ))}
                 </div>

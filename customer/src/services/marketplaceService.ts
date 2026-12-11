@@ -7,6 +7,7 @@ import type {
   CouponOffer,
   CustomerBooking,
   CustomerNotification,
+  CustomerReviewsResponse,
   DiagnosticTest,
   HealthCategory,
   HealthPackage,
@@ -222,6 +223,10 @@ export const marketplaceService = {
 
   async createCallback(payload: CallbackRequestPayload): Promise<CallbackRequestResponse> {
     return customerApiClient.post<CallbackRequestResponse>('/customer/callbacks', payload);
+  },
+
+  async getPublicReviews(): Promise<CustomerReviewsResponse> {
+    return customerApiClient.get<CustomerReviewsResponse>('/customer/reviews');
   },
 
   async getTests(params?: { category?: string; q?: string; labId?: string }): Promise<DiagnosticTest[]> {
