@@ -24,10 +24,8 @@ const SECONDARY_LINKS = [
   { to: '/tests', label: 'Lab Tests' },
   { to: '/packages', label: 'Health Packages' },
   { to: '/labs', label: 'Partner Labs' },
-  { to: '/compare', label: 'Compare Labs' },
   { to: '/prescription/upload', label: 'Upload Prescription' },
   { to: '/offers', label: 'Offers' },
-  { to: '/support', label: 'Help & Support' },
 ];
 
 export const Header: React.FC = () => {
@@ -62,15 +60,8 @@ export const Header: React.FC = () => {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
-              to="/account/bookings"
-              className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[#344054] hover:bg-[#FFF9E5] hover:text-[#101828] xl:inline-flex"
-            >
-              <CalendarCheck className="h-4 w-4 text-[#A16207]" />
-              <span>My Bookings</span>
-            </Link>
-            <Link
               to="/account/reports"
-              className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[#344054] hover:bg-[#FFF9E5] hover:text-[#101828] xl:inline-flex"
+              className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-[#344054] hover:bg-[#FFF9E5] hover:text-[#101828] lg:inline-flex"
             >
               <FileText className="h-4 w-4 text-[#A16207]" />
               <span>My Reports</span>

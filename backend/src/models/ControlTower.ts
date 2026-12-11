@@ -152,3 +152,47 @@ const rewardLedgerSchema = new Schema<IRewardLedger>(
 );
 
 export const RewardLedgerModel = mongoose.model<IRewardLedger>('RewardLedger', rewardLedgerSchema);
+
+export interface IPartnerApplication extends Document {
+  applicationCode: string;
+  partnerType: 'COLLECTION_PARTNER' | 'LABORATORY_PARTNER';
+  applicantName: string;
+  organizationName?: string;
+  phone: string;
+  email: string;
+  state: string;
+  city: string;
+  pincodes: string[];
+  roleOrBranches: string;
+  status: 'SUBMITTED' | 'DOCUMENTS_PENDING' | 'VERIFICATION_IN_PROGRESS' | 'APPROVED' | 'REJECTED';
+}
+
+const partnerAppSchema = new Schema<IPartnerApplication>(
+  {
+    applicationCode: { type: String, required: true, unique: true },
+    partnerType: {
+      type: String,
+      enum: ['COLLECTION_PARTNER', 'LABORATORY_PARTNER'],
+      required: true,
+    },
+    applicantName: { type: String, required: true, trim: true },
+    organizationName: { type: String, trim: true },
+    phone: { type: String, required: true, trim: true },
+    email: { type: String, required: true, trim: true },
+    state: { type: String, required: true, trim: true },
+    city: { type: String, required: true, trim: true },
+    pincodes: { type: [String], default: [] },
+    roleOrBranches: { type: String, default: 'Phlebotomist' },
+    status: {
+      type: String,
+      enum: ['SUBMITTED', 'DOCUMENTS_PENDING', 'VERIFICATION_IN_PROGRESS', 'APPROVED', 'REJECTED'],
+      default: 'SUBMITTED',
+    },
+  },
+  { timestamps: true },
+);
+
+export const PartnerApplicationModel = mongoose.model<IPartnerApplication>(
+  'PartnerApplication',
+  partnerAppSchema,
+);

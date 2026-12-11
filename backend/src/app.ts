@@ -16,6 +16,8 @@ import { adminRouter } from './modules/admin/admin.routes.js';
 import { superAdminRouter } from './modules/superAdmin/superAdmin.routes.js';
 import { catalogRouter } from './modules/catalog/catalog.routes.js';
 import { customerRouter } from './modules/customer/customer.routes.js';
+import { agentRouter } from './modules/agent/agent.routes.js';
+import { laboratoryRouter } from './modules/laboratory/laboratory.routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -76,6 +78,8 @@ export function createApp(): Express {
   apiV1.use('/locations', locationsRouter);
   apiV1.use('/catalog', catalogRouter);
   apiV1.use('/customer', customerRouter);
+  apiV1.use('/agent', agentRouter);
+  apiV1.use('/laboratory', laboratoryRouter);
   apiV1.use('/admin', adminRouter);
   apiV1.use('/super-admin', superAdminRouter);
   apiV1.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));

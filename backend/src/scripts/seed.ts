@@ -125,6 +125,40 @@ export async function runSeed(): Promise<void> {
     { upsert: true },
   );
 
+  const agentPass = await argon2.hash('Agent#2026');
+  await UserModel.findOneAndUpdate(
+    { email: 'phlebo.demo@pathlinehealth.in' },
+    {
+      email: 'phlebo.demo@pathlinehealth.in',
+      phone: '9876500002',
+      fullName: 'Prakash Patel (Demo)',
+      passwordHash: agentPass,
+      role: 'COLLECTION_AGENT',
+      portalScope: 'agent',
+      scopeType: 'REGIONAL',
+      mfaEnabled: false,
+      status: 'ACTIVE',
+    },
+    { upsert: true },
+  );
+
+  const labPass = await argon2.hash('Lab#2026');
+  await UserModel.findOneAndUpdate(
+    { email: 'lab.demo@pathlinehealth.in' },
+    {
+      email: 'lab.demo@pathlinehealth.in',
+      fullName: 'Dr. Kavita Nair (Lab Signatory - Demo)',
+      passwordHash: labPass,
+      role: 'LAB_SIGNATORY',
+      portalScope: 'laboratory',
+      scopeType: 'REGIONAL',
+      laboratoryName: 'Kaveri Pathology Lab (Demo)',
+      mfaEnabled: false,
+      status: 'ACTIVE',
+    },
+    { upsert: true },
+  );
+
   const roles = [
     { code: 'SUPER_ADMIN', name: 'Super Admin', portal: 'super-admin', description: 'Full platform governance', permissions: ['*'], isSystem: true },
     { code: 'REGIONAL_ADMIN', name: 'Regional Admin', portal: 'admin', description: 'Jurisdiction-scoped regional operations', permissions: adminPerms, isSystem: true },

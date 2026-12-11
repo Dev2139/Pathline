@@ -49,10 +49,16 @@ describe('Control Tower Regional Isolation, SLA Breaches & RBAC', () => {
       .get('/api/v1/admin/bookings')
       .set('Authorization', `Bearer ${ahmedabadToken}`);
     expect(res.status).toBe(200);
-    const bookings = res.body.data as Array<{ _id: string; city: string }>;
+    const bookings = res.body.data as Array<{
+      _id: string;
+      bookingNumber: string;
+      city: string;
+      status: string;
+    }>;
     expect(bookings.length).toBeGreaterThan(0);
     expect(bookings.every((b) => b.city === 'Ahmedabad')).toBe(true);
-    ahmedabadBookingId = bookings[0]!._id;
+    ahmedabadBookingId =
+      (bookings.find((b) => b.bookingNumber === 'PL-2026-1043') ?? bookings[0])!._id;
   });
 
   it('Scenario 3: Super Admin has global oversight across all states', async () => {

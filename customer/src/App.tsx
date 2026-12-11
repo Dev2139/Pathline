@@ -73,6 +73,12 @@ const AccountSimpleSectionPage = lazy(() =>
 const SupportPage = lazy(() =>
   import('./pages/SupportPage').then((m) => ({ default: m.SupportPage })),
 );
+const PartnerOverviewPage = lazy(() =>
+  import('./pages/PartnerPages').then((m) => ({ default: m.PartnerOverviewPage })),
+);
+const PartnerApplicationPage = lazy(() =>
+  import('./pages/PartnerPages').then((m) => ({ default: m.PartnerApplicationPage })),
+);
 const InfoPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.InfoPage })));
 const FaqPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.FaqPage })));
 
@@ -182,6 +188,15 @@ export function App() {
 
             <Route path="/support" element={<SupportPage />} />
             <Route path="/support/tickets" element={<SupportPage />} />
+            <Route path="/partner-with-us" element={<PartnerOverviewPage />} />
+            <Route
+              path="/partner/collection"
+              element={<PartnerApplicationPage type="COLLECTION_PARTNER" />}
+            />
+            <Route
+              path="/partner/laboratory"
+              element={<PartnerApplicationPage type="LABORATORY_PARTNER" />}
+            />
 
             <Route
               path="/about"

@@ -8,6 +8,7 @@ export interface IUser extends Document {
   role: string;
   portalScope: 'customer' | 'agent' | 'laboratory' | 'admin' | 'super-admin';
   scopeType: 'GLOBAL' | 'REGIONAL';
+  laboratoryName?: string;
   assignedStates: string[];
   assignedCities: string[];
   assignedPincodes: string[];
@@ -32,6 +33,7 @@ const userSchema = new Schema<IUser>(
       required: true,
     },
     scopeType: { type: String, enum: ['GLOBAL', 'REGIONAL'], default: 'REGIONAL' },
+    laboratoryName: { type: String },
     assignedStates: { type: [String], default: [] },
     assignedCities: { type: [String], default: [] },
     assignedPincodes: { type: [String], default: [] },

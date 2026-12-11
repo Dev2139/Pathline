@@ -2,6 +2,7 @@ import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
 import { SupportTicketModel } from '../../models/Finance.js';
+import { PartnerApplicationModel } from '../../models/ControlTower.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
@@ -121,6 +122,33 @@ customerRouter.post('/tickets', async (req, res, next) => {
       ticketNumber: `SUP-${Date.now().toString().slice(-6)}`,
       priority: 'MEDIUM',
       status: 'OPEN',
+    });
+    sendSuccess(req, res, created, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+customerRouter.post('/partner-applications', async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        partnerType: z.enum(['COLLECTION_PARTNER', 'LABORATORY_PARTNER']),
+        applicantName: z.string().min(2),
+        organizationName: z.string().optional(),
+        phone: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
+        email: z.string().email(),
+        state: z.string().min(2),
+        city: z.string().min(2),
+        pincodes: z.array(z.string()).default([]),
+        roleOrBranches: z.string().min(2),
+      })
+      .parse(req.body);
+
+    const created = await PartnerApplicationModel.create({
+      ...body,
+      applicationCode: `APP-${Date.now().toString().slice(-6)}`,
+      status: 'SUBMITTED',
     });
     sendSuccess(req, res, created, 201);
   } catch (err) {

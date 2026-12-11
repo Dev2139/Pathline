@@ -1,0 +1,273 @@
+import { Router, type Router as RouterType } from 'express';
+import argon2 from 'argon2';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { env } from '../../config/env.js';
+import { UserModel } from '../../models/User.js';
+import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
+import { TestModel, HealthPackageModel } from '../../models/Catalogue.js';
+import { SettlementModel } from '../../models/Finance.js';
+import { AppError } from '../../middleware/errorHandler.js';
+import { sendSuccess } from '../../utils/response.js';
+import { emitSyncEvent } from '../../sockets/realtime.js';
+
+export const laboratoryRouter: RouterType = Router();
+
+interface LabTokenPayload {
+  userId: string;
+  email: string;
+  fullName: string;
+  role: string;
+  portalScope: 'laboratory';
+  laboratoryName: string;
+}
+
+function authenticateLab(
+  req: Parameters<RouterType['use']>[0] extends (req: infer R, ...args: never[]) => unknown ? R : never,
+  _res: unknown,
+  next: (err?: unknown) => void,
+) {
+  const authHeader = req.header('Authorization');
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+  if (!token) {
+    next(new AppError('Laboratory authentication required', 401, 'UNAUTHORIZED'));
+    return;
+  }
+  try {
+    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
+      audience: 'laboratory',
+    }) as LabTokenPayload;
+    (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal = decoded;
+    next();
+  } catch {
+    next(new AppError('Invalid or expired laboratory session', 401, 'INVALID_TOKEN'));
+  }
+}
+
+laboratoryRouter.post('/auth/login', async (req, res, next) => {
+  try {
+    const { email, password } = z
+      .object({ email: z.string().email(), password: z.string().min(6) })
+      .parse(req.body);
+
+    const user = await UserModel.findOne({ email: email.toLowerCase(), portalScope: 'laboratory' });
+    if (!user || user.status !== 'ACTIVE') {
+      throw new AppError('Invalid laboratory credentials', 401, 'INVALID_CREDENTIALS');
+    }
+    const ok = await argon2.verify(user.passwordHash, password);
+    if (!ok) {
+      throw new AppError('Invalid laboratory credentials', 401, 'INVALID_CREDENTIALS');
+    }
+
+    const laboratoryName = user.laboratoryName ?? 'Kaveri Pathology Lab (Demo)';
+    const accessToken = jwt.sign(
+      {
+        userId: String(user._id),
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+        portalScope: 'laboratory',
+        laboratoryName,
+      },
+      env.JWT_ACCESS_SECRET,
+      { expiresIn: '12h', audience: 'laboratory' },
+    );
+
+    sendSuccess(req, res, {
+      accessToken,
+      staff: {
+        id: String(user._id),
+        fullName: user.fullName,
+        email: user.email,
+        role: user.role,
+        laboratoryName,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.use(authenticateLab as never);
+
+laboratoryRouter.get('/dashboard', async (req, res, next) => {
+  try {
+    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const [incomingBookings, pendingSamples, processingSamples, pendingReports, publishedReports] =
+      await Promise.all([
+        BookingModel.countDocuments({ laboratoryName }),
+        SampleModel.countDocuments({ laboratoryName, status: { $in: ['COLLECTED', 'IN_TRANSIT'] } }),
+        SampleModel.countDocuments({ laboratoryName, status: { $in: ['RECEIVED', 'ACCEPTED'] } }),
+        MedicalReportModel.countDocuments({
+          laboratoryName,
+          status: { $in: ['PROCESSING', 'AWAITING_CLINICAL_REVIEW'] },
+        }),
+        MedicalReportModel.countDocuments({ laboratoryName, status: 'PUBLISHED' }),
+      ]);
+
+    sendSuccess(req, res, {
+      laboratoryName,
+      kpis: {
+        incomingBookings,
+        pendingSamples,
+        processingSamples,
+        pendingReports,
+        publishedReports,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.get('/bookings', async (req, res, next) => {
+  try {
+    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const bookings = await BookingModel.find({ laboratoryName }).sort({ createdAt: -1 }).limit(50).lean();
+    sendSuccess(req, res, bookings);
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.get('/samples', async (req, res, next) => {
+  try {
+    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const samples = await SampleModel.find({ laboratoryName }).sort({ createdAt: -1 }).limit(50).lean();
+    sendSuccess(req, res, samples);
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.post('/samples/:id/action', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const { action, reason } = z
+      .object({
+        action: z.enum(['RECEIVE', 'ACCEPT', 'REJECT']),
+        reason: z.string().optional(),
+      })
+      .parse(req.body);
+
+    const sample = await SampleModel.findOne({
+      _id: req.params.id,
+      laboratoryName: principal.laboratoryName,
+    });
+    if (!sample) throw new AppError('Sample not found for this laboratory', 404, 'NOT_FOUND');
+
+    const statusMap = {
+      RECEIVE: 'RECEIVED',
+      ACCEPT: 'ACCEPTED',
+      REJECT: 'REJECTED',
+    } as const;
+    sample.status = statusMap[action];
+    sample.currentCustodyHolder = principal.laboratoryName;
+    sample.custodyEvents.push({
+      eventType: `LAB_${action}`,
+      actorName: principal.fullName,
+      actorRole: principal.role,
+      notes: reason,
+      timestamp: new Date(),
+    });
+    await sample.save();
+
+    const bookingStatusMap = {
+      RECEIVE: 'SAMPLE_RECEIVED',
+      ACCEPT: 'PROCESSING',
+      REJECT: 'RECOLLECTION_REQUIRED',
+    } as const;
+
+    await BookingModel.findByIdAndUpdate(sample.bookingId, {
+      status: bookingStatusMap[action],
+    });
+
+    if (action === 'ACCEPT') {
+      await MedicalReportModel.findOneAndUpdate(
+        { bookingNumber: sample.bookingNumber },
+        {
+          reportNumber: `REP-${Date.now().toString().slice(-6)}`,
+          bookingNumber: sample.bookingNumber,
+          laboratoryName: principal.laboratoryName,
+          testName: sample.sampleType,
+          patientReference: sample.bookingNumber,
+          status: 'AWAITING_CLINICAL_REVIEW',
+          version: 1,
+          storageKey: `private/reports/${sample.bookingNumber}.pdf`,
+        },
+        { upsert: true },
+      );
+    }
+
+    emitSyncEvent('booking:updated', { bookingNumber: sample.bookingNumber });
+    sendSuccess(req, res, sample);
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.get('/reports', async (req, res, next) => {
+  try {
+    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const reports = await MedicalReportModel.find({ laboratoryName })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+    sendSuccess(req, res, reports);
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.post('/reports/:id/publish', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    if (!['LAB_SIGNATORY', 'LAB_OWNER'].includes(principal.role)) {
+      throw new AppError(
+        'Only an Authorized Report Signatory can publish clinical reports',
+        403,
+        'SIGNATORY_REQUIRED',
+      );
+    }
+
+    const report = await MedicalReportModel.findOneAndUpdate(
+      { _id: req.params.id, laboratoryName: principal.laboratoryName },
+      { status: 'PUBLISHED', publishedAt: new Date() },
+      { new: true },
+    ).lean();
+    if (!report) throw new AppError('Report not found for this laboratory', 404, 'NOT_FOUND');
+
+    await BookingModel.findOneAndUpdate(
+      { bookingNumber: report.bookingNumber },
+      { status: 'REPORT_PUBLISHED' },
+    );
+
+    emitSyncEvent('booking:updated', { bookingNumber: report.bookingNumber, status: 'REPORT_PUBLISHED' });
+    sendSuccess(req, res, report);
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.get('/catalogue', async (req, res, next) => {
+  try {
+    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const [tests, packages] = await Promise.all([
+      TestModel.find({ laboratoryName }).lean(),
+      HealthPackageModel.find({ laboratoryName }).lean(),
+    ]);
+    sendSuccess(req, res, { tests, packages });
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.get('/settlements', async (req, res, next) => {
+  try {
+    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const settlements = await SettlementModel.find({ laboratoryName }).sort({ createdAt: -1 }).lean();
+    sendSuccess(req, res, settlements);
+  } catch (err) {
+    next(err);
+  }
+});
