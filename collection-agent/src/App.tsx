@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { agentApi, type AgentAssignment } from './services/agentApi';
 import { useAgentAuthStore } from './stores/agentAuthStore';
@@ -23,10 +24,32 @@ const TAB_TITLES: Record<AgentNavTab, string> = {
   profile: 'Partner Profile',
 };
 
-export const App: React.FC = () => {
+const TAB_PATHS: Record<AgentNavTab, string> = {
+  overview: '/dashboard',
+  assignments: '/assignments',
+  'service-area': '/service-area',
+  samples: '/samples',
+  earnings: '/earnings',
+  notifications: '/notifications',
+  profile: '/profile',
+};
+
+function pathToTab(pathname: string): AgentNavTab {
+  if (pathname.startsWith('/assignments')) return 'assignments';
+  if (pathname.startsWith('/service-area')) return 'service-area';
+  if (pathname.startsWith('/samples')) return 'samples';
+  if (pathname.startsWith('/earnings')) return 'earnings';
+  if (pathname.startsWith('/notifications')) return 'notifications';
+  if (pathname.startsWith('/profile')) return 'profile';
+  return 'overview';
+}
+
+const AgentRouterContent: React.FC = () => {
   const { token, agent } = useAgentAuthStore();
-  const { location, detectLocation } = useAgentLocation();
-  const [activeTab, setActiveTab] = useState<AgentNavTab>('overview');
+  const { location: gpsLocation, detectLocation } = useAgentLocation();
+  const routerLocation = useLocation();
+  const navigate = useNavigate();
+
   const [assignments, setAssignments] = useState<AgentAssignment[]>([]);
   const [todayEarningsPaise, setTodayEarningsPaise] = useState(0);
   const [notificationCount, setNotificationCount] = useState(0);
@@ -56,62 +79,82 @@ export const App: React.FC = () => {
   }, [loadData]);
 
   useEffect(() => {
-    if (!token || location.status !== 'detected' || location.lat === null || location.lng === null) {
+    if (!token || gpsLocation.status !== 'detected' || gpsLocation.lat === null || gpsLocation.lng === null) {
       return;
     }
     const active = assignments.find((a) => ['AGENT_EN_ROUTE', 'ARRIVED'].includes(a.status));
     void agentApi
       .updateLocation({
-        lat: location.lat,
-        lng: location.lng,
-        accuracyMeters: location.accuracyMeters ?? undefined,
+        lat: gpsLocation.lat,
+        lng: gpsLocation.lng,
+        accuracyMeters: gpsLocation.accuracyMeters ?? undefined,
         bookingNumber: active?.bookingNumber,
       })
       .catch(() => null);
-  }, [token, location.status, location.lat, location.lng, location.accuracyMeters, assignments]);
+  }, [token, gpsLocation.status, gpsLocation.lat, gpsLocation.lng, gpsLocation.accuracyMeters, assignments]);
+
+  if (!token || !agent) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
+  const activeTab = pathToTab(routerLocation.pathname);
+  const handleTabChange = (tab: AgentNavTab) => {
+    navigate(TAB_PATHS[tab]);
+  };
 
   return (
-    <>
-      <Toaster position="top-center" richColors />
-      {!token || !agent ? (
-        <LoginPage />
-      ) : (
-        <AgentShell
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          title={TAB_TITLES[activeTab]}
-          location={location}
-          notificationCount={notificationCount}
-        >
-          {activeTab === 'overview' && (
+    <AgentShell
+      activeTab={activeTab}
+      onTabChange={handleTabChange}
+      title={TAB_TITLES[activeTab]}
+      location={gpsLocation}
+      notificationCount={notificationCount}
+    >
+      <Routes>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+        <Route
+          path="/dashboard"
+          element={
             <OverviewPage
               assignments={assignments}
               todayEarningsPaise={todayEarningsPaise}
               loading={loading}
-              location={location}
+              location={gpsLocation}
               onDetectLocation={detectLocation}
-              onNavigate={setActiveTab}
+              onNavigate={handleTabChange}
               onRefresh={loadData}
             />
-          )}
-          {activeTab === 'assignments' && (
-            <AssignmentsPage
-              assignments={assignments}
-              loading={loading}
-              onRefresh={loadData}
-            />
-          )}
-          {activeTab === 'service-area' && (
-            <ServiceAreaPage location={location} onDetectLocation={detectLocation} />
-          )}
-          {activeTab === 'samples' && <SamplesPage />}
-          {activeTab === 'earnings' && <EarningsPage />}
-          {activeTab === 'notifications' && <NotificationsPage onNavigate={setActiveTab} />}
-          {activeTab === 'profile' && <ProfilePage />}
-        </AgentShell>
-      )}
-    </>
+          }
+        />
+        <Route
+          path="/assignments"
+          element={<AssignmentsPage assignments={assignments} loading={loading} onRefresh={loadData} />}
+        />
+        <Route
+          path="/service-area"
+          element={<ServiceAreaPage location={gpsLocation} onDetectLocation={detectLocation} />}
+        />
+        <Route path="/samples" element={<SamplesPage />} />
+        <Route path="/earnings" element={<EarningsPage />} />
+        <Route path="/notifications" element={<NotificationsPage onNavigate={handleTabChange} />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      </Routes>
+    </AgentShell>
   );
 };
+
+export const App: React.FC = () => (
+  <BrowserRouter>
+    <Toaster position="top-center" richColors />
+    <AgentRouterContent />
+  </BrowserRouter>
+);
 
 export default App;
