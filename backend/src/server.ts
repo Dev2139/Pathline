@@ -29,9 +29,11 @@ async function bootstrap(): Promise<void> {
     logger.warn({ err }, 'MongoDB connection unavailable at startup; readiness will report degraded');
   }
 
-  httpServer.listen(env.PORT, () => {
-    logger.info({ port: env.PORT, env: env.NODE_ENV }, `${env.BRAND_NAME} backend listening`);
-  });
+  if (!process.env.VERCEL) {
+    httpServer.listen(env.PORT, () => {
+      logger.info({ port: env.PORT, env: env.NODE_ENV }, `${env.BRAND_NAME} backend listening`);
+    });
+  }
 }
 
 void bootstrap();

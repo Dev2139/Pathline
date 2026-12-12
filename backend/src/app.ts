@@ -32,7 +32,11 @@ export function createApp(): Express {
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (
+          !origin ||
+          allowedOrigins.includes(origin) ||
+          /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
+        ) {
           callback(null, true);
           return;
         }
@@ -52,7 +56,23 @@ export function createApp(): Express {
     }),
   );
 
+  app.get('/', (req, res) => {
+    sendSuccess(req, res, {
+      status: 'ok',
+      service: 'pathline-backend',
+      apiBase: '/api/v1',
+    });
+  });
+
   const apiV1 = express.Router();
+
+  apiV1.get('/', (req, res) => {
+    sendSuccess(req, res, {
+      status: 'ok',
+      service: 'pathline-backend',
+      version: 'v1',
+    });
+  });
 
   apiV1.get('/health', (req, res) => {
     sendSuccess(req, res, {

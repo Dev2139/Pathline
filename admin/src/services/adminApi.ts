@@ -2,7 +2,7 @@ import { createApiClient } from '@pathline/api-client';
 import { PORTAL_AUDIENCES } from '@pathline/shared-types';
 import { useAdminAuthStore, type AdminUser } from '../stores/adminAuthStore';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1';
 
 export const adminClient = createApiClient({
   baseUrl: BASE_URL,

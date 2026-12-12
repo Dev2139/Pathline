@@ -385,7 +385,7 @@ function UnifiedAdminShellLayout() {
 
 export function App() {
   useEffect(() => {
-    const socketUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1').replace(
+    const socketUrl = (import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1').replace(
       /\/api\/v1\/?$/,
       '',
     );

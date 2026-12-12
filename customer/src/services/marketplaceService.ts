@@ -21,7 +21,7 @@ import type {
 import partnerLabImg from '../assets/illustrations/packages/package-shield.jpg';
 import wellnessImg from '../assets/illustrations/life-stages/lifestage-wellness.jpg';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1';
 
 export const customerApiClient = createApiClient({
   baseUrl: API_BASE_URL,
