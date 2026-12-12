@@ -5,6 +5,13 @@ import { io } from 'socket.io-client';
 import { Toaster } from 'sonner';
 import { BRAND } from './config/brand';
 import { LoadingSkeleton } from './components/ui/Primitives';
+import { CookieConsentProvider } from './context/CookieConsentContext';
+import { CookieConsentBanner } from './components/privacy/CookieConsentBanner';
+import { CookiePreferencesModal } from './components/privacy/CookiePreferencesModal';
+
+const CookiePolicyPage = lazy(() =>
+  import('./pages/CookiePolicyPage').then((m) => ({ default: m.CookiePolicyPage })),
+);
 
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
 const TestsPage = lazy(() => import('./pages/TestsPage').then((m) => ({ default: m.TestsPage })));
@@ -296,10 +303,14 @@ export function App() {
                 />
               }
             />
+            <Route path="/cookie-policy" element={<CookiePolicyPage />} />
             <Route path="*" element={<HomePage />} />
           </Routes>
         </Suspense>
+        <CookieConsentBanner />
+        <CookiePreferencesModal />
       </BrowserRouter>
+    </CookieConsentProvider>
     </QueryClientProvider>
   );
 }

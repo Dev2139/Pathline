@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import { Mail, Phone, ShieldCheck } from 'lucide-react';
 import { BrandMark } from '../common/BrandMark';
 import { BRAND } from '../../config/brand';
+import { useCookieConsent } from '../../context/CookieConsentContext';
 
 export const Footer: React.FC = () => {
+  const { openPreferences } = useCookieConsent();
   return (
     <footer className="bg-[#101828] pb-24 text-[#D0D5DD] lg:pb-10">
       <div className="mx-auto max-w-[1400px] px-4 pt-14 sm:px-6 lg:px-10">
@@ -71,6 +73,12 @@ export const Footer: React.FC = () => {
             <ul className="mt-4 space-y-2.5 text-sm">
               <li><Link to="/support" className="hover:text-[#FFCC00]">Help Centre</Link></li>
               <li><Link to="/privacy-policy" className="hover:text-[#FFCC00]">Privacy Policy</Link></li>
+              <li><Link to="/cookie-policy" className="hover:text-[#FFCC00]">Cookie Policy</Link></li>
+              <li>
+                <button type="button" onClick={openPreferences} className="hover:text-[#FFCC00]">
+                  Manage Cookie Preferences
+                </button>
+              </li>
               <li><Link to="/terms" className="hover:text-[#FFCC00]">Terms & Conditions</Link></li>
               <li><Link to="/cancellation-policy" className="hover:text-[#FFCC00]">Cancellation Policy</Link></li>
               <li><Link to="/refund-policy" className="hover:text-[#FFCC00]">Refund Policy</Link></li>
