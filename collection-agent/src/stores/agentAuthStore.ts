@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 
 export interface AgentProfile {
   id: string;
@@ -19,13 +20,18 @@ interface AgentAuthState {
   logout: () => void;
 }
 
-export const useAgentAuthStore = create<AgentAuthState>((set) => ({
-  token: null,
-  agent: null,
-  setSession: (token, agent) => set({ token, agent }),
-  setAvailability: (availability) =>
-    set((state) => ({
-      agent: state.agent ? { ...state.agent, availability } : null,
-    })),
-  logout: () => set({ token: null, agent: null }),
-}));
+export const useAgentAuthStore = create<AgentAuthState>()(
+  persist(
+    (set) => ({
+      token: null,
+      agent: null,
+      setSession: (token, agent) => set({ token, agent }),
+      setAvailability: (availability) =>
+        set((state) => ({
+          agent: state.agent ? { ...state.agent, availability } : null,
+        })),
+      logout: () => set({ token: null, agent: null }),
+    }),
+    { name: 'pathline-agent-auth' },
+  ),
+);
