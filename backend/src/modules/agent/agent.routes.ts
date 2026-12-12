@@ -479,7 +479,7 @@ agentRouter.post('/location', async (req, res, next) => {
       },
     }).catch(() => null);
 
-    emitSyncEvent('agent:location', {
+    emitSyncEvent('location:updated', {
       agentId: principal.agentId,
       agentName: principal.fullName,
       bookingNumber: bookingNumber ?? null,

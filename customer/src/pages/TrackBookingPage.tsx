@@ -38,7 +38,7 @@ export const TrackBookingPage: React.FC = () => {
     const socketUrl = apiBase.replace(/\/api\/v1\/?$/, '');
     const socket = io(socketUrl, { transports: ['polling', 'websocket'], withCredentials: true });
     socket.on(
-      'agent:location',
+      'location:updated',
       (payload: { bookingNumber?: string | null; lat: number; lng: number; agentName: string; updatedAt: string }) => {
         if (!booking?.bookingNumber || !payload.bookingNumber || payload.bookingNumber === booking.bookingNumber) {
           setAgentLocation({
