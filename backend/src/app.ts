@@ -56,7 +56,7 @@ export function createApp(): Express {
     }),
   );
 
-  app.get('/', (req, res) => {
+  app.get(['/', '/api/index'], (req, res) => {
     sendSuccess(req, res, {
       status: 'ok',
       service: 'pathline-backend',
