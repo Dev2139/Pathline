@@ -66,9 +66,54 @@ export const labApi = {
   publishReport: (id: string) => labClient.post(`/laboratory/reports/${id}/publish`),
   getCatalogue: () =>
     labClient.get<{
-      tests: Array<{ _id: string; code: string; name: string; pricePaise: number }>;
-      packages: Array<{ _id: string; name: string; parameterCount: number; pricePaise: number }>;
+      tests: Array<{
+        _id: string;
+        code: string;
+        name: string;
+        category?: string;
+        sampleType?: string;
+        turnaroundHours?: number;
+        fastingRequired?: boolean;
+        pricePaise: number;
+        mrpPaise?: number;
+        isActive?: boolean;
+      }>;
+      packages: Array<{
+        _id: string;
+        name: string;
+        category?: string;
+        parameterCount: number;
+        testsIncluded?: string[];
+        pricePaise: number;
+        mrpPaise?: number;
+        isActive?: boolean;
+      }>;
     }>('/laboratory/catalogue'),
+  createTest: (payload: {
+    name: string;
+    code: string;
+    category: string;
+    sampleType: string;
+    fastingRequired: boolean;
+    turnaroundHours: number;
+    pricePaise: number;
+    mrpPaise?: number;
+    description?: string;
+  }) => labClient.post('/laboratory/catalogue/tests', payload),
+  updateTest: (id: string, payload: Record<string, unknown>) =>
+    labClient.patch(`/laboratory/catalogue/tests/${id}`, payload),
+  deleteTest: (id: string) => labClient.delete(`/laboratory/catalogue/tests/${id}`),
+  createPackage: (payload: {
+    name: string;
+    category: string;
+    parameterCount: number;
+    testsIncluded: string[];
+    turnaroundHours: number;
+    pricePaise: number;
+    description?: string;
+  }) => labClient.post('/laboratory/catalogue/packages', payload),
+  updatePackage: (id: string, payload: Record<string, unknown>) =>
+    labClient.patch(`/laboratory/catalogue/packages/${id}`, payload),
   getSettlements: () =>
     labClient.get<
       Array<{

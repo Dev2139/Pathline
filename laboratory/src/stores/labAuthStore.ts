@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 
 export interface LabStaff {
   id: string;
@@ -15,9 +16,14 @@ interface LabAuthState {
   logout: () => void;
 }
 
-export const useLabAuthStore = create<LabAuthState>((set) => ({
-  token: null,
-  staff: null,
-  setSession: (token, staff) => set({ token, staff }),
-  logout: () => set({ token: null, staff: null }),
-}));
+export const useLabAuthStore = create<LabAuthState>()(
+  persist(
+    (set) => ({
+      token: null,
+      staff: null,
+      setSession: (token, staff) => set({ token, staff }),
+      logout: () => set({ token: null, staff: null }),
+    }),
+    { name: 'pathline-lab-auth' },
+  ),
+);

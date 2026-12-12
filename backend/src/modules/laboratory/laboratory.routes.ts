@@ -248,11 +248,150 @@ laboratoryRouter.post('/reports/:id/publish', async (req, res, next) => {
 laboratoryRouter.get('/catalogue', async (req, res, next) => {
   try {
     const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const baseName = laboratoryName.replace(/\s*\(Demo\)\s*/i, '').trim();
+    const labRegex = new RegExp(`^${baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
     const [tests, packages] = await Promise.all([
-      TestModel.find({ laboratoryName }).lean(),
-      HealthPackageModel.find({ laboratoryName }).lean(),
+      TestModel.find({ laboratoryName: labRegex }).sort({ updatedAt: -1 }).lean(),
+      HealthPackageModel.find({ laboratoryName: labRegex }).sort({ updatedAt: -1 }).lean(),
     ]);
     sendSuccess(req, res, { tests, packages });
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.post('/catalogue/tests', async (req, res, next) => {
+  try {
+    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const body = z
+      .object({
+        name: z.string().min(2),
+        code: z.string().min(2),
+        category: z.string().min(2).default('Blood Health'),
+        sampleType: z.string().min(2).default('Blood (EDTA)'),
+        fastingRequired: z.boolean().default(false),
+        turnaroundHours: z.number().min(1).default(24),
+        pricePaise: z.number().min(100),
+        mrpPaise: z.number().min(100).optional(),
+        description: z.string().optional(),
+        status: z.enum(['ACTIVE', 'DRAFT', 'INACTIVE', 'ARCHIVED']).default('ACTIVE'),
+      })
+      .parse(req.body);
+
+    const created = await TestModel.create({
+      ...body,
+      mrpPaise: body.mrpPaise ?? Math.round(body.pricePaise * 1.25),
+      laboratoryName,
+      isActive: body.status === 'ACTIVE',
+    });
+    emitSyncEvent('catalog:updated', { type: 'test', id: String(created._id) });
+    sendSuccess(req, res, created, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.patch('/catalogue/tests/:id', async (req, res, next) => {
+  try {
+    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const baseName = laboratoryName.replace(/\s*\(Demo\)\s*/i, '').trim();
+    const labRegex = new RegExp(`^${baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+    const body = z
+      .object({
+        name: z.string().min(2).optional(),
+        category: z.string().min(2).optional(),
+        sampleType: z.string().min(2).optional(),
+        fastingRequired: z.boolean().optional(),
+        turnaroundHours: z.number().min(1).optional(),
+        pricePaise: z.number().min(100).optional(),
+        mrpPaise: z.number().min(100).optional(),
+        description: z.string().optional(),
+        isActive: z.boolean().optional(),
+      })
+      .parse(req.body);
+
+    const updated = await TestModel.findOneAndUpdate(
+      { _id: req.params.id, laboratoryName: labRegex },
+      { $set: body },
+      { new: true },
+    ).lean();
+    if (!updated) throw new AppError('Test not found for this laboratory', 404, 'NOT_FOUND');
+    emitSyncEvent('catalog:updated', { type: 'test', id: String(updated._id) });
+    sendSuccess(req, res, updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.delete('/catalogue/tests/:id', async (req, res, next) => {
+  try {
+    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const baseName = laboratoryName.replace(/\s*\(Demo\)\s*/i, '').trim();
+    const labRegex = new RegExp(`^${baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+    const deleted = await TestModel.findOneAndDelete({
+      _id: req.params.id,
+      laboratoryName: labRegex,
+    }).lean();
+    if (!deleted) throw new AppError('Test not found for this laboratory', 404, 'NOT_FOUND');
+    emitSyncEvent('catalog:updated', { type: 'test', id: String(deleted._id) });
+    sendSuccess(req, res, { deletedId: String(deleted._id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.post('/catalogue/packages', async (req, res, next) => {
+  try {
+    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const body = z
+      .object({
+        name: z.string().min(2),
+        category: z.string().min(2).default('Full Body Checkup'),
+        parameterCount: z.number().min(1).default(30),
+        testsIncluded: z.array(z.string()).default([]),
+        turnaroundHours: z.number().min(1).default(24),
+        pricePaise: z.number().min(100),
+        mrpPaise: z.number().min(100).optional(),
+        description: z.string().optional(),
+      })
+      .parse(req.body);
+
+    const created = await HealthPackageModel.create({
+      ...body,
+      mrpPaise: body.mrpPaise ?? Math.round(body.pricePaise * 1.3),
+      laboratoryName,
+      isActive: true,
+    });
+    emitSyncEvent('catalog:updated', { type: 'package', id: String(created._id) });
+    sendSuccess(req, res, created, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.patch('/catalogue/packages/:id', async (req, res, next) => {
+  try {
+    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const baseName = laboratoryName.replace(/\s*\(Demo\)\s*/i, '').trim();
+    const labRegex = new RegExp(`^${baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+    const body = z
+      .object({
+        name: z.string().min(2).optional(),
+        category: z.string().min(2).optional(),
+        parameterCount: z.number().min(1).optional(),
+        pricePaise: z.number().min(100).optional(),
+        isActive: z.boolean().optional(),
+      })
+      .parse(req.body);
+
+    const updated = await HealthPackageModel.findOneAndUpdate(
+      { _id: req.params.id, laboratoryName: labRegex },
+      { $set: body },
+      { new: true },
+    ).lean();
+    if (!updated) throw new AppError('Package not found for this laboratory', 404, 'NOT_FOUND');
+    emitSyncEvent('catalog:updated', { type: 'package', id: String(updated._id) });
+    sendSuccess(req, res, updated);
   } catch (err) {
     next(err);
   }
