@@ -6,6 +6,7 @@ import {
   JobOpeningModel,
   JobApplicationModel,
 } from '../../models/Website.js';
+import { LaboratoryModel } from '../../models/Partner.js';
 import { sendSuccess } from '../../utils/response.js';
 
 export const websiteRouter: RouterType = Router();
@@ -51,10 +52,36 @@ async function ensureDefaultOffices() {
 websiteRouter.get('/locations', async (req, res, next) => {
   try {
     await ensureDefaultOffices();
-    const locations = await OfficeLocationModel.find({ isPublic: true })
-      .sort({ displayOrder: 1 })
-      .lean();
-    sendSuccess(req, res, locations);
+    const [offices, labs] = await Promise.all([
+      OfficeLocationModel.find({ isPublic: true }).sort({ displayOrder: 1 }).lean(),
+      LaboratoryModel.find({ verificationStatus: 'APPROVED', isActive: true })
+        .select('name slug state city branchArea pincodes businessModel')
+        .lean(),
+    ]);
+
+    const labLocations = labs.map((lab) => ({
+      _id: String(lab._id),
+      name: lab.name,
+      slug: lab.slug,
+      locationType: lab.businessModel === 'FRANCHISE' ? 'FRANCHISE_LAB' : 'PARTNER_LAB',
+      addressLine1: lab.branchArea,
+      city: lab.city,
+      state: lab.state,
+      postalCode: lab.pincodes?.[0] ?? '',
+      country: 'India',
+      directionsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+        `${lab.name} ${lab.branchArea} ${lab.city} ${lab.state}`,
+      )}`,
+      bookable: true,
+    }));
+
+    const officeLocations = offices.map((o) => ({
+      ...o,
+      _id: String(o._id),
+      bookable: false,
+    }));
+
+    sendSuccess(req, res, [...officeLocations, ...labLocations]);
   } catch (err) {
     next(err);
   }

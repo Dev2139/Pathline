@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   MapPin,
   Navigation,
@@ -9,35 +10,79 @@ import {
   Briefcase,
   UserCheck,
   CheckCircle2,
+  Phone,
+  Mail,
+  ShieldAlert,
+  Search,
+  Map as MapIcon,
+  List,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { MainLayout } from '../layouts/MainLayout';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1';
 
-interface OfficeLocation {
+interface PublicLocation {
   _id: string;
   name: string;
-  locationType: string;
+  slug: string;
+  locationType: 'REGISTERED_OFFICE' | 'CORPORATE_OFFICE' | 'FRANCHISE_LAB' | 'PARTNER_LAB';
   addressLine1: string;
   city: string;
   state: string;
   postalCode: string;
   country: string;
   directionsUrl: string;
+  bookable?: boolean;
 }
 
+const TYPE_LABELS: Record<string, string> = {
+  REGISTERED_OFFICE: 'Registered Office',
+  CORPORATE_OFFICE: 'Corporate Office',
+  FRANCHISE_LAB: 'Pathline Franchise Laboratory',
+  PARTNER_LAB: 'Independent Partner Laboratory',
+};
+
 const ENQUIRY_CATEGORIES = [
-  { id: 'Booking Assistance', title: 'Customer Support', desc: 'Bookings, sample collection, payments & reports', icon: Headset },
-  { id: 'Laboratory Collaboration', title: 'Laboratory Partnerships', desc: 'Collaborate as an independent diagnostic lab', icon: FlaskConical },
+  { id: 'Booking Assistance', title: 'Customer & Patient Support', desc: 'Bookings, sample collection, payments & reports', icon: Headset },
+  { id: 'Laboratory Collaboration', title: 'Laboratory Collaboration', desc: 'Collaborate as an independent diagnostic lab', icon: FlaskConical },
   { id: 'Franchise Opportunity', title: 'Franchise Opportunities', desc: 'Establish or operate a Pathline franchise lab', icon: Building2 },
   { id: 'Collection Partner', title: 'Collection Partner Support', desc: 'For qualified phlebotomists & couriers', icon: UserCheck },
   { id: 'Corporate Partnership', title: 'Corporate & Business', desc: 'Institutional & corporate health programmes', icon: Briefcase },
-  { id: 'Careers', title: 'Careers & Recruitment', desc: 'Employment opportunities at Pathline', icon: Send },
+  { id: 'Grievance', title: 'Grievance Assistance', desc: 'Escalate unresolved concerns formally', icon: ShieldAlert },
 ];
 
+const FAQS = [
+  {
+    q: 'Can I visit the registered or corporate office for diagnostic tests?',
+    a: 'No. Registered and corporate offices are administrative locations only. Please select a Pathline Franchise Laboratory or Partner Laboratory to book diagnostic tests.',
+  },
+  {
+    q: 'How can I find a Pathline laboratory near me?',
+    a: 'Use the "Find Pathline Near You" section above to search by city, PIN code, locality, or laboratory name.',
+  },
+  {
+    q: 'How can I raise a formal grievance?',
+    a: 'Select Grievance Assistance above or email grievance@pathlinehealth.in with your booking reference.',
+  },
+];
+
+const CITY_COORDS: Record<string, { lat: number; lng: number }> = {
+  haldwani: { lat: 29.2183, lng: 79.513 },
+  'new delhi': { lat: 28.6139, lng: 77.209 },
+  delhi: { lat: 28.6139, lng: 77.209 },
+  ahmedabad: { lat: 23.0225, lng: 72.5714 },
+  mumbai: { lat: 19.076, lng: 72.8777 },
+  bengaluru: { lat: 12.9716, lng: 77.5946 },
+};
+
 export const ContactPage: React.FC = () => {
-  const [locations, setLocations] = useState<OfficeLocation[]>([]);
+  const [locations, setLocations] = useState<PublicLocation[]>([]);
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<string>('ALL');
+  const [selectedLoc, setSelectedLoc] = useState<PublicLocation | null>(null);
+  const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
+
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
@@ -50,14 +95,42 @@ export const ContactPage: React.FC = () => {
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = 'Contact Us | Pathline Diagnostics';
+    document.title = 'Contact Us & Find Locations | Pathline Diagnostics';
     fetch(`${API_BASE}/website/locations`)
       .then((r) => r.json())
       .then((res) => {
-        if (Array.isArray(res?.data)) setLocations(res.data);
+        if (Array.isArray(res?.data)) {
+          setLocations(res.data);
+          if (res.data.length > 0) setSelectedLoc(res.data[0]);
+        }
       })
       .catch(() => null);
   }, []);
+
+  const filteredLocations = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return locations.filter((loc) => {
+      if (typeFilter !== 'ALL' && loc.locationType !== typeFilter) return false;
+      if (!q) return true;
+      return (
+        loc.name.toLowerCase().includes(q) ||
+        loc.city.toLowerCase().includes(q) ||
+        loc.state.toLowerCase().includes(q) ||
+        loc.postalCode.includes(q) ||
+        loc.addressLine1.toLowerCase().includes(q)
+      );
+    });
+  }, [locations, search, typeFilter]);
+
+  const offices = useMemo(
+    () => locations.filter((l) => l.locationType === 'REGISTERED_OFFICE' || l.locationType === 'CORPORATE_OFFICE'),
+    [locations],
+  );
+
+  const activeCoords = useMemo(() => {
+    const cityKey = (selectedLoc?.city ?? 'haldwani').toLowerCase();
+    return CITY_COORDS[cityKey] ?? { lat: 28.6139, lng: 77.209 };
+  }, [selectedLoc]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,15 +165,15 @@ export const ContactPage: React.FC = () => {
   return (
     <MainLayout>
       {/* Hero */}
-      <section className="bg-gradient-to-b from-[#FFFDF7] to-[#FFFBEB] py-12 sm:py-16">
+      <section className="bg-gradient-to-b from-[#FFFDF7] to-[#FFFBEB] py-12 sm:py-14">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#A16207]">CONNECT WITH PATHLINE</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-[#A16207]">WE ARE HERE TO HELP</p>
           <h1 className="mt-2 max-w-2xl text-3xl font-extrabold tracking-tight text-[#101828] sm:text-4xl">
-            Healthcare Starts with a Conversation.
+            Connecting You to Better Healthcare.
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#667085] sm:text-base">
-            Whether you need assistance with a booking, want to explore partnership opportunities or simply
-            wish to know more about Pathline, our team is here to help.
+            Have a question about your diagnostic tests, need assistance with your booking or want to explore
+            partnership opportunities? Connect with Pathline Diagnostics and find the right support, wherever you are.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <a
@@ -110,23 +183,222 @@ export const ContactPage: React.FC = () => {
               Contact Our Team
             </a>
             <a
-              href="#office-locations"
+              href="#locations"
               className="inline-flex h-11 items-center rounded-xl border border-[#E4E7EC] bg-white px-5 text-sm font-semibold text-[#101828] hover:bg-[#F8FAFC]"
             >
-              Explore Our Locations
+              Find Our Locations
             </a>
           </div>
         </div>
       </section>
 
-      {/* Enquiry Categories */}
-      <section className="bg-white py-12">
+      {/* Quick Contact Cards */}
+      <section className="bg-gradient-to-b from-[#FFFBEB] to-[#FFFFFF] py-8">
+        <div className="mx-auto grid max-w-[1320px] gap-4 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-10">
+          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
+            <Phone className="h-5 w-5 text-[#A16207]" />
+            <h2 className="mt-3 text-base font-bold text-[#101828]">Customer Support</h2>
+            <p className="mt-1 text-xs text-[#667085]">Need help with bookings, tests, payments or sample collection?</p>
+            <a href="tel:+9118000002400" className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline">
+              +91 1800-000-2400 →
+            </a>
+          </div>
+          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
+            <Mail className="h-5 w-5 text-[#A16207]" />
+            <h2 className="mt-3 text-base font-bold text-[#101828]">Email Assistance</h2>
+            <p className="mt-1 text-xs text-[#667085]">Send us your questions and our team will review your enquiry.</p>
+            <a href="mailto:care@pathlinehealth.in" className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline">
+              care@pathlinehealth.in →
+            </a>
+          </div>
+          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
+            <ShieldAlert className="h-5 w-5 text-[#A16207]" />
+            <h2 className="mt-3 text-base font-bold text-[#101828]">Grievance Support</h2>
+            <p className="mt-1 text-xs text-[#667085]">For unresolved concerns or formal complaints.</p>
+            <a href="mailto:grievance@pathlinehealth.in" className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline">
+              grievance@pathlinehealth.in →
+            </a>
+          </div>
+          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
+            <MapPin className="h-5 w-5 text-[#A16207]" />
+            <h2 className="mt-3 text-base font-bold text-[#101828]">Find a Location</h2>
+            <p className="mt-1 text-xs text-[#667085]">Discover Pathline offices and laboratories near you.</p>
+            <a href="#locations" className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline">
+              Explore Locations →
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Interactive Location Finder */}
+      <section id="locations" className="bg-white py-10">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
-          <h2 className="text-2xl font-bold text-[#101828]">How Can We Help You?</h2>
-          <p className="mt-1 text-sm text-[#667085]">
-            Choose the type of assistance you need, and we will direct your enquiry to the appropriate team.
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-2xl font-bold text-[#101828]">Find Pathline Near You.</h2>
+              <p className="mt-1 text-sm text-[#667085]">
+                Explore our offices, diagnostic laboratories and healthcare network across different cities.
+              </p>
+            </div>
+            <div className="flex gap-2 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileView('list')}
+                className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold ${
+                  mobileView === 'list' ? 'bg-[#FFC700] text-[#101828]' : 'border border-[#E4E7EC] bg-white text-[#667085]'
+                }`}
+              >
+                <List className="h-4 w-4" />
+                List View
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileView('map')}
+                className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold ${
+                  mobileView === 'map' ? 'bg-[#FFC700] text-[#101828]' : 'border border-[#E4E7EC] bg-white text-[#667085]'
+                }`}
+              >
+                <MapIcon className="h-4 w-4" />
+                Map View
+              </button>
+            </div>
+          </div>
+
+          {/* Search & Filters */}
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by city, PIN code, locality or laboratory name"
+                className="h-11 w-full rounded-xl border border-[#E4E7EC] bg-white pl-10 pr-3.5 text-sm outline-none focus:border-[#FFC700]"
+              />
+            </div>
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="h-11 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-sm outline-none focus:border-[#FFC700]"
+            >
+              <option value="ALL">All Locations</option>
+              <option value="FRANCHISE_LAB">Pathline Laboratories</option>
+              <option value="PARTNER_LAB">Partner Laboratories</option>
+              <option value="REGISTERED_OFFICE">Registered Offices</option>
+              <option value="CORPORATE_OFFICE">Corporate Offices</option>
+            </select>
+          </div>
+          <p className="mt-2 text-xs font-medium text-[#667085]">
+            Showing {filteredLocations.length} location{filteredLocations.length === 1 ? '' : 's'}
           </p>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+
+          {/* 38% List / 62% Map on Desktop */}
+          <div className="mt-4 grid gap-4 lg:grid-cols-12">
+            <div
+              className={`max-h-[520px] space-y-3 overflow-y-auto pr-1 lg:col-span-5 ${
+                mobileView === 'map' ? 'hidden lg:block' : 'block'
+              }`}
+            >
+              {filteredLocations.map((loc) => {
+                const active = selectedLoc?._id === loc._id;
+                return (
+                  <div
+                    key={loc._id}
+                    onClick={() => setSelectedLoc(loc)}
+                    className={`cursor-pointer rounded-2xl border p-4 transition ${
+                      active ? 'border-[#FFC700] bg-[#FFFBEB]' : 'border-[#E4E7EC] bg-white hover:border-[#FFC700]'
+                    }`}
+                  >
+                    <span className="inline-block rounded-full bg-[#FFF4C2] px-2.5 py-0.5 text-[10px] font-bold text-[#A16207]">
+                      {TYPE_LABELS[loc.locationType] ?? loc.locationType}
+                    </span>
+                    <h3 className="mt-2 text-sm font-bold text-[#101828]">{loc.name}</h3>
+                    <p className="mt-1 text-xs text-[#667085]">
+                      {loc.addressLine1}, {loc.city}, {loc.state} {loc.postalCode ? `– ${loc.postalCode}` : ''}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <a
+                        href={loc.directionsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#FFC700] px-3 text-xs font-bold text-[#101828]"
+                      >
+                        <Navigation className="h-3.5 w-3.5" />
+                        Get Directions
+                      </a>
+                      {loc.bookable && (
+                        <Link
+                          to={`/labs/${loc.slug}`}
+                          className="inline-flex h-9 items-center rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-semibold text-[#101828]"
+                        >
+                          Book a Test
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div
+              className={`overflow-hidden rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] lg:col-span-7 ${
+                mobileView === 'list' ? 'hidden lg:block' : 'block'
+              }`}
+            >
+              <iframe
+                title={selectedLoc?.name ?? 'Pathline Locations Map'}
+                src={`https://www.openstreetmap.org/export/embed.html?bbox=${activeCoords.lng - 0.04},${
+                  activeCoords.lat - 0.04
+                },${activeCoords.lng + 0.04},${activeCoords.lat + 0.04}&layer=mapnik&marker=${activeCoords.lat},${
+                  activeCoords.lng
+                }`}
+                className="h-[420px] w-full border-0 lg:h-[520px]"
+                loading="lazy"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Our Offices */}
+      <section className="bg-gradient-to-b from-[#FFFFFF] to-[#FFFDF7] py-10">
+        <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
+          <h2 className="text-2xl font-bold text-[#101828]">Our Offices. Always Connected.</h2>
+          <div className="mt-5 grid gap-5 md:grid-cols-2">
+            {offices.map((loc) => (
+              <div key={loc._id} className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
+                <span className="inline-block rounded-full bg-[#FFF4C2] px-3 py-1 text-[11px] font-bold text-[#A16207]">
+                  {TYPE_LABELS[loc.locationType] ?? loc.locationType}
+                </span>
+                <h3 className="mt-3 text-lg font-bold text-[#101828]">{loc.name}</h3>
+                <p className="mt-2 flex items-start gap-2 text-sm text-[#667085]">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#A16207]" />
+                  <span>
+                    {loc.addressLine1}, {loc.city}, {loc.state} – {loc.postalCode}, {loc.country}.
+                  </span>
+                </p>
+                <div className="mt-4">
+                  <a
+                    href={loc.directionsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FFC700] px-4 text-xs font-bold text-[#101828]"
+                  >
+                    <Navigation className="h-3.5 w-3.5" />
+                    Get Directions
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Department Support */}
+      <section className="bg-gradient-to-b from-[#FFFDF7] to-[#FFFFFF] py-10">
+        <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
+          <h2 className="text-2xl font-bold text-[#101828]">The Right Support for Every Need.</h2>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {ENQUIRY_CATEGORIES.map((cat) => {
               const Icon = cat.icon;
               return (
@@ -151,51 +423,13 @@ export const ContactPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Office Locations */}
-      <section id="office-locations" className="bg-gradient-to-b from-[#FFFFFF] to-[#FFFDF7] py-12">
-        <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
-          <h2 className="text-2xl font-bold text-[#101828]">Our Presence. Your Accessibility.</h2>
-          <p className="mt-1 text-sm text-[#667085]">
-            Explore Pathline&apos;s offices and connect with the location most relevant to your needs.
-          </p>
-
-          <div className="mt-6 grid gap-5 md:grid-cols-2">
-            {locations.map((loc) => (
-              <div key={loc._id} className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
-                <span className="inline-block rounded-full bg-[#FFF4C2] px-3 py-1 text-[11px] font-bold text-[#A16207]">
-                  {loc.locationType.replace(/_/g, ' ')}
-                </span>
-                <h3 className="mt-3 text-lg font-bold text-[#101828]">{loc.name}</h3>
-                <p className="mt-2 flex items-start gap-2 text-sm text-[#667085]">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#A16207]" />
-                  <span>
-                    {loc.addressLine1}, {loc.city}, {loc.state} – {loc.postalCode}, {loc.country}.
-                  </span>
-                </p>
-                <div className="mt-4">
-                  <a
-                    href={loc.directionsUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FFC700] px-4 text-xs font-bold text-[#101828] hover:bg-[#EAB308]"
-                  >
-                    <Navigation className="h-3.5 w-3.5" />
-                    Get Directions
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Contact Form */}
-      <section id="contact-form" className="bg-gradient-to-b from-[#FFFDF7] to-[#FFFBEB] py-12">
+      <section id="contact-form" className="bg-gradient-to-b from-[#FFFFFF] to-[#FFFBEB] py-12">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 sm:p-8">
-            <h2 className="text-2xl font-bold text-[#101828]">Let&apos;s Get in Touch.</h2>
+            <h2 className="text-2xl font-bold text-[#101828]">Let&apos;s Start a Conversation.</h2>
             <p className="mt-1 text-sm text-[#667085]">
-              Share your enquiry with us, and our team will review your request and connect you with the appropriate department.
+              Tell us how we can help. Share your enquiry and our team will direct it to the appropriate department.
             </p>
 
             {submittedRef ? (
@@ -253,13 +487,15 @@ export const ContactPage: React.FC = () => {
                 >
                   <option>General Enquiry</option>
                   <option>Booking Assistance</option>
-                  <option>Report Assistance</option>
-                  <option>Payment or Refund</option>
+                  <option>Sample Collection</option>
+                  <option>Diagnostic Reports</option>
+                  <option>Payment &amp; Refund</option>
                   <option>Laboratory Collaboration</option>
                   <option>Franchise Opportunity</option>
                   <option>Collection Partner</option>
                   <option>Corporate Partnership</option>
                   <option>Careers</option>
+                  <option>Grievance</option>
                   <option>Other</option>
                 </select>
                 <input
@@ -293,11 +529,26 @@ export const ContactPage: React.FC = () => {
                     disabled={submitting}
                     className="h-11 w-full rounded-xl bg-[#FFC700] px-6 text-sm font-bold text-[#101828] hover:bg-[#EAB308] sm:w-auto"
                   >
-                    {submitting ? 'Sending...' : 'Send Enquiry'}
+                    {submitting ? 'Submitting...' : 'Submit Enquiry'}
                   </button>
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="bg-gradient-to-b from-[#FFFBEB] to-[#FFFDF7] py-10">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6">
+          <h2 className="text-xl font-bold text-[#101828]">Frequently Asked Questions</h2>
+          <div className="mt-4 space-y-3">
+            {FAQS.map((f) => (
+              <details key={f.q} className="rounded-2xl border border-[#E4E7EC] bg-white p-4">
+                <summary className="cursor-pointer text-sm font-bold text-[#101828]">{f.q}</summary>
+                <p className="mt-2 text-xs leading-relaxed text-[#667085]">{f.a}</p>
+              </details>
+            ))}
           </div>
         </div>
       </section>

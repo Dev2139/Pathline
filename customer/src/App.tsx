@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import { Toaster } from 'sonner';
@@ -104,6 +104,21 @@ const queryClient = new QueryClient({
   },
 });
 
+function ScrollManager() {
+  const { pathname } = useLocation();
+  const isInitialMount = useRef(true);
+
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname]);
+
+  return null;
+}
+
 export function App() {
   useEffect(() => {
     const socketUrl = (import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1').replace(
@@ -134,6 +149,7 @@ export function App() {
       <CookieConsentProvider>
         <Toaster position="top-right" richColors />
         <BrowserRouter>
+          <ScrollManager />
         <Suspense
           fallback={
             <div className="mx-auto max-w-[1440px] p-8">
