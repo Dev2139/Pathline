@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   MapPin,
   Navigation,
-  Send,
   Headset,
   Building2,
   FlaskConical,

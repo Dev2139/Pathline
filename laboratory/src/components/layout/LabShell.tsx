@@ -8,9 +8,11 @@ import {
   IndianRupee,
   UserRound,
   LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
+  ChevronLeft,
+  ChevronRight,
   Building2,
+  Menu,
+  X,
 } from 'lucide-react';
 import { useLabAuthStore } from '../../stores/labAuthStore';
 
@@ -29,6 +31,8 @@ interface LabShellProps {
   title: string;
   children: React.ReactNode;
 }
+
+const SIDEBAR_STORAGE_KEY = 'pathline-laboratory-sidebar-collapsed';
 
 const NAV_GROUPS: Array<{
   group: string;
@@ -70,10 +74,37 @@ const MOBILE_TABS: Array<{ id: LabNavTab; label: string; icon: React.ComponentTy
   { id: 'catalogue', label: 'More', icon: Package },
 ];
 
+const PathlineLogoMark: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => (
+  <div
+    className={`flex shrink-0 items-center justify-center rounded-xl bg-[#FFC700] text-[#101828] shadow-xs ${
+      size === 'sm' ? 'h-9 w-9' : 'h-10 w-10'
+    }`}
+  >
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 8v8M8 12h8" strokeLinecap="round" />
+    </svg>
+  </div>
+);
+
 export const LabShell: React.FC<LabShellProps> = ({ activeTab, onTabChange, title, children }) => {
   const { staff, logout } = useLabAuthStore();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
+  });
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {
@@ -89,43 +120,53 @@ export const LabShell: React.FC<LabShellProps> = ({ activeTab, onTabChange, titl
     };
   }, []);
 
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
+
   return (
-    <div className="flex min-h-screen bg-[#F8F9FB] text-[#101828]">
+    <div className="flex min-h-screen bg-[#F7F8FA] text-[#101828]">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden border-r border-[#E5E7EB] bg-white lg:flex lg:flex-col lg:justify-between ${
-          collapsed ? 'lg:w-[76px]' : 'lg:w-64'
-        } transition-all duration-150`}
+        className={`relative hidden shrink-0 border-r border-[#E4E7EC] bg-white transition-[width] duration-200 ease-in-out lg:flex lg:flex-col lg:justify-between ${
+          collapsed ? 'lg:w-[80px]' : 'lg:w-[264px]'
+        }`}
       >
+        {/* Boundary Toggle Button */}
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="absolute -right-3.5 top-5 z-40 flex h-7 w-7 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition hover:bg-[#FFF9E5]"
+        >
+          {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+        </button>
+
         <div>
-          <div className="flex h-16 items-center justify-between border-b border-[#E5E7EB] px-4">
-            <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFC700] text-[#101828]">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 8v8M8 12h8" strokeLinecap="round" />
-                </svg>
+          {/* Sidebar Brand Header */}
+          <div
+            className={`flex h-16 items-center border-b border-[#E4E7EC] ${
+              collapsed ? 'justify-center px-2' : 'gap-3 px-4'
+            }`}
+          >
+            <PathlineLogoMark />
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold text-[#101828]">Pathline</p>
+                <p className="truncate text-[10px] font-bold uppercase tracking-wider text-[#A66A00]">
+                  LABORATORY PARTNER
+                </p>
               </div>
-              {!collapsed && (
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-[#101828]">Pathline</p>
-                  <p className="truncate text-[10px] font-bold uppercase tracking-wider text-[#A66A00]">
-                    Laboratory Partner
-                  </p>
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setCollapsed((c) => !c)}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="rounded-lg p-1.5 text-[#667085] hover:bg-[#F8F9FB] hover:text-[#101828]"
-            >
-              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-            </button>
+            )}
           </div>
 
-          <nav className="space-y-4 p-3">
+          <nav className="space-y-4 p-3" aria-label="Sidebar Navigation">
             {NAV_GROUPS.map((grp) => (
               <div key={grp.group}>
                 {!collapsed && (
@@ -138,19 +179,32 @@ export const LabShell: React.FC<LabShellProps> = ({ activeTab, onTabChange, titl
                     const Icon = item.icon;
                     const active = activeTab === item.id;
                     return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => onTabChange(item.id)}
-                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                          active
-                            ? 'bg-[#FFF5CC] text-[#101828] ring-1 ring-[#FFC700]'
-                            : 'text-[#667085] hover:bg-[#F8F9FB] hover:text-[#101828]'
-                        }`}
-                      >
-                        <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#A66A00]' : 'text-[#667085]'}`} />
-                        {!collapsed && <span className="truncate">{item.label}</span>}
-                      </button>
+                      <div key={item.id} className="group relative">
+                        <button
+                          type="button"
+                          onClick={() => onTabChange(item.id)}
+                          aria-current={active ? 'page' : undefined}
+                          aria-label={item.label}
+                          className={`flex h-11 w-full items-center rounded-xl text-sm font-semibold transition ${
+                            collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+                          } ${
+                            active
+                              ? 'bg-[#FFF5CC] text-[#101828] ring-1 ring-[#FFC700]'
+                              : 'text-[#667085] hover:bg-[#FFF9E5] hover:text-[#101828]'
+                          }`}
+                        >
+                          <Icon className={`h-5 w-5 shrink-0 ${active ? 'text-[#A66A00]' : 'text-[#667085]'}`} />
+                          {!collapsed && <span className="truncate">{item.label}</span>}
+                        </button>
+                        {collapsed && (
+                          <span
+                            role="tooltip"
+                            className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#101828] px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                          >
+                            {item.label}
+                          </span>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -159,31 +213,58 @@ export const LabShell: React.FC<LabShellProps> = ({ activeTab, onTabChange, titl
           </nav>
         </div>
 
-        <div className="border-t border-[#E5E7EB] p-3">
-          <button
-            type="button"
-            onClick={logout}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#DC2626] transition hover:bg-red-50"
-          >
-            <LogOut className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>Logout</span>}
-          </button>
+        <div className="border-t border-[#E4E7EC] p-3">
+          <div className="group relative">
+            <button
+              type="button"
+              onClick={logout}
+              aria-label="Logout"
+              className={`flex h-11 w-full items-center rounded-xl text-sm font-semibold text-[#DC2626] transition hover:bg-red-50 ${
+                collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+              }`}
+            >
+              <LogOut className="h-5 w-5 shrink-0" />
+              {!collapsed && <span>Logout</span>}
+            </button>
+            {collapsed && (
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#101828] px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+              >
+                Logout
+              </span>
+            )}
+          </div>
         </div>
       </aside>
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white">
+        <header className="sticky top-0 z-30 border-b border-[#E4E7EC] bg-white">
           <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 lg:h-16 lg:px-8">
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold text-[#101828] lg:text-lg">{title}</h1>
-              <p className="flex items-center gap-1 truncate text-[11px] text-[#667085]">
-                <Building2 className="h-3 w-3 shrink-0 text-[#A66A00]" />
-                <span>{staff?.laboratoryName ?? 'Partner Laboratory'}</span>
-              </p>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Open navigation menu"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4E7EC] bg-white text-[#101828] lg:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <div className="lg:hidden">
+                <PathlineLogoMark size="sm" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-bold text-[#101828] lg:text-lg">{title}</h1>
+                <p className="flex items-center gap-1 truncate text-[11px] text-[#667085]">
+                  <Building2 className="h-3 w-3 shrink-0 text-[#A66A00]" />
+                  <span>{staff?.laboratoryName ?? 'Partner Laboratory'}</span>
+                </p>
+              </div>
             </div>
+
             <div className="flex shrink-0 items-center gap-2.5">
-              <span className="hidden rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-[#079669] ring-1 ring-emerald-200 sm:inline-flex">
+              <span className="hidden rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-[#059669] ring-1 ring-emerald-200 sm:inline-flex">
                 Accepting Bookings
               </span>
               <button
@@ -208,11 +289,80 @@ export const LabShell: React.FC<LabShellProps> = ({ activeTab, onTabChange, titl
         </main>
       </div>
 
+      {/* Mobile Slide-Out Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
+          <div className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col justify-between bg-white p-4 shadow-xl">
+            <div className="overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-4">
+                <div className="flex items-center gap-2.5">
+                  <PathlineLogoMark size="sm" />
+                  <div>
+                    <p className="text-sm font-bold text-[#101828]">Pathline</p>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#A66A00]">
+                      LABORATORY PARTNER
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="rounded-lg p-2 text-[#667085]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="mt-4 space-y-4">
+                {NAV_GROUPS.map((grp) => (
+                  <div key={grp.group}>
+                    <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-[#667085]">
+                      {grp.group}
+                    </p>
+                    <div className="space-y-1">
+                      {grp.items.map((item) => {
+                        const Icon = item.icon;
+                        const active = activeTab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              onTabChange(item.id);
+                              setDrawerOpen(false);
+                            }}
+                            className={`flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold ${
+                              active ? 'bg-[#FFF5CC] text-[#101828]' : 'text-[#667085]'
+                            }`}
+                          >
+                            <Icon className="h-5 w-5 shrink-0" />
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={logout}
+              className="flex h-11 w-full items-center gap-3 rounded-xl border-t border-[#E4E7EC] px-3 pt-3 text-sm font-semibold text-[#DC2626]"
+            >
+              <LogOut className="h-5 w-5" />
+              <span>Logout</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Bottom Navigation */}
       {!keyboardOpen && (
         <nav
           aria-label="Mobile Navigation"
-          className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E5E7EB] bg-white pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
+          className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E4E7EC] bg-white pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
         >
           <div className="grid h-16 grid-cols-5">
             {MOBILE_TABS.map((item) => {
