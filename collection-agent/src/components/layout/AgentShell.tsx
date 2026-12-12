@@ -1,0 +1,323 @@
+import React, { useEffect, useState } from 'react';
+import {
+  House,
+  ClipboardList,
+  PackageCheck,
+  IndianRupee,
+  UserRound,
+  LogOut,
+  WifiOff,
+  PanelLeftClose,
+  PanelLeftOpen,
+  MapPin,
+  Bell,
+  Compass,
+} from 'lucide-react';
+import { useAgentAuthStore } from '../../stores/agentAuthStore';
+import type { AgentLocationState } from '../../hooks/useAgentLocation';
+
+export type AgentNavTab =
+  | 'overview'
+  | 'assignments'
+  | 'service-area'
+  | 'samples'
+  | 'earnings'
+  | 'notifications'
+  | 'profile';
+
+interface AgentShellProps {
+  activeTab: AgentNavTab;
+  onTabChange: (tab: AgentNavTab) => void;
+  title: string;
+  location: AgentLocationState;
+  notificationCount: number;
+  children: React.ReactNode;
+}
+
+const NAV_GROUPS: Array<{
+  group: string;
+  items: Array<{ id: AgentNavTab; label: string; icon: React.ComponentType<{ className?: string }> }>;
+}> = [
+  {
+    group: 'WORKSPACE',
+    items: [
+      { id: 'overview', label: 'Overview', icon: House },
+      { id: 'assignments', label: 'My Assignments', icon: ClipboardList },
+    ],
+  },
+  {
+    group: 'FIELD OPERATIONS',
+    items: [
+      { id: 'service-area', label: 'Service Area', icon: Compass },
+      { id: 'samples', label: 'Sample Custody', icon: PackageCheck },
+    ],
+  },
+  {
+    group: 'ACCOUNT',
+    items: [
+      { id: 'earnings', label: 'Earnings & Settlements', icon: IndianRupee },
+      { id: 'notifications', label: 'Notifications', icon: Bell },
+      { id: 'profile', label: 'My Profile', icon: UserRound },
+    ],
+  },
+];
+
+const MOBILE_TABS: Array<{ id: AgentNavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'overview', label: 'Home', icon: House },
+  { id: 'assignments', label: 'Assignments', icon: ClipboardList },
+  { id: 'samples', label: 'Samples', icon: PackageCheck },
+  { id: 'earnings', label: 'Earnings', icon: IndianRupee },
+  { id: 'profile', label: 'Profile', icon: UserRound },
+];
+
+export const PathlineLogoMark: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => (
+  <div
+    className={`flex shrink-0 items-center justify-center rounded-xl bg-[#FFC700] text-[#101828] shadow-xs ${
+      size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'
+    }`}
+  >
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 8v8M8 12h8" strokeLinecap="round" />
+    </svg>
+  </div>
+);
+
+export const AgentShell: React.FC<AgentShellProps> = ({
+  activeTab,
+  onTabChange,
+  title,
+  location,
+  notificationCount,
+  children,
+}) => {
+  const { agent, logout } = useAgentAuthStore();
+  const [collapsed, setCollapsed] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        setKeyboardOpen(true);
+      }
+    };
+    const onFocusOut = () => setKeyboardOpen(false);
+    window.addEventListener('focusin', onFocusIn);
+    window.addEventListener('focusout', onFocusOut);
+    return () => {
+      window.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
+
+  const isAvailable = agent?.availability === 'ONLINE';
+
+  return (
+    <div className="flex min-h-screen bg-[#F8F9FB] text-[#101828]">
+      {/* Desktop Sidebar */}
+      <aside
+        className={`hidden border-r border-[#E5E7EB] bg-white lg:flex lg:flex-col lg:justify-between ${
+          collapsed ? 'lg:w-[76px]' : 'lg:w-64'
+        } transition-all duration-150`}
+      >
+        <div>
+          <div className="flex h-16 items-center justify-between border-b border-[#E5E7EB] px-4">
+            <div className="flex items-center gap-2.5 overflow-hidden">
+              <PathlineLogoMark />
+              {!collapsed && (
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-[#101828]">Pathline</p>
+                  <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#A66A00]">
+                    Collection Partner
+                  </p>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="rounded-lg p-1.5 text-[#667085] hover:bg-[#F8F9FB] hover:text-[#101828]"
+            >
+              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            </button>
+          </div>
+
+          <nav className="space-y-4 p-3">
+            {NAV_GROUPS.map((grp) => (
+              <div key={grp.group}>
+                {!collapsed && (
+                  <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-[#667085]">
+                    {grp.group}
+                  </p>
+                )}
+                <div className="space-y-1">
+                  {grp.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onTabChange(item.id)}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                          active
+                            ? 'bg-[#FFF5CC] text-[#101828] ring-1 ring-[#FFC700]'
+                            : 'text-[#667085] hover:bg-[#F8F9FB] hover:text-[#101828]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-3 overflow-hidden">
+                          <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#A66A00]' : 'text-[#667085]'}`} />
+                          {!collapsed && <span className="truncate">{item.label}</span>}
+                        </span>
+                        {!collapsed && item.id === 'notifications' && notificationCount > 0 && (
+                          <span className="rounded-full bg-[#FFC700] px-1.5 py-0.5 text-[10px] font-bold text-[#101828]">
+                            {notificationCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+        </div>
+
+        <div className="border-t border-[#E5E7EB] p-3">
+          <button
+            type="button"
+            onClick={logout}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#DC2626] transition hover:bg-red-50"
+          >
+            <LogOut className="h-4 w-4 shrink-0" />
+            {!collapsed && <span>Logout</span>}
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Header */}
+        <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white">
+          {!isOnline && (
+            <div className="flex items-center justify-center gap-2 bg-[#DC2626] px-4 py-1.5 text-xs font-semibold text-white">
+              <WifiOff className="h-3.5 w-3.5" />
+              <span>You are currently offline. Actions requiring server validation are paused.</span>
+            </div>
+          )}
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 lg:h-16 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="lg:hidden">
+                <PathlineLogoMark size="sm" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-bold text-[#101828] lg:text-lg">{title}</h1>
+                <p className="flex items-center gap-1 truncate text-[11px] text-[#667085]">
+                  <MapPin className="h-3 w-3 shrink-0 text-[#A66A00]" />
+                  <span>
+                    {agent?.city ?? 'Ahmedabad'} • {agent?.zone ?? 'Service Zone'}
+                    {location.status === 'detected' ? ' (GPS Active)' : ''}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onTabChange('notifications')}
+                aria-label="Notifications"
+                className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-[#101828] hover:bg-[#F8F9FB]"
+              >
+                <Bell className="h-4 w-4" />
+                {notificationCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FFC700] px-1 text-[10px] font-bold text-[#101828]">
+                    {notificationCount}
+                  </span>
+                )}
+              </button>
+
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                  isAvailable
+                    ? 'bg-emerald-50 text-[#079669] ring-1 ring-emerald-200'
+                    : 'bg-amber-50 text-[#D97706] ring-1 ring-amber-200'
+                }`}
+              >
+                <span className={`h-2 w-2 rounded-full ${isAvailable ? 'bg-[#079669]' : 'bg-[#D97706]'}`} />
+                <span className="hidden sm:inline">{isAvailable ? 'Online' : 'Offline'}</span>
+              </span>
+
+              <button
+                type="button"
+                onClick={() => onTabChange('profile')}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#101828] text-xs font-bold text-[#FFC700]"
+                title={agent?.fullName}
+              >
+                {(agent?.fullName || 'CP')
+                  .split(' ')
+                  .map((n) => n[0])
+                  .slice(0, 2)
+                  .join('')
+                  .toUpperCase()}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Page Body */}
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-24 lg:px-8 lg:py-6 lg:pb-8">
+          {children}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation */}
+      {!keyboardOpen && (
+        <nav
+          aria-label="Mobile Navigation"
+          className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E5E7EB] bg-white pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
+        >
+          <div className="grid h-16 grid-cols-5">
+            {MOBILE_TABS.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onTabChange(item.id)}
+                  className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition ${
+                    active ? 'text-[#101828]' : 'text-[#667085]'
+                  }`}
+                >
+                  <div
+                    className={`flex h-7 w-11 items-center justify-center rounded-full ${
+                      active ? 'bg-[#FFF5CC] text-[#101828]' : ''
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+    </div>
+  );
+};

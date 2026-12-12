@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { io } from 'socket.io-client';
 import { CheckCircle2, Clock, MapPin, ShieldCheck, UserCheck } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { EmptyState, LoadingSkeleton, StatusBadge } from '../components/ui/Primitives';
@@ -25,6 +26,34 @@ export const TrackBookingPage: React.FC = () => {
     queryKey: ['booking', id],
     queryFn: () => marketplaceService.getBookingById(id),
   });
+  const [agentLocation, setAgentLocation] = useState<{
+    lat: number;
+    lng: number;
+    agentName: string;
+    updatedAt: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const apiBase = import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1';
+    const socketUrl = apiBase.replace(/\/api\/v1\/?$/, '');
+    const socket = io(socketUrl, { transports: ['polling', 'websocket'], withCredentials: true });
+    socket.on(
+      'agent:location',
+      (payload: { bookingNumber?: string | null; lat: number; lng: number; agentName: string; updatedAt: string }) => {
+        if (!booking?.bookingNumber || !payload.bookingNumber || payload.bookingNumber === booking.bookingNumber) {
+          setAgentLocation({
+            lat: payload.lat,
+            lng: payload.lng,
+            agentName: payload.agentName,
+            updatedAt: payload.updatedAt,
+          });
+        }
+      },
+    );
+    return () => {
+      socket.disconnect();
+    };
+  }, [booking?.bookingNumber]);
 
   if (isLoading) {
     return (
@@ -119,6 +148,26 @@ export const TrackBookingPage: React.FC = () => {
                 <Clock className="h-3.5 w-3.5" />
                 Authorized live location is shared only during the active collection window.
               </p>
+              {agentLocation && (
+                <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E7EC]">
+                  <div className="flex items-center justify-between bg-[#F8F9FB] px-3 py-2 text-[11px] font-semibold text-[#101828]">
+                    <span>Live Location ({agentLocation.agentName})</span>
+                    <span className="text-[#15803D]">
+                      Updated {new Date(agentLocation.updatedAt).toLocaleTimeString('en-IN')}
+                    </span>
+                  </div>
+                  <iframe
+                    title="Collection Agent Live Location"
+                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${agentLocation.lng - 0.012},${
+                      agentLocation.lat - 0.012
+                    },${agentLocation.lng + 0.012},${agentLocation.lat + 0.012}&layer=mapnik&marker=${
+                      agentLocation.lat
+                    },${agentLocation.lng}`}
+                    className="h-48 w-full border-0"
+                    loading="lazy"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="rounded-2xl border border-[#E4E7EC] bg-[#FFF9E5] p-6">

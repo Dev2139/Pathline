@@ -46,4 +46,74 @@ export const agentApi = {
     requestedPincodes: string[];
     reason: string;
   }) => agentClient.post('/agent/area-requests', payload),
+  updateAvailability: (availability: 'ONLINE' | 'OFFLINE' | 'BUSY') =>
+    agentClient.patch<{ availability: string }>('/agent/availability', { availability }),
+  getSamples: () =>
+    agentClient.get<
+      Array<{
+        _id: string;
+        barcode: string;
+        bookingNumber: string;
+        patientName: string;
+        status: string;
+        laboratoryName: string;
+        bookingStatus: string;
+        updatedAt?: string;
+        custodyTrail?: Array<{ eventType: string; actorName: string; actorRole: string; timestamp: string }>;
+      }>
+    >('/agent/samples'),
+  getEarnings: () =>
+    agentClient.get<{
+      summary: {
+        todayPaise: number;
+        weekPaise: number;
+        monthPaise: number;
+        pendingPaise: number;
+        paidPaise: number;
+      };
+      history: Array<{
+        _id: string;
+        bookingNumber: string;
+        completedAt: string;
+        assignmentType: string;
+        collectionFeePaise: number;
+        netEarningPaise: number;
+        settlementStatus: 'PAID' | 'PENDING';
+      }>;
+    }>('/agent/earnings'),
+  getServiceArea: () =>
+    agentClient.get<{
+      country: string;
+      state: string;
+      city: string;
+      zone: string;
+      pincodes: string[];
+      approvalStatus: string;
+      requests: Array<{
+        _id: string;
+        requestCode: string;
+        requestedArea: string;
+        requestedPincodes: string[];
+        reason: string;
+        status: string;
+        createdAt?: string;
+      }>;
+    }>('/agent/service-area'),
+  getNotifications: () =>
+    agentClient.get<
+      Array<{
+        id: string;
+        category: string;
+        title: string;
+        message: string;
+        timestamp: string;
+        tab: 'assignments' | 'samples' | 'earnings' | 'service-area';
+      }>
+    >('/agent/notifications'),
+  updateLocation: (payload: {
+    lat: number;
+    lng: number;
+    accuracyMeters?: number;
+    bookingNumber?: string;
+  }) => agentClient.post<{ lat: number; lng: number; updatedAt: string }>('/agent/location', payload),
 };

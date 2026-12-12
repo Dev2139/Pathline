@@ -15,6 +15,7 @@ interface AgentAuthState {
   token: string | null;
   agent: AgentProfile | null;
   setSession: (token: string, agent: AgentProfile) => void;
+  setAvailability: (availability: string) => void;
   logout: () => void;
 }
 
@@ -22,5 +23,9 @@ export const useAgentAuthStore = create<AgentAuthState>((set) => ({
   token: null,
   agent: null,
   setSession: (token, agent) => set({ token, agent }),
+  setAvailability: (availability) =>
+    set((state) => ({
+      agent: state.agent ? { ...state.agent, availability } : null,
+    })),
   logout: () => set({ token: null, agent: null }),
 }));

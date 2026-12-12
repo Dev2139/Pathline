@@ -104,24 +104,30 @@ agentRouter.get('/assignments', async (req, res, next) => {
       .limit(30)
       .lean();
 
-    // Hide full address & patient name before assignment acceptance
-    const sanitized = bookings.map((b) => {
-      const isPendingOffer = b.status === 'AGENT_ASSIGNMENT_PENDING';
-      return {
-        _id: b._id,
-        bookingNumber: b.bookingNumber,
-        status: b.status,
-        city: b.city,
-        pincode: b.pincode,
-        appointmentDate: b.appointmentDate,
-        appointmentSlot: b.appointmentSlot,
-        laboratoryName: b.laboratoryName,
-        testsSummary: b.testsSummary,
-        payoutPaise: 8000,
-        addressSummary: isPendingOffer ? `${b.city} • PIN ${b.pincode}` : b.addressSummary,
-        patientName: isPendingOffer ? 'Verified Patient (Shown after accept)' : b.patientName,
-      };
-    });
+    // Hide full address & patient name before assignment acceptance, and exclude expired offers
+    const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const sanitized = bookings
+      .filter((b) => {
+        if (b.status !== 'AGENT_ASSIGNMENT_PENDING') return true;
+        return !b.appointmentDate || b.appointmentDate >= todayIst;
+      })
+      .map((b) => {
+        const isPendingOffer = b.status === 'AGENT_ASSIGNMENT_PENDING';
+        return {
+          _id: b._id,
+          bookingNumber: b.bookingNumber,
+          status: b.status,
+          city: b.city,
+          pincode: b.pincode,
+          appointmentDate: b.appointmentDate,
+          appointmentSlot: b.appointmentSlot,
+          laboratoryName: b.laboratoryName,
+          testsSummary: b.testsSummary,
+          payoutPaise: 8000,
+          addressSummary: isPendingOffer ? `${b.city} • PIN ${b.pincode}` : b.addressSummary,
+          patientName: isPendingOffer ? 'Verified Patient (Shown after accept)' : b.patientName,
+        };
+      });
 
     sendSuccess(req, res, sanitized);
   } catch (err) {
@@ -269,6 +275,221 @@ agentRouter.post('/area-requests', async (req, res, next) => {
       status: 'PENDING',
     });
     sendSuccess(req, res, created, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.patch('/availability', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const { availability } = z
+      .object({ availability: z.enum(['ONLINE', 'OFFLINE', 'BUSY']) })
+      .parse(req.body);
+
+    const updated = await CollectionAgentModel.findByIdAndUpdate(
+      principal.agentId,
+      { $set: { availability } },
+      { new: true },
+    ).lean();
+
+    sendSuccess(req, res, { availability: updated?.availability ?? availability });
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.get('/samples', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const bookings = await BookingModel.find({
+      $or: [{ assignedAgentId: principal.agentId }, { assignedAgentName: principal.fullName }],
+    })
+      .select('bookingNumber laboratoryName city pincode appointmentDate status')
+      .lean();
+
+    const bookingNumbers = bookings.map((b) => b.bookingNumber);
+    const samples = await SampleModel.find({ bookingNumber: { $in: bookingNumbers } })
+      .sort({ updatedAt: -1 })
+      .lean();
+
+    const bookingMap = new Map(bookings.map((b) => [b.bookingNumber, b]));
+    const enriched = samples.map((s) => ({
+      ...s,
+      laboratoryName: bookingMap.get(s.bookingNumber)?.laboratoryName ?? 'Partner Laboratory',
+      bookingStatus: bookingMap.get(s.bookingNumber)?.status ?? 'SAMPLE_COLLECTED',
+    }));
+
+    sendSuccess(req, res, enriched);
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.get('/earnings', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const completedStatuses = [
+      'SAMPLE_HANDED_OVER',
+      'LAB_PROCESSING',
+      'REPORT_READY',
+      'COMPLETED',
+    ];
+    const bookings = await BookingModel.find({
+      $or: [{ assignedAgentId: principal.agentId }, { assignedAgentName: principal.fullName }],
+      status: { $in: completedStatuses },
+    })
+      .sort({ updatedAt: -1 })
+      .lean();
+
+    const payoutPerAssignmentPaise = 8000;
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfWeek = new Date(startOfToday);
+    startOfWeek.setDate(startOfToday.getDate() - startOfToday.getDay());
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    let todayPaise = 0;
+    let weekPaise = 0;
+    let monthPaise = 0;
+    let pendingPaise = 0;
+    let paidPaise = 0;
+
+    const history = bookings.map((b) => {
+      const timestamps = b as { updatedAt?: Date; createdAt?: Date };
+      const dt = new Date(timestamps.updatedAt ?? timestamps.createdAt ?? now);
+      if (dt >= startOfToday) todayPaise += payoutPerAssignmentPaise;
+      if (dt >= startOfWeek) weekPaise += payoutPerAssignmentPaise;
+      if (dt >= startOfMonth) monthPaise += payoutPerAssignmentPaise;
+      const isPaid = b.status === 'COMPLETED';
+      if (isPaid) paidPaise += payoutPerAssignmentPaise;
+      else pendingPaise += payoutPerAssignmentPaise;
+
+      return {
+        _id: String(b._id),
+        bookingNumber: b.bookingNumber,
+        completedAt: dt.toISOString(),
+        assignmentType: 'Home Sample Collection',
+        collectionFeePaise: payoutPerAssignmentPaise,
+        netEarningPaise: payoutPerAssignmentPaise,
+        settlementStatus: isPaid ? 'PAID' : 'PENDING',
+      };
+    });
+
+    sendSuccess(req, res, {
+      summary: {
+        todayPaise,
+        weekPaise,
+        monthPaise,
+        pendingPaise,
+        paidPaise,
+      },
+      history,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.get('/service-area', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const agent = await CollectionAgentModel.findById(principal.agentId).lean();
+    const requests = await PhleboAreaRequestModel.find({ phlebotomistName: principal.fullName })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+
+    sendSuccess(req, res, {
+      country: 'India',
+      state: agent?.state ?? 'Gujarat',
+      city: agent?.city ?? principal.city,
+      zone: agent?.zone ?? 'Satellite-Vastrapur',
+      pincodes: agent?.pincodes ?? ['380015'],
+      approvalStatus: agent?.approvalStatus ?? 'APPROVED',
+      requests,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.get('/notifications', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const [offers, recentBookings] = await Promise.all([
+      BookingModel.find({
+        status: 'AGENT_ASSIGNMENT_PENDING',
+        city: principal.city,
+        appointmentDate: { $gte: todayIst },
+      })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+      BookingModel.find({
+        $or: [{ assignedAgentId: principal.agentId }, { assignedAgentName: principal.fullName }],
+      })
+        .sort({ updatedAt: -1 })
+        .limit(5)
+        .lean(),
+    ]);
+
+    const items = [
+      ...offers.map((o) => ({
+        id: `offer-${String(o._id)}`,
+        category: 'New Assignment',
+        title: `New offer in ${o.city} (${o.pincode})`,
+        message: `Home Sample Collection • ${o.appointmentDate} ${o.appointmentSlot}`,
+        timestamp: (o as { createdAt?: Date }).createdAt ?? new Date(),
+        tab: 'assignments' as const,
+      })),
+      ...recentBookings.map((b) => ({
+        id: `booking-${String(b._id)}`,
+        category: 'Assignment Update',
+        title: `Booking #${b.bookingNumber}`,
+        message: `Status: ${b.status.replace(/_/g, ' ')} • ${b.laboratoryName}`,
+        timestamp: (b as { updatedAt?: Date }).updatedAt ?? new Date(),
+        tab: 'assignments' as const,
+      })),
+    ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+    sendSuccess(req, res, items);
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.post('/location', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const { lat, lng, accuracyMeters, bookingNumber } = z
+      .object({
+        lat: z.number().min(-90).max(90),
+        lng: z.number().min(-180).max(180),
+        accuracyMeters: z.number().optional(),
+        bookingNumber: z.string().optional(),
+      })
+      .parse(req.body);
+
+    const updatedAt = new Date().toISOString();
+    await CollectionAgentModel.findByIdAndUpdate(principal.agentId, {
+      $set: {
+        lastLocation: { lat, lng, accuracyMeters: accuracyMeters ?? null, updatedAt },
+      },
+    }).catch(() => null);
+
+    emitSyncEvent('agent:location', {
+      agentId: principal.agentId,
+      agentName: principal.fullName,
+      bookingNumber: bookingNumber ?? null,
+      lat,
+      lng,
+      accuracyMeters: accuracyMeters ?? null,
+      updatedAt,
+    });
+
+    sendSuccess(req, res, { lat, lng, updatedAt });
   } catch (err) {
     next(err);
   }
