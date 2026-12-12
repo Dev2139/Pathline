@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SearchAutocomplete } from '../navigation/SearchAutocomplete';
 import type { DiagnosticTest, HealthPackage } from '../../types/marketplace';
 import { heroImages } from '../../config/illustrationRegistry';
@@ -118,25 +117,18 @@ export function HeroSearchBanner({ popularTests, popularPackages }: HeroSearchBa
                 alt={currentSlide.imageAlt}
                 className="h-[185px] w-full object-cover sm:h-[260px] lg:h-[300px]"
               />
-              <div className="absolute bottom-3 right-3 flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSlideIdx((i) => (i - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
-                  }
-                  aria-label="Previous hero visual"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#111827] shadow-sm transition-colors hover:bg-[#FACC15]"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSlideIdx((i) => (i + 1) % HERO_SLIDES.length)}
-                  aria-label="Next hero visual"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#111827] shadow-sm transition-colors hover:bg-[#FACC15]"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 backdrop-blur-xs">
+                {HERO_SLIDES.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setSlideIdx(idx)}
+                    aria-label={`View slide ${idx + 1}`}
+                    className={`h-2 rounded-full transition-all ${
+                      idx === slideIdx ? 'w-5 bg-[#FFC700]' : 'w-2 bg-[#D0D5DD]'
+                    }`}
+                  />
+                ))}
               </div>
             </div>
           </div>

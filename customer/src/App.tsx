@@ -12,6 +12,12 @@ import { CookiePreferencesModal } from './components/privacy/CookiePreferencesMo
 const CookiePolicyPage = lazy(() =>
   import('./pages/CookiePolicyPage').then((m) => ({ default: m.CookiePolicyPage })),
 );
+const ContactPage = lazy(() =>
+  import('./pages/ContactPage').then((m) => ({ default: m.ContactPage })),
+);
+const CareersPage = lazy(() =>
+  import('./pages/CareersPage').then((m) => ({ default: m.CareersPage })),
+);
 
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
 const TestsPage = lazy(() => import('./pages/TestsPage').then((m) => ({ default: m.TestsPage })));
@@ -305,6 +311,8 @@ export function App() {
               }
             />
             <Route path="/cookie-policy" element={<CookiePolicyPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/careers" element={<CareersPage />} />
             <Route path="*" element={<HomePage />} />
           </Routes>
         </Suspense>

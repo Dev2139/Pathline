@@ -108,7 +108,7 @@ async function runImport() {
 
   if (isDryRun) return;
 
-  const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI || env.MONGODB_URI;
+  const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI || env.MONGO_URI;
   if (!mongoUri) throw new Error('MONGODB_URI / MONGO_URI is not set in backend/.env');
   await mongoose.connect(mongoUri);
 
