@@ -247,21 +247,6 @@ export function App() {
                 />
               }
             />
-            <Route
-              path="/contact"
-              element={
-                <InfoPage
-                  title="Contact Us"
-                  subtitle="Reach our patient support and grievance desk."
-                  sections={[
-                    {
-                      heading: 'Patient Support',
-                      content: `Phone: ${BRAND.supportPhone} • Email: ${BRAND.supportEmail} • Grievance Officer: ${BRAND.grievanceEmail}`,
-                    },
-                  ]}
-                />
-              }
-            />
             <Route path="/faq" element={<FaqPage />} />
             <Route
               path="/privacy-policy"
