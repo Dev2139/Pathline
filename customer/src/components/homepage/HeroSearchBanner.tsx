@@ -62,16 +62,16 @@ export function HeroSearchBanner({ popularTests, popularPackages }: HeroSearchBa
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Left 55-60%: Calm, search-first discovery */}
           <div className="lg:col-span-7">
-            <h1 className="font-heading text-[30px] font-extrabold leading-[1.15] tracking-tight text-[#111827] sm:text-[38px] lg:text-[42px]">
+            <h1 className="font-heading text-[26px] font-extrabold leading-[1.15] tracking-tight text-[#111827] sm:text-[36px] lg:text-[42px]">
               Lab Tests Made Simple. Healthcare at Your Doorstep.
             </h1>
-            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#475569] sm:text-base">
+            <p className="mt-2.5 max-w-xl text-[14px] leading-relaxed text-[#475569] sm:mt-3 sm:text-base">
               Compare trusted laboratories, schedule doorstep sample collection and receive verified
               reports securely online.
             </p>
 
-            {/* Prominent Hero Search Bar */}
-            <div className="mt-5 max-w-2xl">
+            {/* Prominent Hero Search Bar (desktop/tablet; mobile uses header search) */}
+            <div className="mt-5 hidden max-w-2xl lg:block">
               <SearchAutocomplete
                 placeholder="Search CBC, Thyroid, Full Body Checkup..."
                 inputClassName="h-12 bg-white shadow-sm"
@@ -116,7 +116,7 @@ export function HeroSearchBanner({ popularTests, popularPackages }: HeroSearchBa
               <img
                 src={currentSlide.imageSrc}
                 alt={currentSlide.imageAlt}
-                className="h-[220px] w-full object-cover sm:h-[260px] lg:h-[300px]"
+                className="h-[185px] w-full object-cover sm:h-[260px] lg:h-[300px]"
               />
               <div className="absolute bottom-3 right-3 flex items-center gap-1.5">
                 <button

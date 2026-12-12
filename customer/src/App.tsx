@@ -97,6 +97,7 @@ export function App() {
       /\/api\/v1\/?$/,
       '',
     );
+    if (socketUrl.includes('.vercel.app')) return undefined;
     const socket = io(socketUrl, { withCredentials: true });
     socket.on('catalog:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['tests'] });

@@ -6,7 +6,7 @@ import { BRAND } from '../../config/brand';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-[#101828] pb-20 text-[#D0D5DD] lg:pb-10">
+    <footer className="bg-[#101828] pb-24 text-[#D0D5DD] lg:pb-10">
       <div className="mx-auto max-w-[1400px] px-4 pt-14 sm:px-6 lg:px-10">
         <div className="grid grid-cols-1 gap-10 border-b border-[#1D2939] pb-12 md:grid-cols-2 lg:grid-cols-6">
           <div className="lg:col-span-2">

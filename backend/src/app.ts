@@ -35,7 +35,7 @@ export function createApp(): Express {
         if (
           !origin ||
           allowedOrigins.includes(origin) ||
-          /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
+          /^https:\/\/[a-z0-9-]+\.(vercel|netlify)\.app$/i.test(origin)
         ) {
           callback(null, true);
           return;

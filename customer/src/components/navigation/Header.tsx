@@ -38,6 +38,7 @@ export const Header: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [partnerOpen, setPartnerOpen] = useState(false);
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   const isHome = location.pathname === '/';
   useEffect(() => {
@@ -45,6 +46,20 @@ export const Header: React.FC = () => {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') setKeyboardOpen(true);
+    };
+    const onFocusOut = () => setKeyboardOpen(false);
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
   }, []);
 
   const showHeaderSearch = !isHome || scrolledPastHero;
@@ -154,8 +169,9 @@ export const Header: React.FC = () => {
               </button>
             </div>
           ) : (
-            <YellowButton size="sm" onClick={() => navigate('/login')}>
-              Login / Sign Up
+            <YellowButton size="sm" onClick={() => navigate('/login')} className="shrink-0 whitespace-nowrap">
+              <span className="sm:hidden">Login</span>
+              <span className="hidden sm:inline">Login / Sign Up</span>
             </YellowButton>
           )}
         </div>
@@ -276,11 +292,12 @@ export const Header: React.FC = () => {
         </div>
       ) : null}
 
-      {/* Mobile Sticky Bottom Navigation */}
-      <nav
-        aria-label="Mobile quick navigation"
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[#E4E7EC] bg-white/95 py-1.5 backdrop-blur-sm lg:hidden"
-      >
+      {/* Mobile Sticky Bottom Navigation (hidden when keyboard is open) */}
+      {!keyboardOpen ? (
+        <nav
+          aria-label="Mobile quick navigation"
+          className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[#E4E7EC] bg-white/95 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm lg:hidden"
+        >
         {[
           { to: '/', label: 'Home', icon: Home },
           { to: '/tests', label: 'Tests', icon: FlaskConical },
@@ -305,7 +322,8 @@ export const Header: React.FC = () => {
             </NavLink>
           );
         })}
-      </nav>
+        </nav>
+      ) : null}
 
       <LocationModal open={locationOpen} onClose={() => setLocationOpen(false)} />
     </>
