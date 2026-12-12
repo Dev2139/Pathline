@@ -125,8 +125,9 @@ export function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Toaster position="top-right" richColors />
-      <BrowserRouter>
+      <CookieConsentProvider>
+        <Toaster position="top-right" richColors />
+        <BrowserRouter>
         <Suspense
           fallback={
             <div className="mx-auto max-w-[1440px] p-8">

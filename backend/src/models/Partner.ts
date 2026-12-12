@@ -14,6 +14,7 @@ export interface ILaboratory extends Document {
   reviewCount: number;
   reportTurnaroundHours: number;
   commissionBps: number;
+  businessModel: 'COLLABORATION' | 'FRANCHISE';
 }
 
 const laboratorySchema = new Schema<ILaboratory>(
@@ -36,6 +37,12 @@ const laboratorySchema = new Schema<ILaboratory>(
     reviewCount: { type: Number, default: 0 },
     reportTurnaroundHours: { type: Number, default: 12 },
     commissionBps: { type: Number, default: 1500 },
+    businessModel: {
+      type: String,
+      enum: ['COLLABORATION', 'FRANCHISE'],
+      default: 'COLLABORATION',
+      index: true,
+    },
   },
   { timestamps: true },
 );

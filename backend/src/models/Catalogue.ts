@@ -50,6 +50,8 @@ export interface ITest extends Document {
   laboratoryName: string;
   clinicalReviewed: boolean;
   isActive: boolean;
+  businessModel: 'COLLABORATION' | 'FRANCHISE';
+  sourceImportRef?: string;
 }
 
 const testSchema = new Schema<ITest>(
@@ -69,6 +71,13 @@ const testSchema = new Schema<ITest>(
     laboratoryName: { type: String, required: true },
     clinicalReviewed: { type: Boolean, default: true },
     isActive: { type: Boolean, default: true },
+    businessModel: {
+      type: String,
+      enum: ['COLLABORATION', 'FRANCHISE'],
+      default: 'COLLABORATION',
+      index: true,
+    },
+    sourceImportRef: { type: String },
   },
   { timestamps: true },
 );
