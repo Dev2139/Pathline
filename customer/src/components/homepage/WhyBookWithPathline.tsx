@@ -1,16 +1,24 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Activity, TestTube, Droplets, Microscope } from 'lucide-react';
 
-const LAB_IMAGES = {
-  primary:
-    'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto/v1797189440/WhatsApp_Image_2026-12-10_at_11.06.06_AM.jpg',
-  secondary1:
-    'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto/v1797189439/WhatsApp_Image_2026-12-10_at_11.06.06_AM_1.jpg',
-  secondary2:
-    'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto/v1797189439/WhatsApp_Image_2026-12-10_at_11.06.08_AM.jpg',
-  secondary3:
-    'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto/v1797189440/WhatsApp_Image_2026-12-10_at_11.06.09_AM_1.jpg',
-};
+const LAB_SLIDES = [
+  {
+    src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto/v1797189440/WhatsApp_Image_2026-12-10_at_11.06.06_AM.jpg',
+    alt: 'Pathline laboratory professional operating diagnostic equipment',
+  },
+  {
+    src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto/v1797189439/WhatsApp_Image_2026-12-10_at_11.06.06_AM_1.jpg',
+    alt: 'Laboratory sample handling and precision pipetting',
+  },
+  {
+    src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto/v1797189439/WhatsApp_Image_2026-12-10_at_11.06.08_AM.jpg',
+    alt: 'Automated diagnostic analyzer workflow',
+  },
+  {
+    src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto/v1797189440/WhatsApp_Image_2026-12-10_at_11.06.09_AM_1.jpg',
+    alt: 'Microscopic slide examination by laboratory staff',
+  },
+];
 
 const FEATURES = [
   {
@@ -36,6 +44,15 @@ const FEATURES = [
 ];
 
 export const WhyBookWithPathline: React.FC = () => {
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setActiveIdx((i) => (i + 1) % LAB_SLIDES.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
     <section className="bg-gradient-to-b from-[#FFFFFF] to-[#FFFDF7] py-10 sm:py-12">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
@@ -64,36 +81,32 @@ export const WhyBookWithPathline: React.FC = () => {
             </div>
           </div>
 
-          {/* Right: 4-Photo Laboratory Collage */}
+          {/* Right: Single Auto-Crossfading Laboratory Image */}
           <div className="lg:col-span-6">
-            <div className="relative">
-              <div className="overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white shadow-sm">
+            <div className="relative h-72 overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white shadow-sm sm:h-96">
+              {LAB_SLIDES.map((slide, idx) => (
                 <img
-                  src={LAB_IMAGES.primary}
-                  alt="Pathline laboratory professional operating diagnostic equipment"
+                  key={slide.src}
+                  src={slide.src}
+                  alt={slide.alt}
                   loading="lazy"
-                  className="h-64 w-full object-cover sm:h-80"
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
+                    idx === activeIdx ? 'opacity-100' : 'opacity-0'
+                  }`}
                 />
-              </div>
-              <div className="mt-3 grid grid-cols-3 gap-3 sm:mt-4">
-                <img
-                  src={LAB_IMAGES.secondary1}
-                  alt="Laboratory sample handling and precision pipetting"
-                  loading="lazy"
-                  className="h-24 w-full rounded-xl border-2 border-white object-cover shadow-md sm:h-28"
-                />
-                <img
-                  src={LAB_IMAGES.secondary2}
-                  alt="Automated diagnostic analyzer workflow"
-                  loading="lazy"
-                  className="h-24 w-full rounded-xl border-2 border-white object-cover shadow-md sm:h-28"
-                />
-                <img
-                  src={LAB_IMAGES.secondary3}
-                  alt="Microscopic slide examination by laboratory staff"
-                  loading="lazy"
-                  className="h-24 w-full rounded-xl border-2 border-white object-cover shadow-md sm:h-28"
-                />
+              ))}
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 backdrop-blur-xs">
+                {LAB_SLIDES.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveIdx(idx)}
+                    aria-label={`View laboratory photo ${idx + 1}`}
+                    className={`h-2 rounded-full transition-all ${
+                      idx === activeIdx ? 'w-5 bg-[#FFC700]' : 'w-2 bg-[#D0D5DD]'
+                    }`}
+                  />
+                ))}
               </div>
             </div>
           </div>
