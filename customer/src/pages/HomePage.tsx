@@ -10,6 +10,9 @@ import { useCategories, useLabs, usePackages, useTests } from '../hooks/useMarke
 import { useLocationStore } from '../stores/locationStore';
 import { CardCarousel } from '../components/common/CardCarousel';
 import { HeroSearchBanner } from '../components/homepage/HeroSearchBanner';
+import { FileText, PhoneCall, MessageCircle, MapPin } from 'lucide-react';
+import { ExplorePackagesSection } from '../components/homepage/ExplorePackagesSection';
+import { WhyBookWithPathline } from '../components/homepage/WhyBookWithPathline';
 import { PackageDiscoveryTabs } from '../components/homepage/PackageDiscoveryTabs';
 import { LifestyleHabitsSection } from '../components/homepage/LifestyleHabitsSection';
 import { CustomerReviewsSection } from '../components/homepage/CustomerReviewsSection';
@@ -203,32 +206,68 @@ export function HomePage() {
         <HeroSearchBanner />
 
         {/* 3. Quick Services */}
-        <section className="bg-white py-6">
+        <section className="bg-gradient-to-b from-[#FFFFFF] to-[#FFFDF7] py-6">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              <QuickServiceCard
-                title="Upload Prescription"
-                href="/prescription/upload"
-                icon="prescription"
-              />
-              <QuickServiceCard
-                title="Compare Laboratories"
-                href="/compare"
-                icon="compare"
-              />
-              <QuickServiceCard
-                title="Track My Booking"
-                href="/account/bookings"
-                icon="track"
-              />
-              <QuickServiceCard
-                title="View My Reports"
-                href="/account/reports"
-                icon="reports"
-              />
+              <Link
+                to="/account/reports"
+                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
+                    <FileText className="h-5 w-5" />
+                  </div>
+                  <span className="text-sm font-bold text-[#101828]">View My Reports</span>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#667085] group-hover:text-[#101828]" />
+              </Link>
+
+              <a
+                href="tel:+9118000002400"
+                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
+                    <PhoneCall className="h-5 w-5" />
+                  </div>
+                  <span className="text-sm font-bold text-[#101828]">Book by Call</span>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#667085] group-hover:text-[#101828]" />
+              </a>
+
+              <a
+                href="https://wa.me/9118000002400?text=Hello%20Pathline%20Diagnostics%2C%20I%20would%20like%20assistance%20with%20booking%20a%20lab%20test%20or%20health%20checkup%20package."
+                target="_blank"
+                rel="noreferrer"
+                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
+                    <MessageCircle className="h-5 w-5" />
+                  </div>
+                  <span className="text-sm font-bold text-[#101828]">WhatsApp Call</span>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#667085] group-hover:text-[#101828]" />
+              </a>
+
+              <Link
+                to="/labs"
+                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
+                    <MapPin className="h-5 w-5" />
+                  </div>
+                  <span className="text-sm font-bold text-[#101828]">Find Nearby Labs</span>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#667085] group-hover:text-[#101828]" />
+              </Link>
             </div>
           </div>
         </section>
+
+        <ExplorePackagesSection />
+        <WhyBookWithPathline />
 
         {/* 4. Popular Health Checkup Packages */}
         <section className="bg-[#FCF9ED] py-7">
