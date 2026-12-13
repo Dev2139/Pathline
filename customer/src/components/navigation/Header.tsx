@@ -18,15 +18,18 @@ import { BrandMark } from '../common/BrandMark';
 import { SearchAutocomplete } from './SearchAutocomplete';
 import { LocationModal } from '../location/LocationModal';
 import { LocationSelector } from '../location/LocationSelector';
+import { CallbackModal } from '../support/CallbackModal';
 import { YellowButton } from '../ui/Primitives';
 import { useCartStore } from '../../stores/cartStore';
 import { useAuthStore } from '../../stores/authStore';
 
 const SECONDARY_LINKS = [
   { to: '/', label: 'Home' },
-  { to: '/tests', label: 'Lab Tests' },
+  { to: '/tests', label: 'Popular Tests' },
   { to: '/packages', label: 'Health Packages' },
-  { to: '/labs', label: 'Partner Labs' },
+  { to: '/test-information', label: 'Test Information' },
+  { to: '/package-information', label: 'Package Information' },
+  { to: '/labs', label: 'Nearby Labs' },
   { to: '/account/bookings', label: 'My Bookings' },
   { to: '/account/reports', label: 'My Reports', prominent: true },
 ];
@@ -36,6 +39,7 @@ export const Header: React.FC = () => {
   const location = useLocation();
   const [locationOpen, setLocationOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [callbackOpen, setCallbackOpen] = useState(false);
   const [partnerOpen, setPartnerOpen] = useState(false);
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -326,6 +330,7 @@ export const Header: React.FC = () => {
       ) : null}
 
       <LocationModal open={locationOpen} onClose={() => setLocationOpen(false)} />
+      <CallbackModal open={callbackOpen} onClose={() => setCallbackOpen(false)} />
     </>
   );
 };

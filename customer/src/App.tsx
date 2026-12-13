@@ -18,6 +18,12 @@ const ContactPage = lazy(() =>
 const CareersPage = lazy(() =>
   import('./pages/CareersPage').then((m) => ({ default: m.CareersPage })),
 );
+const TestInformationPage = lazy(() =>
+  import('./pages/TestInformationPage').then((m) => ({ default: m.TestInformationPage })),
+);
+const PackageInformationPage = lazy(() =>
+  import('./pages/PackageInformationPage').then((m) => ({ default: m.PackageInformationPage })),
+);
 
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
 const TestsPage = lazy(() => import('./pages/TestsPage').then((m) => ({ default: m.TestsPage })));
@@ -314,6 +320,8 @@ export function App() {
             <Route path="/cookie-policy" element={<CookiePolicyPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/careers" element={<CareersPage />} />
+            <Route path="/test-information" element={<TestInformationPage />} />
+            <Route path="/package-information" element={<PackageInformationPage />} />
             <Route path="*" element={<HomePage />} />
           </Routes>
         </Suspense>
