@@ -108,8 +108,9 @@ export function HeroSearchBanner() {
           {slideIdx === 0 && (
             <>
               <Badge>Haldwani &amp; Surrounding Locations • 8 AM – 8 PM</Badge>
-              <h1 className="mt-4 max-w-[600px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[52px]">
-                Doorstep Care Across<br />Multiple Locations
+              <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[48px]">
+                <span className="block">Doorstep Care Across</span>
+                <span className="block">Multiple Locations</span>
               </h1>
               <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
                 Easy Slot Booking • Home Sample Pickup • Safe Sample Transfer • Fast Digital Reports
@@ -137,8 +138,9 @@ export function HeroSearchBanner() {
                   ? 'Haldwani & Nearby • Near Sushila Tiwari Hospital • Open Daily 8 AM – 8 PM'
                   : `${cityName} • Service availability • Open hours vary by laboratory`}
               </Badge>
-              <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[52px]">
-                Check Vital Organs<br />Before Symptoms Start
+              <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[48px]">
+                <span className="block">Check Vital Organs</span>
+                <span className="block">Before Symptoms Start</span>
               </h1>
               <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
                 LFT • KFT • TFT • Lipid Profile • CBC • Home Pickup in Haldwani
@@ -160,8 +162,9 @@ export function HeroSearchBanner() {
           {slideIdx === 2 && (
             <>
               <Badge>PATHLINE DIAGNOSTICS LABS • HEALTH TRACKING</Badge>
-              <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[52px]">
-                Track Your Health<br />Progress Over Time
+              <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[48px]">
+                <span className="block">Track Your Health</span>
+                <span className="block">Progress Over Time</span>
               </h1>
               <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
                 HbA1c • Ferritin • Iron Studies • ESR • CRP • Digital Reports
@@ -183,8 +186,9 @@ export function HeroSearchBanner() {
           {slideIdx === 3 && (
             <>
               <Badge>• Pathline Diagnostics Labs •</Badge>
-              <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[52px]">
-                Test, Don't Guess<br />Your Health
+              <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[48px]">
+                <span className="block">Test, Don't Guess</span>
+                <span className="block">Your Health</span>
               </h1>
               <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
                 Sugar • HbA1c • Vitamin D &amp; B12 • Uric Acid • Pathline Diagnostics Labs
