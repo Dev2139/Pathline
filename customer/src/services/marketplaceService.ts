@@ -65,6 +65,13 @@ interface BackendPackage {
   laboratoryName: string;
   mrpPaise: number;
   pricePaise: number;
+  fastingRequired?: boolean;
+  fastingHours?: number;
+  preparation?: string;
+  recommendedPatientGroup?: string;
+  reportTurnaroundHours?: number;
+  twoMemberPricePaise?: number;
+  homeCollection?: boolean;
 }
 
 interface BackendLab {
@@ -149,10 +156,13 @@ function mapPackage(p: BackendPackage): HealthPackage {
     shortDescription: p.includedTestNames.join(', '),
     parameterCount: p.parameterCount,
     includedTests: p.includedTestNames,
-    fastingRequired: true,
-    preparation: '10–12 hours fasting recommended.',
-    reportTurnaroundHours: 24,
-    homeCollection: true,
+    fastingRequired: p.fastingRequired ?? false,
+    fastingHours: p.fastingHours,
+    preparation: p.preparation ?? 'No special preparation details provided.',
+    recommendedPatientGroup: p.recommendedPatientGroup,
+    reportTurnaroundHours: p.reportTurnaroundHours ?? 24,
+    twoMemberPricePaise: p.twoMemberPricePaise,
+    homeCollection: p.homeCollection ?? true,
     mrpPaise: p.mrpPaise,
     pricePaise: p.pricePaise,
     labId: p.laboratoryName,
@@ -242,10 +252,12 @@ export const marketplaceService = {
     return mapTest(row);
   },
 
-  async getPackages(params?: { category?: string; q?: string }): Promise<HealthPackage[]> {
+  async getPackages(params?: { category?: string; q?: string; city?: string; pincode?: string }): Promise<HealthPackage[]> {
     const qs = new URLSearchParams();
     if (params?.category) qs.set('category', params.category);
     if (params?.q) qs.set('q', params.q);
+    if (params?.city) qs.set('city', params.city);
+    if (params?.pincode) qs.set('pincode', params.pincode);
     const rows = await customerApiClient.get<BackendPackage[]>(`/catalog/packages?${qs.toString()}`);
     return rows.map(mapPackage);
   },
@@ -316,6 +328,8 @@ export const marketplaceService = {
     appointmentDate: string;
     appointmentSlot: string;
     totalPaise: number;
+    packageId?: string;
+    memberCount?: 1 | 2;
   }): Promise<CustomerBooking> {
     const created = await customerApiClient.post<BackendBooking>('/customer/bookings', payload);
     return mapBooking(created);

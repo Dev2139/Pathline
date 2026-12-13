@@ -24,7 +24,7 @@ export function useTestBySlug(slug: string) {
   });
 }
 
-export function usePackages(params?: { category?: string; q?: string }) {
+export function usePackages(params?: { category?: string; q?: string; city?: string; pincode?: string }) {
   return useQuery({
     queryKey: ['packages', params],
     queryFn: () => marketplaceService.getPackages(params),

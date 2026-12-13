@@ -56,13 +56,29 @@ catalogRouter.get('/packages', async (req, res, next) => {
   try {
     const category = req.query.category ? String(req.query.category) : undefined;
     const q = req.query.q ? String(req.query.q).trim() : undefined;
+    const city = req.query.city ? String(req.query.city).trim() : undefined;
+    const pincode = req.query.pincode ? String(req.query.pincode).trim() : undefined;
     const filter: Record<string, unknown> = { isActive: true };
     if (category && category !== 'all') filter.categorySlug = category;
     if (q) {
       const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.name = regex;
     }
-    const packages = await HealthPackageModel.find(filter).sort({ createdAt: -1 }).lean();
+    let packages = await HealthPackageModel.find(filter).sort({ createdAt: -1 }).lean();
+    if (city || pincode) {
+      const labFilter: Record<string, unknown> = {
+        isActive: true,
+        verificationStatus: 'APPROVED',
+      };
+      if (city) labFilter.city = new RegExp(`^${city.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')}$`, 'i');
+      if (pincode) labFilter.pincodes = pincode;
+      const labs = await LaboratoryModel.find(labFilter).select('name').lean();
+      const labNames = new Set(labs.map((lab) => lab.name.replace(/\s*\(Demo\)\s*$/i, '').trim().toLowerCase()));
+      packages = packages.filter((pkg) => {
+        const baseName = pkg.laboratoryName.replace(/\s*\(Demo\)\s*$/i, '').trim().toLowerCase();
+        return labNames.has(baseName);
+      });
+    }
     sendSuccess(req, res, packages);
   } catch (err) {
     next(err);

@@ -27,8 +27,6 @@ const SECONDARY_LINKS = [
   { to: '/', label: 'Home' },
   { to: '/tests', label: 'Popular Tests' },
   { to: '/packages', label: 'Health Packages' },
-  { to: '/test-information', label: 'Test Information' },
-  { to: '/package-information', label: 'Package Information' },
   { to: '/labs', label: 'Nearby Labs' },
   { to: '/account/bookings', label: 'My Bookings' },
   { to: '/account/reports', label: 'My Reports', prominent: true },
@@ -45,6 +43,12 @@ export const Header: React.FC = () => {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   const isHome = location.pathname === '/';
+  useEffect(() => {
+    const openLocation = () => setLocationOpen(true);
+    window.addEventListener('pathline-open-location', openLocation);
+    return () => window.removeEventListener('pathline-open-location', openLocation);
+  }, []);
+
   useEffect(() => {
     const onScroll = () => setScrolledPastHero(window.scrollY > 240);
     onScroll();

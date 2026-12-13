@@ -93,6 +93,13 @@ export interface IHealthPackage extends Document {
   laboratoryName: string;
   mrpPaise: number;
   pricePaise: number;
+  fastingRequired: boolean;
+  fastingHours?: number;
+  preparation: string;
+  recommendedPatientGroup?: string;
+  reportTurnaroundHours: number;
+  twoMemberPricePaise?: number;
+  homeCollection: boolean;
   isActive: boolean;
 }
 
@@ -106,6 +113,13 @@ const packageSchema = new Schema<IHealthPackage>(
     laboratoryName: { type: String, required: true },
     mrpPaise: { type: Number, required: true },
     pricePaise: { type: Number, required: true },
+    fastingRequired: { type: Boolean, default: false },
+    fastingHours: { type: Number, min: 1 },
+    preparation: { type: String, default: 'No special preparation details provided.' },
+    recommendedPatientGroup: { type: String, trim: true },
+    reportTurnaroundHours: { type: Number, default: 24, min: 1 },
+    twoMemberPricePaise: { type: Number, min: 100 },
+    homeCollection: { type: Boolean, default: true },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true },

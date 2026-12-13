@@ -2,6 +2,7 @@ import { Router, type Request, type Router as RouterType } from 'express';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
+import { HealthPackageModel } from '../../models/Catalogue.js';
 import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
 import { SupportTicketModel } from '../../models/Finance.js';
 import {
@@ -44,11 +45,23 @@ const createCustomerBookingSchema = z.object({
   appointmentDate: z.string().min(4),
   appointmentSlot: z.string().min(3),
   totalPaise: z.coerce.number().int().min(100),
+  packageId: z.string().optional(),
+  memberCount: z.union([z.literal(1), z.literal(2)]).default(1),
 });
 
 customerRouter.post('/bookings', async (req, res, next) => {
   try {
     const body = createCustomerBookingSchema.parse(req.body);
+    if (body.packageId) {
+      const pkg = await HealthPackageModel.findOne({ _id: body.packageId, isActive: true }).lean();
+      if (!pkg) throw new AppError('Health package is unavailable', 404, 'PACKAGE_UNAVAILABLE');
+      const expectedPrice = body.memberCount === 2
+        ? (pkg.twoMemberPricePaise ?? pkg.pricePaise * 2)
+        : pkg.pricePaise;
+      if (body.totalPaise !== expectedPrice) {
+        throw new AppError('Package price has changed. Refresh checkout and confirm again.', 409, 'PRICE_CHANGED');
+      }
+    }
     const bookingNumber = `PL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const created = await BookingModel.create({
       ...body,

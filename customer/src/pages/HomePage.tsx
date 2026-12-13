@@ -176,7 +176,9 @@ export function HomePage() {
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
 
-  const { data: packages, isLoading: packagesLoading } = usePackages();
+  const { data: packages, isLoading: packagesLoading } = usePackages(
+    selectedLocation ? { city: selectedLocation.cityName, pincode: selectedLocation.pincode } : undefined,
+  );
   const { data: tests, isLoading: testsLoading } = useTests();
   const { data: labs, isLoading: labsLoading } = useLabs(
     selectedLocation ? { city: selectedLocation.cityName } : undefined,
@@ -228,7 +230,18 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 4. Explore Health Checkup Categories (Compact horizontal strip) */}
+        {/* 4. Popular Health Checkup Packages */}
+        <section className="bg-[#FCF9ED] py-7">
+          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
+            <PackageDiscoveryTabs
+              packages={safePackages}
+              categories={[...safeLifeStages, ...safeConcerns, ...safeOrgans]}
+              isLoading={packagesLoading}
+            />
+          </div>
+        </section>
+
+        {/* 5. Explore Health Checkup Categories */}
         {stripCategories.length > 0 ? (
           <section className="border-t border-[#E5E7EB] bg-[#FFFBEB] py-6">
             <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
@@ -252,20 +265,6 @@ export function HomePage() {
             </div>
           </section>
         ) : null}
-
-        {/* 5. Popular Health Checkup Packages (Tab-based product discovery) */}
-        <section className="bg-[#F8FAFC] py-7">
-          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-            {packagesLoading ? (
-              <CarouselSkeletonRow />
-            ) : (
-              <PackageDiscoveryTabs
-                packages={safePackages}
-                categories={[...safeLifeStages, ...safeConcerns, ...safeOrgans]}
-              />
-            )}
-          </div>
-        </section>
 
         {/* 6. Packages for Every Life Stage */}
         {lifeStageLoading || safeLifeStages.length > 0 ? (

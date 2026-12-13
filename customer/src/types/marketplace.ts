@@ -83,8 +83,11 @@ export interface HealthPackage {
   parameterCount: number;
   includedTests: string[];
   fastingRequired: boolean;
+  fastingHours?: number;
   preparation: string;
+  recommendedPatientGroup?: string;
   reportTurnaroundHours: number;
+  twoMemberPricePaise?: number;
   homeCollection: boolean;
   mrpPaise: number;
   pricePaise: number;

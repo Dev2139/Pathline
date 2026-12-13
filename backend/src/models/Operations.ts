@@ -21,6 +21,8 @@ export interface IBooking extends Document {
   status: BookingState;
   paymentStatus: 'PAID' | 'PENDING' | 'FAILED' | 'REFUNDED';
   totalPaise: number;
+  packageId?: string;
+  memberCount: 1 | 2;
   createdByAdminId?: string;
   statusHistory: Array<{
     from: string;
@@ -57,6 +59,8 @@ const bookingSchema = new Schema<IBooking>(
       default: 'PAID',
     },
     totalPaise: { type: Number, required: true, min: 0 },
+    packageId: { type: String },
+    memberCount: { type: Number, enum: [1, 2], default: 1 },
     createdByAdminId: { type: String },
     statusHistory: {
       type: [

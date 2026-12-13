@@ -11,13 +11,14 @@ export interface CartItem {
   mrpPaise: number;
   fastingRequired: boolean;
   preparation: string;
+  memberCount: 1 | 2;
   patientId: string;
 }
 
 interface CartState {
   items: CartItem[];
   couponCode: string | null;
-  addItem: (item: Omit<CartItem, 'patientId'>, patientId?: string) => void;
+  addItem: (item: Omit<CartItem, 'patientId' | 'memberCount'> & { memberCount?: 1 | 2 }, patientId?: string) => void;
   removeItem: (id: string) => void;
   clearCart: () => void;
   applyCoupon: (code: string | null) => void;
@@ -32,7 +33,7 @@ export const useCartStore = create<CartState>((set) => ({
         return state;
       }
       return {
-        items: [...state.items, { ...item, patientId }],
+        items: [...state.items, { ...item, memberCount: item.memberCount ?? 1, patientId }],
       };
     }),
   removeItem: (id) =>

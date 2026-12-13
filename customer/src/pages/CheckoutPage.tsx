@@ -21,6 +21,7 @@ export const CheckoutPage: React.FC = () => {
   const { items, clearCart } = useCartStore();
   const [step, setStep] = useState(0);
   const [selectedPatient, setSelectedPatient] = useState('pat-1');
+  const [selectedPatientIds, setSelectedPatientIds] = useState<string[]>(['pat-1']);
   const [selectedAddress, setSelectedAddress] = useState('addr-1');
   const [selectedDate, setSelectedDate] = useState('2026-12-11');
   const [selectedSlot, setSelectedSlot] = useState('7:30 AM – 8:30 AM');
@@ -54,10 +55,17 @@ export const CheckoutPage: React.FC = () => {
   const handleConfirmBooking = async () => {
     try {
       const addr = addresses.find((a) => a.id === selectedAddress) ?? addresses[0];
-      const pat = patients.find((p) => p.id === selectedPatient) ?? patients[0];
+      const selectedPatients = selectedPatientIds
+        .map((id) => patients.find((patient) => patient.id === id))
+        .filter((patient): patient is NonNullable<typeof patient> => Boolean(patient));
+      const pat = selectedPatients[0] ?? patients.find((p) => p.id === selectedPatient) ?? patients[0];
+      const memberCount = items[0]?.memberCount ?? 1;
+      const patientName = memberCount === 2
+        ? selectedPatients.map((patient) => patient.fullName).filter(Boolean).join(' & ')
+        : pat?.fullName ?? 'Customer';
       const created = await marketplaceService.createBooking({
         customerName: pat?.fullName ?? 'Customer',
-        patientName: pat?.fullName ?? 'Customer',
+        patientName: patientName,
         state: 'Gujarat',
         city: addr?.city ?? 'Ahmedabad',
         pincode: addr?.pincode ?? '380015',
@@ -67,6 +75,8 @@ export const CheckoutPage: React.FC = () => {
         appointmentDate: selectedDate,
         appointmentSlot: selectedSlot,
         totalPaise,
+        packageId: items[0]?.kind === 'package' ? items[0].id : undefined,
+        memberCount,
       });
       clearCart();
       toast.success(`Booking ${created.bookingNumber} confirmed in MongoDB!`);
@@ -105,26 +115,40 @@ export const CheckoutPage: React.FC = () => {
               <div className="space-y-4">
                 <h2 className="flex items-center gap-2 text-lg font-bold text-[#101828]">
                   <User className="h-5 w-5 text-[#A16207]" />
-                  Step 1: Select Authorized Patient
+                  {items[0]?.memberCount === 2 ? 'Step 1: Select 2 Authorized Patients' : 'Step 1: Select Authorized Patient'}
                 </h2>
+                {items[0]?.memberCount === 2 ? (
+                  <p className="text-xs text-[#667085]">Select two different patient profiles. Reports remain private to each authorized patient.</p>
+                ) : null}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {patients.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setSelectedPatient(p.id)}
-                      className={`rounded-xl border p-4 text-left transition-colors ${
-                        selectedPatient === p.id
-                          ? 'border-[#FFCC00] bg-[#FFF9E5]'
-                          : 'border-[#E4E7EC] hover:bg-[#F8FAFC]'
-                      }`}
-                    >
-                      <p className="font-bold text-[#101828]">{p.fullName}</p>
-                      <p className="text-xs text-[#667085]">
-                        {p.relationship} • {p.gender}
-                      </p>
-                    </button>
-                  ))}
+                  {patients.map((p) => {
+                    const memberCount = items[0]?.memberCount ?? 1;
+                    const selected = memberCount === 2
+                      ? selectedPatientIds.includes(p.id)
+                      : selectedPatient === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          if (memberCount === 1) {
+                            setSelectedPatient(p.id);
+                            setSelectedPatientIds([p.id]);
+                            return;
+                          }
+                          setSelectedPatientIds((current) => {
+                            if (current.includes(p.id)) return current.filter((id) => id !== p.id);
+                            if (current.length >= 2) return [current[1]!, p.id];
+                            return [...current, p.id];
+                          });
+                        }}
+                        className={`rounded-xl border p-4 text-left transition-colors ${selected ? 'border-[#FFCC00] bg-[#FFF9E5]' : 'border-[#E4E7EC] hover:bg-[#F8FAFC]'}`}
+                      >
+                        <p className="font-bold text-[#101828]">{p.fullName}</p>
+                        <p className="text-xs text-[#667085]">{p.relationship} • {p.gender}</p>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : null}
@@ -259,6 +283,10 @@ export const CheckoutPage: React.FC = () => {
               {step < 4 ? (
                 <YellowButton
                   onClick={() => {
+                    if (step === 0 && (items[0]?.memberCount ?? 1) === 2 && selectedPatientIds.length !== 2) {
+                      toast.error('Select exactly two different authorized patients for this booking.');
+                      return;
+                    }
                     if (step === 3 && !consentAccepted) {
                       toast.error('Please accept preparation & consent terms to continue.');
                       return;
