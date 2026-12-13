@@ -198,7 +198,7 @@ export function HomePage() {
     <MainLayout>
       <div className="bg-[#F8FAFC]">
         {/* 2. Search-Focused Hero */}
-        <HeroSearchBanner popularTests={safeTests} popularPackages={safePackages} />
+        <HeroSearchBanner />
 
         {/* 3. Quick Services */}
         <section className="bg-white py-6">

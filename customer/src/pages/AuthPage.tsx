@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Lock, Phone, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandMark } from '../components/common/BrandMark';
@@ -9,6 +9,7 @@ import heroImg from '../assets/illustrations/life-stages/lifestage-wellness.jpg'
 
 export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password' }> = ({ mode }) => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
 
   const [phone, setPhone] = useState('');
@@ -57,7 +58,8 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
       phone: phone.trim(),
     });
     toast.success('Signed in (Development Demo Session)');
-    navigate('/account');
+    const redirect = searchParams.get('redirect');
+    navigate(redirect?.startsWith('/') ? redirect : '/account');
   };
 
   const title =
