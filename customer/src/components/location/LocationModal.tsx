@@ -32,6 +32,7 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
   const popularCities = allCities.filter((c) => c.isPopular);
 
   const [activeCity, setActiveCity] = useState<City | null>(null);
+  const [showUttarakhandCities, setShowUttarakhandCities] = useState(false);
   const [detectedResult, setDetectedResult] = useState<ServiceabilityResult | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -204,12 +205,61 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
                         <PopularCities
                           cities={popularCities}
                           selectedCityId={selectedLocation?.cityId}
+                          isUttarakhandSelected={allCities.some(
+                            (c) => c.id === selectedLocation?.cityId && c.state.toLowerCase() === 'uttarakhand',
+                          )}
                           isLoading={citiesLoading}
                           onSelectCity={(city) => {
                             setActiveCity(city);
                             setDetectedResult(null);
+                            setShowUttarakhandCities(false);
                           }}
+                          onSelectUttarakhand={() => setShowUttarakhandCities((v) => !v)}
                         />
+
+                        {showUttarakhandCities && (
+                          <div className="rounded-2xl border border-[#FFC700] bg-[#FFFBEB] p-4">
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <h4 className="text-sm font-bold text-[#101828]">
+                                  Select Your City in Uttarakhand
+                                </h4>
+                                <p className="text-xs text-[#667085]">
+                                  Discover Pathline diagnostic centres and home sample collection services available near you.
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setShowUttarakhandCities(false)}
+                                className="text-xs font-semibold text-[#667085] hover:text-[#101828]"
+                              >
+                                Close
+                              </button>
+                            </div>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {allCities
+                                .filter((c) => c.state.toLowerCase() === 'uttarakhand')
+                                .map((city) => (
+                                  <button
+                                    key={city.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveCity(city);
+                                      setDetectedResult(null);
+                                      setShowUttarakhandCities(false);
+                                    }}
+                                    className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                                      city.id === selectedLocation?.cityId
+                                        ? 'border-[#FFC700] bg-[#FFC700] text-[#101828]'
+                                        : 'border-[#E4E7EC] bg-white text-[#101828] hover:border-[#FFC700]'
+                                    }`}
+                                  >
+                                    {city.name}
+                                  </button>
+                                ))}
+                            </div>
+                          </div>
+                        )}
 
                         <AllCities
                           cities={allCities}
