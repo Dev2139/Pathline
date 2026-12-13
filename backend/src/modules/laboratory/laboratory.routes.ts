@@ -350,6 +350,13 @@ laboratoryRouter.post('/catalogue/packages', async (req, res, next) => {
         parameterCount: z.number().min(1).default(30),
         testsIncluded: z.array(z.string()).default([]),
         turnaroundHours: z.number().min(1).default(24),
+        fastingRequired: z.boolean().default(false),
+        fastingHours: z.number().int().min(1).optional(),
+        preparation: z.string().optional(),
+        recommendedPatientGroup: z.string().optional(),
+        reportTurnaroundHours: z.number().int().min(1).optional(),
+        twoMemberPricePaise: z.number().int().min(100).optional(),
+        homeCollection: z.boolean().default(true),
         pricePaise: z.number().min(100),
         mrpPaise: z.number().min(100).optional(),
         description: z.string().optional(),
@@ -357,8 +364,20 @@ laboratoryRouter.post('/catalogue/packages', async (req, res, next) => {
       .parse(req.body);
 
     const created = await HealthPackageModel.create({
-      ...body,
+      name: body.name,
+      slug: body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+      categorySlug: body.category.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+      parameterCount: body.parameterCount,
+      includedTestNames: body.testsIncluded,
       mrpPaise: body.mrpPaise ?? Math.round(body.pricePaise * 1.3),
+      pricePaise: body.pricePaise,
+      fastingRequired: body.fastingRequired,
+      fastingHours: body.fastingHours,
+      preparation: body.preparation ?? 'No special preparation details provided.',
+      recommendedPatientGroup: body.recommendedPatientGroup,
+      reportTurnaroundHours: body.reportTurnaroundHours ?? body.turnaroundHours,
+      twoMemberPricePaise: body.twoMemberPricePaise,
+      homeCollection: body.homeCollection,
       laboratoryName,
       isActive: true,
     });
@@ -379,14 +398,37 @@ laboratoryRouter.patch('/catalogue/packages/:id', async (req, res, next) => {
         name: z.string().min(2).optional(),
         category: z.string().min(2).optional(),
         parameterCount: z.number().min(1).optional(),
+        testsIncluded: z.array(z.string()).optional(),
+        fastingRequired: z.boolean().optional(),
+        fastingHours: z.number().int().min(1).optional(),
+        preparation: z.string().optional(),
+        recommendedPatientGroup: z.string().optional(),
+        reportTurnaroundHours: z.number().int().min(1).optional(),
+        twoMemberPricePaise: z.number().int().min(100).optional(),
+        homeCollection: z.boolean().optional(),
         pricePaise: z.number().min(100).optional(),
         isActive: z.boolean().optional(),
       })
       .parse(req.body);
 
+    const update: Record<string, unknown> = {};
+    if (body.name !== undefined) update.name = body.name;
+    if (body.category !== undefined) update.categorySlug = body.category.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (body.parameterCount !== undefined) update.parameterCount = body.parameterCount;
+    if (body.testsIncluded !== undefined) update.includedTestNames = body.testsIncluded;
+    if (body.fastingRequired !== undefined) update.fastingRequired = body.fastingRequired;
+    if (body.fastingHours !== undefined) update.fastingHours = body.fastingHours;
+    if (body.preparation !== undefined) update.preparation = body.preparation;
+    if (body.recommendedPatientGroup !== undefined) update.recommendedPatientGroup = body.recommendedPatientGroup;
+    if (body.reportTurnaroundHours !== undefined) update.reportTurnaroundHours = body.reportTurnaroundHours;
+    if (body.twoMemberPricePaise !== undefined) update.twoMemberPricePaise = body.twoMemberPricePaise;
+    if (body.homeCollection !== undefined) update.homeCollection = body.homeCollection;
+    if (body.pricePaise !== undefined) update.pricePaise = body.pricePaise;
+    if (body.isActive !== undefined) update.isActive = body.isActive;
+
     const updated = await HealthPackageModel.findOneAndUpdate(
       { _id: req.params.id, laboratoryName: labRegex },
-      { $set: body },
+      { $set: update },
       { new: true },
     ).lean();
     if (!updated) throw new AppError('Package not found for this laboratory', 404, 'NOT_FOUND');

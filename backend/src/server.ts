@@ -12,7 +12,18 @@ async function bootstrap(): Promise<void> {
 
   const io = new SocketIOServer(httpServer, {
     cors: {
-      origin: env.CORS_ORIGINS.split(',').map((o) => o.trim()),
+      origin: (origin, callback) => {
+        const allowedOrigins = env.CORS_ORIGINS.split(',').map((value) => value.trim());
+        if (
+          !origin ||
+          allowedOrigins.includes(origin) ||
+          (env.NODE_ENV === 'development' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))
+        ) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error('Origin not allowed by Socket.IO CORS'));
+      },
       credentials: true,
     },
   });

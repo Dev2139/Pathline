@@ -79,7 +79,7 @@ export const Header: React.FC = () => {
     <>
       <header className="sticky top-0 z-30 border-b border-[#E4E7EC] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
         {/* Primary Navigation Row */}
-        <div className="mx-auto flex max-w-[1400px] items-center gap-3 px-4 py-3 sm:px-6 lg:px-10">
+        <div className="mx-auto flex max-w-[1400px] items-center gap-1.5 px-2 py-3 sm:gap-3 sm:px-6 lg:px-10">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
@@ -151,7 +151,7 @@ export const Header: React.FC = () => {
           <Link
             to="/cart"
             aria-label={`Shopping cart with ${itemsCount} items`}
-            className="relative ml-auto flex h-11 items-center gap-2 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-sm font-semibold text-[#101828] hover:border-[#FFCC00] hover:bg-[#FFF9E5] lg:ml-0"
+            className="relative ml-auto flex h-11 items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-2 text-sm font-semibold text-[#101828] hover:border-[#FFCC00] hover:bg-[#FFF9E5] sm:gap-2 sm:px-3.5 lg:ml-0"
           >
             <ShoppingCart className="h-4 w-4" />
             <span className="hidden sm:inline">Cart</span>

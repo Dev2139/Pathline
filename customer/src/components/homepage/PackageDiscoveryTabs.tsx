@@ -165,11 +165,11 @@ export function PackageDiscoveryTabs({ packages, categories, isLoading = false }
                       <span className="flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5 text-[#A16207]" />Reports within {formatTurnaround(pkg.reportTurnaroundHours)}</span>
                     </div>
                   </div>
-                  <div className="flex min-h-[96px] items-center justify-between gap-3 rounded-b-[12px] border-t border-[#F8E58A] bg-[#FFF5CC] px-5 py-3">
+                  <div className="flex min-h-[96px] items-center justify-between gap-2 rounded-b-[12px] border-t border-[#F8E58A] bg-[#FFF5CC] px-3 py-3 sm:gap-3 sm:px-5 max-[359px]:flex-col max-[359px]:items-stretch">
                     <div>
                       {memberCount === 2 ? <><p className="text-[11px] font-semibold text-[#667085]">{formatInr(perPersonPaise)} per person</p><p className="text-[20px] font-extrabold leading-6 text-[#101828]">{formatInr(totalPaise)}</p><p className="text-[10px] text-[#667085]">Total for 2 members</p></> : <><p className="text-[20px] font-extrabold leading-6 text-[#101828]">{formatInr(pkg.pricePaise)}</p>{pkg.mrpPaise > pkg.pricePaise ? <p className="text-xs text-[#667085] line-through">{formatInr(pkg.mrpPaise)}</p> : <p className="text-[10px] text-[#667085]">1 member total</p>}</>}
                     </div>
-                    <button type="button" onClick={() => handleBook(pkg)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-[8px] bg-[#FFC700] px-4 text-sm font-bold text-[#101828] hover:bg-[#F5B800]">Book Now <ArrowRight className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => handleBook(pkg)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-[8px] bg-[#FFC700] px-3 text-sm font-bold text-[#101828] hover:bg-[#F5B800] sm:px-4 max-[359px]:w-full">Book Now <ArrowRight className="h-4 w-4" /></button>
                   </div>
                 </article>
               );
