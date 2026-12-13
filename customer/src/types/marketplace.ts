@@ -21,6 +21,9 @@ export interface CallbackRequestPayload {
   testOrPackage?: string;
   state: string;
   city: string;
+  pincode?: string;
+  packageId?: string;
+  consentToContact?: boolean;
 }
 
 export interface CallbackRequestResponse {
@@ -74,6 +77,19 @@ export interface DiagnosticTest {
   faqs: Array<{ q: string; a: string }>;
 }
 
+export interface IncludedDiagnosticTest {
+  id: string;
+  name: string;
+  code: string;
+  description?: string;
+  sampleType?: string;
+  fastingRequired?: boolean;
+  preparation?: string;
+  reportTurnaroundHours?: number;
+  parameterCount: number;
+  parameters: string[];
+}
+
 export interface HealthPackage {
   id: string;
   slug: string;
@@ -81,6 +97,7 @@ export interface HealthPackage {
   categorySlug: string;
   shortDescription: string;
   parameterCount: number;
+  testCount?: number;
   includedTests: string[];
   fastingRequired: boolean;
   fastingHours?: number;
@@ -89,6 +106,14 @@ export interface HealthPackage {
   reportTurnaroundHours: number;
   twoMemberPricePaise?: number;
   homeCollection: boolean;
+  shortDescriptionDetail?: string;
+  description?: string;
+  includedTestDetails?: IncludedDiagnosticTest[];
+  minimumAge?: number;
+  maximumAge?: number;
+  genderEligibility?: string;
+  featured?: boolean;
+  incompleteCatalogue?: boolean;
   mrpPaise: number;
   pricePaise: number;
   labId: string;

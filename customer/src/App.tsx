@@ -174,6 +174,7 @@ export function App() {
             <Route path="/categories/:slug" element={<TestsPage />} />
             <Route path="/packages" element={<PackagesPage />} />
             <Route path="/packages/:slug" element={<PackageDetailsPage />} />
+            <Route path="/packages/:citySlug/:packageSlug" element={<PackageDetailsPage />} />
             <Route path="/labs" element={<LabsPage />} />
             <Route path="/labs/:slug" element={<LabStorefrontPage />} />
             <Route path="/compare" element={<ComparePage />} />

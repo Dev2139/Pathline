@@ -11,6 +11,10 @@ import { sendSuccess } from '../../utils/response.js';
 
 export const catalogRouter: RouterType = Router();
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 catalogRouter.get('/categories', async (req, res, next) => {
   try {
     const type = req.query.type ? String(req.query.type) : undefined;
@@ -70,7 +74,7 @@ catalogRouter.get('/packages', async (req, res, next) => {
         isActive: true,
         verificationStatus: 'APPROVED',
       };
-      if (city) labFilter.city = new RegExp(`^${city.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')}$`, 'i');
+      if (city) labFilter.city = new RegExp(`^${escapeRegex(city)}$`, 'i');
       if (pincode) labFilter.pincodes = pincode;
       const labs = await LaboratoryModel.find(labFilter).select('name').lean();
       const labNames = new Set(labs.map((lab) => lab.name.replace(/\s*\(Demo\)\s*$/i, '').trim().toLowerCase()));
@@ -89,10 +93,87 @@ catalogRouter.get('/packages/:slug', async (req, res, next) => {
   try {
     const pkg = await HealthPackageModel.findOne({ slug: req.params.slug, isActive: true }).lean();
     if (!pkg) throw new AppError('Package not found', 404, 'NOT_FOUND');
-    sendSuccess(req, res, pkg);
+
+    const relatedTests = pkg.includedTestIds?.length
+      ? await TestModel.find({ _id: { $in: pkg.includedTestIds }, isActive: true }).lean()
+      : await TestModel.find({ isActive: true, $or: pkg.includedTestNames.map((name) => ({ name: new RegExp(`^${escapeRegex(name)}$`, 'i') })) }).lean();
+
+    const includedTests = relatedTests
+      .sort((a, b) => pkg.includedTestNames.findIndex((name) => name.toLowerCase() === a.name.toLowerCase()) - pkg.includedTestNames.findIndex((name) => name.toLowerCase() === b.name.toLowerCase()))
+      .map((test) => ({
+        id: String(test._id),
+        name: test.name,
+        code: test.code,
+        description: test.preparation,
+        sampleType: test.sampleType,
+        fastingRequired: test.fastingRequired,
+        preparation: test.preparation,
+        reportTurnaroundHours: test.reportTurnaroundHours,
+        parameterCount: test.parameterCount,
+        parameters: (test.parameters ?? []).filter((parameter) => parameter.isActive).sort((a, b) => a.displayOrder - b.displayOrder).map((parameter) => parameter.name),
+      }));
+
+    sendSuccess(req, res, {
+      ...pkg,
+      includedTests,
+      includedTestNames: includedTests.map((test) => test.name),
+      parameterCount: pkg.parameterCount,
+      incompleteCatalogue: includedTests.length === 0,
+    });
   } catch (err) {
     next(err);
   }
+});
+
+catalogRouter.get('/packages/:slug/tests', async (req, res, next) => {
+  try {
+    const pkg = await HealthPackageModel.findOne({ slug: req.params.slug, isActive: true }).lean();
+    if (!pkg) throw new AppError('Package not found', 404, 'NOT_FOUND');
+    const tests = pkg.includedTestIds?.length
+      ? await TestModel.find({ _id: { $in: pkg.includedTestIds }, isActive: true }).lean()
+      : await TestModel.find({ isActive: true, $or: pkg.includedTestNames.map((name) => ({ name: new RegExp(`^${escapeRegex(name)}$`, 'i') })) }).lean();
+    sendSuccess(req, res, tests.map((test) => ({
+      id: String(test._id), name: test.name, code: test.code, sampleType: test.sampleType,
+      fastingRequired: test.fastingRequired, preparation: test.preparation,
+      reportTurnaroundHours: test.reportTurnaroundHours, parameterCount: test.parameterCount,
+      parameters: (test.parameters ?? []).filter((parameter) => parameter.isActive).sort((a, b) => a.displayOrder - b.displayOrder).map((parameter) => parameter.name),
+    })));
+  } catch (err) { next(err); }
+});
+
+catalogRouter.get('/packages/:slug/city-prices', async (req, res, next) => {
+  try {
+    const pkg = await HealthPackageModel.findOne({ slug: req.params.slug, isActive: true }).lean();
+    if (!pkg) throw new AppError('Package not found', 404, 'NOT_FOUND');
+    const labs = await LaboratoryModel.find({
+      isActive: true,
+      verificationStatus: 'APPROVED',
+      name: new RegExp(escapeRegex(pkg.laboratoryName.replace(/\s*\(Demo\)\s*$/i, '').trim()), 'i'),
+    }).lean();
+    if (labs.length === 0) {
+      sendSuccess(req, res, []);
+      return;
+    }
+    const cities = new Map<string, { city: string; state: string; pricePaise: number; available: boolean }>();
+    for (const lab of labs) {
+      const key = `${lab.city}:${lab.state}`;
+      const current = cities.get(key);
+      if (!current || pkg.pricePaise < current.pricePaise) {
+        cities.set(key, { city: lab.city, state: lab.state, pricePaise: pkg.pricePaise, available: true });
+      }
+    }
+    sendSuccess(req, res, [...cities.values()].sort((a, b) => a.city.localeCompare(b.city)));
+  } catch (err) { next(err); }
+});
+
+catalogRouter.post('/packages/:slug/quote', async (req, res, next) => {
+  try {
+    const pkg = await HealthPackageModel.findOne({ slug: req.params.slug, isActive: true }).lean();
+    if (!pkg) throw new AppError('Package not found', 404, 'NOT_FOUND');
+    const memberCount = req.body?.memberCount === 2 ? 2 : 1;
+    const totalPaise = memberCount === 2 ? (pkg.twoMemberPricePaise ?? pkg.pricePaise * 2) : pkg.pricePaise;
+    sendSuccess(req, res, { packageId: String(pkg._id), memberCount, totalPaise, perPersonPaise: memberCount === 2 ? Math.round(totalPaise / 2) : pkg.pricePaise, mrpPaise: pkg.mrpPaise, available: true });
+  } catch (err) { next(err); }
 });
 
 catalogRouter.get('/labs', async (req, res, next) => {

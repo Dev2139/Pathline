@@ -290,6 +290,9 @@ export interface ICallbackRequest extends Document {
   preferredTime?: string;
   state: string;
   city: string;
+  pincode?: string;
+  packageId?: string;
+  consentToContact: boolean;
   status: 'PENDING' | 'CONTACTED' | 'CONVERTED' | 'CLOSED';
 }
 
@@ -303,6 +306,9 @@ const callbackSchema = new Schema<ICallbackRequest>(
     preferredTime: { type: String, trim: true },
     state: { type: String, default: 'Gujarat', index: true },
     city: { type: String, default: 'Ahmedabad', index: true },
+    pincode: { type: String, trim: true },
+    packageId: { type: String, trim: true },
+    consentToContact: { type: Boolean, default: true },
     status: {
       type: String,
       enum: ['PENDING', 'CONTACTED', 'CONVERTED', 'CLOSED'],

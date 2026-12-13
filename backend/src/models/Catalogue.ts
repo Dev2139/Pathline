@@ -52,6 +52,7 @@ export interface ITest extends Document {
   isActive: boolean;
   businessModel: 'COLLABORATION' | 'FRANCHISE';
   sourceImportRef?: string;
+  parameters: Array<{ name: string; displayOrder: number; isActive: boolean }>;
 }
 
 const testSchema = new Schema<ITest>(
@@ -78,6 +79,16 @@ const testSchema = new Schema<ITest>(
       index: true,
     },
     sourceImportRef: { type: String },
+    parameters: {
+      type: [
+        {
+          name: { type: String, required: true, trim: true },
+          displayOrder: { type: Number, default: 0 },
+          isActive: { type: Boolean, default: true },
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true },
 );
@@ -89,6 +100,7 @@ export interface IHealthPackage extends Document {
   slug: string;
   categorySlug: string;
   parameterCount: number;
+  testCount?: number;
   includedTestNames: string[];
   laboratoryName: string;
   mrpPaise: number;
@@ -100,6 +112,15 @@ export interface IHealthPackage extends Document {
   reportTurnaroundHours: number;
   twoMemberPricePaise?: number;
   homeCollection: boolean;
+  shortDescription?: string;
+  description?: string;
+  includedTestIds: mongoose.Types.ObjectId[];
+  minimumAge?: number;
+  maximumAge?: number;
+  genderEligibility?: string;
+  featured: boolean;
+  publicationStatus: 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED';
+  medicalReviewStatus: 'NOT_REQUIRED' | 'PENDING' | 'APPROVED';
   isActive: boolean;
 }
 
@@ -109,6 +130,7 @@ const packageSchema = new Schema<IHealthPackage>(
     slug: { type: String, required: true, unique: true, lowercase: true },
     categorySlug: { type: String, required: true, index: true },
     parameterCount: { type: Number, required: true },
+    testCount: { type: Number, min: 0, default: 0 },
     includedTestNames: { type: [String], default: [] },
     laboratoryName: { type: String, required: true },
     mrpPaise: { type: Number, required: true },
@@ -120,6 +142,15 @@ const packageSchema = new Schema<IHealthPackage>(
     reportTurnaroundHours: { type: Number, default: 24, min: 1 },
     twoMemberPricePaise: { type: Number, min: 100 },
     homeCollection: { type: Boolean, default: true },
+    shortDescription: { type: String, trim: true },
+    description: { type: String, trim: true },
+    includedTestIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Test' }], default: [] },
+    minimumAge: { type: Number, min: 0 },
+    maximumAge: { type: Number, min: 0 },
+    genderEligibility: { type: String, trim: true },
+    featured: { type: Boolean, default: false },
+    publicationStatus: { type: String, enum: ['DRAFT', 'PENDING_REVIEW', 'APPROVED'], default: 'APPROVED' },
+    medicalReviewStatus: { type: String, enum: ['NOT_REQUIRED', 'PENDING', 'APPROVED'], default: 'NOT_REQUIRED' },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true },

@@ -61,6 +61,7 @@ interface BackendPackage {
   name: string;
   categorySlug: string;
   parameterCount: number;
+  testCount?: number;
   includedTestNames: string[];
   laboratoryName: string;
   mrpPaise: number;
@@ -72,6 +73,18 @@ interface BackendPackage {
   reportTurnaroundHours?: number;
   twoMemberPricePaise?: number;
   homeCollection?: boolean;
+  shortDescription?: string;
+  description?: string;
+  includedTests?: Array<{
+    id: string; name: string; code: string; description?: string; sampleType?: string;
+    fastingRequired?: boolean; preparation?: string; reportTurnaroundHours?: number;
+    parameterCount: number; parameters: string[];
+  }>;
+  minimumAge?: number;
+  maximumAge?: number;
+  genderEligibility?: string;
+  featured?: boolean;
+  incompleteCatalogue?: boolean;
 }
 
 interface BackendLab {
@@ -153,9 +166,13 @@ function mapPackage(p: BackendPackage): HealthPackage {
     slug: p.slug,
     name: p.name,
     categorySlug: p.categorySlug,
-    shortDescription: p.includedTestNames.join(', '),
+    shortDescription: p.includedTestNames?.join(', ') || p.includedTests?.map((test) => test.name).join(', ') || '',
     parameterCount: p.parameterCount,
-    includedTests: p.includedTestNames,
+    testCount: p.testCount,
+    includedTests: p.includedTestNames?.length
+      ? p.includedTestNames
+      : (p.includedTests ?? []).map((test) => test.name),
+    includedTestDetails: p.includedTests,
     fastingRequired: p.fastingRequired ?? false,
     fastingHours: p.fastingHours,
     preparation: p.preparation ?? 'No special preparation details provided.',
@@ -163,6 +180,13 @@ function mapPackage(p: BackendPackage): HealthPackage {
     reportTurnaroundHours: p.reportTurnaroundHours ?? 24,
     twoMemberPricePaise: p.twoMemberPricePaise,
     homeCollection: p.homeCollection ?? true,
+    shortDescriptionDetail: p.shortDescription,
+    description: p.description,
+    minimumAge: p.minimumAge,
+    maximumAge: p.maximumAge,
+    genderEligibility: p.genderEligibility,
+    featured: p.featured,
+    incompleteCatalogue: p.incompleteCatalogue,
     mrpPaise: p.mrpPaise,
     pricePaise: p.pricePaise,
     labId: p.laboratoryName,
@@ -267,6 +291,14 @@ export const marketplaceService = {
       `/catalog/packages/${encodeURIComponent(slug)}`,
     );
     return mapPackage(row);
+  },
+
+  async getPackageCityPrices(slug: string): Promise<Array<{ city: string; state: string; pricePaise: number; available: boolean }>> {
+    return customerApiClient.get(`/catalog/packages/${encodeURIComponent(slug)}/city-prices`);
+  },
+
+  async getPackageTests(slug: string): Promise<NonNullable<HealthPackage['includedTestDetails']>> {
+    return customerApiClient.get(`/catalog/packages/${encodeURIComponent(slug)}/tests`);
   },
 
   async getLabs(params?: { city?: string; pincode?: string; q?: string }): Promise<PartnerLab[]> {

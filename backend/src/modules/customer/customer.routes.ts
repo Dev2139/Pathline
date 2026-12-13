@@ -274,8 +274,23 @@ customerRouter.post('/callbacks', async (req, res, next) => {
         preferredTime: z.string().optional(),
         state: z.string().default('Gujarat'),
         city: z.string().default('Ahmedabad'),
+        pincode: z.string().regex(/^[1-9][0-9]{5}$/).optional(),
+        packageId: z.string().optional(),
+        consentToContact: z.boolean().default(true),
       })
       .parse(req.body);
+
+    const existing = await CallbackRequestModel.findOne({
+      phone: body.phone,
+      testOrPackage: body.testOrPackage,
+      city: body.city,
+      status: { $in: ['PENDING', 'CONTACTED'] },
+      createdAt: { $gte: new Date(Date.now() - 30 * 60 * 1000) },
+    }).lean();
+    if (existing) {
+      sendSuccess(req, res, existing, 200);
+      return;
+    }
 
     const created = await CallbackRequestModel.create({
       ...body,

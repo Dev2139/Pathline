@@ -7,6 +7,8 @@ import { useCartStore } from '../../stores/cartStore';
 import { formatInr, formatTurnaround } from '../../utils/format';
 import type { HealthCategory, HealthPackage } from '../../types/marketplace';
 
+function toSlug(value: string) { return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
 interface PackageDiscoveryTabsProps {
   packages: HealthPackage[];
   categories: HealthCategory[];
@@ -109,7 +111,7 @@ export function PackageDiscoveryTabs({ packages, categories, isLoading = false }
       {isLoading ? (
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((key) => (
-            <div key={key} className="h-[430px] animate-pulse rounded-[12px] border border-[#E5E7EB] bg-white p-5">
+            <div key={key} className="min-h-[380px] animate-pulse rounded-[12px] border border-[#E5E7EB] bg-white p-5">
               <div className="h-5 w-2/3 rounded bg-[#F2F4F7]" /><div className="mt-5 h-16 rounded bg-[#FFF5CC]" />
               <div className="mt-5 space-y-3"><div className="h-3 w-full rounded bg-[#F2F4F7]" /><div className="h-3 w-4/5 rounded bg-[#F2F4F7]" /></div>
             </div>
@@ -140,18 +142,18 @@ export function PackageDiscoveryTabs({ packages, categories, isLoading = false }
               const topTests = pkg.includedTests.slice(0, 4);
               const remaining = Math.max(0, pkg.includedTests.length - topTests.length);
               return (
-                <article key={pkg.id} data-package-card className="flex h-[430px] w-[88%] shrink-0 snap-start flex-col rounded-[12px] border border-[#E5E7EB] bg-white shadow-[0_2px_10px_rgba(16,24,40,0.05)] sm:w-[58%] md:w-[48%] lg:w-[calc((100%-40px)/3)]">
+                <article key={pkg.id} data-package-card className="flex min-h-[380px] w-[88%] shrink-0 snap-start flex-col rounded-[12px] border border-[#E5E7EB] bg-white shadow-[0_2px_10px_rgba(16,24,40,0.05)] sm:w-[58%] md:w-[48%] lg:w-[calc((100%-40px)/3)]">
                   <div className="flex min-h-0 flex-1 flex-col p-5">
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="line-clamp-2 min-h-[48px] text-[17px] font-bold leading-[24px] text-[#101828]">{pkg.name}</h3>
+                      <h3 className="line-clamp-2 min-h-[48px] text-[17px] font-bold leading-[24px] text-[#101828]"><Link to={`/packages/${selectedLocation ? toSlug(selectedLocation.cityName) : 'location'}/${pkg.slug}`}>{pkg.name}</Link></h3>
                       <div className="flex h-[64px] w-[64px] shrink-0 flex-col items-center justify-center rounded-[8px] border border-[#F8E58A] bg-gradient-to-b from-[#FFF5CC] to-white text-center">
-                        <strong className="text-[22px] leading-6 text-[#101828]">{pkg.parameterCount || pkg.includedTests.length}</strong>
-                        <span className="text-[9px] font-bold uppercase text-[#667085]">Parameters</span>
+                        <strong className="text-[22px] leading-6 text-[#101828]">{pkg.testCount || pkg.includedTests.length}</strong>
+                        <span className="text-[9px] font-bold uppercase text-[#667085]">Tests</span>
                       </div>
                     </div>
                     <div className="mt-3 border-t border-dashed border-[#D0D5DD] pt-3">
-                      <p className="text-[12px] leading-5 text-[#344054]"><strong className="text-[#101828]">Tests Included:</strong> {topTests.join(', ')}{remaining > 0 ? <Link to={`/packages/${pkg.slug}`} className="ml-1 font-bold text-[#A16207]">...more</Link> : null}</p>
-                      <Link to={`/packages/${pkg.slug}`} className="mt-2 inline-flex text-[12px] font-bold text-[#A16207]">+ Know More</Link>
+                      {pkg.includedTests.length > 0 ? <p className="text-[12px] leading-5 text-[#344054]"><strong className="text-[#101828]">Tests Included:</strong> {topTests.join(', ')}{remaining > 0 ? <Link to={`/packages/${selectedLocation ? toSlug(selectedLocation.cityName) : 'location'}/${pkg.slug}`} className="ml-1 font-bold text-[#A16207]">...more</Link> : null}</p> : <p className="text-[12px] leading-5 text-[#667085]">Test list pending laboratory review.</p>}
+                      <Link to={`/packages/${selectedLocation ? toSlug(selectedLocation.cityName) : 'location'}/${pkg.slug}`} className="mt-2 inline-flex text-[12px] font-bold text-[#A16207]">+ Know More</Link>
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#F2F4F7] pt-3">
                       <span className="text-[11px] font-semibold text-[#667085]">Select members</span>
