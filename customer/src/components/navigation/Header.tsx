@@ -1,16 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
-  Building2,
   CalendarCheck,
-  ChevronDown,
   FileText,
   FlaskConical,
   HelpCircle,
   Home,
   Menu,
-  ShoppingCart,
-  Truck,
   User,
   X,
 } from 'lucide-react';
@@ -20,7 +16,6 @@ import { LocationModal } from '../location/LocationModal';
 import { LocationSelector } from '../location/LocationSelector';
 import { CallbackModal } from '../support/CallbackModal';
 import { YellowButton } from '../ui/Primitives';
-import { useCartStore } from '../../stores/cartStore';
 import { useAuthStore } from '../../stores/authStore';
 
 const SECONDARY_LINKS = [
@@ -34,26 +29,15 @@ const SECONDARY_LINKS = [
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   const [locationOpen, setLocationOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [callbackOpen, setCallbackOpen] = useState(false);
-  const [partnerOpen, setPartnerOpen] = useState(false);
-  const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
-  const isHome = location.pathname === '/';
   useEffect(() => {
     const openLocation = () => setLocationOpen(true);
     window.addEventListener('pathline-open-location', openLocation);
     return () => window.removeEventListener('pathline-open-location', openLocation);
-  }, []);
-
-  useEffect(() => {
-    const onScroll = () => setScrolledPastHero(window.scrollY > 240);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   useEffect(() => {
@@ -70,9 +54,6 @@ export const Header: React.FC = () => {
     };
   }, []);
 
-  const showHeaderSearch = !isHome || scrolledPastHero;
-
-  const itemsCount = useCartStore((s) => s.items.length);
   const { isAuthenticated, user, logout } = useAuthStore();
 
   return (
@@ -92,78 +73,14 @@ export const Header: React.FC = () => {
           <BrandMark />
           <LocationSelector onOpen={() => setLocationOpen(true)} variant="desktop" />
 
-          {/* Large Search Bar occupying largest horizontal space (hidden on / until hero search scrolls out) */}
-          <div className="hidden flex-1 lg:block">
-            {showHeaderSearch ? <SearchAutocomplete /> : null}
+          <div className="hidden min-w-0 flex-1 justify-center px-6 lg:flex">
+            <div className="w-full max-w-xl">
+              <SearchAutocomplete />
+            </div>
           </div>
-
-          {/* Partner With Us Dropdown */}
-          <div className="relative hidden xl:block">
-            <button
-              type="button"
-              onClick={() => setPartnerOpen((v) => !v)}
-              aria-expanded={partnerOpen}
-              className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-xs font-semibold text-[#344054] hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
-            >
-              <span>Partner With Us</span>
-              <ChevronDown className="h-3.5 w-3.5 text-[#667085]" />
-            </button>
-            {partnerOpen ? (
-              <div
-                onMouseLeave={() => setPartnerOpen(false)}
-                className="absolute right-0 top-full z-40 mt-1.5 w-64 rounded-2xl border border-[#E4E7EC] bg-white p-2 shadow-xl"
-              >
-                <Link
-                  to="/partner/laboratory"
-                  onClick={() => setPartnerOpen(false)}
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#101828] hover:bg-[#FFF9E5]"
-                >
-                  <Building2 className="h-4 w-4 text-[#A16207]" /> Become a Laboratory Partner
-                </Link>
-                <Link
-                  to="/partner/collection"
-                  onClick={() => setPartnerOpen(false)}
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#101828] hover:bg-[#FFF9E5]"
-                >
-                  <Truck className="h-4 w-4 text-[#A16207]" /> Become a Collection Partner
-                </Link>
-                <div className="my-1 border-t border-[#E4E7EC]" />
-                <a
-                  href="http://localhost:3004"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block rounded-xl px-3 py-2 text-xs text-[#667085] hover:bg-[#F8FAFC] hover:text-[#101828]"
-                >
-                  Laboratory Partner Login →
-                </a>
-                <a
-                  href="http://localhost:3003"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block rounded-xl px-3 py-2 text-xs text-[#667085] hover:bg-[#F8FAFC] hover:text-[#101828]"
-                >
-                  Collection Partner Login →
-                </a>
-              </div>
-            ) : null}
-          </div>
-
-          <Link
-            to="/cart"
-            aria-label={`Shopping cart with ${itemsCount} items`}
-            className="relative ml-auto flex h-11 items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-2 text-sm font-semibold text-[#101828] hover:border-[#FFCC00] hover:bg-[#FFF9E5] sm:gap-2 sm:px-3.5 lg:ml-0"
-          >
-            <ShoppingCart className="h-4 w-4" />
-            <span className="hidden sm:inline">Cart</span>
-            {itemsCount > 0 ? (
-              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#FFCC00] px-1.5 text-xs font-bold text-[#101828]">
-                {itemsCount}
-              </span>
-            ) : null}
-          </Link>
 
           {isAuthenticated && user ? (
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2 lg:ml-0">
               <YellowButton variant="outline" size="sm" onClick={() => navigate('/account')}>
                 <User className="h-4 w-4" />
                 <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
@@ -177,7 +94,7 @@ export const Header: React.FC = () => {
               </button>
             </div>
           ) : (
-            <YellowButton size="sm" onClick={() => navigate('/login')} className="shrink-0 whitespace-nowrap">
+            <YellowButton size="sm" onClick={() => navigate('/login')} className="ml-auto shrink-0 whitespace-nowrap lg:ml-0">
               <span className="sm:hidden">Login</span>
               <span className="hidden sm:inline">Login / Sign Up</span>
             </YellowButton>
@@ -270,13 +187,6 @@ export const Header: React.FC = () => {
                   {link.label}
                 </NavLink>
               ))}
-              <Link
-                to="/partner-with-us"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-xl px-4 py-3 text-sm font-medium text-[#344054]"
-              >
-                Partner With Us
-              </Link>
               <Link
                 to="/support"
                 onClick={() => setMobileMenuOpen(false)}
