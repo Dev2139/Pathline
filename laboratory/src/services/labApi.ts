@@ -10,6 +10,131 @@ export const labClient = createApiClient({
   getAccessToken: () => useLabAuthStore.getState().token,
 });
 
+export interface LabParameterRecord {
+  name: string;
+  unit?: string;
+  referenceRange?: string;
+  referenceRangeNote?: string;
+  method?: string;
+  methodology?: string;
+  description?: string;
+  clinicalSignificance?: string;
+  displayOrder?: number;
+  isActive?: boolean;
+}
+
+export interface LabFaqRecord {
+  question: string;
+  answer: string;
+  displayOrder?: number;
+  isActive?: boolean;
+}
+
+export interface LabMedicalContentBlock {
+  blockId?: string;
+  sectionKey: string;
+  heading: string;
+  contentType:
+    | 'PARAGRAPH'
+    | 'RICH_TEXT'
+    | 'NUMBERED_LIST'
+    | 'BULLET_LIST'
+    | 'TABLE'
+    | 'INFO_NOTE'
+    | 'WARNING_NOTE';
+  content: string;
+  items?: string[];
+  displayOrder?: number;
+  visibility?: boolean;
+}
+
+export interface LabTestRecord {
+  _id: string;
+  code: string;
+  name: string;
+  slug?: string;
+  shortName?: string;
+  aliases?: string[];
+  category?: string;
+  categorySlug?: string;
+  categorySlugs?: string[];
+  sampleType?: string;
+  turnaroundHours?: number;
+  reportTurnaroundHours?: number;
+  fastingRequired?: boolean;
+  fastingHours?: number;
+  preparation?: string;
+  pricePaise: number;
+  mrpPaise?: number;
+  shortDescription?: string;
+  description?: string;
+  aboutTest?: string;
+  clinicalPurpose?: string;
+  indications?: string[];
+  whatItMeasures?: string;
+  generalResultInformation?: string;
+  limitations?: string;
+  homeCollectionAvailable?: boolean;
+  labVisitAvailable?: boolean;
+  parameterCount?: number;
+  parameters?: LabParameterRecord[];
+  faqs?: LabFaqRecord[];
+  isActive?: boolean;
+}
+
+export interface LabPackageRecord {
+  _id: string;
+  name: string;
+  slug?: string;
+  shortName?: string;
+  aliases?: string[];
+  category?: string;
+  categorySlug?: string;
+  parameterCount: number;
+  testCount?: number;
+  includedTestIds?: string[];
+  testsIncluded?: string[];
+  reportTurnaroundHours?: number;
+  turnaroundHours?: number;
+  fastingRequired?: boolean;
+  fastingHours?: number;
+  preparation?: string;
+  recommendedPatientGroup?: string;
+  twoMemberPricePaise?: number;
+  collectionChargesPaise?: number;
+  homeCollection?: boolean;
+  labVisitAvailable?: boolean;
+  pricePaise: number;
+  mrpPaise?: number;
+  shortDescription?: string;
+  description?: string;
+  medicalContentBlocks?: LabMedicalContentBlock[];
+  faqs?: LabFaqRecord[];
+  isActive?: boolean;
+}
+
+export interface MasterTestOption {
+  _id: string;
+  code: string;
+  name: string;
+  slug?: string;
+  shortName?: string;
+  sampleType?: string;
+  parameterCount?: number;
+  parameters?: LabParameterRecord[];
+  categorySlug?: string;
+  pricePaise: number;
+  mrpPaise?: number;
+}
+
+export interface DiseaseCategoryOption {
+  _id: string;
+  name: string;
+  slug: string;
+  categoryType?: string;
+  displayOrder?: number;
+}
+
 export const labApi = {
   login: (email: string, password: string) =>
     labClient.post<{ accessToken: string; staff: LabStaff }>('/laboratory/auth/login', {
@@ -66,54 +191,20 @@ export const labApi = {
   publishReport: (id: string) => labClient.post(`/laboratory/reports/${id}/publish`),
   getCatalogue: () =>
     labClient.get<{
-      tests: Array<{
-        _id: string;
-        code: string;
-        name: string;
-        category?: string;
-        sampleType?: string;
-        turnaroundHours?: number;
-        fastingRequired?: boolean;
-        pricePaise: number;
-        mrpPaise?: number;
-        isActive?: boolean;
-      }>;
-      packages: Array<{
-        _id: string;
-        name: string;
-        category?: string;
-        parameterCount: number;
-        testsIncluded?: string[];
-        pricePaise: number;
-        mrpPaise?: number;
-        isActive?: boolean;
-      }>;
+      tests: LabTestRecord[];
+      packages: LabPackageRecord[];
+      masterTests?: MasterTestOption[];
+      diseaseCategories?: DiseaseCategoryOption[];
     }>('/laboratory/catalogue'),
-  createTest: (payload: {
-    name: string;
-    code: string;
-    category: string;
-    sampleType: string;
-    fastingRequired: boolean;
-    turnaroundHours: number;
-    pricePaise: number;
-    mrpPaise?: number;
-    description?: string;
-  }) => labClient.post('/laboratory/catalogue/tests', payload),
+  createTest: (payload: Record<string, unknown>) =>
+    labClient.post<LabTestRecord>('/laboratory/catalogue/tests', payload),
   updateTest: (id: string, payload: Record<string, unknown>) =>
-    labClient.patch(`/laboratory/catalogue/tests/${id}`, payload),
+    labClient.patch<LabTestRecord>(`/laboratory/catalogue/tests/${id}`, payload),
   deleteTest: (id: string) => labClient.delete(`/laboratory/catalogue/tests/${id}`),
-  createPackage: (payload: {
-    name: string;
-    category: string;
-    parameterCount: number;
-    testsIncluded: string[];
-    turnaroundHours: number;
-    pricePaise: number;
-    description?: string;
-  }) => labClient.post('/laboratory/catalogue/packages', payload),
+  createPackage: (payload: Record<string, unknown>) =>
+    labClient.post<LabPackageRecord>('/laboratory/catalogue/packages', payload),
   updatePackage: (id: string, payload: Record<string, unknown>) =>
-    labClient.patch(`/laboratory/catalogue/packages/${id}`, payload),
+    labClient.patch<LabPackageRecord>(`/laboratory/catalogue/packages/${id}`, payload),
   getSettlements: () =>
     labClient.get<
       Array<{

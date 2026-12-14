@@ -61,6 +61,8 @@ const LabRouterContent: React.FC = () => {
   const [catalogue, setCatalogue] = useState<Awaited<ReturnType<typeof labApi.getCatalogue>>>({
     tests: [],
     packages: [],
+    masterTests: [],
+    diseaseCategories: [],
   });
   const [settlements, setSettlements] = useState<Awaited<ReturnType<typeof labApi.getSettlements>>>([]);
 
@@ -73,7 +75,7 @@ const LabRouterContent: React.FC = () => {
         labApi.getBookings().catch(() => []),
         labApi.getSamples().catch(() => []),
         labApi.getReports().catch(() => []),
-        labApi.getCatalogue().catch(() => ({ tests: [], packages: [] })),
+        labApi.getCatalogue().catch(() => ({ tests: [], packages: [], masterTests: [], diseaseCategories: [] })),
         labApi.getSettlements().catch(() => []),
       ]);
       if (dash?.kpis) setKpis(dash.kpis);
@@ -130,6 +132,8 @@ const LabRouterContent: React.FC = () => {
             <LabCataloguePage
               tests={catalogue.tests}
               packages={catalogue.packages}
+              masterTests={catalogue.masterTests ?? []}
+              diseaseCategories={catalogue.diseaseCategories ?? []}
               loading={loading}
               onRefresh={loadData}
             />

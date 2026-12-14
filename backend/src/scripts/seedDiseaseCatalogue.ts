@@ -17,6 +17,46 @@ import {
 const isDryRun = process.argv.includes('--dry-run');
 const skipUrlCheck = process.argv.includes('--skip-url-check');
 
+const CLEAN_TEST_NAMES: Record<string, string> = {
+  'FR-T-001': 'CBC (Complete Blood Count)',
+  'FR-T-002': 'HbA1c (Glycated Hemoglobin)',
+  'FR-T-003': 'TFT (Thyroid Function Test)',
+  'FR-T-004': 'Urine Exam (Routine Urinalysis)',
+  'FR-T-005': 'LFT (Liver Function Test)',
+  'FR-T-006': 'PP (Post Prandial Blood Sugar)',
+  'FR-T-007': 'KFT (Kidney Function Test)',
+  'FR-T-008': 'Lipid Profile',
+  'FR-T-009': 'Glucose Fasting (FBS)',
+  'FR-T-010': 'LFT & KFT (Combined Liver & Kidney Profile)',
+  'FR-T-011': 'TSH (Thyroid Stimulating Hormone)',
+  'FR-T-012': 'Urine Culture & Sensitivity',
+  'FR-T-013': 'Beta HCG (Quantitative)',
+  'FR-T-014': 'C-Reactive Protein (CRP Quantitative)',
+  'FR-T-015': 'Serum Creatinine',
+  'FR-T-016': 'Vitamin B12 (Cyanocobalamin)',
+  'FR-T-017': 'ESR (Erythrocyte Sedimentation Rate)',
+  'FR-T-018': 'Vitamin D (25-Hydroxy)',
+  'FR-T-019': 'Serum Uric Acid',
+  'FR-T-020': 'Serum Ferritin',
+  'FR-T-021': 'Hemoglobin (Hb)',
+  'FR-T-022': 'Glucose Random (RBS)',
+  'FR-T-023': 'Thyroid Profile Free (FT3, FT4, TSH)',
+  'FR-T-024': 'Serum Prolactin (PRL)',
+  'FR-T-025': 'HIV 1 & 2 Antibodies Screening Test',
+  'FR-T-026': 'Blood Group & Rh Factor',
+  'FR-T-027': 'SGPT (ALT)',
+  'FR-T-028': 'Serum Cortisol',
+  'FR-T-029': 'Lipid Profile Extended',
+  'FR-T-030': 'Total Cholesterol',
+  'FR-T-031': 'HBsAg Qualitative',
+  'FR-T-032': 'Testosterone Total',
+  'FR-T-033': 'Rheumatoid Factor (Serum Quantitative)',
+  'FR-T-034': 'Widal Slide Agglutination Test',
+  'FR-T-035': 'HCV Qualitative Screening',
+  'FR-T-036': 'Immunoglobulin IgE (Total)',
+  'FR-T-037': 'Iron Studies (Serum Iron, TIBC & Saturation)',
+};
+
 function cleanDisplayTitle(rawName: string): string {
   return rawName
     .replace(/\s+/g, ' ')
@@ -230,7 +270,7 @@ async function runSeed() {
     for (const spec of DISEASE_TEST_SPECS) {
       const existing = await TestModel.findOne({ code: spec.code }).lean();
       const rawName = existing?.name ?? spec.shortName;
-      const readableName = cleanDisplayTitle(rawName);
+      const readableName = CLEAN_TEST_NAMES[spec.code] ?? cleanDisplayTitle(rawName);
       const turnaround = existing?.reportTurnaroundHours ?? 24;
 
       const flatParameters = spec.parameterGroups.flatMap((group, gIdx) =>
@@ -255,8 +295,17 @@ async function runSeed() {
 
       const totalParamCount = Math.max(1, flatParameters.length);
       const refRecord = urlMap.get(spec.code)!;
+      const existingRef = existing?.referenceSources?.[0];
+      const referenceSources =
+        skipUrlCheck &&
+        existingRef &&
+        (existingRef.verificationStatus === 'VERIFIED' ||
+          existingRef.verificationStatus === 'MISMATCHED')
+          ? existing.referenceSources
+          : [refRecord];
 
       const updatePayload: Record<string, unknown> = {
+        name: readableName,
         shortName: spec.shortName,
         aliases: spec.aliases,
         categorySlug: spec.diseaseCategorySlug,
@@ -278,7 +327,7 @@ async function runSeed() {
         labVisitAvailable: true,
         contentReviewStatus: 'PENDING_REVIEW',
         showDoctorSection: false,
-        referenceSources: [refRecord],
+        referenceSources,
         faqs: buildTestFaqs(spec, readableName, turnaround),
         parameterGroups: normalizedGroups,
         parameters: flatParameters,
