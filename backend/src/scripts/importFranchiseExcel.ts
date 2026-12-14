@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import XLSX from 'xlsx';
 import { env } from '../config/env.js';
 import { CityModel, ServiceAreaModel } from '../models/Location.js';
+import { LaboratoryModel } from '../models/Partner.js';
 import { TestModel, HealthPackageModel } from '../models/Catalogue.js';
 
 const isDryRun = process.argv.includes('--dry-run');
@@ -194,7 +195,59 @@ async function runImport() {
     );
   }
 
-  console.log('Franchise Excel import completed successfully.');
+  // Group 188 Uttarakhand PIN records by District and upsert Pathline Franchise Labs
+  const districtMap = new Map<
+    string,
+    { cities: Set<string>; areas: Set<string>; pincodes: Set<string> }
+  >();
+  for (const g of geoRecords) {
+    const key = g.district || g.city;
+    if (!districtMap.has(key)) {
+      districtMap.set(key, { cities: new Set(), areas: new Set(), pincodes: new Set() });
+    }
+    const entry = districtMap.get(key)!;
+    entry.cities.add(g.city);
+    if (g.area) entry.areas.add(g.area);
+    entry.pincodes.add(g.pincode);
+  }
+
+  let labsUpserted = 0;
+  for (const [district, info] of districtMap.entries()) {
+    const isNainital = district.toLowerCase() === 'nainital';
+    const primaryCity = isNainital ? 'Haldwani' : district;
+    const slug = toSlug(`pathline-${primaryCity}-uttarakhand`);
+    const name = isNainital
+      ? 'Pathline Diagnostics — Haldwani (Nainital)'
+      : `Pathline Diagnostics — ${district}`;
+    const cityList = Array.from(info.cities).slice(0, 6).join(', ');
+    const branchArea = isNainital
+      ? `Doon Test House Building, Near Sushila Tiwari Hospital, Dahariya, Haldwani (${cityList})`
+      : `${district} Service Hub (${cityList})`;
+
+    await LaboratoryModel.findOneAndUpdate(
+      { slug },
+      {
+        $set: {
+          name,
+          slug,
+          state: 'Uttarakhand',
+          city: primaryCity,
+          branchArea,
+          pincodes: Array.from(info.pincodes),
+          accreditations: [],
+          verificationStatus: 'APPROVED',
+          isActive: true,
+          reportTurnaroundHours: 24,
+          commissionBps: 0,
+          businessModel: 'FRANCHISE',
+        },
+      },
+      { upsert: true },
+    );
+    labsUpserted++;
+  }
+
+  console.log(`Franchise Excel import completed successfully. District labs upserted: ${labsUpserted}`);
   await mongoose.disconnect();
 }
 
