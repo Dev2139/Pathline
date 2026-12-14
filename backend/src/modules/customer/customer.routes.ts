@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
-import { HealthPackageModel } from '../../models/Catalogue.js';
+import { HealthPackageModel, TestModel } from '../../models/Catalogue.js';
 import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
 import { SupportTicketModel } from '../../models/Finance.js';
 import { LaboratoryModel } from '../../models/Partner.js';
@@ -97,8 +97,9 @@ function toAddressSummary(address: {
 }
 
 async function findServiceableLab(
-  packageName: string,
+  laboratoryName: string,
   pincode: string,
+  businessModel?: 'COLLABORATION' | 'FRANCHISE',
 ): Promise<{
   lab: { _id: mongoose.Types.ObjectId; name: string };
   city: string;
@@ -113,15 +114,22 @@ async function findServiceableLab(
   const city = await CityModel.findById(serviceArea.cityId).lean();
   if (!city || !city.isActive) return null;
 
-  const name = packageName.replace(/\s*\(Demo\)\s*$/i, '').trim();
-  const lab = await LaboratoryModel.findOne({
-    name: new RegExp(`^${escapeRegex(name)}(?:\\s*\\(Demo\\))?$`, 'i'),
-    pincodes: pincode,
-    isActive: true,
-    verificationStatus: 'APPROVED',
-  })
-    .sort({ rating: -1 })
-    .lean();
+  const name = laboratoryName.replace(/\s*\(Demo\)\s*$/i, '').trim();
+  const labFilter: Record<string, unknown> =
+    businessModel === 'FRANCHISE'
+      ? {
+          businessModel: 'FRANCHISE',
+          pincodes: pincode,
+          isActive: true,
+          verificationStatus: 'APPROVED',
+        }
+      : {
+          name: new RegExp(`^${escapeRegex(name)}(?:\\s*\\(Demo\\))?$`, 'i'),
+          pincodes: pincode,
+          isActive: true,
+          verificationStatus: 'APPROVED',
+        };
+  const lab = await LaboratoryModel.findOne(labFilter).sort({ rating: -1 }).lean();
   if (!lab) return null;
   return { lab, city: city.name, state: city.state };
 }
@@ -358,10 +366,83 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
     const customer = await getAuthenticatedCustomer(req);
     const body = z
       .object({
-        packageId: z.string().refine(mongoose.isValidObjectId),
+        packageId: z.string().refine(mongoose.isValidObjectId).optional(),
+        testId: z.string().refine(mongoose.isValidObjectId).optional(),
         memberCount: z.union([z.literal(1), z.literal(2)]).default(1),
       })
+      .refine((v) => Boolean(v.packageId || v.testId), {
+        message: 'Provide packageId or testId.',
+      })
       .parse(req.body);
+
+    if (body.testId) {
+      const testInfo = await TestModel.findOne({
+        _id: body.testId,
+        isActive: true,
+      }).lean();
+      if (!testInfo || testInfo.homeCollectionAvailable === false) {
+        throw new AppError(
+          'This diagnostic test is not available for home collection.',
+          404,
+          'TEST_UNAVAILABLE',
+        );
+      }
+      const quotedTotalPaise =
+        testInfo.pricePaise * body.memberCount + (testInfo.collectionChargesPaise ?? 0);
+      if (!Number.isSafeInteger(quotedTotalPaise) || quotedTotalPaise < 100) {
+        throw new AppError('Test pricing is not configured.', 503, 'TEST_PRICE_UNAVAILABLE');
+      }
+      const activeParams = (testInfo.parameterGroups ?? []).flatMap((g) =>
+        g.isActive ? g.parameters.filter((p) => p.isActive).map((p) => p.name) : [],
+      );
+      const flatParams = (testInfo.parameters ?? [])
+        .filter((p) => p.isActive)
+        .map((p) => p.name);
+      const includedTests =
+        activeParams.length > 0
+          ? activeParams
+          : flatParams.length > 0
+            ? flatParams
+            : [testInfo.name];
+
+      const draft = await CustomerBookingDraftModel.create({
+        tokenHash: createHash('sha256').update(randomBytes(32)).digest('hex'),
+        customerId: customer._id,
+        bookingKind: 'TEST',
+        testId: testInfo._id,
+        laboratoryId: testInfo.laboratoryId,
+        memberCount: body.memberCount,
+        quotedTotalPaise,
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        currentStep: 1,
+      });
+      sendSuccess(
+        req,
+        res,
+        {
+          draftId: String(draft._id),
+          bookingKind: 'TEST',
+          package: {
+            id: String(testInfo._id),
+            name: testInfo.name,
+            includedTests,
+            fastingRequired: testInfo.fastingRequired,
+            preparation: testInfo.preparation,
+            reportTurnaroundHours: testInfo.reportTurnaroundHours,
+          },
+          memberCount: draft.memberCount,
+          totalPaise: draft.quotedTotalPaise,
+          paymentOptions: {
+            payAtCollection: env.PAY_AT_COLLECTION_ENABLED,
+            online: false,
+          },
+          currentStep: draft.currentStep,
+        },
+        201,
+      );
+      return;
+    }
+
     const packageInfo = await HealthPackageModel.findOne({
       _id: body.packageId,
       isActive: true,
@@ -380,6 +461,7 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
     const draft = await CustomerBookingDraftModel.create({
       tokenHash: createHash('sha256').update(randomBytes(32)).digest('hex'),
       customerId: customer._id,
+      bookingKind: 'PACKAGE',
       packageId: packageInfo._id,
       memberCount: body.memberCount,
       quotedTotalPaise,
@@ -391,6 +473,7 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
       res,
       {
         draftId: String(draft._id),
+        bookingKind: 'PACKAGE',
         package: {
           id: String(packageInfo._id),
           name: packageInfo.name,
@@ -418,13 +501,33 @@ customerRouter.get('/booking-drafts/:id', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
     const draft = await getOwnedDraft(req.params.id, customer._id);
-    const [packageInfo, patients, addresses] = await Promise.all([
-      HealthPackageModel.findById(draft.packageId).lean(),
+    const [packageInfo, testInfo, patients, addresses] = await Promise.all([
+      draft.packageId ? HealthPackageModel.findById(draft.packageId).lean() : Promise.resolve(null),
+      draft.testId ? TestModel.findById(draft.testId).lean() : Promise.resolve(null),
       CustomerPatientModel.find({ customerId: customer._id, isActive: true }).lean(),
       CustomerAddressModel.find({ customerId: customer._id, isActive: true }).lean(),
     ]);
-    if (!packageInfo)
-      throw new AppError('This package is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
+    const itemSummary = packageInfo
+      ? {
+          id: String(packageInfo._id),
+          name: packageInfo.name,
+          includedTests: packageInfo.includedTestNames,
+          fastingRequired: packageInfo.fastingRequired,
+          preparation: packageInfo.preparation,
+          reportTurnaroundHours: packageInfo.reportTurnaroundHours,
+        }
+      : testInfo
+        ? {
+            id: String(testInfo._id),
+            name: testInfo.name,
+            includedTests: [testInfo.name],
+            fastingRequired: testInfo.fastingRequired,
+            preparation: testInfo.preparation,
+            reportTurnaroundHours: testInfo.reportTurnaroundHours,
+          }
+        : null;
+    if (!itemSummary)
+      throw new AppError('This diagnostic item is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
     const slot = draft.collectionSlotId
       ? await CollectionSlotModel.findById(draft.collectionSlotId).lean()
       : null;
@@ -438,14 +541,8 @@ customerRouter.get('/booking-drafts/:id', async (req, res, next) => {
       : null;
     sendSuccess(req, res, {
       draftId: String(draft._id),
-      package: {
-        id: String(packageInfo._id),
-        name: packageInfo.name,
-        includedTests: packageInfo.includedTestNames,
-        fastingRequired: packageInfo.fastingRequired,
-        preparation: packageInfo.preparation,
-        reportTurnaroundHours: packageInfo.reportTurnaroundHours,
-      },
+      bookingKind: draft.bookingKind ?? (testInfo ? 'TEST' : 'PACKAGE'),
+      package: itemSummary,
       memberCount: draft.memberCount,
       totalPaise: draft.quotedTotalPaise,
       patients,
@@ -527,10 +624,21 @@ customerRouter.patch('/booking-drafts/:id/address', async (req, res, next) => {
       isActive: true,
     });
     if (!address) throw new AppError('Address not found.', 404, 'ADDRESS_NOT_FOUND');
-    const packageInfo = await HealthPackageModel.findById(draft.packageId).lean();
-    if (!packageInfo)
-      throw new AppError('This package is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
-    const serviceability = await findServiceableLab(packageInfo.laboratoryName, address.pincode);
+    const isTestDraft = draft.bookingKind === 'TEST' || Boolean(draft.testId);
+    const packageInfo =
+      !isTestDraft && draft.packageId
+        ? await HealthPackageModel.findById(draft.packageId).lean()
+        : null;
+    const testInfo =
+      isTestDraft && draft.testId ? await TestModel.findById(draft.testId).lean() : null;
+    if (!packageInfo && !testInfo)
+      throw new AppError('This diagnostic item is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
+    const targetLabName = packageInfo?.laboratoryName ?? testInfo!.laboratoryName;
+    const serviceability = await findServiceableLab(
+      targetLabName,
+      address.pincode,
+      testInfo?.businessModel,
+    );
     if (!serviceability) {
       address.serviceable = false;
       address.serviceabilityCheckedAt = new Date();
@@ -900,17 +1008,30 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
           'BOOKING_DETAILS_REQUIRED',
         );
       }
-      const packageInfo = await HealthPackageModel.findOne({
-        _id: draft.packageId,
-        isActive: true,
-        homeCollection: true,
-      }).session(activeSession);
-      if (!packageInfo)
-        throw new AppError('This package is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
-      const currentTotalPaise = packagePrice(packageInfo, draft.memberCount);
+      const isTestDraft = draft.bookingKind === 'TEST' || Boolean(draft.testId);
+      const packageInfo =
+        !isTestDraft && draft.packageId
+          ? await HealthPackageModel.findOne({
+              _id: draft.packageId,
+              isActive: true,
+              homeCollection: true,
+            }).session(activeSession)
+          : null;
+      const testInfo =
+        isTestDraft && draft.testId
+          ? await TestModel.findOne({
+              _id: draft.testId,
+              isActive: true,
+            }).session(activeSession)
+          : null;
+      if (!packageInfo && (!testInfo || testInfo.homeCollectionAvailable === false))
+        throw new AppError('This item is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
+      const currentTotalPaise = packageInfo
+        ? packagePrice(packageInfo, draft.memberCount)
+        : testInfo!.pricePaise * draft.memberCount + (testInfo!.collectionChargesPaise ?? 0);
       if (currentTotalPaise !== draft.quotedTotalPaise) {
         throw new AppError(
-          'Package price changed. Restart booking to review the updated price.',
+          'Price changed. Restart booking to review the updated price.',
           409,
           'PRICE_CHANGED',
         );
@@ -972,8 +1093,9 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
         );
       }
       const currentServiceability = await findServiceableLab(
-        packageInfo.laboratoryName,
+        packageInfo?.laboratoryName ?? testInfo!.laboratoryName,
         address.pincode,
+        testInfo?.businessModel,
       );
       if (
         !currentServiceability ||
@@ -1002,13 +1124,13 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
             addressSummary: toAddressSummary(address),
             laboratoryId: lab._id,
             laboratoryName: lab.name,
-            testsSummary: packageInfo.includedTestNames,
+            testsSummary: packageInfo ? packageInfo.includedTestNames : [testInfo!.name],
             appointmentDate: slot.date,
             appointmentSlot: `${slot.startTime}-${slot.endTime}`,
             status: 'AGENT_ASSIGNMENT_PENDING',
             paymentStatus: 'PENDING',
             totalPaise: currentTotalPaise,
-            packageId: String(packageInfo._id),
+            packageId: packageInfo ? String(packageInfo._id) : undefined,
             memberCount: draft.memberCount,
             statusHistory: [
               {

@@ -9,6 +9,24 @@ export function useCategories(type?: CategoryType) {
   });
 }
 
+export function useDiseaseCategories() {
+  return useQuery({
+    queryKey: ['disease-categories'],
+    queryFn: () => marketplaceService.getDiseaseCategories(),
+  });
+}
+
+export function useDiseaseCategoryBySlug(
+  slug: string,
+  location?: { city?: string; pincode?: string },
+) {
+  return useQuery({
+    queryKey: ['disease-category', slug, location?.city ?? '', location?.pincode ?? ''],
+    queryFn: () => marketplaceService.getDiseaseCategoryBySlug(slug, location),
+    enabled: Boolean(slug),
+  });
+}
+
 export function useTests(params?: { category?: string; q?: string; labId?: string }) {
   return useQuery({
     queryKey: ['tests', params],
@@ -16,10 +34,10 @@ export function useTests(params?: { category?: string; q?: string; labId?: strin
   });
 }
 
-export function useTestBySlug(slug: string) {
+export function useTestBySlug(slug: string, location?: { city?: string; pincode?: string }) {
   return useQuery({
-    queryKey: ['test', slug],
-    queryFn: () => marketplaceService.getTestBySlug(slug),
+    queryKey: ['test', slug, location?.city ?? '', location?.pincode ?? ''],
+    queryFn: () => marketplaceService.getTestBySlug(slug, location),
     enabled: Boolean(slug),
   });
 }

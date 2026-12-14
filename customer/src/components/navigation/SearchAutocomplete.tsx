@@ -21,7 +21,7 @@ import {
   Pill,
   Bug,
 } from 'lucide-react';
-import { useLabs, usePackages, useTests } from '../../hooks/useMarketplace';
+import { useDiseaseCategories, useLabs, usePackages, useTests } from '../../hooks/useMarketplace';
 import { useLocationStore } from '../../stores/locationStore';
 import { formatInr } from '../../utils/format';
 
@@ -102,6 +102,7 @@ export const SearchAutocomplete: React.FC<{
 
   const locationFilter = selectedLocation?.cityName ? { city: selectedLocation.cityName } : undefined;
 
+  const { data: diseaseCategories = [] } = useDiseaseCategories();
   const { data: tests = [], isFetching: testsFetching, isError: testsError } = useTests(
     debounced ? { q: debounced } : undefined,
   );
@@ -112,10 +113,21 @@ export const SearchAutocomplete: React.FC<{
     debounced ? { ...locationFilter, q: debounced } : undefined,
   );
 
+  const matchedCategories = debounced
+    ? diseaseCategories
+        .filter((cat) =>
+          `${cat.name} ${cat.shortDescription ?? ''} ${cat.description}`
+            .toLowerCase()
+            .includes(debounced.toLowerCase()),
+        )
+        .slice(0, 4)
+    : [];
+
   const popularPackages = packages.slice(0, 6);
   const isSearching = Boolean(debounced) && (testsFetching || packagesFetching || labsFetching);
   const hasError = Boolean(debounced) && (testsError || packagesError || labsError);
-  const hasResults = tests.length > 0 || packages.length > 0 || labs.length > 0;
+  const hasResults =
+    matchedCategories.length > 0 || tests.length > 0 || packages.length > 0 || labs.length > 0;
 
   const submitSearch = (value: string) => {
     const trimmed = value.trim();
@@ -240,6 +252,30 @@ export const SearchAutocomplete: React.FC<{
 
     return (
       <div className="space-y-4">
+        {matchedCategories.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+              Disease Categories
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {matchedCategories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    navigate(`/health-categories/${cat.slug}`);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#FFC700] bg-[#FFFBEB] px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:bg-[#FFF4C2]"
+                >
+                  <Activity className="h-3.5 w-3.5 text-[#946200]" />
+                  <span>{cat.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {tests.length > 0 && (
           <div>
             <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#667085]">

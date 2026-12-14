@@ -5,6 +5,8 @@ import type { SelectedLocation } from '../types/location.types';
 interface LocationStoreState {
   selectedLocation: SelectedLocation | null;
   recentLocations: SelectedLocation[];
+  modalOpen: boolean;
+  setModalOpen: (open: boolean) => void;
   setSelectedLocation: (location: SelectedLocation) => void;
   clearSelectedLocation: () => void;
 }
@@ -14,6 +16,8 @@ export const useLocationStore = create<LocationStoreState>()(
     (set) => ({
       selectedLocation: null,
       recentLocations: [],
+      modalOpen: false,
+      setModalOpen: (open) => set({ modalOpen: open }),
       setSelectedLocation: (location) =>
         set((state) => {
           const key = `${location.cityId}:${location.pincode ?? ''}`;

@@ -32,11 +32,14 @@ interface BackendCategory {
   _id: string;
   slug: string;
   name: string;
+  shortDescription?: string;
   description: string;
   categoryType?: CategoryType;
   illustrationKey?: string;
   featuredTestName?: string;
   ageRangeLabel?: string;
+  displayOrder?: number;
+  testCount?: number;
 }
 
 interface BackendTest {
@@ -44,15 +47,41 @@ interface BackendTest {
   code: string;
   slug: string;
   name: string;
+  shortName?: string;
+  aliases?: string[];
   categorySlug: string;
+  categorySlugs?: string[];
+  categories?: Array<{ name: string; slug: string; description?: string }>;
+  testType?: 'INDIVIDUAL' | 'PANEL' | 'COMBINED_PANEL';
+  shortDescription?: string;
+  aboutTest?: string;
+  clinicalPurpose?: string;
+  indications?: string[];
+  whatItMeasures?: string;
+  generalResultInformation?: string;
+  limitations?: string;
   sampleType: string;
   parameterCount: number;
+  calculatedParameterCount?: number;
+  activeParameters?: DiagnosticTest['activeParameters'];
+  parameterGroups?: DiagnosticTest['parameterGroups'];
   fastingRequired: boolean;
+  fastingHours?: number;
   preparation: string;
   reportTurnaroundHours: number;
+  homeCollectionAvailable?: boolean;
+  labVisitAvailable?: boolean;
+  collectionChargesPaise?: number;
   mrpPaise: number;
   pricePaise: number;
   laboratoryName: string;
+  contentReviewStatus?: 'DRAFT' | 'PENDING_REVIEW' | 'REVIEWED';
+  referenceSources?: DiagnosticTest['referenceSources'];
+  offerings?: DiagnosticTest['offerings'];
+  availableInLocation?: boolean;
+  medicalReviewer?: DiagnosticTest['medicalReviewer'];
+  relatedTests?: BackendTest[];
+  faqs?: Array<{ question: string; answer: string; displayOrder?: number }>;
 }
 
 interface BackendPackage {
@@ -214,25 +243,54 @@ export interface BookingDraftData {
 }
 
 function mapTest(t: BackendTest): DiagnosticTest {
+  const activeParamNames =
+    t.activeParameters && t.activeParameters.length > 0
+      ? t.activeParameters.map((p) => p.name)
+      : (t.parameterGroups ?? []).flatMap((g) => g.parameters.map((p) => p.name));
+
   return {
     id: t._id,
+    code: t.code,
     slug: t.slug,
     name: t.name,
-    shortName: t.code,
+    shortName: t.shortName || t.code,
+    aliases: t.aliases ?? [],
     categorySlug: t.categorySlug,
+    categorySlugs: t.categorySlugs ?? [t.categorySlug],
+    categories: t.categories ?? [],
+    testType: t.testType ?? 'INDIVIDUAL',
+    shortDescription: t.shortDescription || `${t.name} processed by ${t.laboratoryName}.`,
+    aboutTest: t.aboutTest,
+    clinicalPurpose: t.clinicalPurpose,
+    indications: t.indications ?? [],
+    whatItMeasures: t.whatItMeasures,
+    generalResultInformation: t.generalResultInformation,
+    limitations: t.limitations,
     sampleType: t.sampleType,
-    parameterCount: t.parameterCount,
-    parameters: [t.sampleType],
+    parameterCount: t.calculatedParameterCount || t.parameterCount,
+    calculatedParameterCount: t.calculatedParameterCount ?? t.parameterCount,
+    parameters: activeParamNames.length > 0 ? activeParamNames : [t.sampleType],
+    activeParameters: t.activeParameters ?? [],
+    parameterGroups: t.parameterGroups ?? [],
     fastingRequired: t.fastingRequired,
+    fastingHours: t.fastingHours,
     preparation: t.preparation,
     reportTurnaroundHours: t.reportTurnaroundHours,
-    homeCollection: true,
+    homeCollection: t.homeCollectionAvailable ?? true,
+    labVisitAvailable: t.labVisitAvailable ?? true,
+    collectionChargesPaise: t.collectionChargesPaise ?? 0,
     mrpPaise: t.mrpPaise,
     pricePaise: t.pricePaise,
     labId: t.laboratoryName,
     labName: t.laboratoryName,
-    description: `${t.name} (${t.code}) processed by ${t.laboratoryName}.`,
-    faqs: [],
+    description: t.shortDescription || t.aboutTest || `${t.name} (${t.code}) processed by ${t.laboratoryName}.`,
+    contentReviewStatus: t.contentReviewStatus,
+    referenceSources: t.referenceSources ?? [],
+    offerings: t.offerings ?? [],
+    availableInLocation: t.availableInLocation ?? true,
+    medicalReviewer: t.medicalReviewer,
+    relatedTests: t.relatedTests ? t.relatedTests.map(mapTest) : [],
+    faqs: (t.faqs ?? []).map((f) => ({ q: f.question, a: f.answer })),
   };
 }
 
@@ -323,14 +381,61 @@ export const marketplaceService = {
       id: c._id,
       slug: c.slug,
       name: c.name,
+      shortDescription: c.shortDescription,
       description: c.description,
       iconName: CATEGORY_ICONS[c.slug] ?? 'Activity',
-      testCount: 1,
+      testCount: c.testCount ?? 1,
+      displayOrder: c.displayOrder,
       categoryType: c.categoryType,
       illustrationKey: c.illustrationKey,
       featuredTestName: c.featuredTestName,
       ageRangeLabel: c.ageRangeLabel,
     }));
+  },
+
+  async getDiseaseCategories(): Promise<HealthCategory[]> {
+    const rows = await customerApiClient.get<BackendCategory[]>('/catalog/health-categories');
+    return rows.map((c) => ({
+      id: c._id,
+      slug: c.slug,
+      name: c.name,
+      shortDescription: c.shortDescription,
+      description: c.description,
+      iconName: CATEGORY_ICONS[c.slug] ?? 'Activity',
+      testCount: c.testCount ?? 0,
+      displayOrder: c.displayOrder,
+      categoryType: c.categoryType,
+      illustrationKey: c.illustrationKey,
+    }));
+  },
+
+  async getDiseaseCategoryBySlug(
+    slug: string,
+    params?: { city?: string; pincode?: string },
+  ): Promise<{ category: HealthCategory; tests: DiagnosticTest[] }> {
+    const qs = new URLSearchParams();
+    if (params?.city) qs.set('city', params.city);
+    if (params?.pincode) qs.set('pincode', params.pincode);
+    const queryStr = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await customerApiClient.get<{
+      category: BackendCategory;
+      tests: BackendTest[];
+    }>(`/catalog/health-categories/${encodeURIComponent(slug)}${queryStr}`);
+    return {
+      category: {
+        id: res.category._id,
+        slug: res.category.slug,
+        name: res.category.name,
+        shortDescription: res.category.shortDescription,
+        description: res.category.description,
+        iconName: CATEGORY_ICONS[res.category.slug] ?? 'Activity',
+        testCount: res.category.testCount ?? res.tests.length,
+        displayOrder: res.category.displayOrder,
+        categoryType: res.category.categoryType,
+        illustrationKey: res.category.illustrationKey,
+      },
+      tests: res.tests.map(mapTest),
+    };
   },
 
   async createCallback(payload: CallbackRequestPayload): Promise<CallbackRequestResponse> {
@@ -353,11 +458,44 @@ export const marketplaceService = {
     return rows.map(mapTest);
   },
 
-  async getTestBySlug(slug: string): Promise<DiagnosticTest | undefined> {
+  async getTestBySlug(
+    slug: string,
+    location?: { city?: string; pincode?: string },
+  ): Promise<DiagnosticTest | undefined> {
+    const qs = new URLSearchParams();
+    if (location?.city) qs.set('city', location.city);
+    if (location?.pincode) qs.set('pincode', location.pincode);
+    const queryStr = qs.toString() ? `?${qs.toString()}` : '';
     const row = await customerApiClient.get<BackendTest>(
-      `/catalog/tests/${encodeURIComponent(slug)}`,
+      `/catalog/tests/${encodeURIComponent(slug)}${queryStr}`,
     );
     return mapTest(row);
+  },
+
+  async searchCatalog(q: string, city?: string) {
+    const qs = new URLSearchParams({ q });
+    if (city) qs.set('city', city);
+    const res = await customerApiClient.get<{
+      categories: BackendCategory[];
+      tests: BackendTest[];
+      packages: BackendPackage[];
+      labs: BackendLab[];
+    }>(`/catalog/search?${qs.toString()}`);
+    return {
+      categories: res.categories.map((c) => ({
+        id: c._id,
+        slug: c.slug,
+        name: c.name,
+        shortDescription: c.shortDescription,
+        description: c.description,
+        iconName: CATEGORY_ICONS[c.slug] ?? 'Activity',
+        testCount: c.testCount ?? 0,
+        illustrationKey: c.illustrationKey,
+      })),
+      tests: res.tests.map(mapTest),
+      packages: res.packages.map(mapPackage),
+      labs: res.labs.map(mapLab),
+    };
   },
 
   async getPackages(params?: {
@@ -548,6 +686,10 @@ export const marketplaceService = {
 
   async createBookingDraft(packageId: string, memberCount: 1 | 2): Promise<BookingDraftData> {
     return customerApiClient.post('/customer/booking-drafts', { packageId, memberCount });
+  },
+
+  async createTestBookingDraft(testId: string, memberCount: 1 | 2): Promise<BookingDraftData> {
+    return customerApiClient.post('/customer/booking-drafts', { testId, memberCount });
   },
 
   async getBookingDraft(draftId: string): Promise<BookingDraftData> {

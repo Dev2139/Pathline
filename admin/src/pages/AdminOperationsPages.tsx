@@ -237,11 +237,32 @@ export const AdminCatalogueTestsView: React.FC = () => {
     queryKey: ['admin', 'tests'],
     queryFn: () => adminApi.getTests(),
   });
+  const { data: categories = [] } = useQuery({
+    queryKey: ['admin', 'categories'],
+    queryFn: () => adminApi.getCategories(),
+  });
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingTest, setEditingTest] = useState<Awaited<ReturnType<typeof adminApi.getTests>>[number] | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    shortName: '',
+    categorySlug: '',
+    sampleType: '',
+    preparation: '',
+    fastingRequired: false,
+    reportTurnaroundHours: 24,
+    mrpPaise: 50000,
+    pricePaise: 50000,
+    shortDescription: '',
+    aboutTest: '',
+    contentReviewStatus: 'PENDING_REVIEW' as 'DRAFT' | 'PENDING_REVIEW' | 'REVIEWED',
+    isActive: true,
+    paramNamesText: '',
+  });
   const [form, setForm] = useState({
     code: '',
     name: '',
-    categorySlug: 'full-body-checkup',
+    categorySlug: 'blood-disorders-anemia',
     sampleType: 'Serum (3 ml)',
     parameterCount: 5,
     mrpPaise: 70000,
@@ -259,6 +280,89 @@ export const AdminCatalogueTestsView: React.FC = () => {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Failed to create test'),
   });
 
+  const updateMutation = useMutation({
+    mutationFn: () => {
+      if (!editingTest) throw new Error('No test selected');
+      const lines = editForm.paramNamesText
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const updatedParams = lines.map((name, idx) => {
+        const existingParam = editingTest.parameters?.[idx];
+        return {
+          parameterCode: existingParam?.parameterCode,
+          name,
+          abbreviation: existingParam?.abbreviation,
+          description: existingParam?.description,
+          unit: existingParam?.unit,
+          specimenType: existingParam?.specimenType || editForm.sampleType,
+          referenceRangeNote: existingParam?.referenceRangeNote,
+          displayOrder: idx + 1,
+          isActive: true,
+        };
+      });
+
+      return adminApi.updateTest(editingTest._id, {
+        name: editForm.name,
+        shortName: editForm.shortName || undefined,
+        categorySlug: editForm.categorySlug,
+        categorySlugs: [editForm.categorySlug],
+        sampleType: editForm.sampleType,
+        preparation: editForm.preparation,
+        fastingRequired: editForm.fastingRequired,
+        reportTurnaroundHours: editForm.reportTurnaroundHours,
+        mrpPaise: editForm.mrpPaise,
+        pricePaise: editForm.pricePaise,
+        shortDescription: editForm.shortDescription,
+        aboutTest: editForm.aboutTest,
+        contentReviewStatus: editForm.contentReviewStatus,
+        isActive: editForm.isActive,
+        parameters: updatedParams,
+        parameterGroups: [
+          {
+            groupId: editingTest.parameterGroups?.[0]?.groupId || 'primary',
+            title: editForm.name,
+            sampleType: editForm.sampleType,
+            displayOrder: 1,
+            isActive: true,
+            parameters: updatedParams,
+          },
+        ],
+      });
+    },
+    onSuccess: (updated) => {
+      toast.success(`Updated ${updated.code} (${updated.parameterCount} parameters synced)`);
+      setEditingTest(null);
+      void qc.invalidateQueries({ queryKey: ['admin', 'tests'] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Failed to update test'),
+  });
+
+  const openEditor = (test: Awaited<ReturnType<typeof adminApi.getTests>>[number]) => {
+    const groupParams = (test.parameterGroups ?? []).flatMap((g) => g.parameters.filter((p) => p.isActive));
+    const activeParams =
+      groupParams.length > 0
+        ? groupParams
+        : (test.parameters ?? []).filter((p) => p.isActive);
+    setEditingTest(test);
+    setEditForm({
+      name: test.name,
+      shortName: test.shortName ?? '',
+      categorySlug: test.categorySlug,
+      sampleType: test.sampleType,
+      preparation: test.preparation ?? '',
+      fastingRequired: Boolean(test.fastingRequired),
+      reportTurnaroundHours: test.reportTurnaroundHours ?? 24,
+      mrpPaise: test.mrpPaise,
+      pricePaise: test.pricePaise,
+      shortDescription: test.shortDescription ?? '',
+      aboutTest: test.aboutTest ?? '',
+      contentReviewStatus: test.contentReviewStatus ?? 'PENDING_REVIEW',
+      isActive: test.isActive,
+      paramNamesText: activeParams.map((p) => p.name).join('\n'),
+    });
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -267,7 +371,7 @@ export const AdminCatalogueTestsView: React.FC = () => {
             Diagnostic Test Catalogue
           </h1>
           <p className="text-sm text-[#667085]">
-            Manage master tests & laboratory offerings persisted in MongoDB.
+            Manage master tests, disease categories, dynamic parameters, medical review, and prices in MongoDB.
           </p>
         </div>
         <Button
@@ -280,15 +384,17 @@ export const AdminCatalogueTestsView: React.FC = () => {
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-[#E4E7EC] bg-white shadow-sm">
-        <table className="w-full min-w-[680px] text-left text-xs">
+        <table className="w-full min-w-[760px] text-left text-xs">
           <thead className="bg-[#F8FAFC] text-[11px] uppercase text-[#667085]">
             <tr>
               <th className="p-3.5">Code</th>
               <th className="p-3.5">Test Name</th>
               <th className="p-3.5">Category</th>
-              <th className="p-3.5">Sample</th>
+              <th className="p-3.5">Params</th>
+              <th className="p-3.5">Medical Review</th>
               <th className="p-3.5">Laboratory</th>
               <th className="p-3.5 text-right">Price</th>
+              <th className="p-3.5 text-right">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E4E7EC]">
@@ -297,14 +403,165 @@ export const AdminCatalogueTestsView: React.FC = () => {
                 <td className="p-3.5 font-bold text-[#A16207]">{t.code}</td>
                 <td className="p-3.5 font-semibold text-[#101828]">{t.name}</td>
                 <td className="p-3.5">{t.categorySlug}</td>
-                <td className="p-3.5">{t.sampleType}</td>
+                <td className="p-3.5 font-bold">{t.parameterCount}</td>
+                <td className="p-3.5">
+                  <EnterpriseBadge
+                    tone={t.contentReviewStatus === 'REVIEWED' ? 'success' : 'warning'}
+                  >
+                    {t.contentReviewStatus ?? (t.clinicalReviewed ? 'REVIEWED' : 'PENDING_REVIEW')}
+                  </EnterpriseBadge>
+                </td>
                 <td className="p-3.5">{t.laboratoryName}</td>
                 <td className="p-3.5 text-right font-bold tabular-nums">{formatInr(t.pricePaise)}</td>
+                <td className="p-3.5 text-right">
+                  <button
+                    type="button"
+                    onClick={() => openEditor(t)}
+                    className="rounded-lg border border-[#E4E7EC] px-2.5 py-1 text-xs font-semibold text-[#101828] hover:border-[#FFCC00] hover:bg-[#FFFBEB]"
+                  >
+                    Edit
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      <SideDrawer
+        open={Boolean(editingTest)}
+        onClose={() => setEditingTest(null)}
+        title={`Edit ${editingTest?.code ?? 'Test'}`}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            updateMutation.mutate();
+          }}
+          className="space-y-4 text-xs"
+        >
+          <div>
+            <label className="block font-semibold text-[#344054]">Test Name</label>
+            <input
+              required
+              value={editForm.name}
+              onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+              className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-[#344054]">Disease Category</label>
+              <select
+                value={editForm.categorySlug}
+                onChange={(e) => setEditForm((f) => ({ ...f, categorySlug: e.target.value }))}
+                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+              >
+                {categories.map((c) => (
+                  <option key={c._id} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-[#344054]">Medical Review Status</label>
+              <select
+                value={editForm.contentReviewStatus}
+                onChange={(e) =>
+                  setEditForm((f) => ({
+                    ...f,
+                    contentReviewStatus: e.target.value as typeof f.contentReviewStatus,
+                  }))
+                }
+                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+              >
+                <option value="PENDING_REVIEW">PENDING_REVIEW</option>
+                <option value="DRAFT">DRAFT</option>
+                <option value="REVIEWED">REVIEWED</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold text-[#344054]">Price (Paise)</label>
+              <input
+                type="number"
+                required
+                value={editForm.pricePaise}
+                onChange={(e) => setEditForm((f) => ({ ...f, pricePaise: Number(e.target.value) }))}
+                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-[#344054]">MRP (Paise)</label>
+              <input
+                type="number"
+                required
+                value={editForm.mrpPaise}
+                onChange={(e) => setEditForm((f) => ({ ...f, mrpPaise: Number(e.target.value) }))}
+                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-[#344054]">TAT (Hours)</label>
+              <input
+                type="number"
+                required
+                value={editForm.reportTurnaroundHours}
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, reportTurnaroundHours: Number(e.target.value) }))
+                }
+                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block font-semibold text-[#344054]">Sample Type</label>
+            <input
+              required
+              value={editForm.sampleType}
+              onChange={(e) => setEditForm((f) => ({ ...f, sampleType: e.target.value }))}
+              className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-[#344054]">Preparation Instructions</label>
+            <textarea
+              rows={2}
+              value={editForm.preparation}
+              onChange={(e) => setEditForm((f) => ({ ...f, preparation: e.target.value }))}
+              className="mt-1 w-full rounded-xl border border-[#E4E7EC] p-2.5"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-[#344054]">
+              Active Parameters (one parameter per line; count auto-calculated)
+            </label>
+            <textarea
+              rows={5}
+              value={editForm.paramNamesText}
+              onChange={(e) => setEditForm((f) => ({ ...f, paramNamesText: e.target.value }))}
+              className="mt-1 w-full rounded-xl border border-[#E4E7EC] p-2.5 font-mono"
+            />
+          </div>
+          <label className="flex items-center gap-2 font-semibold text-[#344054]">
+            <input
+              type="checkbox"
+              checked={editForm.isActive}
+              onChange={(e) => setEditForm((f) => ({ ...f, isActive: e.target.checked }))}
+            />
+            Active in Customer Portal
+          </label>
+          <Button
+            type="submit"
+            disabled={updateMutation.isPending}
+            className="w-full bg-[#FFCC00] hover:bg-[#F5B800] text-[#101828]"
+          >
+            {updateMutation.isPending ? 'Saving Changes...' : 'Save Test Updates'}
+          </Button>
+        </form>
+      </SideDrawer>
 
       <SideDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Create Diagnostic Test">
         <form

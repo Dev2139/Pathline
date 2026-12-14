@@ -1,14 +1,16 @@
 import type { BookingState } from '@pathline/shared-types';
 
-export type CategoryType = 'HEALTH_CONCERN' | 'ORGAN' | 'LIFE_STAGE';
+export type CategoryType = 'HEALTH_CONCERN' | 'ORGAN' | 'LIFE_STAGE' | 'DISEASE';
 
 export interface HealthCategory {
   id: string;
   slug: string;
   name: string;
+  shortDescription?: string;
   description: string;
   iconName: string;
   testCount: number;
+  displayOrder?: number;
   categoryType?: CategoryType;
   illustrationKey?: string;
   featuredTestName?: string;
@@ -55,25 +57,110 @@ export interface CustomerReviewsResponse {
   };
 }
 
+export interface TestParameterItem {
+  parameterCode?: string;
+  name: string;
+  abbreviation?: string;
+  description?: string;
+  unit?: string;
+  specimenType?: string;
+  methodology?: string;
+  referenceRangeNote?: string;
+  interpretationNotes?: string;
+  displayOrder: number;
+  isActive: boolean;
+}
+
+export interface TestParameterGroup {
+  groupId: string;
+  title: string;
+  sampleType?: string;
+  displayOrder: number;
+  parameterCount: number;
+  parameters: TestParameterItem[];
+}
+
+export interface TestReferenceSource {
+  sourceName: string;
+  sourceUrl: string;
+  sourceType: string;
+  retrievedAt?: string;
+  lastVerifiedAt?: string;
+  verificationStatus: 'VERIFIED' | 'MISMATCHED' | 'INACCESSIBLE' | 'PENDING';
+  reviewNotes?: string;
+}
+
+export interface TestOffering {
+  offeringId: string;
+  laboratoryId: string;
+  laboratoryName: string;
+  laboratorySlug: string;
+  city: string;
+  state: string;
+  branchArea: string;
+  sellingPricePaise: number;
+  originalPricePaise: number;
+  sampleType: string;
+  fastingRequired: boolean;
+  fastingHours?: number;
+  preparation: string;
+  reportTurnaroundHours: number;
+  homeCollectionAvailable: boolean;
+  labVisitAvailable: boolean;
+  collectionChargesPaise: number;
+  available: boolean;
+}
+
+export interface MedicalReviewer {
+  name: string;
+  qualification: string;
+  specialization: string;
+  verifiedCredentials?: string;
+  profileImage?: string;
+}
+
 export interface DiagnosticTest {
   id: string;
+  code?: string;
   slug: string;
   name: string;
   shortName: string;
+  aliases?: string[];
   categorySlug: string;
+  categorySlugs?: string[];
+  categories?: Array<{ name: string; slug: string; description?: string }>;
+  testType?: 'INDIVIDUAL' | 'PANEL' | 'COMBINED_PANEL';
+  shortDescription?: string;
+  aboutTest?: string;
+  clinicalPurpose?: string;
+  indications?: string[];
+  whatItMeasures?: string;
+  generalResultInformation?: string;
+  limitations?: string;
   sampleType: string;
   parameterCount: number;
+  calculatedParameterCount?: number;
   parameters: string[];
+  activeParameters?: TestParameterItem[];
+  parameterGroups?: TestParameterGroup[];
   fastingRequired: boolean;
   fastingHours?: number;
   preparation: string;
   reportTurnaroundHours: number;
   homeCollection: boolean;
+  labVisitAvailable?: boolean;
+  collectionChargesPaise?: number;
   mrpPaise: number;
   pricePaise: number;
   labId: string;
   labName: string;
   description: string;
+  contentReviewStatus?: 'DRAFT' | 'PENDING_REVIEW' | 'REVIEWED';
+  referenceSources?: TestReferenceSource[];
+  offerings?: TestOffering[];
+  availableInLocation?: boolean;
+  medicalReviewer?: MedicalReviewer;
+  relatedTests?: DiagnosticTest[];
   faqs: Array<{ q: string; a: string }>;
 }
 

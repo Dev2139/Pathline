@@ -128,17 +128,49 @@ export interface ReportMetadataRecord {
   version: number;
 }
 
+export interface AdminTestParameter {
+  parameterCode?: string;
+  name: string;
+  abbreviation?: string;
+  description?: string;
+  unit?: string;
+  specimenType?: string;
+  referenceRangeNote?: string;
+  displayOrder: number;
+  isActive: boolean;
+}
+
+export interface AdminTestParameterGroup {
+  groupId: string;
+  title: string;
+  sampleType?: string;
+  displayOrder: number;
+  isActive: boolean;
+  parameters: AdminTestParameter[];
+}
+
 export interface TestRecord {
   _id: string;
   code: string;
   name: string;
+  shortName?: string;
   categorySlug: string;
+  categorySlugs?: string[];
   sampleType: string;
   parameterCount: number;
+  fastingRequired?: boolean;
+  fastingHours?: number;
+  preparation?: string;
+  reportTurnaroundHours?: number;
+  shortDescription?: string;
+  aboutTest?: string;
   pricePaise: number;
   mrpPaise: number;
   laboratoryName: string;
   clinicalReviewed: boolean;
+  contentReviewStatus?: 'DRAFT' | 'PENDING_REVIEW' | 'REVIEWED';
+  parameters?: AdminTestParameter[];
+  parameterGroups?: AdminTestParameterGroup[];
   isActive: boolean;
 }
 
@@ -286,6 +318,10 @@ export const adminApi = {
   getSamples: () => adminClient.get<SampleRecord[]>('/admin/samples'),
   getReports: () => adminClient.get<ReportMetadataRecord[]>('/admin/reports'),
   getTests: () => adminClient.get<TestRecord[]>('/admin/catalogue/tests'),
+  getCategories: () =>
+    adminClient.get<Array<{ _id: string; name: string; slug: string; categoryType?: string }>>(
+      '/admin/catalogue/categories',
+    ),
   createTest: (payload: {
     code: string;
     name: string;
@@ -296,6 +332,28 @@ export const adminApi = {
     pricePaise: number;
     laboratoryName: string;
   }) => adminClient.post<TestRecord>('/admin/catalogue/tests', payload),
+  updateTest: (
+    id: string,
+    payload: {
+      name?: string;
+      shortName?: string;
+      categorySlug?: string;
+      categorySlugs?: string[];
+      sampleType?: string;
+      fastingRequired?: boolean;
+      fastingHours?: number;
+      preparation?: string;
+      reportTurnaroundHours?: number;
+      shortDescription?: string;
+      aboutTest?: string;
+      mrpPaise?: number;
+      pricePaise?: number;
+      contentReviewStatus?: 'DRAFT' | 'PENDING_REVIEW' | 'REVIEWED';
+      isActive?: boolean;
+      parameters?: AdminTestParameter[];
+      parameterGroups?: AdminTestParameterGroup[];
+    },
+  ) => adminClient.patch<TestRecord>(`/admin/catalogue/tests/${id}`, payload),
   getTransactions: () =>
     adminClient.get<
       Array<{

@@ -30,6 +30,9 @@ const PackageInformationPage = lazy(() =>
 
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
 const TestsPage = lazy(() => import('./pages/TestsPage').then((m) => ({ default: m.TestsPage })));
+const DiseaseCategoryPage = lazy(() =>
+  import('./pages/DiseaseCategoryPage').then((m) => ({ default: m.DiseaseCategoryPage })),
+);
 const TestDetailsPage = lazy(() =>
   import('./pages/TestDetailsPage').then((m) => ({ default: m.TestDetailsPage })),
 );
@@ -173,6 +176,9 @@ export function App() {
     const socket = io(socketUrl, { withCredentials: true });
     socket.on('catalog:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['tests'] });
+      void queryClient.invalidateQueries({ queryKey: ['test'] });
+      void queryClient.invalidateQueries({ queryKey: ['disease-categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['disease-category'] });
       void queryClient.invalidateQueries({ queryKey: ['packages'] });
       void queryClient.invalidateQueries({ queryKey: ['labs'] });
     });
@@ -209,6 +215,7 @@ export function App() {
 
               <Route path="/tests" element={<TestsPage />} />
               <Route path="/tests/:slug" element={<TestDetailsPage />} />
+              <Route path="/health-categories/:categorySlug" element={<DiseaseCategoryPage />} />
               <Route path="/categories/:slug" element={<TestsPage />} />
               <Route path="/packages" element={<PackagesPage />} />
               <Route path="/packages/:slug" element={<PackageDetailsPage />} />

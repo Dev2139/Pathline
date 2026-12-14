@@ -54,6 +54,7 @@ export const BookingFlowPage: React.FC = () => {
   const navigate = useNavigate();
   const setSession = useAuthStore((state) => state.setSession);
   const packageId = searchParams.get('packageId') ?? '';
+  const testId = searchParams.get('testId') ?? '';
   const requestedMembers = searchParams.get('memberCount') === '2' ? 2 : 1;
 
   const [authChecked, setAuthChecked] = useState(false);
@@ -191,7 +192,7 @@ export const BookingFlowPage: React.FC = () => {
 
   useEffect(() => {
     if (!customer || !authChecked) return;
-    const key = `${customer.id}:${routeDraftId ?? 'new'}:${packageId}:${requestedMembers}`;
+    const key = `${customer.id}:${routeDraftId ?? 'new'}:${packageId}:${testId}:${requestedMembers}`;
     if (initializedFor.current === key) return;
     initializedFor.current = key;
     setLoading(true);
@@ -205,14 +206,22 @@ export const BookingFlowPage: React.FC = () => {
             setStep(0);
             navigate(`/booking/${data.draftId}`, { replace: true });
           })
-        : Promise.reject(new Error('Choose a package before starting a booking.'));
+        : testId
+          ? marketplaceService.createTestBookingDraft(testId, requestedMembers).then((data) => {
+              setDraft(data);
+              setSelectedPatientIds([]);
+              setSelectedAddressId('');
+              setStep(0);
+              navigate(`/booking/${data.draftId}`, { replace: true });
+            })
+          : Promise.reject(new Error('Choose a test or package before starting a booking.'));
     void operation
       .catch((error: unknown) => {
         initializedFor.current = '';
         setErrorMessage(error instanceof Error ? error.message : 'Unable to load booking details.');
       })
       .finally(() => setLoading(false));
-  }, [authChecked, customer, draftLoadAttempt, navigate, packageId, requestedMembers, routeDraftId]);
+  }, [authChecked, customer, draftLoadAttempt, navigate, packageId, testId, requestedMembers, routeDraftId]);
 
   useEffect(() => {
     if (!otpSent || resendSeconds <= 0) return undefined;

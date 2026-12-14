@@ -176,7 +176,9 @@ export type BookingDraftStatus = 'IN_PROGRESS' | 'CONFIRMED' | 'EXPIRED';
 export interface ICustomerBookingDraft extends Document {
   tokenHash: string;
   customerId?: mongoose.Types.ObjectId;
-  packageId: mongoose.Types.ObjectId;
+  bookingKind: 'PACKAGE' | 'TEST';
+  packageId?: mongoose.Types.ObjectId;
+  testId?: mongoose.Types.ObjectId;
   laboratoryId?: mongoose.Types.ObjectId;
   memberCount: 1 | 2;
   quotedTotalPaise: number;
@@ -195,7 +197,9 @@ const customerBookingDraftSchema = new Schema<ICustomerBookingDraft>(
   {
     tokenHash: { type: String, required: true, unique: true, index: true },
     customerId: { type: Schema.Types.ObjectId, ref: 'CustomerAccount', index: true },
-    packageId: { type: Schema.Types.ObjectId, ref: 'HealthPackage', required: true },
+    bookingKind: { type: String, enum: ['PACKAGE', 'TEST'], default: 'PACKAGE' },
+    packageId: { type: Schema.Types.ObjectId, ref: 'HealthPackage', required: false },
+    testId: { type: Schema.Types.ObjectId, ref: 'Test', required: false },
     laboratoryId: { type: Schema.Types.ObjectId, ref: 'Laboratory' },
     memberCount: { type: Number, enum: [1, 2], default: 1 },
     quotedTotalPaise: { type: Number, required: true, min: 100 },

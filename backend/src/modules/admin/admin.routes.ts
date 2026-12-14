@@ -1,4 +1,5 @@
 import { Router, type Router as RouterType } from 'express';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { canTransitionBookingState, type BookingState } from '@pathline/shared-types';
 import {
@@ -13,7 +14,12 @@ import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
-import { HealthCategoryModel, HealthPackageModel, TestModel } from '../../models/Catalogue.js';
+import {
+  DiseaseCategoryTestMapModel,
+  HealthCategoryModel,
+  HealthPackageModel,
+  TestModel,
+} from '../../models/Catalogue.js';
 import { SupportTicketModel, TransactionModel } from '../../models/Finance.js';
 import { CollectionSlotModel } from '../../models/CustomerBooking.js';
 import {
@@ -793,19 +799,103 @@ adminRouter.get('/catalogue/tests', requirePermission('catalogue.read'), async (
   }
 });
 
+const testParameterSchema = z.object({
+  parameterCode: z.string().optional(),
+  name: z.string().min(1),
+  abbreviation: z.string().optional(),
+  description: z.string().optional(),
+  unit: z.string().optional(),
+  specimenType: z.string().optional(),
+  methodology: z.string().optional(),
+  referenceRangeNote: z.string().optional(),
+  interpretationNotes: z.string().optional(),
+  displayOrder: z.coerce.number().int().default(0),
+  isActive: z.boolean().default(true),
+});
+
+const testParameterGroupSchema = z.object({
+  groupId: z.string().min(1),
+  title: z.string().min(1),
+  sampleType: z.string().optional(),
+  displayOrder: z.coerce.number().int().default(0),
+  isActive: z.boolean().default(true),
+  parameters: z.array(testParameterSchema).default([]),
+});
+
+const testFaqSchema = z.object({
+  question: z.string().min(2),
+  answer: z.string().min(2),
+  displayOrder: z.coerce.number().int().default(0),
+  reviewStatus: z.enum(['DRAFT', 'PENDING_REVIEW', 'REVIEWED']).default('REVIEWED'),
+  isActive: z.boolean().default(true),
+});
+
+const testReferenceSchema = z.object({
+  sourceName: z.string().min(2),
+  sourceUrl: z.string().url(),
+  sourceType: z.string().default('CLINICAL_REFERENCE'),
+  verificationStatus: z.enum(['VERIFIED', 'MISMATCHED', 'INACCESSIBLE', 'PENDING']).default('PENDING'),
+  reviewNotes: z.string().optional(),
+});
+
 const createTestSchema = z.object({
   code: z.string().min(2),
   name: z.string().min(2),
+  shortName: z.string().optional(),
+  aliases: z.array(z.string()).default([]),
   categorySlug: z.string().min(2),
+  categorySlugs: z.array(z.string()).optional(),
+  testType: z.enum(['INDIVIDUAL', 'PANEL', 'COMBINED_PANEL']).default('INDIVIDUAL'),
+  shortDescription: z.string().optional(),
+  aboutTest: z.string().optional(),
+  clinicalPurpose: z.string().optional(),
+  indications: z.array(z.string()).optional(),
+  whatItMeasures: z.string().optional(),
   sampleType: z.string().min(2),
   parameterCount: z.coerce.number().int().min(1),
   fastingRequired: z.boolean().default(false),
+  fastingHours: z.coerce.number().int().min(1).optional(),
   preparation: z.string().default('No special preparation required.'),
+  generalResultInformation: z.string().optional(),
+  limitations: z.string().optional(),
   reportTurnaroundHours: z.coerce.number().int().min(1).default(12),
+  homeCollectionAvailable: z.boolean().default(true),
+  labVisitAvailable: z.boolean().default(true),
   mrpPaise: z.coerce.number().int().min(100),
   pricePaise: z.coerce.number().int().min(100),
   laboratoryName: z.string().min(2),
+  contentReviewStatus: z.enum(['DRAFT', 'PENDING_REVIEW', 'REVIEWED']).default('REVIEWED'),
+  parameters: z.array(testParameterSchema).optional(),
+  parameterGroups: z.array(testParameterGroupSchema).optional(),
+  faqs: z.array(testFaqSchema).optional(),
+  referenceSources: z.array(testReferenceSchema).optional(),
 });
+
+async function syncCategoryMappingsForTest(
+  testId: mongoose.Types.ObjectId,
+  categorySlugs: string[],
+) {
+  const uniqueSlugs = Array.from(new Set(categorySlugs.map((s) => s.trim().toLowerCase()).filter(Boolean)));
+  const cats = await HealthCategoryModel.find({ slug: { $in: uniqueSlugs } }).lean();
+  const catIds = cats.map((c) => c._id);
+  await DiseaseCategoryTestMapModel.updateMany(
+    { testId, categoryId: { $nin: catIds } },
+    { $set: { isActive: false } },
+  );
+  for (const cat of cats) {
+    await DiseaseCategoryTestMapModel.updateOne(
+      { categoryId: cat._id, testId },
+      {
+        $set: {
+          categorySlug: cat.slug,
+          isActive: true,
+        },
+        $setOnInsert: { displayOrder: 99 },
+      },
+      { upsert: true },
+    );
+  }
+}
 
 adminRouter.post(
   '/catalogue/tests',
@@ -814,12 +904,26 @@ adminRouter.post(
     try {
       const body = createTestSchema.parse(req.body);
       const slug = `${body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString().slice(-4)}`;
+      const categorySlugs = body.categorySlugs?.length
+        ? body.categorySlugs
+        : [body.categorySlug];
+      const activeParamCount =
+        body.parameterGroups?.length
+          ? body.parameterGroups
+              .filter((g) => g.isActive)
+              .reduce((sum, g) => sum + g.parameters.filter((p) => p.isActive).length, 0)
+          : body.parameters?.length
+            ? body.parameters.filter((p) => p.isActive).length
+            : body.parameterCount;
       const created = await TestModel.create({
         ...body,
+        categorySlugs,
+        parameterCount: Math.max(1, activeParamCount || body.parameterCount),
         slug,
-        clinicalReviewed: true,
+        clinicalReviewed: body.contentReviewStatus === 'REVIEWED',
         isActive: true,
       });
+      await syncCategoryMappingsForTest(created._id, categorySlugs);
       await recordAuditLog(req, {
         action: 'CREATE_TEST',
         resourceType: 'Test',
@@ -828,6 +932,139 @@ adminRouter.post(
       });
       emitSyncEvent('catalog:updated', { type: 'test', code: created.code });
       sendSuccess(req, res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+const updateTestSchema = createTestSchema.partial().extend({
+  isActive: z.boolean().optional(),
+  showDoctorSection: z.boolean().optional(),
+});
+
+adminRouter.patch(
+  '/catalogue/tests/:id',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const body = updateTestSchema.parse(req.body);
+      const existing = await TestModel.findById(req.params.id);
+      if (!existing) throw new AppError('Test not found', 404, 'NOT_FOUND');
+
+      if (body.name !== undefined) existing.name = body.name;
+      if (body.shortName !== undefined) existing.shortName = body.shortName;
+      if (body.aliases !== undefined) existing.aliases = body.aliases;
+      if (body.categorySlug !== undefined) existing.categorySlug = body.categorySlug;
+      if (body.categorySlugs !== undefined) existing.categorySlugs = body.categorySlugs;
+      if (body.testType !== undefined) existing.testType = body.testType;
+      if (body.shortDescription !== undefined) existing.shortDescription = body.shortDescription;
+      if (body.aboutTest !== undefined) existing.aboutTest = body.aboutTest;
+      if (body.clinicalPurpose !== undefined) existing.clinicalPurpose = body.clinicalPurpose;
+      if (body.indications !== undefined) existing.indications = body.indications;
+      if (body.whatItMeasures !== undefined) existing.whatItMeasures = body.whatItMeasures;
+      if (body.sampleType !== undefined) existing.sampleType = body.sampleType;
+      if (body.fastingRequired !== undefined) existing.fastingRequired = body.fastingRequired;
+      if (body.fastingHours !== undefined) existing.fastingHours = body.fastingHours;
+      if (body.preparation !== undefined) existing.preparation = body.preparation;
+      if (body.generalResultInformation !== undefined)
+        existing.generalResultInformation = body.generalResultInformation;
+      if (body.limitations !== undefined) existing.limitations = body.limitations;
+      if (body.reportTurnaroundHours !== undefined)
+        existing.reportTurnaroundHours = body.reportTurnaroundHours;
+      if (body.homeCollectionAvailable !== undefined)
+        existing.homeCollectionAvailable = body.homeCollectionAvailable;
+      if (body.labVisitAvailable !== undefined) existing.labVisitAvailable = body.labVisitAvailable;
+      if (body.mrpPaise !== undefined) existing.mrpPaise = body.mrpPaise;
+      if (body.pricePaise !== undefined) existing.pricePaise = body.pricePaise;
+      if (body.laboratoryName !== undefined) existing.laboratoryName = body.laboratoryName;
+      if (body.parameters !== undefined) {
+        existing.parameters = body.parameters;
+        existing.configurationVersion = (existing.configurationVersion ?? 1) + 1;
+      }
+      if (body.parameterGroups !== undefined) {
+        existing.parameterGroups = body.parameterGroups;
+        existing.configurationVersion = (existing.configurationVersion ?? 1) + 1;
+      }
+      if (body.faqs !== undefined) existing.faqs = body.faqs;
+      if (body.referenceSources !== undefined) {
+        existing.referenceSources = body.referenceSources.map((src) => ({
+          ...src,
+          lastVerifiedAt: new Date(),
+        }));
+      }
+      if (body.contentReviewStatus !== undefined) {
+        existing.contentReviewStatus = body.contentReviewStatus;
+        existing.clinicalReviewed = body.contentReviewStatus === 'REVIEWED';
+        if (body.contentReviewStatus === 'REVIEWED') {
+          existing.reviewedBy = String(req.principal?.fullName ?? req.principal?.userId ?? 'Admin');
+          existing.reviewedAt = new Date();
+        }
+      }
+      if (body.isActive !== undefined) existing.isActive = body.isActive;
+      if (body.showDoctorSection !== undefined) existing.showDoctorSection = body.showDoctorSection;
+
+      const calcCount = existing.parameterGroups?.some((g) => g.isActive && g.parameters.some((p) => p.isActive))
+        ? existing.parameterGroups
+            .filter((g) => g.isActive)
+            .reduce((sum, g) => sum + g.parameters.filter((p) => p.isActive).length, 0)
+        : existing.parameters?.some((p) => p.isActive)
+          ? existing.parameters.filter((p) => p.isActive).length
+          : body.parameterCount ?? existing.parameterCount;
+      existing.parameterCount = Math.max(1, calcCount);
+
+      await existing.save();
+
+      if (body.categorySlug !== undefined || body.categorySlugs !== undefined) {
+        const mergedSlugs = Array.from(
+          new Set([existing.categorySlug, ...(existing.categorySlugs ?? [])].filter(Boolean)),
+        );
+        await syncCategoryMappingsForTest(existing._id, mergedSlugs);
+      }
+
+      await recordAuditLog(req, {
+        action: 'UPDATE_TEST',
+        resourceType: 'Test',
+        resourceId: String(existing._id),
+        summary: `Updated test ${existing.code} (${existing.name})`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'test', code: existing.code });
+      sendSuccess(req, res, existing);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.patch(
+  '/catalogue/categories/:id',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          name: z.string().min(2).optional(),
+          shortDescription: z.string().optional(),
+          description: z.string().optional(),
+          illustrationKey: z.string().optional(),
+          displayOrder: z.coerce.number().int().optional(),
+          isActive: z.boolean().optional(),
+        })
+        .parse(req.body);
+      const updated = await HealthCategoryModel.findByIdAndUpdate(
+        req.params.id,
+        { $set: body },
+        { new: true },
+      );
+      if (!updated) throw new AppError('Category not found', 404, 'NOT_FOUND');
+      await recordAuditLog(req, {
+        action: 'UPDATE_CATEGORY',
+        resourceType: 'HealthCategory',
+        resourceId: String(updated._id),
+        summary: `Updated category ${updated.name}`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'category', slug: updated.slug });
+      sendSuccess(req, res, updated);
     } catch (err) {
       next(err);
     }

@@ -21,13 +21,14 @@ import { LocationSelector } from '../location/LocationSelector';
 import { CallbackModal } from '../support/CallbackModal';
 import { YellowButton } from '../ui/Primitives';
 import { useAuthStore } from '../../stores/authStore';
+import { useLocationStore } from '../../stores/locationStore';
 import { usePackages, useTests } from '../../hooks/useMarketplace';
 import { marketplaceService } from '../../services/marketplaceService';
 import { toast } from 'sonner';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
-  const [locationOpen, setLocationOpen] = useState(false);
+  const { modalOpen: locationOpen, setModalOpen: setLocationOpen } = useLocationStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [callbackOpen, setCallbackOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
