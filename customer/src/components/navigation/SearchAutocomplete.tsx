@@ -103,10 +103,10 @@ export const SearchAutocomplete: React.FC<{
   const locationFilter = selectedLocation?.cityName ? { city: selectedLocation.cityName } : undefined;
 
   const { data: tests = [], isFetching: testsFetching, isError: testsError } = useTests(
-    debounced ? { ...locationFilter, q: debounced } : undefined,
+    debounced ? { q: debounced } : undefined,
   );
   const { data: packages = [], isFetching: packagesFetching, isError: packagesError } = usePackages(
-    debounced ? { ...locationFilter, q: debounced } : locationFilter,
+    debounced ? { q: debounced } : undefined,
   );
   const { data: labs = [], isFetching: labsFetching, isError: labsError } = useLabs(
     debounced ? { ...locationFilter, q: debounced } : undefined,

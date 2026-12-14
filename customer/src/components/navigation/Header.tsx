@@ -22,13 +22,11 @@ import { CallbackModal } from '../support/CallbackModal';
 import { YellowButton } from '../ui/Primitives';
 import { useAuthStore } from '../../stores/authStore';
 import { usePackages, useTests } from '../../hooks/useMarketplace';
-import { useLocationStore } from '../../stores/locationStore';
 import { marketplaceService } from '../../services/marketplaceService';
 import { toast } from 'sonner';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
-  const selectedLocation = useLocationStore((s) => s.selectedLocation);
   const [locationOpen, setLocationOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [callbackOpen, setCallbackOpen] = useState(false);
@@ -39,9 +37,8 @@ export const Header: React.FC = () => {
   const navRef = useRef<HTMLElement>(null);
 
   const { user, isAuthenticated, logout } = useAuthStore();
-  const cityFilter = selectedLocation?.cityName ? { city: selectedLocation.cityName } : undefined;
-  const { data: tests = [], isLoading: testsLoading } = useTests(cityFilter);
-  const { data: packages = [], isLoading: packagesLoading } = usePackages(cityFilter);
+  const { data: tests = [], isLoading: testsLoading } = useTests();
+  const { data: packages = [], isLoading: packagesLoading } = usePackages();
 
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {
