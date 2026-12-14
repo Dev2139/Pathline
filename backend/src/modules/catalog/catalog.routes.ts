@@ -182,11 +182,13 @@ catalogRouter.get('/labs', async (req, res, next) => {
     const pincode = req.query.pincode ? String(req.query.pincode) : undefined;
     const q = req.query.q ? String(req.query.q).trim() : undefined;
     const filter: Record<string, unknown> = { verificationStatus: 'APPROVED', isActive: true };
-    if (city) filter.city = city;
+    if (city && city.toLowerCase() !== 'all') {
+      filter.city = new RegExp(`^${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    }
     if (pincode) filter.pincodes = pincode;
     if (q) {
       const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ name: regex }, { branchArea: regex }, { city: regex }];
+      filter.$or = [{ name: regex }, { branchArea: regex }, { city: regex }, { state: regex }, { pincodes: regex }];
     }
     const labs = await LaboratoryModel.find(filter).sort({ rating: -1, createdAt: -1 }).lean();
     sendSuccess(req, res, labs);
