@@ -35,7 +35,7 @@ interface HeroSlide {
   phoneNote?: string;
 }
 
-const HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
+const BASE_HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
   {
     id: 'doorstep-care',
     imageSrc:
@@ -136,6 +136,13 @@ const HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
     secondaryTo: '/tests',
     phoneNote: 'Ph: +91 87552 45919',
   },
+];
+
+const HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
+  BASE_HERO_SLIDES[3],
+  BASE_HERO_SLIDES[0],
+  BASE_HERO_SLIDES[1],
+  BASE_HERO_SLIDES[2],
 ];
 
 const TRACK_SLIDES: HeroSlide[] = [HERO_SLIDES[3], ...HERO_SLIDES, HERO_SLIDES[0]];
@@ -636,27 +643,24 @@ function MobileHeroSlide({
         <span>{badgeText}</span>
       </div>
 
-      {/* 2. Slide Number & Pagination Dots */}
-      <div className="mt-2.5 flex items-center justify-center gap-2 text-xs font-extrabold text-[#101828]">
-        <span>{String(slideIndex + 1).padStart(2, '0')} / 04</span>
-        <div className="flex items-center gap-1.5">
-          {HERO_SLIDES.map((s, idx) => (
-            <button
-              key={s.id}
-              type="button"
-              tabIndex={interactive ? undefined : -1}
-              onClick={() => onSelectSlide(idx)}
-              aria-label={`View slide ${idx + 1}`}
-              className="p-0.5"
-            >
-              <span
-                className={`block h-2 rounded-full transition-all ${
-                  idx === slideIndex ? 'w-4 bg-[#FFC700]' : 'w-2 border border-[#98A2B3] bg-transparent'
-                }`}
-              />
-            </button>
-          ))}
-        </div>
+      {/* 2. Pagination Dots Only */}
+      <div className="mt-2 flex items-center justify-center gap-1.5">
+        {HERO_SLIDES.map((s, idx) => (
+          <button
+            key={s.id}
+            type="button"
+            tabIndex={interactive ? undefined : -1}
+            onClick={() => onSelectSlide(idx)}
+            aria-label={`View slide ${idx + 1}`}
+            className="p-0.5"
+          >
+            <span
+              className={`block h-2 rounded-full transition-all ${
+                idx === slideIndex ? 'w-4 bg-[#FFC700]' : 'w-2 border border-[#98A2B3] bg-transparent'
+              }`}
+            />
+          </button>
+        ))}
       </div>
 
       {/* 3. Main Headline */}
@@ -709,7 +713,7 @@ function MobileHeroSlide({
       </div>
 
       {/* 7. Mint-Green Service Benefit Pills */}
-      <div className="mt-3.5 flex w-full flex-col items-start gap-1.5 px-1 text-left">
+      <div className="mt-2.5 flex w-full flex-col items-start gap-1.5 px-1 text-left">
         {mobileHighlights.map((item) => (
           <span
             key={item}
@@ -722,7 +726,7 @@ function MobileHeroSlide({
       </div>
 
       {/* 8. Primary and Secondary CTA Buttons */}
-      <div className="mt-auto w-full pt-3.5">
+      <div className="mt-2 w-full">
         <HeroButtons
           primary={slide.primaryLabel}
           primaryTo={resolveSlideDestination(slide.primaryTo, uploadDestination)}
@@ -765,7 +769,7 @@ function HeroButtons({
   interactive: boolean;
 }) {
   return (
-    <div className={`mt-5 flex flex-wrap gap-2.5 ${mobile ? 'sm:gap-3' : 'gap-3'}`}>
+    <div className={`flex flex-wrap gap-2.5 ${mobile ? 'mt-1 sm:gap-3' : 'mt-5 gap-3'}`}>
       <Link
         to={primaryTo}
         tabIndex={interactive ? undefined : -1}
