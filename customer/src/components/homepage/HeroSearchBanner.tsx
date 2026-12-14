@@ -1,41 +1,192 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, CheckCircle2, MapPin, Pause, Phone, Play } from 'lucide-react';
+import { Check, CheckCircle2, MapPin, Phone } from 'lucide-react';
 import { useLocationStore } from '../../stores/locationStore';
 import { useAuthStore } from '../../stores/authStore';
 
-const HERO_SLIDES = [
+const AUTOPLAY_INTERVAL = 5500;
+const MOBILE_BREAKPOINT = '(max-width: 1023px)';
+
+interface HeroSlide {
+  id: string;
+  imageSrc: string;
+  mobileImageSrc: string;
+  imageAlt: string;
+  title: string[];
+  description: string;
+  mobileHighlights: (locationLabel: string) => string[];
+  desktopHighlights: (locationLabel: string) => string[];
+  primaryLabel: string;
+  primaryTo: string;
+  secondaryLabel: string;
+  secondaryTo: string;
+  phoneNote?: string;
+}
+
+const HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
   {
     id: 'doorstep-care',
-    imageSrc: 'https://res.cloudinary.com/urzka7oz/image/upload/v1797161769/WhatsApp_Image_2026-12-13_at_1.31.12_PM.jpg',
+    imageSrc:
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797161769/WhatsApp_Image_2026-12-13_at_1.31.12_PM.jpg',
+    mobileImageSrc:
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797223981/1797177213670.png',
     imageAlt: 'Family receiving doorstep diagnostic sample collection',
+    title: ['Doorstep Care Across', 'Multiple Locations'],
+    description:
+      'Easy Slot Booking • Home Sample Pickup • Safe Sample Transfer • Fast Digital Reports',
+    mobileHighlights: (locationLabel: string) => [
+      `Safe Home Sample Collection Across ${locationLabel}`,
+      'NABL-Aligned Lab Quality Processing',
+      'Verified Digital Reports via WhatsApp & Email',
+    ],
+    desktopHighlights: (locationLabel: string) => [
+      `Safe Home Sample Collection Across ${locationLabel}`,
+      'NABL-Aligned Lab Quality Processing',
+      'Verified Digital Reports via WhatsApp & Email in 12 Hours',
+    ],
+    primaryLabel: 'Book Home Visit →',
+    primaryTo: '/tests',
+    secondaryLabel: 'Explore Test Packages',
+    secondaryTo: '/packages',
   },
   {
     id: 'organ-panels',
-    imageSrc: 'https://res.cloudinary.com/urzka7oz/image/upload/v1797161769/WhatsApp_Image_2026-12-13_at_1.31.12_PM_3.jpg',
+    imageSrc:
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797161769/WhatsApp_Image_2026-12-13_at_1.31.12_PM_3.jpg',
+    mobileImageSrc:
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797223980/1797177396014.png',
     imageAlt: 'Man with liver, thyroid, kidney and lipid profile health indicators',
+    title: ['Check Vital Organs', 'Before Symptoms Start'],
+    description: 'LFT • KFT • TFT • Lipid Profile • CBC • Home Pickup in Haldwani',
+    mobileHighlights: () => [
+      'Home Sample Collection',
+      'NABL-Aligned Lab Quality Processing',
+      'Certified Phlebotomists',
+    ],
+    desktopHighlights: () => [
+      'Free Doorstep Sample Collection',
+      'NABL-Aligned Lab',
+      'Certified Phlebotomists',
+    ],
+    primaryLabel: 'Book Organ Panel →',
+    primaryTo: '/tests',
+    secondaryLabel: 'View All Test Packages',
+    secondaryTo: '/packages',
+    phoneNote: 'Ph: +91 87552 45919 • Pathline Diagnostics Labs',
   },
   {
     id: 'health-progress',
-    imageSrc: 'https://res.cloudinary.com/urzka7oz/image/upload/v1797161769/WhatsApp_Image_2026-12-13_at_1.31.12_PM_2.jpg',
+    imageSrc:
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797161769/WhatsApp_Image_2026-12-13_at_1.31.12_PM_2.jpg',
+    mobileImageSrc:
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797223981/1797177327109.png',
     imageAlt: 'Family with illustrative health progress trend graph',
+    title: ['Track Your Health', 'Progress Over Time'],
+    description: 'HbA1c • Ferritin • Iron Studies • ESR • CRP • Digital Reports',
+    mobileHighlights: () => ['Compare Reports', 'View Health Trends', 'Make Informed Decisions'],
+    desktopHighlights: () => ['Compare Reports', 'View Health Trends', 'Informed Decisions'],
+    primaryLabel: 'Start Tracking →',
+    primaryTo: 'reports',
+    secondaryLabel: 'Upload Reports',
+    secondaryTo: 'reports',
+    phoneNote: 'NABL-aligned testing • Doorstep collection in Haldwani • Ph: +91 87552 45919',
   },
   {
     id: 'preventive-screening',
-    imageSrc: 'https://res.cloudinary.com/urzka7oz/image/upload/v1797161769/WhatsApp_Image_2026-12-13_at_1.31.12_PM_1.jpg',
+    imageSrc:
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797161769/WhatsApp_Image_2026-12-13_at_1.31.12_PM_1.jpg',
+    mobileImageSrc:
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797223981/1797176910256.png',
     imageAlt: 'Laboratory professional operating diagnostic laboratory equipment',
+    title: ["Test, Don't Guess", 'Your Health'],
+    description: 'Sugar • HbA1c • Vitamin D & B12 • Uric Acid • Pathline Diagnostics Labs',
+    mobileHighlights: () => [
+      'HbA1c (Diabetes)',
+      'Glucose Fasting',
+      'PP (Post Prandial)',
+      'Vitamin D 25 Hydroxy',
+      'Vit B12 (Cyanocobalamin)',
+      'Uric Acid',
+      'Doorstep Sample Pickup in Haldwani',
+      'NABL-Aligned Lab Process',
+    ],
+    desktopHighlights: () => [
+      'HbA1c (Diabetes)',
+      'Glucose Fasting',
+      'PP (Post Prandial)',
+      'Vitamin D 25 Hydroxy',
+      'Vit B12 (Cyanocobalamin)',
+      'Uric Acid',
+    ],
+    primaryLabel: 'Book Sugar & Vitamin Tests →',
+    primaryTo: '/tests',
+    secondaryLabel: 'View All Test Packages',
+    secondaryTo: '/tests',
+    phoneNote: 'Ph: +91 87552 45919',
   },
-] as const;
+];
+
+const TRACK_SLIDES: HeroSlide[] = [HERO_SLIDES[3], ...HERO_SLIDES, HERO_SLIDES[0]];
 
 export function HeroSearchBanner() {
-  const [slideIdx, setSlideIdx] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [trackPosition, setTrackPosition] = useState(1);
+  const [transitionEnabled, setTransitionEnabled] = useState(true);
+  const [isMobileLayout, setIsMobileLayout] = useState(
+    () => window.matchMedia(MOBILE_BREAKPOINT).matches,
+  );
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [interacting, setInteracting] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const touchStart = useRef<number | null>(null);
-  const selectedLocation = useLocationStore((s) => s.selectedLocation);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const suppressClick = useRef(false);
+  const selectedLocation = useLocationStore((state) => state.selectedLocation);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+
+  const activeSlideIndex = (trackPosition - 1 + HERO_SLIDES.length) % HERO_SLIDES.length;
+  const cityName = selectedLocation?.cityName;
+  const isHaldwani = !cityName || cityName.toLowerCase().includes('haldwani');
+  const locationLabel = isHaldwani
+    ? 'Haldwani & Surrounding Locations'
+    : `${cityName} & Surrounding Locations`;
+  const uploadDestination = isAuthenticated
+    ? '/account/reports'
+    : '/login?redirect=/account/reports';
+  const mobileCardWidth = Math.min(viewportWidth * 0.88, 640);
+  const mobileGap = 8;
+  const mobileOffset =
+    (viewportWidth - mobileCardWidth) / 2 - trackPosition * (mobileCardWidth + mobileGap);
+
+  useEffect(() => {
+    const breakpoint = window.matchMedia(MOBILE_BREAKPOINT);
+    const updateLayout = () => setIsMobileLayout(breakpoint.matches);
+    breakpoint.addEventListener('change', updateLayout);
+    updateLayout();
+    return () => breakpoint.removeEventListener('change', updateLayout);
+  }, []);
+
+  useEffect(() => {
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updateMotionPreference = () => setReducedMotion(motionPreference.matches);
+    motionPreference.addEventListener('change', updateMotionPreference);
+    updateMotionPreference();
+    return () => motionPreference.removeEventListener('change', updateMotionPreference);
+  }, []);
+
+  useEffect(() => {
+    if (!reducedMotion) return;
+    if (trackPosition === 0) setTrackPosition(HERO_SLIDES.length);
+    if (trackPosition === HERO_SLIDES.length + 1) setTrackPosition(1);
+  }, [reducedMotion, trackPosition]);
+
+  useEffect(() => {
+    const updateViewportWidth = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', updateViewportWidth);
+    return () => window.removeEventListener('resize', updateViewportWidth);
+  }, []);
 
   useEffect(() => {
     const handleVisibility = () => setTabVisible(!document.hidden);
@@ -45,217 +196,559 @@ export function HeroSearchBanner() {
   }, []);
 
   useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (media.matches || paused || hovered || focused || !tabVisible) return;
+    if (reducedMotion || userPaused || hovered || focused || interacting || !tabVisible) return;
     const timer = window.setInterval(() => {
-      setSlideIdx((index) => (index + 1) % HERO_SLIDES.length);
-    }, 7000);
+      setTrackPosition((position) => position + 1);
+    }, AUTOPLAY_INTERVAL);
     return () => window.clearInterval(timer);
-  }, [paused, hovered, focused, tabVisible]);
+  }, [reducedMotion, userPaused, hovered, focused, interacting, tabVisible]);
 
-  const cityName = selectedLocation?.cityName;
-  const isHaldwani = !cityName || cityName.toLowerCase().includes('haldwani');
-  const locationLabel = isHaldwani
-    ? 'Haldwani & Surrounding Locations'
-    : `${cityName} & Surrounding Locations`;
-  const currentSlide = HERO_SLIDES[slideIdx] ?? HERO_SLIDES[0];
-  const uploadDestination = isAuthenticated ? '/account/reports' : '/login?redirect=/account/reports';
+  const moveToSlide = (index: number) => setTrackPosition(index + 1);
 
-  const goToSlide = (index: number) => setSlideIdx(index);
-
-  const handleTouchEnd = (event: React.TouchEvent) => {
-    if (touchStart.current === null) return;
-    const changedTouch = event.changedTouches.item(0);
-    if (!changedTouch) return;
-    const delta = changedTouch.clientX - touchStart.current;
-    if (Math.abs(delta) > 50) {
-      setSlideIdx((index) => delta < 0
-        ? (index + 1) % HERO_SLIDES.length
-        : (index - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
-    }
-    touchStart.current = null;
+  const handleTrackTransitionEnd = () => {
+    if (trackPosition !== 0 && trackPosition !== HERO_SLIDES.length + 1) return;
+    setTransitionEnabled(false);
+    setTrackPosition(trackPosition === 0 ? HERO_SLIDES.length : 1);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => setTransitionEnabled(true));
+    });
   };
 
-  return (
+  const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    touchStart.current = event.clientX;
+    setInteracting(true);
+  };
+
+  const handlePointerUp = (event: PointerEvent<HTMLElement>) => {
+    if (touchStart.current === null) return;
+    const delta = event.clientX - touchStart.current;
+    touchStart.current = null;
+    setInteracting(false);
+    if (Math.abs(delta) <= 45) return;
+    setTrackPosition((position) => position + (delta < 0 ? 1 : -1));
+    suppressClick.current = true;
+    window.setTimeout(() => {
+      suppressClick.current = false;
+    }, 400);
+  };
+
+  const handlePointerCancel = () => {
+    touchStart.current = null;
+    setInteracting(false);
+  };
+
+  const handleClickCapture = (event: React.MouseEvent<HTMLElement>) => {
+    if (!suppressClick.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClick.current = false;
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.target !== event.currentTarget || (event.key !== ' ' && event.key !== 'Spacebar'))
+      return;
+    event.preventDefault();
+    setUserPaused((paused) => !paused);
+  };
+
+  const handleFocusCapture = () => setFocused(true);
+  const handleBlurCapture = (event: React.FocusEvent<HTMLElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+  };
+
+  const commonProps = {
+    role: 'region' as const,
+    'aria-roledescription': 'carousel',
+    'aria-label': 'Pathline Diagnostics highlights',
+    'aria-keyshortcuts': 'Space',
+    tabIndex: 0,
+    onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+      if (event.pointerType === 'mouse') setHovered(true);
+    },
+    onPointerLeave: (event: PointerEvent<HTMLElement>) => {
+      if (event.pointerType === 'mouse') setHovered(false);
+    },
+    onFocusCapture: handleFocusCapture,
+    onBlurCapture: handleBlurCapture,
+    onPointerDown: handlePointerDown,
+    onPointerUp: handlePointerUp,
+    onPointerCancel: handlePointerCancel,
+    onClickCapture: handleClickCapture,
+    onKeyDown: handleKeyDown,
+  };
+
+  const setTrackPositionForDot = (index: number) => {
+    moveToSlide(index);
+  };
+
+  return isMobileLayout ? (
     <section
-      aria-roledescription="carousel"
-      aria-label="Pathline Diagnostics highlights"
-      className="relative overflow-hidden border-b border-[#E5E7EB] bg-[#FCF9ED]"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocusCapture={() => setFocused(true)}
-      onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node)) setFocused(false);
-      }}
-      onTouchStart={(event) => {
-        const touch = event.touches.item(0);
-        touchStart.current = touch?.clientX ?? null;
-      }}
-      onTouchEnd={handleTouchEnd}
+      {...commonProps}
+      className="overflow-hidden border-b border-[#E5E7EB] bg-[#FFFBEB] py-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
+      style={{ touchAction: 'pan-y' }}
     >
-      <div className="relative mx-auto min-h-[640px] max-w-[1440px] overflow-hidden sm:min-h-[610px] lg:h-[520px] lg:min-h-0 xl:h-[540px]">
-        <img
-          key={currentSlide.imageSrc}
-          src={currentSlide.imageSrc}
-          alt=""
-          aria-hidden="true"
-          loading={slideIdx === 0 ? 'eager' : 'lazy'}
-          className="absolute inset-0 h-full w-full object-cover object-[64%_50%] motion-safe:animate-[heroFade_700ms_ease] lg:object-cover lg:object-[50%_50%]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#FCF9ED]/98 via-[#FCF9ED]/90 to-[#FCF9ED]/35 lg:bg-gradient-to-r lg:from-[#FCF9ED] lg:from-[32%] lg:via-[#FCF9ED]/80 lg:to-transparent lg:to-[58%]" />
-
-        <div className="relative z-10 flex h-full min-h-[640px] flex-col px-4 pb-20 pt-7 sm:px-6 sm:pt-9 lg:min-h-0 lg:max-w-[48%] lg:justify-center lg:px-12 lg:pb-16 lg:pt-10 xl:px-16">
-          {slideIdx === 0 && (
-            <>
-              <Badge>Haldwani &amp; Surrounding Locations • 8 AM – 8 PM</Badge>
-              <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[48px]">
-                <span className="block">Doorstep Care Across</span>
-                <span className="block">Multiple Locations</span>
-              </h1>
-              <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
-                Easy Slot Booking • Home Sample Pickup • Safe Sample Transfer • Fast Digital Reports
-              </p>
-              <div className="mt-4 space-y-2 text-[13px] font-medium text-[#344054] sm:text-[14px]">
-                {[
-                  `Safe Home Sample Collection Across ${locationLabel}`,
-                  'NABL-Aligned Lab Quality Processing',
-                  'Verified Digital Reports via WhatsApp & Email in 12 Hours',
-                ].map((item) => (
-                  <div key={item} className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 fill-[#FFC700] text-[#9A6700]" />
-                    <span>{item}</span>
-                  </div>
-                ))}
-              </div>
-              <HeroButtons primary="Book Home Visit →" primaryTo="/tests" secondary="Explore Test Packages" secondaryTo="/packages" />
-            </>
-          )}
-
-          {slideIdx === 1 && (
-            <>
-              <Badge icon={<MapPin className="h-3.5 w-3.5" />}>
-                {isHaldwani
-                  ? 'Haldwani & Nearby • Near Sushila Tiwari Hospital • Open Daily 8 AM – 8 PM'
-                  : `${cityName} • Service availability • Open hours vary by laboratory`}
-              </Badge>
-              <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[48px]">
-                <span className="block">Check Vital Organs</span>
-                <span className="block">Before Symptoms Start</span>
-              </h1>
-              <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
-                LFT • KFT • TFT • Lipid Profile • CBC • Home Pickup in Haldwani
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {['Free Doorstep Sample Collection', 'NABL-Aligned Lab', 'Certified Phlebotomists'].map((item) => (
-                  <span key={item} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white bg-white/95 px-3 text-[11px] font-semibold text-[#344054] shadow-sm">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#16835D]" />{item}
-                  </span>
-                ))}
-              </div>
-              <HeroButtons primary="Book Organ Panel →" primaryTo="/tests" secondary="View All Test Packages" secondaryTo="/packages" />
-              <a href="tel:+918755245919" className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#475467]">
-                <Phone className="h-3.5 w-3.5" /> Ph: +91 87552 45919 • Pathline Diagnostics Labs
-              </a>
-            </>
-          )}
-
-          {slideIdx === 2 && (
-            <>
-              <Badge>PATHLINE DIAGNOSTICS LABS • HEALTH TRACKING</Badge>
-              <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[48px]">
-                <span className="block">Track Your Health</span>
-                <span className="block">Progress Over Time</span>
-              </h1>
-              <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
-                HbA1c • Ferritin • Iron Studies • ESR • CRP • Digital Reports
-              </p>
-              <div className="mt-4 flex flex-wrap rounded-[10px] bg-white px-3 py-3 shadow-[0_4px_16px_rgba(16,24,40,0.08)]">
-                {['Compare Reports', 'View Health Trends', 'Informed Decisions'].map((item) => (
-                  <span key={item} className="flex items-center gap-1.5 px-2 text-[12px] font-semibold text-[#344054] sm:text-[13px]">
-                    <Check className="h-4 w-4 text-[#16835D]" />{item}
-                  </span>
-                ))}
-              </div>
-              <HeroButtons primary="Start Tracking →" primaryTo={isAuthenticated ? '/account/reports' : '/login?redirect=/account/reports'} secondary="Upload Reports" secondaryTo={uploadDestination} />
-              <p className="mt-4 text-[12px] font-medium text-[#475467]">
-                NABL-aligned testing • Doorstep collection in Haldwani • <a href="tel:+918755245919" className="underline">Ph: +91 87552 45919</a>
-              </p>
-            </>
-          )}
-
-          {slideIdx === 3 && (
-            <>
-              <Badge>• Pathline Diagnostics Labs •</Badge>
-              <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[48px]">
-                <span className="block">Test, Don't Guess</span>
-                <span className="block">Your Health</span>
-              </h1>
-              <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
-                Sugar • HbA1c • Vitamin D &amp; B12 • Uric Acid • Pathline Diagnostics Labs
-              </p>
-              <div className="mt-4 max-w-[520px] rounded-[10px] border border-[#E5E7EB] bg-white p-4 shadow-[0_4px_16px_rgba(16,24,40,0.06)]">
-                <h2 className="text-[15px] font-bold text-[#101828]">Essential Preventive Screenings</h2>
-                <div className="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-[12px] font-medium text-[#344054] sm:text-[13px]">
-                  {['HbA1c (Diabetes)', 'Glucose Fasting', 'PP (Post Prandial)', 'Vitamin D 25 Hydroxy', 'Vit B12 (Cyanocobalamin)', 'Uric Acid'].map((item, index) => (
-                    <span key={item} className={`flex items-center gap-1.5 ${index === 2 ? 'col-start-1' : ''}`}>
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16835D]" />{item}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <HeroButtons primary="Book Sugar & Vitamin Tests →" primaryTo="/tests" secondary="View All Test Packages" secondaryTo="/tests" />
-              <p className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-medium text-[#475467]">
-                <span>✓ Doorstep Sample Pickup in Haldwani</span>
-                <span>✓ NABL-Aligned Lab Process</span>
-                <span>✓ Reports in 12 Hours</span>
-                <a href="tel:+918755245919">Ph: +91 87552 45919</a>
-              </p>
-            </>
-          )}
-        </div>
-
-        <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2">
-          {HERO_SLIDES.map((slide, index) => (
-            <button
-              key={slide.id}
-              type="button"
-              onClick={() => goToSlide(index)}
-              aria-label={`View slide ${index + 1}`}
-              aria-current={index === slideIdx ? 'true' : undefined}
-              className={`h-2.5 rounded-full transition-all ${index === slideIdx ? 'w-7 bg-[#FFC700]' : 'w-2.5 bg-[#C9C3B4] hover:bg-[#A9A293]'}`}
-            />
-          ))}
-          <button
-            type="button"
-            onClick={() => setPaused((value) => !value)}
-            aria-label={paused ? 'Play hero carousel' : 'Pause hero carousel'}
-            className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E5E7EB] bg-white/95 text-[#475467] shadow-sm"
-          >
-            {paused ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5 fill-current" />}
-          </button>
+      <div className="overflow-hidden">
+        <div
+          className={`flex items-stretch ${transitionEnabled && !reducedMotion ? 'transition-transform duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
+          style={{
+            gap: `${mobileGap}px`,
+            transform: `translate3d(${mobileOffset}px, 0, 0)`,
+          }}
+          onTransitionEnd={(event) => {
+            if (event.target === event.currentTarget) handleTrackTransitionEnd();
+          }}
+        >
+          {TRACK_SLIDES.map((slide, physicalIndex) => {
+            const slideIndex = (physicalIndex + HERO_SLIDES.length - 1) % HERO_SLIDES.length;
+            const isClone = physicalIndex === 0 || physicalIndex === TRACK_SLIDES.length - 1;
+            const isActive = physicalIndex === trackPosition && !isClone;
+            const shouldLoadImage = Math.abs(physicalIndex - trackPosition) <= 1;
+            return (
+              <article
+                key={`${physicalIndex}-${slide.id}`}
+                role="group"
+                aria-hidden={!isActive || undefined}
+                aria-roledescription="slide"
+                aria-label={`${slideIndex + 1} of ${HERO_SLIDES.length}`}
+                className="flex shrink-0 flex-col"
+                style={{
+                  width: `${mobileCardWidth}px`,
+                  pointerEvents: isActive ? 'auto' : 'none',
+                }}
+              >
+                <MobileHeroSlide
+                  slide={slide}
+                  locationLabel={locationLabel}
+                  cityName={cityName}
+                  active={isActive}
+                  interactive={isActive}
+                  showImage={shouldLoadImage}
+                  uploadDestination={uploadDestination}
+                />
+              </article>
+            );
+          })}
         </div>
       </div>
+      <HeroPagination activeIndex={activeSlideIndex} onSelect={setTrackPositionForDot} mobile />
+      <span className="sr-only">
+        Focus the carousel and press Space to stop or resume automatic slide changes.
+      </span>
+    </section>
+  ) : (
+    <section
+      {...commonProps}
+      className="relative overflow-hidden border-b border-[#E5E7EB] bg-[#FCF9ED] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
+    >
+      <div className="relative mx-auto min-h-[640px] max-w-[1440px] overflow-hidden sm:min-h-[610px] lg:h-[520px] lg:min-h-0 xl:h-[540px]">
+        <div
+          className={`flex h-full w-[600%] ${transitionEnabled && !reducedMotion ? 'transition-transform duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
+          style={{
+            transform: `translate3d(-${(trackPosition * 100) / TRACK_SLIDES.length}%, 0, 0)`,
+          }}
+          onTransitionEnd={(event) => {
+            if (event.target === event.currentTarget) handleTrackTransitionEnd();
+          }}
+        >
+          {TRACK_SLIDES.map((slide, physicalIndex) => {
+            const slideIndex = (physicalIndex + HERO_SLIDES.length - 1) % HERO_SLIDES.length;
+            const isClone = physicalIndex === 0 || physicalIndex === TRACK_SLIDES.length - 1;
+            const isActive = physicalIndex === trackPosition && !isClone;
+            const shouldLoadImage = Math.abs(physicalIndex - trackPosition) <= 1;
+            return (
+              <div
+                key={`${physicalIndex}-${slide.id}`}
+                role="group"
+                aria-hidden={!isActive || undefined}
+                aria-roledescription="slide"
+                aria-label={`${slideIndex + 1} of ${HERO_SLIDES.length}`}
+                className="relative h-full min-h-[640px] sm:min-h-[610px] lg:min-h-0"
+                style={{ flex: `0 0 calc(100% / ${TRACK_SLIDES.length})` }}
+              >
+                {shouldLoadImage ? (
+                  <img
+                    src={slide.imageSrc}
+                    alt=""
+                    aria-hidden="true"
+                    loading={isActive ? 'eager' : 'lazy'}
+                    className="absolute inset-0 h-full w-full object-cover object-[64%_50%] lg:object-[50%_50%]"
+                  />
+                ) : null}
+                <div className="absolute inset-0 bg-gradient-to-b from-[#FCF9ED]/98 via-[#FCF9ED]/90 to-[#FCF9ED]/35 lg:bg-gradient-to-r lg:from-[#FCF9ED] lg:from-[32%] lg:via-[#FCF9ED]/80 lg:to-transparent lg:to-[58%]" />
+                <DesktopSlideContent
+                  slide={slide}
+                  cityName={cityName}
+                  locationLabel={locationLabel}
+                  active={isActive}
+                  uploadDestination={uploadDestination}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <HeroPagination activeIndex={activeSlideIndex} onSelect={setTrackPositionForDot} />
+      </div>
+      <span className="sr-only">
+        Focus the carousel and press Space to stop or resume automatic slide changes.
+      </span>
     </section>
   );
 }
 
-function Badge({ children, icon }: { children: React.ReactNode; icon?: React.ReactNode }) {
+function DesktopSlideContent({
+  slide,
+  cityName,
+  locationLabel,
+  active,
+  uploadDestination,
+}: {
+  slide: HeroSlide;
+  cityName?: string;
+  locationLabel: string;
+  active: boolean;
+  uploadDestination: string;
+}) {
+  const isDoorstepCare = slide.id === 'doorstep-care';
+  const isOrganPanels = slide.id === 'organ-panels';
+  const isHealthProgress = slide.id === 'health-progress';
+  const isPreventiveScreening = slide.id === 'preventive-screening';
+  const isHaldwani = !cityName || cityName.toLowerCase().includes('haldwani');
+  const badgeText = isOrganPanels
+    ? isHaldwani
+      ? 'Haldwani & Nearby • Near Sushila Tiwari Hospital • Open Daily 8 AM – 8 PM'
+      : `${cityName} • Service availability • Open hours vary by laboratory`
+    : isDoorstepCare
+      ? 'Haldwani & Surrounding Locations • 8 AM – 8 PM'
+      : isHealthProgress
+        ? 'PATHLINE DIAGNOSTICS LABS • HEALTH TRACKING'
+        : '• Pathline Diagnostics Labs •';
+
   return (
-    <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#FFF1A8]/95 px-3 py-1.5 text-[11px] font-bold text-[#344054] sm:text-[12px]">
-      {icon}{children}
+    <div className="relative z-10 flex h-full min-h-[640px] flex-col px-4 pb-20 pt-7 sm:px-6 sm:pt-9 lg:min-h-0 lg:max-w-[48%] lg:justify-center lg:px-12 lg:pb-16 lg:pt-10 xl:px-16">
+      <Badge icon={isOrganPanels ? <MapPin className="h-3.5 w-3.5" /> : undefined}>
+        {badgeText}
+      </Badge>
+      <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[48px]">
+        {slide.title.map((line) => (
+          <span key={line} className="block">
+            {line}
+          </span>
+        ))}
+      </h1>
+      <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
+        {slide.description}
+      </p>
+
+      {isDoorstepCare ? (
+        <div className="mt-4 space-y-2 text-[13px] font-medium text-[#344054] sm:text-[14px]">
+          {slide.desktopHighlights(locationLabel).map((item) => (
+            <div key={item} className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 fill-[#FFC700] text-[#9A6700]" />
+              <span>{item}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {isOrganPanels ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {slide.desktopHighlights(locationLabel).map((item) => (
+            <span
+              key={item}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white bg-white/95 px-3 text-[11px] font-semibold text-[#344054] shadow-sm"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#16835D]" />
+              {item}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {isHealthProgress ? (
+        <div className="mt-4 flex flex-wrap rounded-[10px] bg-white px-3 py-3 shadow-[0_4px_16px_rgba(16,24,40,0.08)]">
+          {slide.desktopHighlights(locationLabel).map((item) => (
+            <span
+              key={item}
+              className="flex items-center gap-1.5 px-2 text-[12px] font-semibold text-[#344054] sm:text-[13px]"
+            >
+              <Check className="h-4 w-4 text-[#16835D]" />
+              {item}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {isPreventiveScreening ? (
+        <div className="mt-4 max-w-[520px] rounded-[10px] border border-[#E5E7EB] bg-white p-4 shadow-[0_4px_16px_rgba(16,24,40,0.06)]">
+          <h2 className="text-[15px] font-bold text-[#101828]">Essential Preventive Screenings</h2>
+          <div className="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-[12px] font-medium text-[#344054] sm:text-[13px]">
+            {slide.desktopHighlights(locationLabel).map((item, index) => (
+              <span
+                key={item}
+                className={`flex items-center gap-1.5 ${index === 2 ? 'col-start-1' : ''}`}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16835D]" />
+                {item}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <HeroButtons
+        primary={slide.primaryLabel}
+        primaryTo={resolveSlideDestination(slide.primaryTo, uploadDestination)}
+        secondary={slide.secondaryLabel}
+        secondaryTo={resolveSlideDestination(slide.secondaryTo, uploadDestination)}
+        interactive={active}
+      />
+
+      {slide.phoneNote && isOrganPanels ? (
+        <a
+          href="tel:+918755245919"
+          tabIndex={active ? undefined : -1}
+          className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#475467]"
+        >
+          <Phone className="h-3.5 w-3.5" /> {slide.phoneNote}
+        </a>
+      ) : null}
+      {slide.phoneNote && isHealthProgress ? (
+        <p className="mt-4 text-[12px] font-medium text-[#475467]">
+          NABL-aligned testing • Doorstep collection in Haldwani •{' '}
+          <a href="tel:+918755245919" tabIndex={active ? undefined : -1} className="underline">
+            Ph: +91 87552 45919
+          </a>
+        </p>
+      ) : null}
+      {slide.phoneNote && isPreventiveScreening ? (
+        <p className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-medium text-[#475467]">
+          <span>✓ Doorstep Sample Pickup in Haldwani</span>
+          <span>✓ NABL-Aligned Lab Process</span>
+          <span>✓ Reports in 12 Hours</span>
+          <a href="tel:+918755245919" tabIndex={active ? undefined : -1}>
+            Ph: +91 87552 45919
+          </a>
+        </p>
+      ) : null}
     </div>
   );
 }
 
-function HeroButtons({ primary, primaryTo, secondary, secondaryTo }: { primary: string; primaryTo: string; secondary: string; secondaryTo: string }) {
+function MobileHeroSlide({
+  slide,
+  locationLabel,
+  cityName,
+  active,
+  interactive,
+  showImage,
+  uploadDestination,
+}: {
+  slide: HeroSlide;
+  locationLabel: string;
+  cityName?: string;
+  active: boolean;
+  interactive: boolean;
+  showImage: boolean;
+  uploadDestination: string;
+}) {
+  const isOrganPanels = slide.id === 'organ-panels';
+  const isHealthProgress = slide.id === 'health-progress';
+  const isPreventiveScreening = slide.id === 'preventive-screening';
+  const isHaldwani = !cityName || cityName.toLowerCase().includes('haldwani');
+  const badgeText =
+    slide.id === 'doorstep-care'
+      ? 'Haldwani & Surrounding Locations • 8 AM – 8 PM'
+      : isOrganPanels
+        ? isHaldwani
+          ? 'Haldwani & Nearby • Open Daily 8 AM – 8 PM'
+          : `${cityName} • Service availability • Open hours vary by laboratory`
+        : isHealthProgress
+          ? 'PATHLINE DIAGNOSTICS LABS • HEALTH TRACKING'
+          : '• Pathline Diagnostics Labs •';
+  const description =
+    isOrganPanels && !isHaldwani
+      ? slide.description.replace('Haldwani', cityName ?? 'Haldwani')
+      : slide.description;
+  const mobileHighlights = slide.mobileHighlights(locationLabel);
+
   return (
-    <div className="mt-5 flex flex-wrap gap-3">
-      <Link to={primaryTo} className="inline-flex min-h-11 items-center justify-center rounded-[8px] bg-[#FFC700] px-5 text-[14px] font-bold text-[#101828] transition-colors hover:bg-[#F5B800]">
+    <div className="flex h-full flex-col rounded-[18px] border border-[#E5E7EB] bg-white p-3.5 shadow-[0_8px_24px_rgba(16,24,40,0.08)] sm:p-4">
+      <Badge icon={isOrganPanels ? <MapPin className="h-3.5 w-3.5" /> : undefined}>
+        {badgeText}
+      </Badge>
+      <h2 className="mt-3 text-[22px] font-extrabold leading-[1.12] text-[#101828] min-[380px]:text-[24px] sm:text-[28px]">
+        {slide.title.join(' ')}
+      </h2>
+      <p className="mt-2 text-[12px] font-medium leading-relaxed text-[#475467] sm:text-[13px]">
+        {description}
+      </p>
+
+      {isPreventiveScreening ? (
+        <div className="mt-3">
+          <h3 className="mb-2 text-[12px] font-bold text-[#101828]">
+            Essential Preventive Screenings
+          </h3>
+          <div className="grid grid-cols-2 gap-x-2 gap-y-2 text-[11px] font-medium leading-snug text-[#344054] sm:text-[12px]">
+            {mobileHighlights.slice(0, 6).map((item) => (
+              <span key={item} className="flex items-start gap-1.5">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16835D]" />
+                {item}
+              </span>
+            ))}
+          </div>
+          <ul className="mt-2 space-y-1 text-[11px] font-medium leading-snug text-[#344054] sm:text-[12px]">
+            {mobileHighlights.slice(6).map((item) => (
+              <li key={item} className="flex items-start gap-1.5">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16835D]" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <ul className="mt-3 space-y-1.5 text-[11px] font-medium leading-snug text-[#344054] sm:text-[12px]">
+          {mobileHighlights.map((item) => (
+            <li key={item} className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16835D]" />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {slide.phoneNote ? (
+        <a
+          href="tel:+918755245919"
+          tabIndex={interactive ? undefined : -1}
+          className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#475467]"
+        >
+          <Phone className="h-3.5 w-3.5 shrink-0" />
+          {slide.phoneNote}
+        </a>
+      ) : null}
+
+      <div className="mt-auto pt-4">
+        <HeroButtons
+          primary={slide.primaryLabel}
+          primaryTo={resolveSlideDestination(slide.primaryTo, uploadDestination)}
+          secondary={slide.secondaryLabel}
+          secondaryTo={resolveSlideDestination(slide.secondaryTo, uploadDestination)}
+          mobile
+          interactive={interactive}
+        />
+      </div>
+
+      <div className="mt-4 overflow-hidden rounded-[14px] border border-[#E5E7EB] bg-[#FFFBEB]">
+        {showImage ? (
+          <img
+            src={slide.mobileImageSrc}
+            alt={slide.imageAlt}
+            width={2336}
+            height={1752}
+            loading={active ? 'eager' : 'lazy'}
+            fetchPriority={active ? 'high' : 'auto'}
+            className="block h-auto w-full object-contain"
+          />
+        ) : (
+          <div aria-hidden="true" className="aspect-[4/3] w-full" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function resolveSlideDestination(destination: string, uploadDestination: string) {
+  return destination === 'reports' ? uploadDestination : destination;
+}
+
+function Badge({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
+  return (
+    <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#FFF1A8]/95 px-3 py-1.5 text-[10px] font-bold leading-tight text-[#344054] sm:text-[12px]">
+      {icon}
+      {children}
+    </div>
+  );
+}
+
+function HeroButtons({
+  primary,
+  primaryTo,
+  secondary,
+  secondaryTo,
+  mobile = false,
+  interactive,
+}: {
+  primary: string;
+  primaryTo: string;
+  secondary: string;
+  secondaryTo: string;
+  mobile?: boolean;
+  interactive: boolean;
+}) {
+  return (
+    <div className={`mt-5 flex flex-wrap gap-2.5 ${mobile ? 'sm:gap-3' : 'gap-3'}`}>
+      <Link
+        to={primaryTo}
+        tabIndex={interactive ? undefined : -1}
+        className={`inline-flex min-h-11 items-center justify-center rounded-[8px] bg-[#FFC700] px-3 text-[12px] font-bold text-[#101828] transition-colors hover:bg-[#F5B800] sm:px-5 sm:text-[14px] ${mobile ? 'flex-1 basis-[135px] text-center' : ''}`}
+      >
         {primary}
       </Link>
-      <Link to={secondaryTo} className="inline-flex min-h-11 items-center justify-center rounded-[8px] border border-[#E5E7EB] bg-white px-5 text-[14px] font-semibold text-[#101828] transition-colors hover:border-[#FFC700]">
+      <Link
+        to={secondaryTo}
+        tabIndex={interactive ? undefined : -1}
+        className={`inline-flex min-h-11 items-center justify-center rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-[12px] font-semibold text-[#101828] transition-colors hover:border-[#FFC700] sm:px-5 sm:text-[14px] ${mobile ? 'flex-1 basis-[135px] text-center' : ''}`}
+      >
         {secondary}
       </Link>
+    </div>
+  );
+}
+
+function HeroPagination({
+  activeIndex,
+  onSelect,
+  mobile = false,
+}: {
+  activeIndex: number;
+  onSelect: (index: number) => void;
+  mobile?: boolean;
+}) {
+  return (
+    <div
+      className={
+        mobile
+          ? 'mt-2 flex items-center justify-center'
+          : 'absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2'
+      }
+    >
+      {HERO_SLIDES.map((slide, index) => (
+        <button
+          key={slide.id}
+          type="button"
+          onClick={() => onSelect(index)}
+          aria-label={`View slide ${index + 1}`}
+          aria-current={index === activeIndex ? 'true' : undefined}
+          className={
+            mobile
+              ? 'inline-flex h-10 w-10 items-center justify-center'
+              : 'inline-flex items-center justify-center'
+          }
+        >
+          <span
+            className={`block rounded-full transition-all ${
+              mobile
+                ? index === activeIndex
+                  ? 'h-2 w-5 bg-[#111827]'
+                  : 'h-2 w-2 bg-[#C9C3B4]'
+                : index === activeIndex
+                  ? 'h-2.5 w-7 bg-[#FFC700]'
+                  : 'h-2.5 w-2.5 bg-[#C9C3B4] hover:bg-[#A9A293]'
+            }`}
+          />
+        </button>
+      ))}
     </div>
   );
 }
