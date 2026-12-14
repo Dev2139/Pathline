@@ -157,27 +157,33 @@ export const BookingFlowPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    void marketplaceService
-      .getCustomerProfile()
-      .then((profile) => {
-        if (active) setCustomerSession(profile);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        if (error instanceof ApiClientError && error.status === 401) {
-          setCustomer(null);
-          return;
+    void (async () => {
+      try {
+        let profile: CustomerProfile;
+        try {
+          profile = await marketplaceService.getCustomerProfile();
+        } catch (error) {
+          if (!(error instanceof ApiClientError) || error.status !== 401) throw error;
+          const config = await marketplaceService.getCustomerOtpMode();
+          if (!config.demoMode) {
+            if (active) setCustomer(null);
+            return;
+          }
+          profile = await marketplaceService.startCustomerDemoSession();
         }
+        if (active) setCustomerSession(profile);
+      } catch (error: unknown) {
+        if (!active) return;
         setErrorMessage(
           error instanceof Error ? error.message : 'Unable to verify your customer session.',
         );
-      })
-      .finally(() => {
+      } finally {
         if (active) {
           setAuthChecked(true);
           setLoading(false);
         }
-      });
+      }
+    })();
     return () => {
       active = false;
     };

@@ -484,6 +484,11 @@ export const marketplaceService = {
     return customerApiClient.get('/auth/otp-mode');
   },
 
+  async startCustomerDemoSession(): Promise<CustomerProfile> {
+    const result = await customerApiClient.post<{ customer: CustomerProfile }>('/auth/demo-session');
+    return result.customer;
+  },
+
   async verifyCustomerOtp(phone: string, code: string): Promise<{ customer: CustomerProfile }> {
     return customerApiClient.post('/auth/verify-otp', { phone, code });
   },

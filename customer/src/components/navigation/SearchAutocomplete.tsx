@@ -1,8 +1,53 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, FlaskConical, Loader2, Package, Search, Tag } from 'lucide-react';
-import { useCategories, useLabs, usePackages, useTests } from '../../hooks/useMarketplace';
+import {
+  Activity,
+  ArrowLeft,
+  Building2,
+  Droplets,
+  FlaskConical,
+  HeartPulse,
+  Loader2,
+  Package,
+  Search,
+  ShieldPlus,
+  Sparkles,
+  Stethoscope,
+  TestTube,
+  UserRound,
+  Users,
+  Wind,
+  X,
+  Pill,
+  Bug,
+} from 'lucide-react';
+import { useLabs, usePackages, useTests } from '../../hooks/useMarketplace';
+import { useLocationStore } from '../../stores/locationStore';
 import { formatInr } from '../../utils/format';
+
+const ORGAN_CATEGORIES = [
+  { label: 'Thyroid', query: 'Thyroid', icon: Activity },
+  { label: 'Liver', query: 'Liver', icon: Stethoscope },
+  { label: 'Kidney', query: 'Kidney', icon: ShieldPlus },
+  { label: 'Heart', query: 'Heart Lipid', icon: HeartPulse },
+  { label: 'Lungs & Respiratory System', query: 'Lungs', icon: Wind },
+  { label: 'Blood & Hematology', query: 'CBC Blood', icon: TestTube },
+  { label: 'Diabetes & Pancreas', query: 'HbA1c Glucose', icon: Droplets },
+  { label: 'Urinary System', query: 'Urine', icon: FlaskConical },
+  { label: 'Immunity & Inflammation', query: 'CRP ESR', icon: ShieldPlus },
+  { label: 'Hormones & Reproductive Health', query: 'Prolactin Testosterone', icon: Sparkles },
+  { label: 'Vitamins & Nutrition', query: 'Vitamin', icon: Pill },
+  { label: 'Infectious Diseases', query: 'Widal HIV HBsAg', icon: Bug },
+];
+
+const AUDIENCE_CATEGORIES = [
+  { label: "Men's Health", query: 'Men', icon: UserRound },
+  { label: "Women's Health", query: 'Women', icon: UserRound },
+  { label: 'Senior Citizens', query: 'Senior', icon: Users },
+  { label: 'Couple Health', query: 'Couple', icon: Users },
+  { label: "Kids & Children's Health", query: 'Child', icon: Sparkles },
+  { label: 'General Health', query: 'Health Package', icon: Activity },
+];
 
 export const SearchAutocomplete: React.FC<{
   className?: string;
@@ -14,14 +59,15 @@ export const SearchAutocomplete: React.FC<{
   placeholder = 'Search tests, packages or laboratories',
 }) => {
   const navigate = useNavigate();
+  const selectedLocation = useLocationStore((s) => s.selectedLocation);
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [open, setOpen] = useState(false);
-  const [recentSearches, setRecentSearches] = useState<string[]>(['CBC', 'Thyroid Profile', 'Full Body']);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebounced(query.trim()), 200);
+    const timer = setTimeout(() => setDebounced(query.trim()), 280);
     return () => clearTimeout(timer);
   }, [query]);
 
@@ -31,28 +77,251 @@ export const SearchAutocomplete: React.FC<{
         setOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('mousedown', onClickOutside);
-    return () => document.removeEventListener('mousedown', onClickOutside);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onClickOutside);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
-  const { data: tests = [], isFetching: testsFetching } = useTests(
-    debounced ? { q: debounced } : undefined,
+  useEffect(() => {
+    if (open && typeof window !== 'undefined' && window.innerWidth < 1024) {
+      document.body.style.overflow = 'hidden';
+      mobileInputRef.current?.focus();
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [open]);
+
+  const locationFilter = selectedLocation?.cityName ? { city: selectedLocation.cityName } : undefined;
+
+  const { data: tests = [], isFetching: testsFetching, isError: testsError } = useTests(
+    debounced ? { ...locationFilter, q: debounced } : undefined,
   );
-  const { data: packages = [], isFetching: packagesFetching } = usePackages(
-    debounced ? { q: debounced } : undefined,
+  const { data: packages = [], isFetching: packagesFetching, isError: packagesError } = usePackages(
+    debounced ? { ...locationFilter, q: debounced } : locationFilter,
   );
-  const { data: labs = [], isFetching: labsFetching } = useLabs(
-    debounced ? { q: debounced } : undefined,
+  const { data: labs = [], isFetching: labsFetching, isError: labsError } = useLabs(
+    debounced ? { ...locationFilter, q: debounced } : undefined,
   );
-  const { data: categories = [] } = useCategories();
+
+  const popularPackages = packages.slice(0, 6);
   const isSearching = Boolean(debounced) && (testsFetching || packagesFetching || labsFetching);
+  const hasError = Boolean(debounced) && (testsError || packagesError || labsError);
+  const hasResults = tests.length > 0 || packages.length > 0 || labs.length > 0;
 
   const submitSearch = (value: string) => {
     const trimmed = value.trim();
-    if (!trimmed) return;
-    setRecentSearches((prev) => [trimmed, ...prev.filter((x) => x !== trimmed)].slice(0, 4));
+    if (!trimmed) {
+      setOpen(true);
+      return;
+    }
     setOpen(false);
     navigate(`/search?q=${encodeURIComponent(trimmed)}`);
+  };
+
+  const renderDiscoveryPanel = (isMobile: boolean) => (
+    <div className="space-y-5">
+      {/* A. Popular Packages */}
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+          Popular Packages
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {popularPackages.length > 0 ? (
+            popularPackages.map((pkg) => (
+              <button
+                key={pkg.id}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  navigate(`/packages/${pkg.slug}`);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E3D7] bg-[#FFFCF3] px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF5CC]"
+              >
+                <Package className="h-3.5 w-3.5 text-[#946200]" />
+                <span>{pkg.name}</span>
+              </button>
+            ))
+          ) : (
+            <span className="text-xs text-[#667085]">Loading available health packages...</span>
+          )}
+        </div>
+      </div>
+
+      {/* B. Organ Wise */}
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+          Organ Wise
+        </p>
+        <div className={`mt-2 grid gap-2 ${isMobile ? 'grid-cols-2' : 'grid-cols-4'}`}>
+          {ORGAN_CATEGORIES.map((cat) => {
+            const Icon = cat.icon;
+            return (
+              <button
+                key={cat.label}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  navigate(`/tests?q=${encodeURIComponent(cat.query)}`);
+                }}
+                className="flex items-center gap-2 rounded-xl border border-[#E8E3D7] bg-white px-2.5 py-2 text-left text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-[#946200]">
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+                <span className="leading-snug">{cat.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* C. Audience Wise */}
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+          Audience Wise
+        </p>
+        <div className={`mt-2 ${isMobile ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap gap-2'}`}>
+          {AUDIENCE_CATEGORIES.map((aud) => {
+            const Icon = aud.icon;
+            return (
+              <button
+                key={aud.label}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  navigate(`/packages?q=${encodeURIComponent(aud.query)}`);
+                }}
+                className="inline-flex items-center gap-2 rounded-full border border-[#E8E3D7] bg-white px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF5CC]"
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0 text-[#946200]" />
+                <span>{aud.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderLiveResults = () => {
+    if (isSearching && !hasResults) {
+      return (
+        <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#667085]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#946200]" />
+          <span>Searching Pathline catalogue...</span>
+        </div>
+      );
+    }
+
+    if (hasError) {
+      return (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
+          Unable to load search results right now. Press Enter or retry.
+        </div>
+      );
+    }
+
+    if (!hasResults) {
+      return (
+        <div className="py-6 text-center text-xs text-[#667085]">
+          No tests, packages, or laboratories matched &ldquo;{debounced}&rdquo;.
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-4">
+        {tests.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+              Diagnostic Tests
+            </p>
+            <div className="space-y-1">
+              {tests.slice(0, 5).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    navigate(`/tests/${t.slug}`);
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition hover:bg-[#FFFBEB]"
+                >
+                  <span className="flex items-center gap-2 font-semibold text-[#101828]">
+                    <FlaskConical className="h-4 w-4 text-[#946200]" />
+                    {t.name}
+                  </span>
+                  <span className="font-bold text-[#101828]">{formatInr(t.pricePaise)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {packages.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+              Health Packages
+            </p>
+            <div className="space-y-1">
+              {packages.slice(0, 4).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    navigate(`/packages/${p.slug}`);
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition hover:bg-[#FFFBEB]"
+                >
+                  <span className="flex items-center gap-2 font-semibold text-[#101828]">
+                    <Package className="h-4 w-4 text-[#946200]" />
+                    {p.name}
+                  </span>
+                  <span className="font-bold text-[#101828]">{formatInr(p.pricePaise)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {labs.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+              Laboratories
+            </p>
+            <div className="space-y-1">
+              {labs.slice(0, 4).map((lab) => (
+                <button
+                  key={lab.id}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    navigate(`/labs/${lab.slug}`);
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition hover:bg-[#FFFBEB]"
+                >
+                  <span className="flex items-center gap-2 font-semibold text-[#101828]">
+                    <Building2 className="h-4 w-4 text-[#946200]" />
+                    {lab.name}
+                  </span>
+                  <span className="text-[#667085]">{lab.city}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -75,152 +344,81 @@ export const SearchAutocomplete: React.FC<{
           }}
           placeholder={placeholder}
           aria-label="Search diagnostic tests, packages, and laboratories"
-          className={`h-11 w-full rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] pl-10 pr-24 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFCC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFF4C2] ${inputClassName}`}
+          className={`h-11 w-full rounded-xl border border-[#E8E3D7] bg-white pl-10 pr-28 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFC700] focus:outline-none focus:ring-2 focus:ring-[#FFF4C2] ${inputClassName}`}
         />
-        {isSearching ? (
-          <Loader2 className="absolute right-20 h-4 w-4 animate-spin text-[#A16207]" />
-        ) : null}
+        {query && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setOpen(true);
+            }}
+            aria-label="Clear search"
+            className="absolute right-20 rounded-md p-1 text-[#667085] hover:text-[#101828]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
         <button
           type="submit"
-          className="absolute right-1.5 rounded-lg bg-[#FFCC00] px-3 py-1.5 text-xs font-semibold text-[#101828] hover:bg-[#F5B800]"
+          className="absolute right-1.5 rounded-lg bg-[#FFC700] px-3.5 py-1.5 text-xs font-bold text-[#101828] transition hover:bg-[#FFB800]"
         >
           Search
         </button>
       </form>
 
-      {open ? (
-        <div className="absolute left-0 right-0 top-full z-40 mt-2 max-h-[420px] overflow-y-auto rounded-2xl border border-[#E4E7EC] bg-white p-3 shadow-xl">
-          {!debounced ? (
-            <div className="space-y-3">
-              <div>
-                <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
-                  Recent Searches
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5 px-2">
-                  {recentSearches.map((term) => (
-                    <button
-                      key={term}
-                      type="button"
-                      onClick={() => submitSearch(term)}
-                      className="rounded-full border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-1 text-xs font-medium text-[#344054] hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
-                    >
-                      {term}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
-                  Popular Categories
-                </p>
-                <div className="mt-1 grid grid-cols-2 gap-1">
-                  {categories.slice(0, 6).map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        navigate(`/categories/${cat.slug}`);
-                      }}
-                      className="flex items-center gap-2 rounded-lg px-2 py-2 text-left text-xs font-medium text-[#344054] hover:bg-[#FFF9E5]"
-                    >
-                      <Tag className="h-3.5 w-3.5 text-[#A16207]" />
-                      <span>{cat.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {tests.length > 0 ? (
-                <div>
-                  <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
-                    Lab Tests
-                  </p>
-                  {tests.slice(0, 4).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        navigate(`/tests/${t.slug}`);
-                      }}
-                      className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-[#FFF9E5]"
-                    >
-                      <span className="flex items-center gap-2 font-medium text-[#101828]">
-                        <FlaskConical className="h-4 w-4 text-[#A16207]" />
-                        {t.name}
-                      </span>
-                      <span className="text-xs font-semibold text-[#101828]">
-                        {formatInr(t.pricePaise)} · {t.parameterCount} params
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-
-              {packages.length > 0 ? (
-                <div>
-                  <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
-                    Health Packages
-                  </p>
-                  {packages.slice(0, 3).map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        navigate(`/packages/${p.slug}`);
-                      }}
-                      className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-[#FFF9E5]"
-                    >
-                      <span className="flex items-center gap-2 font-medium text-[#101828]">
-                        <Package className="h-4 w-4 text-[#A16207]" />
-                        {p.name}
-                      </span>
-                      <span className="text-xs font-semibold text-[#101828]">
-                        {formatInr(p.pricePaise)} · {p.parameterCount} params
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-
-              {labs.length > 0 ? (
-                <div>
-                  <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
-                    Partner Laboratories
-                  </p>
-                  {labs.slice(0, 3).map((l) => (
-                    <button
-                      key={l.id}
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        navigate(`/labs/${l.slug}`);
-                      }}
-                      className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-[#FFF9E5]"
-                    >
-                      <span className="flex items-center gap-2 font-medium text-[#101828]">
-                        <Building2 className="h-4 w-4 text-[#A16207]" />
-                        {l.name}
-                      </span>
-                      <span className="text-xs text-[#667085]">{l.branchArea}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-
-              {tests.length === 0 && packages.length === 0 && labs.length === 0 ? (
-                <p className="px-2 py-4 text-center text-sm text-[#667085]">
-                  No matching tests, packages, or laboratories found for &ldquo;{debounced}&rdquo;.
-                </p>
-              ) : null}
-            </div>
-          )}
+      {/* Desktop Floating Discovery & Results Dropdown */}
+      {open && (
+        <div className="hidden lg:block">
+          <div className="absolute left-0 top-full z-50 mt-2 max-h-[75vh] w-[min(720px,85vw)] overflow-y-auto rounded-2xl border border-[#E8E3D7] bg-white p-5 shadow-2xl">
+            {!debounced ? renderDiscoveryPanel(false) : renderLiveResults()}
+          </div>
         </div>
-      ) : null}
+      )}
+
+      {/* Mobile Full-Screen Search Overlay */}
+      {open && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-[#FFFCF3] lg:hidden">
+          <div className="border-b border-[#E8E3D7] bg-white p-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close search"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#101828] hover:bg-[#FFFBEB]"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitSearch(query);
+                }}
+                className="relative flex flex-1 items-center"
+              >
+                <input
+                  ref={mobileInputRef}
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={placeholder}
+                  className="h-11 w-full rounded-xl border border-[#FFC700] bg-white pl-3.5 pr-24 text-base text-[#101828] outline-none ring-2 ring-[#FFF4C2]"
+                />
+                <button
+                  type="submit"
+                  className="absolute right-1.5 rounded-lg bg-[#FFC700] px-3 py-1.5 text-xs font-bold text-[#101828]"
+                >
+                  Search
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 pb-20">
+            {!debounced ? renderDiscoveryPanel(true) : renderLiveResults()}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -17,12 +17,10 @@ import { PackageDiscoveryTabs } from '../components/homepage/PackageDiscoveryTab
 import { CustomerReviewsSection } from '../components/homepage/CustomerReviewsSection';
 import { BookingAssistanceSection } from '../components/homepage/BookingAssistanceSection';
 import {
-  CompactPackageCategoryCard,
   HealthConcernCard,
   LifeStageBannerCard,
   OrganCategoryCard,
   PartnerOpportunityCard,
-  QuickServiceCard,
 } from '../components/homepage/HomepageCards';
 import { LoadingSkeleton } from '../components/ui/Primitives';
 import {
@@ -165,8 +163,6 @@ export function HomePage() {
   const safeConcerns = concernCategories ?? [];
   const safeOrgans = organCategories ?? [];
 
-  const stripCategories = [...safeConcerns, ...safeOrgans].slice(0, 7);
-
   return (
     <MainLayout>
       <div className="bg-[#F8FAFC]">
@@ -246,31 +242,6 @@ export function HomePage() {
             />
           </div>
         </section>
-
-        {/* 5. Explore Health Checkup Categories */}
-        {stripCategories.length > 0 ? (
-          <section className="border-t border-[#E5E7EB] bg-[#FFFBEB] py-6">
-            <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-              <div className="mb-5 flex items-center justify-between gap-4">
-                <h2 className="font-heading text-[22px] font-bold tracking-tight text-[#111827] sm:text-[26px]">
-                  Explore Health Checkup Packages
-                </h2>
-                <Link
-                  to="/packages"
-                  className="inline-flex items-center gap-1 text-sm font-semibold text-[#A16207] hover:text-[#111827]"
-                >
-                  <span>View All</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-              <div className="flex gap-3.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {stripCategories.map((cat) => (
-                  <CompactPackageCategoryCard key={cat.id} category={cat} />
-                ))}
-              </div>
-            </div>
-          </section>
-        ) : null}
 
         {/* 6. Packages for Every Life Stage */}
         {lifeStageLoading || safeLifeStages.length > 0 ? (

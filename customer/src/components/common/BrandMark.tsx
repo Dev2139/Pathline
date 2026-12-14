@@ -1,16 +1,33 @@
 import React from 'react';
+import { Link, useLocation } from 'react-router-dom';
 
 export const PATHLINE_LOGO_URL =
   'https://res.cloudinary.com/urzka7oz/image/upload/v1797189535/WhatsApp_Image_2026-12-13_at_8.18.15_PM.jpg';
 
-export const BrandMark: React.FC<{ darkText?: boolean; className?: string }> = ({ className = '' }) => {
+export const BrandMark: React.FC<{
+  darkText?: boolean;
+  className?: string;
+  onNavigate?: () => void;
+}> = ({ className = '', onNavigate }) => {
+  const location = useLocation();
+
   return (
-    <span className={`inline-flex items-center ${className}`}>
+    <Link
+      to="/"
+      aria-label="Go to Pathline Diagnostics homepage"
+      onClick={() => {
+        onNavigate?.();
+        if (location.pathname === '/') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }}
+      className={`inline-flex shrink-0 cursor-pointer items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700] rounded-lg ${className}`}
+    >
       <img
         src={PATHLINE_LOGO_URL}
         alt="Pathline Diagnostics"
-        className="h-9 w-auto max-w-[150px] object-contain sm:h-10 sm:max-w-[190px]"
+        className="h-9 w-auto max-w-[140px] object-contain sm:h-10 sm:max-w-[190px]"
       />
-    </span>
+    </Link>
   );
 };

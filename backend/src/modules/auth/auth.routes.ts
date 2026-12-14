@@ -139,6 +139,50 @@ async function requestCustomerOtp(
   return { phone: `+91${phone}`, expiresInSeconds: 300, demoMode: isDemoPhone };
 }
 
+async function ensureDemoCustomer() {
+  const phone = env.OTP_DEMO_PHONE;
+  let customer = await CustomerAccountModel.findOne({ phone });
+  if (customer && !customer.isDemoAccount) {
+    throw new AppError(
+      'The reserved demo account number is unavailable.',
+      409,
+      'DEMO_ACCOUNT_CONFLICT',
+    );
+  }
+  if (!customer) {
+    customer = await CustomerAccountModel.create({
+      phone,
+      phoneVerifiedAt: new Date(),
+      isDemoAccount: true,
+      fullName: 'Demo Customer',
+      dateOfBirth: new Date('1990-01-01T00:00:00.000Z'),
+      gender: 'Other',
+    });
+  } else {
+    if (customer.status !== 'ACTIVE') {
+      throw new AppError('This customer account is unavailable.', 403, 'ACCOUNT_INACTIVE');
+    }
+    customer.phoneVerifiedAt = new Date();
+    await customer.save();
+  }
+  await CustomerPatientModel.findOneAndUpdate(
+    { customerId: customer._id, relationship: 'Self', isActive: true },
+    {
+      $setOnInsert: {
+        customerId: customer._id,
+        fullName: customer.fullName || 'Demo Customer',
+        relationship: 'Self',
+        dateOfBirth: customer.dateOfBirth || new Date('1990-01-01T00:00:00.000Z'),
+        gender: customer.gender || 'Other',
+        consentConfirmed: true,
+        isActive: true,
+      },
+    },
+    { upsert: true, new: true, runValidators: true },
+  );
+  return customer;
+}
+
 function decodeBase32(secret: string): Buffer | undefined {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const normalized = secret.toUpperCase().replace(/[\s=]/g, '');
@@ -190,6 +234,19 @@ authRouter.get('/otp-mode', (_req, res) => {
     demoMode: env.OTP_DEMO_MODE,
     demoPhone: env.OTP_DEMO_MODE ? env.OTP_DEMO_PHONE : null,
   });
+});
+
+authRouter.post('/demo-session', async (req, res, next) => {
+  try {
+    if (!env.OTP_DEMO_MODE) {
+      throw new AppError('Demo mode is disabled.', 404, 'DEMO_MODE_DISABLED');
+    }
+    const customer = await ensureDemoCustomer();
+    setCustomerSessionCookie(res, String(customer._id));
+    sendSuccess(req, res, { customer: toPublicCustomer(customer) });
+  } catch (error) {
+    next(error);
+  }
 });
 
 authRouter.post('/send-otp', otpRateLimit, async (req, res, next) => {
@@ -272,51 +329,23 @@ authRouter.post('/verify-otp', otpVerificationRateLimit, async (req, res, next) 
         'OTP_NOT_VALID',
       );
     }
-    let customer = await CustomerAccountModel.findOne({ phone });
-    if (isDemoPhone && customer && !customer.isDemoAccount) {
-      throw new AppError(
-        'The reserved demo account number is unavailable.',
-        409,
-        'DEMO_ACCOUNT_CONFLICT',
-      );
-    }
-    if (!customer) {
+    let customer = isDemoPhone ? await ensureDemoCustomer() : await CustomerAccountModel.findOne({ phone });
+    if (!isDemoPhone && !customer) {
       customer = await CustomerAccountModel.create({
         phone,
         phoneVerifiedAt: new Date(),
-        isDemoAccount: isDemoPhone,
-        ...(isDemoPhone
-          ? {
-              fullName: 'Demo Customer',
-              dateOfBirth: new Date('1990-01-01T00:00:00.000Z'),
-              gender: 'Other' as const,
-            }
-          : {}),
+        isDemoAccount: false,
       });
-    } else {
+    } else if (customer) {
       if (customer.status !== 'ACTIVE') {
         throw new AppError('This customer account is unavailable.', 403, 'ACCOUNT_INACTIVE');
       }
-      customer.phoneVerifiedAt = new Date();
-      await customer.save();
+      if (!isDemoPhone) {
+        customer.phoneVerifiedAt = new Date();
+        await customer.save();
+      }
     }
-    if (customer.isDemoAccount) {
-      await CustomerPatientModel.findOneAndUpdate(
-        { customerId: customer._id, relationship: 'Self', isActive: true },
-        {
-          $setOnInsert: {
-            customerId: customer._id,
-            fullName: customer.fullName || 'Demo Customer',
-            relationship: 'Self',
-            dateOfBirth: customer.dateOfBirth || new Date('1990-01-01T00:00:00.000Z'),
-            gender: customer.gender || 'Other',
-            consentConfirmed: true,
-            isActive: true,
-          },
-        },
-        { upsert: true, new: true, runValidators: true },
-      );
-    }
+    if (!customer) throw new AppError('Unable to load customer account.', 500, 'CUSTOMER_NOT_READY');
     setCustomerSessionCookie(res, String(customer._id));
     sendSuccess(req, res, { customer: toPublicCustomer(customer) });
   } catch (error) {
