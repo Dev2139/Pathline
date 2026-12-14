@@ -40,9 +40,9 @@ A production-oriented MERN + TypeScript monorepo for an Indian diagnostic health
 
 ## Customer Package Booking Configuration
 
-The customer package flow uses verified customer sessions, customer-owned patient/address records, server-calculated package prices, and configured collection slots. OTP delivery is unavailable until `OTP_PROVIDER_URL` and `OTP_PROVIDER_API_KEY` point to an approved SMS adapter that accepts `POST` JSON `{ "phone": "+91...", "message": "..." }` with a bearer token. Responses never include the OTP.
+The customer package flow uses verified customer sessions, customer-owned patient/address records, server-calculated package prices, and configured collection slots. OTP delivery is unavailable until `OTP_PROVIDER_URL` and `OTP_PROVIDER_API_KEY` point to an approved SMS adapter that accepts `POST` JSON `{ "phone": "+91...", "message": "..." }` with a bearer token. Live OTP responses never include the OTP.
 
-For local testing only, set `OTP_TEST_MODE=true`, configure comma-separated 10-digit Indian numbers in `OTP_TEST_ALLOWED_PHONES`, and use the separately configured `OTP_TEST_CODE`. Test mode is rejected in production and is disabled by default.
+For local/demo testing, set `OTP_DEMO_MODE=true` to accept any valid Indian mobile number with the fixed code `123456` without sending SMS. The backend rejects demo mode when `NODE_ENV=production`; keep it disabled for production. Alternatively, `OTP_TEST_MODE=true` is restricted to the comma-separated 10-digit numbers in `OTP_TEST_ALLOWED_PHONES` and uses `OTP_TEST_CODE`.
 
 Collection slots are not generated automatically. Operations users with `bookings.manage` can configure and maintain slots through `/api/v1/admin/collection-slots`; only configured, active slots are offered to customers. Online payment remains unavailable until a payment-gateway integration is implemented. Pay-at-collection remains disabled unless explicitly enabled with `PAY_AT_COLLECTION_ENABLED=true` and an operational collection/payment-verification process is in place.
 

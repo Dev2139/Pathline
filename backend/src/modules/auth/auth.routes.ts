@@ -50,14 +50,15 @@ function normalizePhone(phone: string): string {
 
 async function requestCustomerOtp(
   phoneInput: string,
-): Promise<{ phone: string; expiresInSeconds: number }> {
+): Promise<{ phone: string; expiresInSeconds: number; demoMode: boolean }> {
   const phone = normalizePhone(phoneInput);
   if (!/^[6-9]\d{9}$/.test(phone)) {
     throw new AppError('Enter a valid 10-digit Indian mobile number.', 400, 'INVALID_PHONE');
   }
 
   const isApprovedTestPhone = env.OTP_TEST_MODE && approvedOtpTestPhones.has(phone);
-  if (!isApprovedTestPhone && (!env.OTP_PROVIDER_URL || !env.OTP_PROVIDER_API_KEY)) {
+  const usesTestOtp = env.OTP_DEMO_MODE || isApprovedTestPhone;
+  if (!usesTestOtp && (!env.OTP_PROVIDER_URL || !env.OTP_PROVIDER_API_KEY)) {
     throw new AppError(
       'Mobile verification is temporarily unavailable.',
       503,
@@ -84,7 +85,11 @@ async function requestCustomerOtp(
     );
   }
 
-  const code = isApprovedTestPhone ? env.OTP_TEST_CODE : String(randomInt(100_000, 1_000_000));
+  const code = env.OTP_DEMO_MODE
+    ? '123456'
+    : isApprovedTestPhone
+      ? env.OTP_TEST_CODE
+      : String(randomInt(100_000, 1_000_000));
   const challenge = existing ?? new OtpChallengeModel({ phone });
   challenge.codeHash = hashOtp(phone, code);
   challenge.expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
@@ -98,7 +103,7 @@ async function requestCustomerOtp(
   challenge.verificationAttempts = 0;
   await challenge.save();
 
-  if (!isApprovedTestPhone) {
+  if (!usesTestOtp) {
     try {
       const delivery = await fetch(env.OTP_PROVIDER_URL!, {
         method: 'POST',
@@ -123,7 +128,7 @@ async function requestCustomerOtp(
     }
   }
 
-  return { phone: `+91${phone}`, expiresInSeconds: 300 };
+  return { phone: `+91${phone}`, expiresInSeconds: 300, demoMode: env.OTP_DEMO_MODE };
 }
 
 function decodeBase32(secret: string): Buffer | undefined {
@@ -180,6 +185,7 @@ authRouter.post('/send-otp', otpRateLimit, async (req, res, next) => {
       phone: result.phone.replace(/^(\+91)(\d{2})\d{4}(\d{4})$/, '$1$2••••$3'),
       expiresInSeconds: result.expiresInSeconds,
       resendInSeconds: 30,
+      demoMode: result.demoMode,
     });
   } catch (error) {
     next(error);
@@ -194,6 +200,7 @@ authRouter.post('/resend-otp', otpRateLimit, async (req, res, next) => {
       phone: result.phone.replace(/^(\+91)(\d{2})\d{4}(\d{4})$/, '$1$2••••$3'),
       expiresInSeconds: result.expiresInSeconds,
       resendInSeconds: 30,
+      demoMode: result.demoMode,
     });
   } catch (error) {
     next(error);

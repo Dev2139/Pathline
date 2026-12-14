@@ -20,6 +20,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>('Other');
   const [otpSent, setOtpSent] = useState(false);
+  const [demoOtp, setDemoOtp] = useState(false);
   const [otp, setOtp] = useState(Array<string>(6).fill(''));
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [resendSeconds, setResendSeconds] = useState(0);
@@ -47,6 +48,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
     try {
       const result = await marketplaceService.requestCustomerOtp(phone.trim());
       setOtpSent(true);
+      setDemoOtp(result.demoMode);
       setResendSeconds(result.resendInSeconds);
       setOtp(Array<string>(6).fill(''));
       window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
@@ -271,6 +273,9 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
                   Change number
                 </button>
               </div>
+              {demoOtp ? (
+                <p className="text-sm font-semibold text-[#A16207]">Demo mode: enter 123456.</p>
+              ) : null}
               <div>
                 <label className="block text-xs font-semibold text-[#344054]">6-Digit OTP</label>
                 <div

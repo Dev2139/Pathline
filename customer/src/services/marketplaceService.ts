@@ -471,7 +471,12 @@ export const marketplaceService = {
 
   async requestCustomerOtp(
     phone: string,
-  ): Promise<{ phone: string; expiresInSeconds: number; resendInSeconds: number }> {
+  ): Promise<{
+    phone: string;
+    expiresInSeconds: number;
+    resendInSeconds: number;
+    demoMode: boolean;
+  }> {
     return customerApiClient.post('/auth/send-otp', { phone });
   },
 

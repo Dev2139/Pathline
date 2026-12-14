@@ -63,6 +63,7 @@ export const BookingFlowPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [phone, setPhone] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [demoOtp, setDemoOtp] = useState(false);
   const [otp, setOtp] = useState(Array<string>(6).fill(''));
   const [resendSeconds, setResendSeconds] = useState(0);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -210,6 +211,7 @@ export const BookingFlowPage: React.FC = () => {
       const result = await marketplaceService.requestCustomerOtp(phone);
       setPhone(phone.replace(/\D/g, '').slice(-10));
       setOtpSent(true);
+      setDemoOtp(result.demoMode);
       setResendSeconds(result.resendInSeconds);
       setOtp(Array<string>(6).fill(''));
       window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
@@ -467,6 +469,11 @@ export const BookingFlowPage: React.FC = () => {
                 <p className="text-sm text-[#475467]">
                   Enter the 6-digit code sent to +91 {phone}.
                 </p>
+                {demoOtp ? (
+                  <p className="text-sm font-semibold text-[#A16207]">
+                    Demo mode: enter 123456.
+                  </p>
+                ) : null}
                 <div
                   className="flex justify-between gap-2"
                   aria-label="Six-digit verification code"
