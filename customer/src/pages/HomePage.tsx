@@ -235,7 +235,6 @@ export function HomePage() {
         </section>
 
         <ExplorePackagesSection />
-        <WhyBookWithPathline />
 
         {/* 4. Popular Health Checkup Packages */}
         <section className="bg-[#FCF9ED] py-7">
@@ -415,6 +414,8 @@ export function HomePage() {
             </div>
           </div>
         </section>
+
+        <WhyBookWithPathline />
 
         {/* 13b. Customer Reviews (Two-row bidirectional marquee) */}
         <CustomerReviewsSection />
