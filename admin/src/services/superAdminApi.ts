@@ -33,6 +33,66 @@ export interface SuperAdminDashboardData {
   }>;
 }
 
+export interface PackageRankingConfig {
+  weights: {
+    audienceMatch: number;
+    bookingPopularity: number;
+    verifiedValue: number;
+    packageCoverage: number;
+    adminPriority: number;
+  };
+  mostBooked: {
+    rollingDays: number;
+    minBookingThreshold: number;
+    scope: 'LOCATION_WITH_NETWORK_FALLBACK' | 'LOCATION_ONLY' | 'NETWORK_WIDE';
+    maxBadges: number;
+    badgesVisible: boolean;
+  };
+  bestValue: {
+    minUniqueTests: number;
+    minSavingsPercent: number;
+    maxBadges: number;
+    badgesVisible: boolean;
+  };
+}
+
+export interface PackageAnalyticsResponse {
+  summary: {
+    totalPackageBookings: number;
+    totalPackageUnitsSold: number;
+    totalPatientsServed: number;
+    completedBookings: number;
+    cancelledBookings: number;
+    cancellationRate: number;
+    packageRevenuePaise: number;
+    averageOrderValuePaise: number;
+    singlePackageOrders: number;
+    multiPackageOrders: number;
+    groupBookingPercentage: number;
+  };
+  mostBookedPackages: Array<{
+    packageId: string;
+    name: string;
+    categorySlug: string;
+    orders: number;
+    unitsSold: number;
+    revenuePaise: number;
+    cancelled: number;
+  }>;
+  categoryPerformance: Array<{
+    categorySlug: string;
+    orders: number;
+    unitsSold: number;
+    revenuePaise: number;
+  }>;
+  locationPerformance: Array<{
+    city: string;
+    orders: number;
+    unitsSold: number;
+    revenuePaise: number;
+  }>;
+}
+
 export const superAdminApi = {
   getDashboard: () => adminClient.get<SuperAdminDashboardData>('/super-admin/dashboard'),
   getAdmins: () =>
@@ -144,4 +204,16 @@ export const superAdminApi = {
   getHealth: () => adminClient.get<{ status: string; timestamp: string }>('/health'),
   getReady: () =>
     adminClient.get<{ status: string; dependencies: { mongodb: string } }>('/ready'),
+  getRankingConfig: () =>
+    adminClient.get<PackageRankingConfig>('/super-admin/catalogue/ranking-config'),
+  updateRankingConfig: (config: PackageRankingConfig) =>
+    adminClient.patch<PackageRankingConfig>('/super-admin/catalogue/ranking-config', config),
+  getPackageAnalytics: (params?: { from?: string; to?: string; city?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.city && params.city !== 'ALL') qs.set('city', params.city);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return adminClient.get<PackageAnalyticsResponse>(`/super-admin/catalogue/package-analytics${suffix}`);
+  },
 };

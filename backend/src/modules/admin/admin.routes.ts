@@ -13,6 +13,7 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/catalogHelpers.js';
+import { computeRealPackageAnalytics } from '../../utils/packageRankingEngine.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import {
@@ -1135,6 +1136,22 @@ adminRouter.post(
 );
 
 adminRouter.get(
+  '/catalogue/package-analytics',
+  requirePermission('analytics.read'),
+  async (req, res, next) => {
+    try {
+      const from = req.query.from ? String(req.query.from) : undefined;
+      const to = req.query.to ? String(req.query.to) : undefined;
+      const city = req.query.city ? String(req.query.city) : undefined;
+      const analytics = await computeRealPackageAnalytics({ from, to, city });
+      sendSuccess(req, res, analytics);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.get(
   '/catalogue/packages',
   requirePermission('catalogue.read'),
   async (req, res, next) => {
@@ -1253,6 +1270,22 @@ const upsertPackageSchema = z.object({
   fastingHours: z.coerce.number().int().min(1).optional(),
   preparation: z.string().default('No special preparation details provided.'),
   recommendedPatientGroup: z.string().optional(),
+  recommendedAudiences: z.array(z.string()).default(['Everyone']),
+  displayCategories: z.array(z.string()).default([]),
+  sexApplicability: z.enum(['ALL', 'MALE', 'FEMALE']).default('ALL'),
+  clinicalEligibilityNotes: z.string().optional(),
+  contraindications: z.string().optional(),
+  maxMembers: z.coerce.number().int().min(1).max(4).default(4),
+  memberPricingTiers: z
+    .array(
+      z.object({
+        memberCount: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+        totalPricePaise: z.coerce.number().int().min(100),
+        discountPercent: z.coerce.number().min(0).max(90).optional(),
+      }),
+    )
+    .default([]),
+  recommendationPriority: z.coerce.number().int().min(0).max(100).default(50),
   reportTurnaroundHours: z.coerce.number().int().min(1).default(24),
   homeCollection: z.boolean().default(true),
   labVisitAvailable: z.boolean().default(true),
@@ -1408,6 +1441,14 @@ adminRouter.patch(
       if (body.fastingHours !== undefined) existing.fastingHours = body.fastingHours;
       if (body.preparation !== undefined) existing.preparation = body.preparation;
       if (body.recommendedPatientGroup !== undefined) existing.recommendedPatientGroup = body.recommendedPatientGroup;
+      if (body.recommendedAudiences !== undefined) existing.recommendedAudiences = body.recommendedAudiences;
+      if (body.displayCategories !== undefined) existing.displayCategories = body.displayCategories;
+      if (body.sexApplicability !== undefined) existing.sexApplicability = body.sexApplicability;
+      if (body.clinicalEligibilityNotes !== undefined) existing.clinicalEligibilityNotes = body.clinicalEligibilityNotes;
+      if (body.contraindications !== undefined) existing.contraindications = body.contraindications;
+      if (body.maxMembers !== undefined) existing.maxMembers = body.maxMembers;
+      if (body.memberPricingTiers !== undefined) existing.memberPricingTiers = body.memberPricingTiers;
+      if (body.recommendationPriority !== undefined) existing.recommendationPriority = body.recommendationPriority;
       if (body.reportTurnaroundHours !== undefined) existing.reportTurnaroundHours = body.reportTurnaroundHours;
       if (body.homeCollection !== undefined) existing.homeCollection = body.homeCollection;
       if (body.labVisitAvailable !== undefined) existing.labVisitAvailable = body.labVisitAvailable;

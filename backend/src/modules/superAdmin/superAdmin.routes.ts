@@ -1,4 +1,4 @@
-import { Router, type Router as RouterType } from 'express';
+import { Router, type RequestHandler, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import argon2 from 'argon2';
 import { authenticatePortal, recordAuditLog, requirePermission } from '../../middleware/auth.js';
@@ -11,6 +11,11 @@ import { BookingModel } from '../../models/Operations.js';
 import { CityModel, ServiceAreaModel } from '../../models/Location.js';
 import { CouponModel, SettlementModel, TransactionModel } from '../../models/Finance.js';
 import { AuditLogModel, FeatureFlagModel, PlatformSettingModel } from '../../models/Governance.js';
+import {
+  computeRealPackageAnalytics,
+  getPackageRankingConfig,
+  validateRankingWeights,
+} from '../../utils/packageRankingEngine.js';
 
 export const superAdminRouter: RouterType = Router();
 superAdminRouter.use(authenticatePortal(['super-admin']));
@@ -317,6 +322,105 @@ superAdminRouter.post('/coupons', requirePermission('settings.manage'), async (r
     next(err);
   }
 });
+
+const packageRankingConfigSchema = z.object({
+  weights: z.object({
+    audienceMatch: z.coerce.number().min(0).max(100),
+    bookingPopularity: z.coerce.number().min(0).max(100),
+    verifiedValue: z.coerce.number().min(0).max(100),
+    packageCoverage: z.coerce.number().min(0).max(100),
+    adminPriority: z.coerce.number().min(0).max(100),
+  }),
+  mostBooked: z.object({
+    rollingDays: z.coerce.number().int().min(1).max(365),
+    minBookingThreshold: z.coerce.number().int().min(1).max(1000),
+    scope: z.enum(['LOCATION_WITH_NETWORK_FALLBACK', 'LOCATION_ONLY', 'NETWORK_WIDE']),
+    maxBadges: z.coerce.number().int().min(0).max(10),
+    badgesVisible: z.boolean(),
+  }),
+  bestValue: z.object({
+    minUniqueTests: z.coerce.number().int().min(1).max(50),
+    minSavingsPercent: z.coerce.number().int().min(0).max(90),
+    maxBadges: z.coerce.number().int().min(0).max(10),
+    badgesVisible: z.boolean(),
+  }),
+});
+
+superAdminRouter.get(
+  '/catalogue/ranking-config',
+  requirePermission('settings.manage'),
+  async (req, res, next) => {
+    try {
+      const config = await getPackageRankingConfig();
+      sendSuccess(req, res, config);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+const handleUpdateRankingConfig: RequestHandler = async (req, res, next) => {
+  try {
+    const body = packageRankingConfigSchema.parse(req.body);
+    if (!validateRankingWeights(body.weights)) {
+      throw new AppError(
+        'Recommendation scoring weights must total exactly 100%.',
+        400,
+        'INVALID_RANKING_WEIGHTS',
+      );
+    }
+    await PlatformSettingModel.findOneAndUpdate(
+      { key: 'package_ranking_config' },
+      {
+        $set: {
+          category: 'Package Recommendation & Ranking',
+          value: JSON.stringify(body),
+          description: 'Super Admin recommendation weights, Most Booked thresholds & Best Value rules',
+        },
+      },
+      { upsert: true, new: true },
+    );
+    await recordAuditLog(req, {
+      action: 'UPDATE_PACKAGE_RANKING_CONFIG',
+      resourceType: 'PlatformSetting',
+      resourceId: 'package_ranking_config',
+      summary: `Updated package ranking weights (${body.weights.audienceMatch}/${body.weights.bookingPopularity}/${body.weights.verifiedValue}/${body.weights.packageCoverage}/${body.weights.adminPriority}) & badge thresholds`,
+    });
+    const { emitSyncEvent } = await import('../../sockets/realtime.js');
+    emitSyncEvent('catalog:updated', { type: 'ranking_config' });
+    sendSuccess(req, res, body);
+  } catch (err) {
+    next(err);
+  }
+};
+
+superAdminRouter.put(
+  '/catalogue/ranking-config',
+  requirePermission('settings.manage'),
+  handleUpdateRankingConfig,
+);
+
+superAdminRouter.patch(
+  '/catalogue/ranking-config',
+  requirePermission('settings.manage'),
+  handleUpdateRankingConfig,
+);
+
+superAdminRouter.get(
+  '/catalogue/package-analytics',
+  requirePermission('analytics.read'),
+  async (req, res, next) => {
+    try {
+      const from = req.query.from ? String(req.query.from) : undefined;
+      const to = req.query.to ? String(req.query.to) : undefined;
+      const city = req.query.city ? String(req.query.city) : undefined;
+      const analytics = await computeRealPackageAnalytics({ from, to, city });
+      sendSuccess(req, res, analytics);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 superAdminRouter.get('/audit-logs', requirePermission('audit.read'), async (req, res, next) => {
   try {

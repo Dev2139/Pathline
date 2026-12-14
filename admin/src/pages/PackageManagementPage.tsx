@@ -24,6 +24,7 @@ import {
 
 const TABS = [
   'Basic Info',
+  'Audience & Categories',
   'Included Tests',
   'Medical Overview',
   'Parameters',
@@ -34,6 +35,19 @@ const TABS = [
   'SEO',
   'Preview',
 ] as const;
+
+const AUDIENCE_PRESETS = [
+  'Everyone',
+  'Adults 18+',
+  'Active Adults',
+  'Male',
+  'Female',
+  'Senior Citizens',
+  'Couples',
+  'Women-specific screening',
+  'Men-specific screening',
+  'Family Health',
+];
 
 type EditorTab = (typeof TABS)[number];
 
@@ -63,6 +77,14 @@ function emptyDraftPackage(): Partial<PackageRecord> {
     fastingHours: 8,
     preparation: 'No special preparation details provided.',
     recommendedPatientGroup: 'Adults undergoing clinical health screening',
+    recommendedAudiences: ['Everyone', 'Adults 18+'],
+    displayCategories: ['full-body-checkup'],
+    sexApplicability: 'ALL',
+    clinicalEligibilityNotes: '',
+    contraindications: '',
+    maxMembers: 4,
+    memberPricingTiers: [],
+    recommendationPriority: 50,
     reportTurnaroundHours: 24,
     homeCollection: true,
     labVisitAvailable: true,
@@ -409,6 +431,155 @@ export const PackageManagementPage: React.FC = () => {
             </div>
           ) : null}
 
+          {/* Tab 1.5 — Recommended Audience, Categories & Eligibility */}
+          {activeTab === 'Audience & Categories' ? (
+            <div className="space-y-5">
+              <div>
+                <p className="font-semibold text-[#344054]">Recommended Audience Tags</p>
+                <p className="text-[11px] text-[#667085]">
+                  Used for customer discovery cards and transparent recommendation ranking.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {AUDIENCE_PRESETS.map((tag) => {
+                    const selected = (draft.recommendedAudiences ?? []).includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => {
+                          const current = draft.recommendedAudiences ?? [];
+                          setDraft((d) => ({
+                            ...d,
+                            recommendedAudiences: selected
+                              ? current.filter((x) => x !== tag)
+                              : [...current, tag],
+                          }));
+                        }}
+                        className={`rounded-full px-3 py-1.5 font-semibold transition ${
+                          selected
+                            ? 'bg-[#FFCC00] text-[#101828]'
+                            : 'border border-[#E4E7EC] bg-white text-[#667085]'
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p className="font-semibold text-[#344054]">Additional Discovery Category Filter Pills</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {categories.map((cat) => {
+                    const selected = (draft.displayCategories ?? []).includes(cat.slug);
+                    return (
+                      <button
+                        key={cat._id}
+                        type="button"
+                        onClick={() => {
+                          const current = draft.displayCategories ?? [];
+                          setDraft((d) => ({
+                            ...d,
+                            displayCategories: selected
+                              ? current.filter((x) => x !== cat.slug)
+                              : [...current, cat.slug],
+                          }));
+                        }}
+                        className={`rounded-lg px-2.5 py-1.5 font-semibold ${
+                          selected
+                            ? 'border border-[#FFCC00] bg-[#FFF4C2] text-[#101828]'
+                            : 'border border-[#E4E7EC] bg-[#F8FAFC] text-[#667085]'
+                        }`}
+                      >
+                        {cat.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="block font-semibold text-[#344054]">Sex Applicability</label>
+                  <select
+                    value={draft.sexApplicability ?? 'ALL'}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        sexApplicability: e.target.value as 'ALL' | 'MALE' | 'FEMALE',
+                      }))
+                    }
+                    className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+                  >
+                    <option value="ALL">Everyone (All Sexes)</option>
+                    <option value="MALE">Male Specific</option>
+                    <option value="FEMALE">Female Specific</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#344054]">
+                    Admin Recommendation Priority (0–100)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={draft.recommendationPriority ?? 50}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, recommendationPriority: Number(e.target.value) }))
+                    }
+                    className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#344054]">Max Members (1–4)</label>
+                  <select
+                    value={draft.maxMembers ?? 4}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, maxMembers: Number(e.target.value) }))
+                    }
+                    className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+                  >
+                    <option value={1}>1 Member</option>
+                    <option value={2}>Up to 2 Members</option>
+                    <option value={3}>Up to 3 Members</option>
+                    <option value={4}>Up to 4 Members</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block font-semibold text-[#344054]">
+                    Clinical Eligibility Notes
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={draft.clinicalEligibilityNotes ?? ''}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, clinicalEligibilityNotes: e.target.value }))
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#E4E7EC] p-3"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#344054]">
+                    Contraindications / Restrictions
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={draft.contraindications ?? ''}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, contraindications: e.target.value }))
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#E4E7EC] p-3"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
           {/* Tab 2 — Included Tests */}
           {activeTab === 'Included Tests' ? (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -685,6 +856,21 @@ export const PackageManagementPage: React.FC = () => {
                     type="number"
                     value={draft.pricePaise ?? 0}
                     onChange={(e) => setDraft((d) => ({ ...d, pricePaise: Number(e.target.value) }))}
+                    className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#344054]">2-Member Bundle Price (Paise)</label>
+                  <input
+                    type="number"
+                    value={draft.twoMemberPricePaise ?? ''}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        twoMemberPricePaise: e.target.value ? Number(e.target.value) : undefined,
+                      }))
+                    }
+                    placeholder="Optional discounted 2-member price"
                     className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
                   />
                 </div>

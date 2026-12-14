@@ -3,6 +3,7 @@ import { PORTAL_AUDIENCES } from '@pathline/shared-types';
 import type {
   CallbackRequestPayload,
   CallbackRequestResponse,
+  CartEvaluatedResponse,
   CategoryType,
   CouponOffer,
   CustomerBooking,
@@ -13,11 +14,16 @@ import type {
   HealthPackage,
   LabComparisonRow,
   MedicalReportSummary,
+  MemberPricingTier,
+  PackageDiscoveryResponse,
+  PackageSortOption,
   PartnerLab,
   PatientProfile,
   SavedAddress,
   SupportTicket,
 } from '../types/marketplace';
+import { useAuthStore } from '../stores/authStore';
+import { useCartStore } from '../stores/cartStore';
 import partnerLabImg from '../assets/illustrations/packages/package-shield.jpg';
 import wellnessImg from '../assets/illustrations/life-stages/lifestage-wellness.jpg';
 
@@ -26,6 +32,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 export const customerApiClient = createApiClient({
   baseUrl: API_BASE_URL,
   portal: PORTAL_AUDIENCES.CUSTOMER,
+  getAccessToken: () => useAuthStore.getState().accessToken,
 });
 
 interface BackendCategory {
@@ -136,6 +143,21 @@ interface BackendPackage {
   }>;
   seo?: HealthPackage['seo'];
   incompleteCatalogue?: boolean;
+  recommendedAudiences?: string[];
+  displayCategories?: string[];
+  sexApplicability?: 'ALL' | 'MALE' | 'FEMALE';
+  clinicalEligibilityNotes?: string;
+  contraindications?: string;
+  maxMembers?: number;
+  memberPricingTiers?: MemberPricingTier[];
+  individualTestTotalPaise?: number | null;
+  actualSavingsPaise?: number | null;
+  verifiedSavingsPercent?: number;
+  verifiedValueData?: boolean;
+  isMostBooked?: boolean;
+  isBestValue?: boolean;
+  recommendationScore?: number;
+  bookingStats?: HealthPackage['bookingStats'];
 }
 
 interface BackendLab {
@@ -366,6 +388,21 @@ function mapPackage(p: BackendPackage): HealthPackage {
     })),
     seo: p.seo,
     incompleteCatalogue: p.incompleteCatalogue,
+    recommendedAudiences: p.recommendedAudiences ?? (p.recommendedPatientGroup ? [p.recommendedPatientGroup] : ['Everyone']),
+    displayCategories: p.displayCategories ?? [p.categorySlug],
+    sexApplicability: p.sexApplicability ?? 'ALL',
+    clinicalEligibilityNotes: p.clinicalEligibilityNotes,
+    contraindications: p.contraindications,
+    maxMembers: p.maxMembers ?? 4,
+    memberPricingTiers: p.memberPricingTiers ?? [],
+    individualTestTotalPaise: p.individualTestTotalPaise ?? null,
+    actualSavingsPaise: p.actualSavingsPaise ?? null,
+    verifiedSavingsPercent: p.verifiedSavingsPercent ?? 0,
+    verifiedValueData: p.verifiedValueData ?? false,
+    isMostBooked: Boolean(p.isMostBooked),
+    isBestValue: Boolean(p.isBestValue),
+    recommendationScore: p.recommendationScore ?? 0,
+    bookingStats: p.bookingStats,
     mrpPaise: p.mrpPaise,
     pricePaise: p.pricePaise,
     labId: p.laboratoryName,
@@ -544,12 +581,16 @@ export const marketplaceService = {
 
   async getPackages(params?: {
     category?: string;
+    audience?: string;
+    sort?: PackageSortOption;
     q?: string;
     city?: string;
     pincode?: string;
   }): Promise<HealthPackage[]> {
     const qs = new URLSearchParams();
     if (params?.category) qs.set('category', params.category);
+    if (params?.audience) qs.set('audience', params.audience);
+    if (params?.sort) qs.set('sort', params.sort);
     if (params?.q) qs.set('q', params.q);
     if (params?.city) qs.set('city', params.city);
     if (params?.pincode) qs.set('pincode', params.pincode);
@@ -557,6 +598,36 @@ export const marketplaceService = {
       `/catalog/packages?${qs.toString()}`,
     );
     return rows.map(mapPackage);
+  },
+
+  async getPackageDiscovery(params?: {
+    category?: string;
+    audience?: string;
+    sort?: PackageSortOption;
+    q?: string;
+    city?: string;
+    pincode?: string;
+  }): Promise<PackageDiscoveryResponse> {
+    const qs = new URLSearchParams();
+    if (params?.category) qs.set('category', params.category);
+    if (params?.audience) qs.set('audience', params.audience);
+    if (params?.sort) qs.set('sort', params.sort);
+    if (params?.q) qs.set('q', params.q);
+    if (params?.city) qs.set('city', params.city);
+    if (params?.pincode) qs.set('pincode', params.pincode);
+    const res = await customerApiClient.get<{
+      packages: BackendPackage[];
+      totalCount: number;
+      allLocationTotal: number;
+      filterTabs: Array<{ slug: string; label: string; count: number }>;
+      appliedSort: PackageSortOption;
+      location: { city: string | null; pincode: string | null };
+      rankingConfig: { mostBookedVisible: boolean; bestValueVisible: boolean };
+    }>(`/catalog/packages/discovery?${qs.toString()}`);
+    return {
+      ...res,
+      packages: res.packages.map(mapPackage),
+    };
   },
 
   async getPackageBySlug(
@@ -683,12 +754,164 @@ export const marketplaceService = {
   },
 
   async startCustomerDemoSession(): Promise<CustomerProfile> {
-    const result = await customerApiClient.post<{ customer: CustomerProfile }>('/auth/demo-session');
+    const result = await customerApiClient.post<{
+      customer: CustomerProfile;
+      accessToken?: string;
+    }>('/auth/demo-session');
+    useAuthStore.getState().setSession(
+      {
+        id: result.customer.id,
+        name: result.customer.fullName || 'Customer',
+        phone: result.customer.phone,
+        email: result.customer.email || undefined,
+      },
+      result.accessToken,
+    );
     return result.customer;
   },
 
-  async verifyCustomerOtp(phone: string, code: string): Promise<{ customer: CustomerProfile }> {
-    return customerApiClient.post('/auth/verify-otp', { phone, code });
+  async verifyCustomerOtp(
+    phone: string,
+    code: string,
+  ): Promise<{ customer: CustomerProfile; accessToken?: string }> {
+    const result = await customerApiClient.post<{
+      customer: CustomerProfile;
+      accessToken?: string;
+    }>('/auth/verify-otp', { phone, code });
+    useAuthStore.getState().setSession(
+      {
+        id: result.customer.id,
+        name: result.customer.fullName || 'Customer',
+        phone: result.customer.phone,
+        email: result.customer.email || undefined,
+      },
+      result.accessToken,
+    );
+
+    // Merge any guest cart items cleanly without duplicates upon login
+    const guestState = useCartStore.getState();
+    if (guestState.items.length > 0) {
+      try {
+        const merged = await customerApiClient.post<CartEvaluatedResponse>('/customer/cart/merge', {
+          items: guestState.items.map((item) => ({
+            itemType: item.kind === 'package' ? 'PACKAGE' : 'TEST',
+            itemId: item.id,
+            memberCount: item.memberCount,
+            collectionMethod: item.collectionMethod ?? 'HOME',
+            city: item.city,
+            pincode: item.pincode,
+          })),
+          couponCode: guestState.couponCode,
+        });
+        useCartStore.getState().replaceAllFromServer(
+          merged.items.map((m) => ({
+            id: m.itemId,
+            itemKey: m.itemKey,
+            kind: m.itemType === 'PACKAGE' ? 'package' : 'test',
+            slug: m.slug,
+            name: m.name,
+            labId: m.laboratoryId ?? m.laboratoryName,
+            labName: m.laboratoryName,
+            pricePaise: m.unitPricePaise,
+            mrpPaise: m.originalUnitPricePaise,
+            fastingRequired: m.fastingRequired,
+            preparation: m.preparation,
+            memberCount: m.memberCount,
+            maxMembers: m.maxMembers,
+            memberPricingTiers: m.memberPricingTiers,
+            patientId: m.assignedPatientIds[0] ?? 'pat-1',
+            assignedPatientIds: m.assignedPatientIds,
+            collectionMethod: m.collectionMethod,
+          })),
+          merged.summary.couponCode ?? null,
+        );
+      } catch {
+        // Non-blocking merge
+      }
+    }
+
+    return result;
+  },
+
+  async getServerCart(): Promise<CartEvaluatedResponse> {
+    return customerApiClient.get('/customer/cart');
+  },
+
+  async addServerCartItem(payload: {
+    itemType: 'PACKAGE' | 'TEST';
+    itemId: string;
+    memberCount: 1 | 2 | 3 | 4;
+    assignedPatientIds?: string[];
+    collectionMethod?: 'HOME' | 'LAB_VISIT';
+    city?: string;
+    pincode?: string;
+  }): Promise<CartEvaluatedResponse> {
+    return customerApiClient.post('/customer/cart/items', payload);
+  },
+
+  async updateServerCartItem(
+    itemKey: string,
+    payload: {
+      memberCount?: 1 | 2 | 3 | 4;
+      assignedPatientIds?: string[];
+      collectionMethod?: 'HOME' | 'LAB_VISIT';
+    },
+  ): Promise<CartEvaluatedResponse> {
+    return customerApiClient.patch(`/customer/cart/items/${encodeURIComponent(itemKey)}`, payload);
+  },
+
+  async removeServerCartItem(itemKey: string): Promise<CartEvaluatedResponse> {
+    return customerApiClient.delete(`/customer/cart/items/${encodeURIComponent(itemKey)}`);
+  },
+
+  async validateCartCheckout(payload: {
+    items?: Array<{
+      itemType: 'PACKAGE' | 'TEST';
+      itemId: string;
+      memberCount: 1 | 2 | 3 | 4;
+      assignedPatientIds?: string[];
+      collectionMethod?: 'HOME' | 'LAB_VISIT';
+      city?: string;
+      pincode?: string;
+    }>;
+    couponCode?: string | null;
+    city?: string;
+    pincode?: string;
+  }): Promise<CartEvaluatedResponse> {
+    return customerApiClient.post('/customer/cart/validate-checkout', payload);
+  },
+
+  async getCollectionSlotsByPincode(
+    date: string,
+    pincode: string,
+  ): Promise<Array<BookingSlotOption & { laboratoryName?: string }>> {
+    return customerApiClient.get(
+      `/customer/collection-slots?date=${encodeURIComponent(date)}&pincode=${encodeURIComponent(pincode)}`,
+    );
+  },
+
+  async checkoutMultiOrder(payload: {
+    idempotencyKey: string;
+    addressId: string;
+    slotId: string;
+    paymentMethod: 'PAY_AT_COLLECTION' | 'ONLINE';
+    couponCode?: string | null;
+    expectedTotalPaise?: number;
+    consentAccepted: true;
+    items: Array<{
+      itemType: 'PACKAGE' | 'TEST';
+      itemId: string;
+      memberCount: 1 | 2 | 3 | 4;
+      assignedPatientIds: string[];
+      collectionMethod: 'HOME' | 'LAB_VISIT';
+      city?: string;
+      pincode?: string;
+    }>;
+  }): Promise<{
+    order: { _id: string; orderNumber: string; totalPaise: number; bookingIds: string[] };
+    bookings: Array<{ _id: string; bookingNumber: string; patientName: string; laboratoryName: string }>;
+  }> {
+    return customerApiClient.post('/customer/orders/checkout', payload);
   },
 
   async getCustomerProfile(): Promise<CustomerProfile> {

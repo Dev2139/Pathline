@@ -287,11 +287,118 @@ export interface HealthPackage {
     indexable?: boolean;
   };
   incompleteCatalogue?: boolean;
+  recommendedAudiences?: string[];
+  displayCategories?: string[];
+  sexApplicability?: 'ALL' | 'MALE' | 'FEMALE';
+  clinicalEligibilityNotes?: string;
+  contraindications?: string;
+  maxMembers?: number;
+  memberPricingTiers?: MemberPricingTier[];
+  individualTestTotalPaise?: number | null;
+  actualSavingsPaise?: number | null;
+  verifiedSavingsPercent?: number;
+  verifiedValueData?: boolean;
+  isMostBooked?: boolean;
+  isBestValue?: boolean;
+  recommendationScore?: number;
+  bookingStats?: {
+    bookingOrders: number;
+    packageUnitsPurchased: number;
+    patientsBooked: number;
+    completedBookings: number;
+    cancellationRate: number;
+  };
   mrpPaise: number;
   pricePaise: number;
   labId: string;
   labName: string;
   imageUrl?: string;
+}
+
+export type PackageSortOption =
+  | 'recommended'
+  | 'most_booked'
+  | 'best_value'
+  | 'price_asc'
+  | 'price_desc'
+  | 'most_parameters'
+  | 'highest_savings'
+  | 'newly_added';
+
+export interface MemberPricingTier {
+  memberCount: 1 | 2 | 3 | 4;
+  totalPricePaise: number;
+  perPersonPaise: number;
+  originalPricePaise: number;
+  savingsPaise: number;
+  discountPercent: number;
+}
+
+export interface PackageDiscoveryResponse {
+  packages: HealthPackage[];
+  totalCount: number;
+  allLocationTotal: number;
+  filterTabs: Array<{ slug: string; label: string; count: number }>;
+  appliedSort: PackageSortOption;
+  location: { city: string | null; pincode: string | null };
+  rankingConfig: { mostBookedVisible: boolean; bestValueVisible: boolean };
+}
+
+export interface EvaluatedCartItem {
+  itemKey: string;
+  itemType: 'PACKAGE' | 'TEST';
+  itemId: string;
+  slug: string;
+  name: string;
+  memberCount: 1 | 2 | 3 | 4;
+  maxMembers: number;
+  assignedPatientIds: string[];
+  assignedPatients: Array<{ id: string; fullName: string; relationship: string }>;
+  collectionMethod: 'HOME' | 'LAB_VISIT';
+  laboratoryId?: string;
+  laboratoryName: string;
+  unitPricePaise: number;
+  originalUnitPricePaise: number;
+  groupDiscountPaise: number;
+  lineTotalPaise: number;
+  collectionChargePaise: number;
+  fastingRequired: boolean;
+  preparation: string;
+  includedTestNames: string[];
+  includedTestIds: string[];
+  available: boolean;
+  memberPricingTiers: MemberPricingTier[];
+}
+
+export interface CartOverlapNotice {
+  patientId: string;
+  patientName: string;
+  testId: string;
+  testName: string;
+  packageNames: string[];
+}
+
+export interface CartEvaluatedResponse {
+  items: EvaluatedCartItem[];
+  summary: {
+    totalPackages: number;
+    totalTests: number;
+    totalPatients: number;
+    subtotalPaise: number;
+    originalSubtotalPaise: number;
+    groupDiscountPaise: number;
+    couponDiscountPaise: number;
+    collectionChargesPaise: number;
+    taxPaise: number;
+    totalPayablePaise: number;
+    couponCode?: string;
+  };
+  overlaps: CartOverlapNotice[];
+  collectionGrouping: {
+    canShareSingleAppointment: boolean;
+    requiresFastingSlot: boolean;
+    notes: string;
+  };
 }
 
 export interface PartnerLab {

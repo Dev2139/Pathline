@@ -1,0 +1,1103 @@
+import { Router, type Router as RouterType } from 'express';
+import mongoose from 'mongoose';
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import { env } from '../../config/env.js';
+import { HealthPackageModel, TestModel } from '../../models/Catalogue.js';
+import { CouponModel } from '../../models/Finance.js';
+import { CityModel, ServiceAreaModel } from '../../models/Location.js';
+import { BookingModel } from '../../models/Operations.js';
+import { LaboratoryModel } from '../../models/Partner.js';
+import {
+  BookingPatientModel,
+  CollectionSlotModel,
+  CustomerAddressModel,
+  CustomerCartModel,
+  CustomerOrderModel,
+  CustomerPatientModel,
+  CustomerPaymentModel,
+} from '../../models/CustomerBooking.js';
+import { AppError } from '../../middleware/errorHandler.js';
+import { getAuthenticatedCustomer } from '../../middleware/customerAuth.js';
+import { sendSuccess } from '../../utils/response.js';
+import { emitSyncEvent } from '../../sockets/realtime.js';
+import { resolvePackageOffering } from '../../utils/catalogHelpers.js';
+import { computeMemberPricingTiers } from '../../utils/packageRankingEngine.js';
+
+export const cartOrderRouter: RouterType = Router();
+
+const PUBLISHED_STATUSES = ['APPROVED', 'PUBLISHED'];
+
+function maskPhone(phone: string): string {
+  return phone.replace(/^(\+91)?(\d{2})\d{4}(\d{4})$/, '$2••••$3');
+}
+
+function todayIst(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+}
+
+function nowTimeIst(): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date());
+}
+
+interface RawCartInputItem {
+  itemKey?: string;
+  itemType: 'PACKAGE' | 'TEST';
+  itemId: string;
+  memberCount: number;
+  assignedPatientIds?: string[];
+  collectionMethod?: 'HOME' | 'LAB_VISIT';
+  city?: string;
+  pincode?: string;
+}
+
+async function evaluateCartServerSide(
+  customerId: mongoose.Types.ObjectId,
+  rawItems: RawCartInputItem[],
+  couponCode?: string,
+  location?: { city?: string; pincode?: string },
+) {
+  const pkgIds = rawItems
+    .filter((i) => i.itemType === 'PACKAGE' && mongoose.isValidObjectId(i.itemId))
+    .map((i) => new mongoose.Types.ObjectId(i.itemId));
+  const testIds = rawItems
+    .filter((i) => i.itemType === 'TEST' && mongoose.isValidObjectId(i.itemId))
+    .map((i) => new mongoose.Types.ObjectId(i.itemId));
+
+  const [packages, directTests, ownedPatients, dbCoupon] = await Promise.all([
+    pkgIds.length
+      ? HealthPackageModel.find({
+          _id: { $in: pkgIds },
+          isActive: true,
+          publicationStatus: { $in: PUBLISHED_STATUSES },
+        }).lean()
+      : Promise.resolve([]),
+    testIds.length
+      ? TestModel.find({ _id: { $in: testIds }, isActive: true }).lean()
+      : Promise.resolve([]),
+    CustomerPatientModel.find({ customerId, isActive: true }).lean(),
+    couponCode
+      ? CouponModel.findOne({ code: couponCode.trim().toUpperCase(), isActive: true }).lean()
+      : Promise.resolve(null),
+  ]);
+
+  const pkgMap = new Map(packages.map((p) => [String(p._id), p]));
+  const testMap = new Map(directTests.map((t) => [String(t._id), t]));
+  const patientMap = new Map(ownedPatients.map((p) => [String(p._id), p]));
+
+  // Load test names referenced by packages for overlap detection
+  const allIncludedTestIds = Array.from(
+    new Set(packages.flatMap((p) => (p.includedTestIds ?? []).map((id) => String(id)))),
+  ).filter((id) => mongoose.isValidObjectId(id));
+  const includedTestsDocs = allIncludedTestIds.length
+    ? await TestModel.find({ _id: { $in: allIncludedTestIds }, isActive: true })
+        .select('_id name')
+        .lean()
+    : [];
+  const includedTestNameById = new Map(includedTestsDocs.map((t) => [String(t._id), t.name]));
+
+  // Check city labs if city/pincode specified
+  const matchingLabsCache = new Map<
+    string,
+    Array<{ _id: unknown; name: string; city: string; state: string; businessModel: string; pincodes: string[] }>
+  >();
+  const getLabsForCity = async (cityName?: string, pincode?: string) => {
+    const cacheKey = `${cityName ?? ''}:${pincode ?? ''}`;
+    if (matchingLabsCache.has(cacheKey)) return matchingLabsCache.get(cacheKey)!;
+    const filter: Record<string, unknown> = { isActive: true, verificationStatus: 'APPROVED' };
+    if (cityName && cityName.toLowerCase() !== 'all') {
+      filter.city = new RegExp(`^${cityName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    }
+    if (pincode) filter.pincodes = pincode.trim();
+    const labs = await LaboratoryModel.find(filter).sort({ rating: -1 }).limit(10).lean();
+    matchingLabsCache.set(cacheKey, labs);
+    return labs;
+  };
+
+  const evaluatedItems: Array<{
+    itemKey: string;
+    itemType: 'PACKAGE' | 'TEST';
+    itemId: string;
+    slug: string;
+    name: string;
+    memberCount: 1 | 2 | 3 | 4;
+    maxMembers: number;
+    assignedPatientIds: string[];
+    assignedPatients: Array<{ id: string; fullName: string; relationship: string }>;
+    collectionMethod: 'HOME' | 'LAB_VISIT';
+    laboratoryId?: string;
+    laboratoryName: string;
+    unitPricePaise: number;
+    originalUnitPricePaise: number;
+    groupDiscountPaise: number;
+    lineTotalPaise: number;
+    collectionChargePaise: number;
+    fastingRequired: boolean;
+    preparation: string;
+    includedTestNames: string[];
+    includedTestIds: string[];
+    available: boolean;
+    memberPricingTiers: ReturnType<typeof computeMemberPricingTiers>;
+  }> = [];
+
+  let subtotalPaise = 0;
+  let originalSubtotalPaise = 0;
+  let groupDiscountPaise = 0;
+  let maxCollectionChargePaise = 0;
+
+  // Per-patient test map for accurate overlap detection
+  const patientTestsSeen = new Map<
+    string,
+    Map<string, { testName: string; sourceNames: Set<string> }>
+  >();
+
+  for (const raw of rawItems) {
+    const effectiveCity = raw.city || location?.city;
+    const effectivePin = raw.pincode || location?.pincode;
+    const assignedIds = Array.from(new Set((raw.assignedPatientIds ?? []).filter((id) => patientMap.has(id))));
+    const assignedPatients = assignedIds.map((id) => {
+      const p = patientMap.get(id)!;
+      return { id: String(p._id), fullName: p.fullName, relationship: p.relationship };
+    });
+
+    if (raw.itemType === 'PACKAGE') {
+      const pkg = pkgMap.get(raw.itemId);
+      if (!pkg) continue;
+      const labs = await getLabsForCity(effectiveCity, effectivePin);
+      const offering = resolvePackageOffering(pkg, {
+        city: effectiveCity,
+        matchingLabs: labs as never,
+      });
+      const tiers = computeMemberPricingTiers(pkg, offering.pricePaise, offering.mrpPaise);
+      const maxMembers = Math.max(1, Math.min(4, pkg.maxMembers ?? 4));
+      const memberCount = Math.max(1, Math.min(maxMembers, raw.memberCount)) as 1 | 2 | 3 | 4;
+      const tier = tiers.find((t) => t.memberCount === memberCount) ?? tiers[0]!;
+      const itemGroupDiscount = Math.max(0, offering.pricePaise * memberCount - tier.totalPricePaise);
+      const isAvailable =
+        (effectiveCity || effectivePin ? offering.available : true) &&
+        (raw.collectionMethod === 'LAB_VISIT'
+          ? offering.labVisitAvailable !== false
+          : offering.homeCollectionAvailable !== false);
+
+      subtotalPaise += tier.totalPricePaise;
+      originalSubtotalPaise += tier.originalPricePaise;
+      groupDiscountPaise += itemGroupDiscount;
+      maxCollectionChargePaise = Math.max(maxCollectionChargePaise, offering.collectionChargesPaise ?? 0);
+
+      const incTestIds = (pkg.includedTestIds ?? []).map((id) => String(id));
+      const incTestNames =
+        pkg.includedTestNames?.length > 0
+          ? pkg.includedTestNames
+          : incTestIds.map((id) => includedTestNameById.get(id) ?? '').filter(Boolean);
+
+      for (const pid of assignedIds) {
+        if (!patientTestsSeen.has(pid)) patientTestsSeen.set(pid, new Map());
+        const map = patientTestsSeen.get(pid)!;
+        for (const tid of incTestIds) {
+          const tName = includedTestNameById.get(tid) ?? 'Included Test';
+          const entry = map.get(tid) ?? { testName: tName, sourceNames: new Set<string>() };
+          entry.sourceNames.add(pkg.name);
+          map.set(tid, entry);
+        }
+      }
+
+      evaluatedItems.push({
+        itemKey: raw.itemKey || `PACKAGE:${String(pkg._id)}`,
+        itemType: 'PACKAGE',
+        itemId: String(pkg._id),
+        slug: pkg.slug,
+        name: pkg.name,
+        memberCount,
+        maxMembers,
+        assignedPatientIds: assignedIds,
+        assignedPatients,
+        collectionMethod: raw.collectionMethod ?? 'HOME',
+        laboratoryId: labs[0]?._id ? String(labs[0]._id) : undefined,
+        laboratoryName: offering.laboratoryName,
+        unitPricePaise: offering.pricePaise,
+        originalUnitPricePaise: offering.mrpPaise,
+        groupDiscountPaise: itemGroupDiscount,
+        lineTotalPaise: tier.totalPricePaise,
+        collectionChargePaise: offering.collectionChargesPaise ?? 0,
+        fastingRequired: offering.fastingRequired ?? pkg.fastingRequired,
+        preparation: offering.preparation ?? pkg.preparation,
+        includedTestNames: incTestNames,
+        includedTestIds: incTestIds,
+        available: isAvailable,
+        memberPricingTiers: tiers,
+      });
+    } else {
+      const test = testMap.get(raw.itemId);
+      if (!test) continue;
+      const memberCount = Math.max(1, Math.min(4, raw.memberCount)) as 1 | 2 | 3 | 4;
+      const lineTotal = test.pricePaise * memberCount;
+      const origTotal = Math.max(test.pricePaise, test.mrpPaise ?? test.pricePaise) * memberCount;
+
+      subtotalPaise += lineTotal;
+      originalSubtotalPaise += origTotal;
+      maxCollectionChargePaise = Math.max(maxCollectionChargePaise, test.collectionChargesPaise ?? 0);
+
+      for (const pid of assignedIds) {
+        if (!patientTestsSeen.has(pid)) patientTestsSeen.set(pid, new Map());
+        const map = patientTestsSeen.get(pid)!;
+        const tid = String(test._id);
+        const entry = map.get(tid) ?? { testName: test.name, sourceNames: new Set<string>() };
+        entry.sourceNames.add(test.name);
+        map.set(tid, entry);
+      }
+
+      evaluatedItems.push({
+        itemKey: raw.itemKey || `TEST:${String(test._id)}`,
+        itemType: 'TEST',
+        itemId: String(test._id),
+        slug: test.slug,
+        name: test.name,
+        memberCount,
+        maxMembers: 4,
+        assignedPatientIds: assignedIds,
+        assignedPatients,
+        collectionMethod: raw.collectionMethod ?? 'HOME',
+        laboratoryId: test.laboratoryId ? String(test.laboratoryId) : undefined,
+        laboratoryName: test.laboratoryName,
+        unitPricePaise: test.pricePaise,
+        originalUnitPricePaise: Math.max(test.pricePaise, test.mrpPaise ?? test.pricePaise),
+        groupDiscountPaise: 0,
+        lineTotalPaise: lineTotal,
+        collectionChargePaise: test.collectionChargesPaise ?? 0,
+        fastingRequired: Boolean(test.fastingRequired),
+        preparation: test.preparation ?? 'No special preparation required.',
+        includedTestNames: [test.name],
+        includedTestIds: [String(test._id)],
+        available: true,
+        memberPricingTiers: computeMemberPricingTiers({
+          pricePaise: test.pricePaise,
+          mrpPaise: test.mrpPaise ?? test.pricePaise,
+          maxMembers: 4,
+          memberPricingTiers: [],
+        }),
+      });
+    }
+  }
+
+  // Coupon discount evaluation strictly server-side
+  const normalizedCoupon = couponCode?.trim().toUpperCase();
+  let couponDiscountPaise = 0;
+  if (normalizedCoupon && subtotalPaise > 0) {
+    if (dbCoupon) {
+      if (subtotalPaise >= (dbCoupon.minOrderPaise ?? 0)) {
+        couponDiscountPaise =
+          dbCoupon.discountType === 'PERCENT'
+            ? Math.min(Math.round((subtotalPaise * dbCoupon.value) / 100), subtotalPaise)
+            : Math.min(dbCoupon.value, subtotalPaise);
+      }
+    } else if (normalizedCoupon === 'FIRSTCARE15') {
+      couponDiscountPaise = Math.min(Math.round(subtotalPaise * 0.15), 40000);
+    } else if (normalizedCoupon === 'FAMILY200' && subtotalPaise >= 149900) {
+      couponDiscountPaise = 20000;
+    }
+  }
+
+  // Collect overlap list for each individual patient
+  const overlaps: Array<{
+    patientId: string;
+    patientName: string;
+    testId: string;
+    testName: string;
+    packageNames: string[];
+  }> = [];
+  for (const [pid, testsById] of patientTestsSeen.entries()) {
+    const patient = patientMap.get(pid);
+    for (const [tid, info] of testsById.entries()) {
+      if (info.sourceNames.size > 1) {
+        overlaps.push({
+          patientId: pid,
+          patientName: patient?.fullName ?? 'Assigned Patient',
+          testId: tid,
+          testName: info.testName,
+          packageNames: Array.from(info.sourceNames),
+        });
+      }
+    }
+  }
+
+  const allHome = evaluatedItems.every((i) => i.collectionMethod === 'HOME');
+  const allLab = evaluatedItems.every((i) => i.collectionMethod === 'LAB_VISIT');
+  const hasFasting = evaluatedItems.some((i) => i.fastingRequired);
+  const collectionChargesPaise =
+    allLab || evaluatedItems.length === 0 ? 0 : maxCollectionChargePaise;
+  const taxPaise = 0; // Diagnostic laboratory services exempt in India
+  const totalPayablePaise = Math.max(
+    0,
+    subtotalPaise + collectionChargesPaise + taxPaise - couponDiscountPaise,
+  );
+
+  const uniquePatients = new Set(evaluatedItems.flatMap((i) => i.assignedPatientIds));
+
+  return {
+    items: evaluatedItems,
+    summary: {
+      totalPackages: evaluatedItems.filter((i) => i.itemType === 'PACKAGE').length,
+      totalTests: evaluatedItems.filter((i) => i.itemType === 'TEST').length,
+      totalPatients: Math.max(
+        uniquePatients.size,
+        evaluatedItems.reduce((sum, i) => sum + i.memberCount, 0),
+      ),
+      subtotalPaise,
+      originalSubtotalPaise,
+      groupDiscountPaise,
+      couponDiscountPaise,
+      collectionChargesPaise,
+      taxPaise,
+      totalPayablePaise,
+      couponCode: couponDiscountPaise > 0 ? normalizedCoupon : undefined,
+    },
+    overlaps,
+    collectionGrouping: {
+      canShareSingleAppointment: allHome || allLab,
+      requiresFastingSlot: hasFasting,
+      notes: !allHome && !allLab
+        ? 'Home collection and Walk-in Lab Visit items are grouped into separate collection fulfillment steps.'
+        : hasFasting
+          ? 'Fasting items included — morning collection slots (6:30 AM – 10:30 AM) are recommended.'
+          : 'All selected items can share one convenient collection appointment.',
+    },
+  };
+}
+
+cartOrderRouter.get('/cart', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const cart = await CustomerCartModel.findOne({ customerId: customer._id }).lean();
+    const evaluated = await evaluateCartServerSide(
+      customer._id,
+      (cart?.items ?? []).map((i) => ({
+        itemKey: i.itemKey,
+        itemType: i.itemType,
+        itemId: String(i.itemId),
+        memberCount: i.memberCount,
+        assignedPatientIds: (i.assignedPatientIds ?? []).map(String),
+        collectionMethod: i.collectionMethod,
+        city: i.city,
+        pincode: i.pincode,
+      })),
+      cart?.couponCode,
+      { city: cart?.city, pincode: cart?.pincode },
+    );
+    sendSuccess(req, res, evaluated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const cartAddSchema = z.object({
+  itemType: z.enum(['PACKAGE', 'TEST']).default('PACKAGE'),
+  itemId: z.string().refine(mongoose.isValidObjectId),
+  memberCount: z.coerce.number().int().min(1).max(4).default(1),
+  assignedPatientIds: z.array(z.string().refine(mongoose.isValidObjectId)).default([]),
+  collectionMethod: z.enum(['HOME', 'LAB_VISIT']).default('HOME'),
+  city: z.string().optional(),
+  pincode: z.string().optional(),
+});
+
+cartOrderRouter.post('/cart/items', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const body = cartAddSchema.parse(req.body);
+    const itemKey = `${body.itemType}:${body.itemId}`;
+
+    let name = '';
+    let slug = '';
+    if (body.itemType === 'PACKAGE') {
+      const pkg = await HealthPackageModel.findOne({
+        _id: body.itemId,
+        isActive: true,
+        publicationStatus: { $in: PUBLISHED_STATUSES },
+      }).lean();
+      if (!pkg) throw new AppError('Package not found or unavailable.', 404, 'PACKAGE_NOT_FOUND');
+      name = pkg.name;
+      slug = pkg.slug;
+    } else {
+      const test = await TestModel.findOne({ _id: body.itemId, isActive: true }).lean();
+      if (!test) throw new AppError('Test not found or unavailable.', 404, 'TEST_NOT_FOUND');
+      name = test.name;
+      slug = test.slug;
+    }
+
+    let cart = await CustomerCartModel.findOne({ customerId: customer._id });
+    if (!cart) {
+      cart = await CustomerCartModel.create({
+        customerId: customer._id,
+        items: [],
+        city: body.city,
+        pincode: body.pincode,
+      });
+    }
+
+    const existingIdx = cart.items.findIndex((i) => i.itemKey === itemKey);
+    const nextItem = {
+      itemKey,
+      itemType: body.itemType,
+      itemId: new mongoose.Types.ObjectId(body.itemId),
+      slug,
+      name,
+      memberCount: body.memberCount as 1 | 2 | 3 | 4,
+      assignedPatientIds: body.assignedPatientIds.map((id) => new mongoose.Types.ObjectId(id)),
+      collectionMethod: body.collectionMethod,
+      city: body.city,
+      pincode: body.pincode,
+      addedAt: new Date(),
+    };
+    if (existingIdx >= 0) {
+      cart.items[existingIdx] = nextItem;
+    } else {
+      cart.items.push(nextItem);
+    }
+    if (body.city) cart.city = body.city;
+    if (body.pincode) cart.pincode = body.pincode;
+    await cart.save();
+
+    const evaluated = await evaluateCartServerSide(
+      customer._id,
+      cart.items.map((i) => ({
+        itemKey: i.itemKey,
+        itemType: i.itemType,
+        itemId: String(i.itemId),
+        memberCount: i.memberCount,
+        assignedPatientIds: (i.assignedPatientIds ?? []).map(String),
+        collectionMethod: i.collectionMethod,
+        city: i.city,
+        pincode: i.pincode,
+      })),
+      cart.couponCode,
+      { city: cart.city, pincode: cart.pincode },
+    );
+    sendSuccess(req, res, evaluated, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+cartOrderRouter.patch('/cart/items/:itemKey', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const body = z
+      .object({
+        memberCount: z.coerce.number().int().min(1).max(4).optional(),
+        assignedPatientIds: z.array(z.string().refine(mongoose.isValidObjectId)).optional(),
+        collectionMethod: z.enum(['HOME', 'LAB_VISIT']).optional(),
+      })
+      .parse(req.body);
+
+    const cart = await CustomerCartModel.findOne({ customerId: customer._id });
+    if (!cart) throw new AppError('Cart not found.', 404, 'CART_NOT_FOUND');
+    const target = cart.items.find(
+      (i) => i.itemKey === req.params.itemKey || String(i.itemId) === req.params.itemKey,
+    );
+    if (!target) throw new AppError('Cart item not found.', 404, 'CART_ITEM_NOT_FOUND');
+
+    if (body.memberCount !== undefined) target.memberCount = body.memberCount as 1 | 2 | 3 | 4;
+    if (body.assignedPatientIds !== undefined) {
+      target.assignedPatientIds = body.assignedPatientIds.map((id) => new mongoose.Types.ObjectId(id));
+    }
+    if (body.collectionMethod !== undefined) target.collectionMethod = body.collectionMethod;
+    await cart.save();
+
+    const evaluated = await evaluateCartServerSide(
+      customer._id,
+      cart.items.map((i) => ({
+        itemKey: i.itemKey,
+        itemType: i.itemType,
+        itemId: String(i.itemId),
+        memberCount: i.memberCount,
+        assignedPatientIds: (i.assignedPatientIds ?? []).map(String),
+        collectionMethod: i.collectionMethod,
+        city: i.city,
+        pincode: i.pincode,
+      })),
+      cart.couponCode,
+      { city: cart.city, pincode: cart.pincode },
+    );
+    sendSuccess(req, res, evaluated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+cartOrderRouter.delete('/cart/items/:itemKey', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const cart = await CustomerCartModel.findOne({ customerId: customer._id });
+    if (cart) {
+      cart.items = cart.items.filter(
+        (i) => i.itemKey !== req.params.itemKey && String(i.itemId) !== req.params.itemKey,
+      );
+      await cart.save();
+    }
+    const evaluated = await evaluateCartServerSide(
+      customer._id,
+      (cart?.items ?? []).map((i) => ({
+        itemKey: i.itemKey,
+        itemType: i.itemType,
+        itemId: String(i.itemId),
+        memberCount: i.memberCount,
+        assignedPatientIds: (i.assignedPatientIds ?? []).map(String),
+        collectionMethod: i.collectionMethod,
+        city: i.city,
+        pincode: i.pincode,
+      })),
+      cart?.couponCode,
+      { city: cart?.city, pincode: cart?.pincode },
+    );
+    sendSuccess(req, res, evaluated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+cartOrderRouter.post('/cart/coupon', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const { couponCode } = z.object({ couponCode: z.string().nullable() }).parse(req.body);
+    const cart = await CustomerCartModel.findOneAndUpdate(
+      { customerId: customer._id },
+      { $set: { couponCode: couponCode ? couponCode.trim().toUpperCase() : undefined } },
+      { upsert: true, new: true },
+    );
+    const evaluated = await evaluateCartServerSide(
+      customer._id,
+      cart.items.map((i) => ({
+        itemKey: i.itemKey,
+        itemType: i.itemType,
+        itemId: String(i.itemId),
+        memberCount: i.memberCount,
+        assignedPatientIds: (i.assignedPatientIds ?? []).map(String),
+        collectionMethod: i.collectionMethod,
+        city: i.city,
+        pincode: i.pincode,
+      })),
+      cart.couponCode,
+      { city: cart.city, pincode: cart.pincode },
+    );
+    sendSuccess(req, res, evaluated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+cartOrderRouter.post('/cart/merge', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const body = z
+      .object({
+        items: z.array(cartAddSchema).default([]),
+        couponCode: z.string().nullable().optional(),
+        city: z.string().optional(),
+        pincode: z.string().optional(),
+      })
+      .parse(req.body);
+
+    let cart = await CustomerCartModel.findOne({ customerId: customer._id });
+    if (!cart) {
+      cart = await CustomerCartModel.create({ customerId: customer._id, items: [] });
+    }
+    const existingKeys = new Set(cart.items.map((i) => i.itemKey));
+    for (const incoming of body.items) {
+      const itemKey = `${incoming.itemType}:${incoming.itemId}`;
+      if (existingKeys.has(itemKey)) continue;
+      if (incoming.itemType === 'PACKAGE') {
+        const pkg = await HealthPackageModel.findById(incoming.itemId).select('name slug').lean();
+        if (!pkg) continue;
+        cart.items.push({
+          itemKey,
+          itemType: 'PACKAGE',
+          itemId: new mongoose.Types.ObjectId(incoming.itemId),
+          slug: pkg.slug,
+          name: pkg.name,
+          memberCount: incoming.memberCount as 1 | 2 | 3 | 4,
+          assignedPatientIds: [],
+          collectionMethod: incoming.collectionMethod,
+          city: incoming.city ?? body.city,
+          pincode: incoming.pincode ?? body.pincode,
+          addedAt: new Date(),
+        });
+      } else {
+        const test = await TestModel.findById(incoming.itemId).select('name slug').lean();
+        if (!test) continue;
+        cart.items.push({
+          itemKey,
+          itemType: 'TEST',
+          itemId: new mongoose.Types.ObjectId(incoming.itemId),
+          slug: test.slug,
+          name: test.name,
+          memberCount: incoming.memberCount as 1 | 2 | 3 | 4,
+          assignedPatientIds: [],
+          collectionMethod: incoming.collectionMethod,
+          city: incoming.city ?? body.city,
+          pincode: incoming.pincode ?? body.pincode,
+          addedAt: new Date(),
+        });
+      }
+      existingKeys.add(itemKey);
+    }
+    if (body.couponCode && !cart.couponCode) {
+      cart.couponCode = body.couponCode.trim().toUpperCase();
+    }
+    if (body.city) cart.city = body.city;
+    if (body.pincode) cart.pincode = body.pincode;
+    await cart.save();
+
+    const evaluated = await evaluateCartServerSide(
+      customer._id,
+      cart.items.map((i) => ({
+        itemKey: i.itemKey,
+        itemType: i.itemType,
+        itemId: String(i.itemId),
+        memberCount: i.memberCount,
+        assignedPatientIds: (i.assignedPatientIds ?? []).map(String),
+        collectionMethod: i.collectionMethod,
+        city: i.city,
+        pincode: i.pincode,
+      })),
+      cart.couponCode,
+      { city: cart.city, pincode: cart.pincode },
+    );
+    sendSuccess(req, res, evaluated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+cartOrderRouter.post('/cart/validate-checkout', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const body = z
+      .object({
+        items: z.array(cartAddSchema).optional(),
+        couponCode: z.string().nullable().optional(),
+        city: z.string().optional(),
+        pincode: z.string().optional(),
+      })
+      .parse(req.body);
+
+    let sourceItems = body.items;
+    let coupon = body.couponCode ?? undefined;
+    if (!sourceItems) {
+      const cart = await CustomerCartModel.findOne({ customerId: customer._id }).lean();
+      sourceItems = (cart?.items ?? []).map((i) => ({
+        itemKey: i.itemKey,
+        itemType: i.itemType,
+        itemId: String(i.itemId),
+        memberCount: i.memberCount,
+        assignedPatientIds: (i.assignedPatientIds ?? []).map(String),
+        collectionMethod: i.collectionMethod,
+        city: i.city,
+        pincode: i.pincode,
+      }));
+      coupon = coupon ?? cart?.couponCode;
+    }
+
+    const evaluated = await evaluateCartServerSide(customer._id, sourceItems, coupon, {
+      city: body.city,
+      pincode: body.pincode,
+    });
+    sendSuccess(req, res, evaluated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+cartOrderRouter.get('/collection-slots', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    void customer;
+    const date = req.query.date ? String(req.query.date) : todayIst();
+    const pincode = req.query.pincode ? String(req.query.pincode).trim() : '';
+    if (!/^[1-9]\d{5}$/.test(pincode)) {
+      throw new AppError('Valid 6-digit pincode is required to load collection slots.', 400, 'INVALID_PINCODE');
+    }
+    const today = todayIst();
+    if (date < today) {
+      sendSuccess(req, res, []);
+      return;
+    }
+
+    const area = await ServiceAreaModel.findOne({
+      pincode,
+      isActive: true,
+      homeCollectionAvailable: true,
+    }).lean();
+    if (!area) {
+      sendSuccess(req, res, []);
+      return;
+    }
+    const lab = await LaboratoryModel.findOne({
+      pincodes: pincode,
+      isActive: true,
+      verificationStatus: 'APPROVED',
+    })
+      .sort({ rating: -1 })
+      .lean();
+    if (!lab) {
+      sendSuccess(req, res, []);
+      return;
+    }
+
+    let slots = await CollectionSlotModel.find({
+      laboratoryId: lab._id,
+      pincode,
+      date,
+      isActive: true,
+    })
+      .sort({ startTime: 1 })
+      .lean();
+
+    if (slots.length === 0) {
+      const defaults = [
+        { startTime: '06:30', endTime: '07:30', capacity: 8 },
+        { startTime: '07:30', endTime: '08:30', capacity: 8 },
+        { startTime: '08:30', endTime: '09:30', capacity: 8 },
+        { startTime: '09:30', endTime: '10:30', capacity: 6 },
+        { startTime: '11:00', endTime: '12:00', capacity: 6 },
+        { startTime: '16:00', endTime: '17:00', capacity: 6 },
+        { startTime: '17:30', endTime: '18:30', capacity: 6 },
+      ];
+      for (const s of defaults) {
+        await CollectionSlotModel.updateOne(
+          { laboratoryId: lab._id, pincode, date, startTime: s.startTime, endTime: s.endTime },
+          {
+            $setOnInsert: {
+              laboratoryId: lab._id,
+              pincode,
+              date,
+              startTime: s.startTime,
+              endTime: s.endTime,
+              capacity: s.capacity,
+              reservedCount: 0,
+              bookedCount: 0,
+              isActive: true,
+            },
+          },
+          { upsert: true },
+        );
+      }
+      slots = await CollectionSlotModel.find({
+        laboratoryId: lab._id,
+        pincode,
+        date,
+        isActive: true,
+      })
+        .sort({ startTime: 1 })
+        .lean();
+    }
+
+    const nowTime = nowTimeIst();
+    const available = slots
+      .filter((s) => (date === today ? s.startTime > nowTime : true))
+      .filter((s) => s.reservedCount + s.bookedCount < s.capacity)
+      .map((s) => ({
+        id: String(s._id),
+        date: s.date,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        label: `${s.startTime} – ${s.endTime}`,
+        remainingCapacity: Math.max(0, s.capacity - s.reservedCount - s.bookedCount),
+        laboratoryId: String(s.laboratoryId),
+        laboratoryName: lab.name,
+      }));
+
+    sendSuccess(req, res, available);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const checkoutOrderSchema = z.object({
+  idempotencyKey: z.string().min(8).max(120),
+  addressId: z.string().refine(mongoose.isValidObjectId),
+  slotId: z.string().refine(mongoose.isValidObjectId),
+  paymentMethod: z.enum(['PAY_AT_COLLECTION', 'ONLINE']),
+  couponCode: z.string().nullable().optional(),
+  expectedTotalPaise: z.coerce.number().int().min(0).optional(),
+  consentAccepted: z.literal(true),
+  items: z.array(cartAddSchema).min(1),
+});
+
+cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    if (customer.isDemoAccount) {
+      throw new AppError(
+        'Demo accounts cannot place real diagnostic orders.',
+        403,
+        'DEMO_BOOKING_DISABLED',
+      );
+    }
+
+    const body = checkoutOrderSchema.parse(req.body);
+
+    const existingOrder = await CustomerOrderModel.findOne({
+      customerId: customer._id,
+      idempotencyKey: body.idempotencyKey,
+    }).lean();
+    if (existingOrder) {
+      const bookings = await BookingModel.find({ _id: { $in: existingOrder.bookingIds } }).lean();
+      sendSuccess(req, res, { order: existingOrder, bookings, idempotentReplay: true });
+      return;
+    }
+
+    if (body.paymentMethod === 'ONLINE') {
+      throw new AppError(
+        'Online payment gateway is not configured in this environment. Please choose Pay at Collection.',
+        503,
+        'PAYMENT_GATEWAY_NOT_CONFIGURED',
+      );
+    }
+    if (!env.PAY_AT_COLLECTION_ENABLED) {
+      throw new AppError(
+        'Pay at collection is currently disabled by administrator policy.',
+        503,
+        'PAYMENT_METHOD_UNAVAILABLE',
+      );
+    }
+
+    const address = await CustomerAddressModel.findOne({
+      _id: body.addressId,
+      customerId: customer._id,
+      isActive: true,
+    }).lean();
+    if (!address) throw new AppError('Collection address not found.', 404, 'ADDRESS_NOT_FOUND');
+
+    const cityDoc = await CityModel.findOne({
+      name: new RegExp(`^${address.city.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+      isActive: true,
+    }).lean();
+    const resolvedState = address.state || cityDoc?.state || 'Gujarat';
+
+    const evaluated = await evaluateCartServerSide(
+      customer._id,
+      body.items,
+      body.couponCode ?? undefined,
+      { city: address.city, pincode: address.pincode },
+    );
+
+    if (evaluated.items.length === 0) {
+      throw new AppError('Selected items are currently unavailable.', 400, 'CART_EMPTY');
+    }
+    if (evaluated.items.some((i) => !i.available)) {
+      throw new AppError(
+        'One or more selected packages are not available in this service area.',
+        409,
+        'LOCATION_UNAVAILABLE',
+      );
+    }
+    for (const item of evaluated.items) {
+      if (item.assignedPatients.length !== item.memberCount) {
+        throw new AppError(
+          `Assign exactly ${item.memberCount} patient(s) for ${item.name}.`,
+          400,
+          'PATIENT_ASSIGNMENT_MISMATCH',
+        );
+      }
+    }
+
+    if (
+      body.expectedTotalPaise !== undefined &&
+      body.expectedTotalPaise !== evaluated.summary.totalPayablePaise
+    ) {
+      throw new AppError(
+        'Package prices changed during checkout. Please review the updated summary.',
+        409,
+        'PRICE_CHANGED',
+      );
+    }
+
+    const slot = await CollectionSlotModel.findOneAndUpdate(
+      {
+        _id: body.slotId,
+        isActive: true,
+        $expr: { $lt: [{ $add: ['$reservedCount', '$bookedCount'] }, '$capacity'] },
+      },
+      { $inc: { bookedCount: 1 } },
+      { new: true },
+    );
+    if (!slot) {
+      throw new AppError('Selected collection slot is full or no longer available.', 409, 'SLOT_UNAVAILABLE');
+    }
+
+    const addressSummary = [
+      address.houseNumber,
+      address.buildingName,
+      address.street,
+      address.area,
+      address.landmark,
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+    const ownedPatients = await CustomerPatientModel.find({
+      customerId: customer._id,
+      isActive: true,
+    }).lean();
+    const patientDocMap = new Map(ownedPatients.map((p) => [String(p._id), p]));
+
+    const orderNumber = `ORD-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+    const orderDoc = new CustomerOrderModel({
+      orderNumber,
+      customerId: customer._id,
+      idempotencyKey: body.idempotencyKey,
+      addressId: address._id,
+      addressSummary,
+      city: address.city,
+      state: resolvedState,
+      pincode: address.pincode,
+      appointmentDate: slot.date,
+      appointmentSlot: `${slot.startTime} – ${slot.endTime}`,
+      collectionSlotId: slot._id,
+      items: evaluated.items.map((i) => ({
+        itemType: i.itemType,
+        itemId: new mongoose.Types.ObjectId(i.itemId),
+        name: i.name,
+        slug: i.slug,
+        memberCount: i.memberCount,
+        assignedPatients: i.assignedPatients.map((p) => ({
+          patientId: new mongoose.Types.ObjectId(p.id),
+          fullName: p.fullName,
+        })),
+        collectionMethod: i.collectionMethod,
+        laboratoryId: i.laboratoryId ? new mongoose.Types.ObjectId(i.laboratoryId) : undefined,
+        laboratoryName: i.laboratoryName,
+        unitPricePaise: i.unitPricePaise,
+        groupDiscountPaise: i.groupDiscountPaise,
+        lineTotalPaise: i.lineTotalPaise,
+        includedTestNames: i.includedTestNames,
+      })),
+      overlappingTests: evaluated.overlaps.map((o) => ({
+        patientId: o.patientId,
+        patientName: o.patientName,
+        testName: o.testName,
+        packageNames: o.packageNames,
+      })),
+      bookingIds: [],
+      subtotalPaise: evaluated.summary.subtotalPaise,
+      groupDiscountPaise: evaluated.summary.groupDiscountPaise,
+      couponDiscountPaise: evaluated.summary.couponDiscountPaise,
+      collectionChargesPaise: evaluated.summary.collectionChargesPaise,
+      taxPaise: evaluated.summary.taxPaise,
+      totalPaise: evaluated.summary.totalPayablePaise,
+      couponCode: evaluated.summary.couponCode,
+      paymentMethod: body.paymentMethod,
+      paymentStatus: 'PENDING',
+      status: 'CONFIRMED',
+    });
+
+    const createdBookings = [];
+    for (const item of evaluated.items) {
+      const bookingNumber = `PL-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+      const bk = await BookingModel.create({
+        bookingNumber,
+        customerId: customer._id,
+        orderId: orderDoc._id,
+        customerName: customer.fullName || item.assignedPatients[0]?.fullName || 'Customer',
+        customerPhoneMasked: maskPhone(customer.phone),
+        patientName: item.assignedPatients.map((p) => p.fullName).join(', '),
+        state: resolvedState,
+        city: address.city,
+        pincode: address.pincode,
+        addressSummary,
+        laboratoryId: item.laboratoryId ? new mongoose.Types.ObjectId(item.laboratoryId) : slot.laboratoryId,
+        laboratoryName: item.laboratoryName,
+        testsSummary: item.includedTestNames.length > 0 ? item.includedTestNames : [item.name],
+        appointmentDate: slot.date,
+        appointmentSlot: `${slot.startTime} – ${slot.endTime}`,
+        status: 'CONFIRMED',
+        paymentStatus: 'PENDING',
+        totalPaise: item.lineTotalPaise,
+        packageId: item.itemType === 'PACKAGE' ? item.itemId : undefined,
+        memberCount: item.memberCount,
+        statusHistory: [
+          {
+            from: 'DRAFT',
+            to: 'CONFIRMED',
+            actorId: String(customer._id),
+            actorRole: 'CUSTOMER',
+            timestamp: new Date(),
+          },
+        ],
+      });
+
+      for (const pat of item.assignedPatients) {
+        const doc = patientDocMap.get(pat.id);
+        if (!doc) continue;
+        await BookingPatientModel.create({
+          bookingId: bk._id,
+          patientId: doc._id,
+          fullName: doc.fullName,
+          relationship: doc.relationship,
+          dateOfBirth: doc.dateOfBirth,
+          gender: doc.gender,
+        });
+      }
+
+      await CustomerPaymentModel.create({
+        bookingId: bk._id,
+        customerId: customer._id,
+        method: body.paymentMethod,
+        amountPaise: item.lineTotalPaise,
+        currency: 'INR',
+        status: 'PENDING',
+      });
+
+      createdBookings.push(bk);
+    }
+
+    orderDoc.bookingIds = createdBookings.map((b) => b._id as mongoose.Types.ObjectId);
+    await orderDoc.save();
+
+    await CustomerCartModel.findOneAndUpdate(
+      { customerId: customer._id },
+      { $set: { items: [], couponCode: undefined } },
+    );
+
+    emitSyncEvent('booking:updated', { type: 'multi_order', orderNumber });
+    sendSuccess(
+      req,
+      res,
+      { order: orderDoc, bookings: createdBookings },
+      201,
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
+cartOrderRouter.get('/orders', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const orders = await CustomerOrderModel.find({ customerId: customer._id })
+      .sort({ createdAt: -1 })
+      .lean();
+    sendSuccess(req, res, orders);
+  } catch (err) {
+    next(err);
+  }
+});
+
+cartOrderRouter.get('/orders/:id', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const order = await CustomerOrderModel.findOne({
+      _id: req.params.id,
+      customerId: customer._id,
+    }).lean();
+    if (!order) throw new AppError('Order not found.', 404, 'ORDER_NOT_FOUND');
+    const bookings = await BookingModel.find({ _id: { $in: order.bookingIds } }).lean();
+    sendSuccess(req, res, { order, bookings });
+  } catch (err) {
+    next(err);
+  }
+});

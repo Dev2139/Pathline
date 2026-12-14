@@ -7,7 +7,7 @@ import { AppError } from './errorHandler.js';
 export const CUSTOMER_SESSION_COOKIE = 'pathline_customer_session';
 const CUSTOMER_SESSION_MAX_AGE = 8 * 60 * 60 * 1000;
 
-export function setCustomerSessionCookie(res: Response, customerId: string): void {
+export function setCustomerSessionCookie(res: Response, customerId: string): string {
   const token = jwt.sign({ portalScope: 'customer' }, env.JWT_ACCESS_SECRET, {
     subject: customerId,
     expiresIn: '8h',
@@ -20,6 +20,7 @@ export function setCustomerSessionCookie(res: Response, customerId: string): voi
     path: '/api/v1',
     maxAge: CUSTOMER_SESSION_MAX_AGE,
   });
+  return token;
 }
 
 export function clearCustomerSessionCookie(res: Response): void {

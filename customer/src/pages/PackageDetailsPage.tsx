@@ -36,10 +36,13 @@ interface PackageQuoteResponse {
   kind: 'PACKAGE';
   itemId: string;
   configurationVersion?: number;
-  memberCount: 1 | 2;
+  memberCount: 1 | 2 | 3 | 4;
   unitPricePaise: number;
   mrpPaise: number;
   perPersonPaise: number;
+  originalTotalPaise?: number;
+  groupSavingsPaise?: number;
+  discountPercent?: number;
   collectionChargePaise: number;
   totalPaise: number;
   laboratoryName: string;
@@ -81,7 +84,7 @@ export const PackageDetailsPage: React.FC = () => {
 
   const { data: diseaseCategories = [] } = useDiseaseCategories();
 
-  const [memberCount, setMemberCount] = useState<1 | 2>(1);
+  const [memberCount, setMemberCount] = useState<1 | 2 | 3 | 4>(1);
   const [expandedTests, setExpandedTests] = useState<Set<string>>(new Set());
   const [showAllAliases, setShowAllAliases] = useState(false);
   const [activeNavId, setActiveNavId] = useState('overview');
@@ -235,12 +238,14 @@ export const PackageDetailsPage: React.FC = () => {
   const unitPricePaise = quote?.unitPricePaise ?? pkg.pricePaise;
   const mrpPaise = quote?.mrpPaise ?? pkg.mrpPaise;
   const collectionChargePaise = quote?.collectionChargePaise ?? pkg.collectionChargesPaise ?? 0;
+  const maxMembers = Math.max(1, Math.min(4, pkg.maxMembers ?? 4));
   const totalPaise =
     quote?.totalPaise ??
-    (memberCount === 2 ? (pkg.twoMemberPricePaise ?? pkg.pricePaise * 2) : pkg.pricePaise) +
+    (memberCount === 2 ? (pkg.twoMemberPricePaise ?? pkg.pricePaise * 2) : pkg.pricePaise * memberCount) +
       collectionChargePaise;
   const perPersonPaise =
-    quote?.perPersonPaise ?? (memberCount === 2 ? Math.round((totalPaise - collectionChargePaise) / 2) : unitPricePaise);
+    quote?.perPersonPaise ??
+    Math.round((totalPaise - collectionChargePaise) / Math.max(1, memberCount));
   const labName = quote?.laboratoryName ?? pkg.labName;
   const isAvailable =
     quote ? quote.available : pkg.availableInLocation !== false && unitPricePaise >= 100;
@@ -271,12 +276,34 @@ export const PackageDetailsPage: React.FC = () => {
     }
   };
 
+  const syncCartAndNavigateCheckout = () => {
+    addItem({
+      id: pkg.id,
+      kind: 'package',
+      slug: pkg.slug,
+      name: pkg.name,
+      labId: pkg.labId,
+      labName,
+      pricePaise: Math.max(100, totalPaise - collectionChargePaise),
+      mrpPaise: mrpPaise * memberCount,
+      fastingRequired: pkg.fastingRequired,
+      preparation: pkg.preparation,
+      memberCount,
+      maxMembers,
+      twoMemberPricePaise: pkg.twoMemberPricePaise,
+      memberPricingTiers: pkg.memberPricingTiers,
+      city: selectedLocation?.cityName,
+      pincode: selectedLocation?.pincode,
+    });
+  };
+
   const handleBook = () => {
     if (!isAvailable) {
       toast.error('This package is currently unavailable at your selected location.');
       return;
     }
-    navigate(`/booking?packageId=${encodeURIComponent(pkg.id)}&memberCount=${memberCount}`);
+    syncCartAndNavigateCheckout();
+    navigate('/checkout');
   };
 
   const handleAddToCart = () => {
@@ -284,22 +311,8 @@ export const PackageDetailsPage: React.FC = () => {
       toast.error('This package is currently unavailable at your selected location.');
       return;
     }
-    if (!inCart) {
-      addItem({
-        id: pkg.id,
-        kind: 'package',
-        slug: pkg.slug,
-        name: pkg.name,
-        labId: pkg.labId,
-        labName,
-        pricePaise: totalPaise,
-        mrpPaise: mrpPaise * memberCount,
-        fastingRequired: pkg.fastingRequired,
-        preparation: pkg.preparation,
-        memberCount,
-      });
-      toast.success(`${pkg.name} added to cart`);
-    }
+    syncCartAndNavigateCheckout();
+    toast.success(`${pkg.name} added to cart (${memberCount} ${memberCount === 1 ? 'Member' : 'Members'})`);
   };
 
   const submitCallback = async (event: React.FormEvent) => {
@@ -1024,9 +1037,9 @@ export const PackageDetailsPage: React.FC = () => {
                       <StatusBadge tone="success">{disc}% off</StatusBadge>
                     ) : null}
                   </div>
-                  {memberCount === 2 ? (
+                  {memberCount > 1 ? (
                     <p className="mt-1 text-xs text-[#667085]">
-                      {formatInr(perPersonPaise)} per person • 2 member booking
+                      {formatInr(perPersonPaise)} per person • {memberCount} members
                     </p>
                   ) : null}
 
@@ -1060,24 +1073,26 @@ export const PackageDetailsPage: React.FC = () => {
                     </p>
                   </div>
 
-                  {/* Members Toggle */}
+                  {/* Members Toggle (1..maxMembers) */}
                   <div className="mt-4">
                     <span className="block text-xs font-bold text-[#344054]">Members</span>
                     <div className="mt-1.5 grid grid-cols-2 gap-2">
-                      {([1, 2] as const).map((count) => (
-                        <button
-                          key={count}
-                          type="button"
-                          onClick={() => setMemberCount(count)}
-                          className={`h-9 rounded-xl border text-xs font-bold transition ${
-                            memberCount === count
-                              ? 'border-[#FFC700] bg-[#FFF6D8] text-[#101828]'
-                              : 'border-[#E9E5D8] bg-white text-[#667085] hover:border-[#FFC700]'
-                          }`}
-                        >
-                          {count === 1 ? '1 Member' : '2 Members'}
-                        </button>
-                      ))}
+                      {Array.from({ length: maxMembers }, (_, i) => (i + 1) as 1 | 2 | 3 | 4).map(
+                        (count) => (
+                          <button
+                            key={count}
+                            type="button"
+                            onClick={() => setMemberCount(count)}
+                            className={`h-9 rounded-xl border text-xs font-bold transition ${
+                              memberCount === count
+                                ? 'border-[#FFC700] bg-[#FFF6D8] text-[#101828]'
+                                : 'border-[#E9E5D8] bg-white text-[#667085] hover:border-[#FFC700]'
+                            }`}
+                          >
+                            {count === 1 ? '1 Member' : `${count} Members`}
+                          </button>
+                        ),
+                      )}
                     </div>
                   </div>
 

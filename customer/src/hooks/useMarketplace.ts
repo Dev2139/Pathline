@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { marketplaceService } from '../services/marketplaceService';
-import type { CategoryType } from '../types/marketplace';
+import type { CategoryType, PackageSortOption } from '../types/marketplace';
 
 export function useCategories(type?: CategoryType) {
   return useQuery({
@@ -42,10 +42,31 @@ export function useTestBySlug(slug: string, location?: { city?: string; pincode?
   });
 }
 
-export function usePackages(params?: { category?: string; q?: string; city?: string; pincode?: string }) {
+export function usePackages(params?: {
+  category?: string;
+  audience?: string;
+  sort?: PackageSortOption;
+  q?: string;
+  city?: string;
+  pincode?: string;
+}) {
   return useQuery({
     queryKey: ['packages', params],
     queryFn: () => marketplaceService.getPackages(params),
+  });
+}
+
+export function usePackageDiscovery(params?: {
+  category?: string;
+  audience?: string;
+  sort?: PackageSortOption;
+  q?: string;
+  city?: string;
+  pincode?: string;
+}) {
+  return useQuery({
+    queryKey: ['package-discovery', params],
+    queryFn: () => marketplaceService.getPackageDiscovery(params),
   });
 }
 

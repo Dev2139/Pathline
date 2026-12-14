@@ -20,6 +20,12 @@ import {
   resolvePackageOffering,
   sanitizeCatalogHtml,
 } from '../../utils/catalogHelpers.js';
+import {
+  computeMemberPricingTiers,
+  enrichAndRankPackages,
+  type PackageSortOption,
+  type RankablePackageInput,
+} from '../../utils/packageRankingEngine.js';
 
 export const catalogRouter: RouterType = Router();
 
@@ -694,7 +700,7 @@ catalogRouter.post('/bookings/quote', async (req, res, next) => {
       .object({
         testId: z.string().refine(mongoose.isValidObjectId).optional(),
         packageId: z.string().refine(mongoose.isValidObjectId).optional(),
-        memberCount: z.union([z.literal(1), z.literal(2)]).default(1),
+        memberCount: z.coerce.number().int().min(1).max(4).default(1),
         city: z.string().optional(),
         pincode: z.string().optional(),
       })
@@ -747,10 +753,10 @@ catalogRouter.post('/bookings/quote', async (req, res, next) => {
       matchingLabs,
     });
     const unitPricePaise = offer.pricePaise;
-    const totalPackagePaise =
-      body.memberCount === 2
-        ? (!body.city && pkg.twoMemberPricePaise ? pkg.twoMemberPricePaise : unitPricePaise * 2)
-        : unitPricePaise;
+    const tiers = computeMemberPricingTiers(pkg, unitPricePaise, offer.mrpPaise);
+    const clampedMemberCount = Math.max(1, Math.min(pkg.maxMembers ?? 4, body.memberCount));
+    const chosenTier = tiers.find((t) => t.memberCount === clampedMemberCount) ?? tiers[0]!;
+    const totalPackagePaise = chosenTier.totalPricePaise;
     const collectionChargePaise = offer.collectionChargesPaise ?? 0;
     const totalPaise = totalPackagePaise + collectionChargePaise;
 
@@ -758,11 +764,13 @@ catalogRouter.post('/bookings/quote', async (req, res, next) => {
       kind: 'PACKAGE',
       itemId: String(pkg._id),
       configurationVersion: pkg.configurationVersion ?? 1,
-      memberCount: body.memberCount,
+      memberCount: clampedMemberCount,
       unitPricePaise,
       mrpPaise: offer.mrpPaise,
-      perPersonPaise:
-        body.memberCount === 2 ? Math.round(totalPackagePaise / 2) : unitPricePaise,
+      perPersonPaise: chosenTier.perPersonPaise,
+      originalTotalPaise: chosenTier.originalPricePaise,
+      groupSavingsPaise: chosenTier.savingsPaise,
+      discountPercent: chosenTier.discountPercent,
       collectionChargePaise,
       totalPaise,
       laboratoryName: offer.laboratoryName,
@@ -774,48 +782,207 @@ catalogRouter.post('/bookings/quote', async (req, res, next) => {
   }
 });
 
-catalogRouter.get('/packages', async (req, res, next) => {
+async function queryFilteredLocationPackages(opts: {
+  category?: string;
+  audience?: string;
+  q?: string;
+  city?: string;
+  pincode?: string;
+  sort?: PackageSortOption;
+}) {
+  const filter: Record<string, unknown> = {
+    isActive: true,
+    publicationStatus: { $in: PUBLISHED_STATUSES },
+  };
+  if (opts.category && opts.category !== 'all' && opts.category !== 'ALL') {
+    const catSlug = opts.category.trim().toLowerCase();
+    filter.$or = [
+      { categorySlug: catSlug },
+      { displayCategories: catSlug },
+    ];
+  }
+  if (opts.q) {
+    const regex = new RegExp(escapeRegex(opts.q), 'i');
+    const searchOr = [
+      { name: regex },
+      { shortName: regex },
+      { aliases: regex },
+      { shortDescription: regex },
+      { includedTestNames: regex },
+    ];
+    if (filter.$or) {
+      filter.$and = [{ $or: filter.$or as Record<string, unknown>[] }, { $or: searchOr }];
+      delete filter.$or;
+    } else {
+      filter.$or = searchOr;
+    }
+  }
+  let packages = await HealthPackageModel.find(filter)
+    .sort({ featured: -1, displayOrder: 1, createdAt: -1 })
+    .lean();
+
+  let labsInLocation: Array<{ name: string; businessModel: string }> = [];
+  if (opts.city || opts.pincode) {
+    const labFilter: Record<string, unknown> = {
+      isActive: true,
+      verificationStatus: 'APPROVED',
+    };
+    if (opts.city) labFilter.city = new RegExp(`^${escapeRegex(opts.city)}$`, 'i');
+    if (opts.pincode) labFilter.pincodes = opts.pincode;
+    labsInLocation = await LaboratoryModel.find(labFilter).select('name businessModel').lean();
+    const hasFranchiseLab = labsInLocation.some((lab) => lab.businessModel === 'FRANCHISE');
+    const labNames = new Set(
+      labsInLocation.map((lab) => lab.name.replace(/\s*\(Demo\)\s*$/i, '').trim().toLowerCase()),
+    );
+    packages = packages.filter((pkg) => {
+      if (isFranchisePackage(pkg)) return hasFranchiseLab;
+      const baseName = pkg.laboratoryName.replace(/\s*\(Demo\)\s*$/i, '').trim().toLowerCase();
+      return labNames.has(baseName);
+    });
+  }
+
+  // Apply location-specific price overrides when city is active
+  if (opts.city) {
+    const cityNorm = opts.city.trim().toLowerCase();
+    packages = packages
+      .filter((pkg) => {
+        const offer = (pkg.locationOfferings ?? []).find(
+          (o) => o.isActive && o.city.trim().toLowerCase() === cityNorm,
+        );
+        return !offer || offer.availabilityStatus !== 'UNAVAILABLE';
+      })
+      .map((pkg) => {
+        const offer = (pkg.locationOfferings ?? []).find(
+          (o) => o.isActive && o.city.trim().toLowerCase() === cityNorm,
+        );
+        if (!offer) return pkg;
+        return {
+          ...pkg,
+          pricePaise: offer.sellingPricePaise,
+          mrpPaise: offer.originalPricePaise ?? pkg.mrpPaise,
+          collectionChargesPaise: offer.collectionChargesPaise ?? pkg.collectionChargesPaise,
+          homeCollection: offer.homeCollectionAvailable,
+          labVisitAvailable: offer.labVisitAvailable,
+          reportTurnaroundHours: offer.reportTurnaroundHours ?? pkg.reportTurnaroundHours,
+        };
+      });
+  }
+
+  if (opts.audience && opts.audience !== 'all' && opts.audience !== 'ALL') {
+    const aud = opts.audience.trim().toLowerCase();
+    packages = packages.filter(
+      (pkg) =>
+        (pkg.recommendedAudiences ?? []).some((a) => a.toLowerCase().includes(aud)) ||
+        (pkg.recommendedPatientGroup ?? '').toLowerCase().includes(aud) ||
+        pkg.categorySlug.toLowerCase() === aud ||
+        (pkg.displayCategories ?? []).some((d) => d.toLowerCase() === aud),
+    );
+  }
+
+  return enrichAndRankPackages(
+    packages as RankablePackageInput[],
+    {
+      city: opts.city,
+      audience: opts.audience,
+      sort: opts.sort,
+    },
+  );
+}
+
+const SORT_ALLOWLIST: Set<string> = new Set([
+  'recommended',
+  'most_booked',
+  'best_value',
+  'price_asc',
+  'price_desc',
+  'most_parameters',
+  'highest_savings',
+  'newly_added',
+]);
+
+catalogRouter.get('/packages/discovery', async (req, res, next) => {
   try {
     const category = req.query.category ? String(req.query.category) : undefined;
+    const audience = req.query.audience ? String(req.query.audience) : undefined;
     const q = req.query.q ? String(req.query.q).trim() : undefined;
     const city = req.query.city ? String(req.query.city).trim() : undefined;
     const pincode = req.query.pincode ? String(req.query.pincode).trim() : undefined;
-    const filter: Record<string, unknown> = {
-      isActive: true,
-      publicationStatus: { $in: PUBLISHED_STATUSES },
-    };
-    if (category && category !== 'all') filter.categorySlug = category;
-    if (q) {
-      const regex = new RegExp(escapeRegex(q), 'i');
-      filter.$or = [
-        { name: regex },
-        { shortName: regex },
-        { aliases: regex },
-        { shortDescription: regex },
-        { includedTestNames: regex },
-      ];
+    const sortParam = req.query.sort ? String(req.query.sort) : 'recommended';
+    const sort = (SORT_ALLOWLIST.has(sortParam) ? sortParam : 'recommended') as PackageSortOption;
+
+    // Fetch all location-available packages first so filterTabs always reflect real counts
+    const [allLocationResult, filteredResult, dbCategories] = await Promise.all([
+      queryFilteredLocationPackages({ city, pincode, sort }),
+      category && category !== 'all' && category !== 'ALL' || audience || q
+        ? queryFilteredLocationPackages({ category, audience, q, city, pincode, sort })
+        : Promise.resolve(null),
+      HealthCategoryModel.find({ isActive: true }).sort({ displayOrder: 1, name: 1 }).lean(),
+    ]);
+
+    const activeSet = filteredResult ?? allLocationResult;
+    const catMeta = new Map(dbCategories.map((c) => [c.slug, c]));
+
+    const tabCounts = new Map<string, number>();
+    for (const pkg of allLocationResult.packages) {
+      const slugs = Array.from(new Set([pkg.categorySlug, ...(pkg.displayCategories ?? [])].filter(Boolean)));
+      for (const s of slugs) {
+        tabCounts.set(s, (tabCounts.get(s) ?? 0) + 1);
+      }
     }
-    let packages = await HealthPackageModel.find(filter)
-      .sort({ featured: -1, displayOrder: 1, createdAt: -1 })
-      .lean();
-    if (city || pincode) {
-      const labFilter: Record<string, unknown> = {
-        isActive: true,
-        verificationStatus: 'APPROVED',
-      };
-      if (city) labFilter.city = new RegExp(`^${escapeRegex(city)}$`, 'i');
-      if (pincode) labFilter.pincodes = pincode;
-      const labs = await LaboratoryModel.find(labFilter).select('name businessModel').lean();
-      const hasFranchiseLab = labs.some((lab) => lab.businessModel === 'FRANCHISE');
-      const labNames = new Set(
-        labs.map((lab) => lab.name.replace(/\s*\(Demo\)\s*$/i, '').trim().toLowerCase()),
-      );
-      packages = packages.filter((pkg) => {
-        if (isFranchisePackage(pkg)) return hasFranchiseLab;
-        const baseName = pkg.laboratoryName.replace(/\s*\(Demo\)\s*$/i, '').trim().toLowerCase();
-        return labNames.has(baseName);
-      });
-    }
+
+    const filterTabs = [
+      { slug: 'ALL', label: 'All Packages', count: allLocationResult.packages.length },
+      ...Array.from(tabCounts.entries())
+        .map(([slug, count]) => ({
+          slug,
+          label:
+            catMeta.get(slug)?.name ??
+            slug
+              .split('-')
+              .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+              .join(' '),
+          count,
+          displayOrder: catMeta.get(slug)?.displayOrder ?? 99,
+        }))
+        .sort((a, b) => a.displayOrder - b.displayOrder || a.label.localeCompare(b.label))
+        .map(({ slug, label, count }) => ({ slug, label, count })),
+    ];
+
+    sendSuccess(req, res, {
+      packages: activeSet.packages,
+      totalCount: activeSet.packages.length,
+      allLocationTotal: allLocationResult.packages.length,
+      filterTabs,
+      appliedSort: sort,
+      location: { city: city || null, pincode: pincode || null },
+      rankingConfig: {
+        mostBookedVisible: activeSet.config.mostBooked.badgesVisible,
+        bestValueVisible: activeSet.config.bestValue.badgesVisible,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+catalogRouter.get('/packages', async (req, res, next) => {
+  try {
+    const category = req.query.category ? String(req.query.category) : undefined;
+    const audience = req.query.audience ? String(req.query.audience) : undefined;
+    const q = req.query.q ? String(req.query.q).trim() : undefined;
+    const city = req.query.city ? String(req.query.city).trim() : undefined;
+    const pincode = req.query.pincode ? String(req.query.pincode).trim() : undefined;
+    const sortParam = req.query.sort ? String(req.query.sort) : 'recommended';
+    const sort = (SORT_ALLOWLIST.has(sortParam) ? sortParam : 'recommended') as PackageSortOption;
+
+    const { packages } = await queryFilteredLocationPackages({
+      category,
+      audience,
+      q,
+      city,
+      pincode,
+      sort,
+    });
     sendSuccess(req, res, packages);
   } catch (err) {
     next(err);
@@ -914,6 +1081,12 @@ catalogRouter.get('/packages/:slug', async (req, res, next) => {
       })
       .slice(0, 4);
 
+    const { packages: rankedSingle } = await enrichAndRankPackages(
+      [pkg as RankablePackageInput],
+      { city },
+    );
+    const enrichedMeta = rankedSingle[0];
+
     sendSuccess(req, res, {
       ...pkg,
       includedTests: composition.includedTests,
@@ -937,6 +1110,19 @@ catalogRouter.get('/packages/:slug', async (req, res, next) => {
       laboratoryName: offering.laboratoryName,
       homeCollection: offering.homeCollectionAvailable,
       labVisitAvailable: offering.labVisitAvailable,
+      recommendedAudiences: enrichedMeta?.recommendedAudiences ?? ['Everyone'],
+      sexApplicability: pkg.sexApplicability ?? 'ALL',
+      clinicalEligibilityNotes: pkg.clinicalEligibilityNotes,
+      contraindications: pkg.contraindications,
+      maxMembers: pkg.maxMembers ?? 4,
+      memberPricingTiers: computeMemberPricingTiers(pkg, offering.pricePaise, offering.mrpPaise),
+      individualTestTotalPaise: enrichedMeta?.individualTestTotalPaise ?? null,
+      actualSavingsPaise: enrichedMeta?.actualSavingsPaise ?? null,
+      verifiedSavingsPercent: enrichedMeta?.verifiedSavingsPercent ?? 0,
+      verifiedValueData: enrichedMeta?.verifiedValueData ?? false,
+      isMostBooked: enrichedMeta?.isMostBooked ?? false,
+      isBestValue: enrichedMeta?.isBestValue ?? false,
+      bookingStats: enrichedMeta?.bookingStats,
       medicalContentBlocks: publishedBlocks,
       resolvedFaqs,
       referenceRanges: verifiedReferenceRanges,

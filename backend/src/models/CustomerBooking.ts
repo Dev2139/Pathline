@@ -181,7 +181,7 @@ export interface ICustomerBookingDraft extends Document {
   testId?: mongoose.Types.ObjectId;
   laboratoryId?: mongoose.Types.ObjectId;
   configurationVersion?: number;
-  memberCount: 1 | 2;
+  memberCount: 1 | 2 | 3 | 4;
   quotedTotalPaise: number;
   patientIds: mongoose.Types.ObjectId[];
   addressId?: mongoose.Types.ObjectId;
@@ -203,7 +203,7 @@ const customerBookingDraftSchema = new Schema<ICustomerBookingDraft>(
     testId: { type: Schema.Types.ObjectId, ref: 'Test', required: false },
     laboratoryId: { type: Schema.Types.ObjectId, ref: 'Laboratory' },
     configurationVersion: { type: Number, default: 1 },
-    memberCount: { type: Number, enum: [1, 2], default: 1 },
+    memberCount: { type: Number, enum: [1, 2, 3, 4], default: 1 },
     quotedTotalPaise: { type: Number, required: true, min: 100 },
     patientIds: { type: [{ type: Schema.Types.ObjectId, ref: 'CustomerPatient' }], default: [] },
     addressId: { type: Schema.Types.ObjectId, ref: 'CustomerAddress' },
@@ -357,3 +357,180 @@ const customerPaymentSchema = new Schema<ICustomerPayment>(
 export const CustomerPaymentModel =
   (mongoose.models.CustomerPayment as Model<ICustomerPayment> | undefined) ??
   mongoose.model<ICustomerPayment>('CustomerPayment', customerPaymentSchema);
+
+export interface ICustomerCartItem {
+  itemKey: string;
+  itemType: 'PACKAGE' | 'TEST';
+  itemId: mongoose.Types.ObjectId;
+  slug: string;
+  name: string;
+  memberCount: 1 | 2 | 3 | 4;
+  assignedPatientIds: mongoose.Types.ObjectId[];
+  collectionMethod: 'HOME' | 'LAB_VISIT';
+  city?: string;
+  pincode?: string;
+  addedAt: Date;
+}
+
+export interface ICustomerCart extends Document {
+  customerId: mongoose.Types.ObjectId;
+  items: ICustomerCartItem[];
+  couponCode?: string;
+  city?: string;
+  pincode?: string;
+}
+
+const customerCartSchema = new Schema<ICustomerCart>(
+  {
+    customerId: {
+      type: Schema.Types.ObjectId,
+      ref: 'CustomerAccount',
+      required: true,
+      unique: true,
+      index: true,
+    },
+    items: {
+      type: [
+        {
+          itemKey: { type: String, required: true },
+          itemType: { type: String, enum: ['PACKAGE', 'TEST'], required: true },
+          itemId: { type: Schema.Types.ObjectId, required: true },
+          slug: { type: String, required: true },
+          name: { type: String, required: true },
+          memberCount: { type: Number, enum: [1, 2, 3, 4], default: 1 },
+          assignedPatientIds: { type: [{ type: Schema.Types.ObjectId, ref: 'CustomerPatient' }], default: [] },
+          collectionMethod: { type: String, enum: ['HOME', 'LAB_VISIT'], default: 'HOME' },
+          city: { type: String, trim: true },
+          pincode: { type: String, trim: true },
+          addedAt: { type: Date, default: () => new Date() },
+        },
+      ],
+      default: [],
+    },
+    couponCode: { type: String, uppercase: true, trim: true },
+    city: { type: String, trim: true },
+    pincode: { type: String, trim: true },
+  },
+  { timestamps: true },
+);
+
+export const CustomerCartModel =
+  (mongoose.models.CustomerCart as Model<ICustomerCart> | undefined) ??
+  mongoose.model<ICustomerCart>('CustomerCart', customerCartSchema);
+
+export interface ICustomerOrder extends Document {
+  orderNumber: string;
+  customerId: mongoose.Types.ObjectId;
+  idempotencyKey?: string;
+  addressId: mongoose.Types.ObjectId;
+  addressSummary: string;
+  city: string;
+  state: string;
+  pincode: string;
+  appointmentDate: string;
+  appointmentSlot: string;
+  collectionSlotId?: mongoose.Types.ObjectId;
+  items: Array<{
+    itemType: 'PACKAGE' | 'TEST';
+    itemId: mongoose.Types.ObjectId;
+    name: string;
+    slug: string;
+    memberCount: number;
+    assignedPatients: Array<{ patientId: mongoose.Types.ObjectId; fullName: string }>;
+    collectionMethod: 'HOME' | 'LAB_VISIT';
+    laboratoryId?: mongoose.Types.ObjectId;
+    laboratoryName: string;
+    unitPricePaise: number;
+    groupDiscountPaise: number;
+    lineTotalPaise: number;
+    includedTestNames: string[];
+  }>;
+  overlappingTests: Array<{
+    patientId: string;
+    patientName: string;
+    testName: string;
+    packageNames: string[];
+  }>;
+  bookingIds: mongoose.Types.ObjectId[];
+  subtotalPaise: number;
+  groupDiscountPaise: number;
+  couponDiscountPaise: number;
+  collectionChargesPaise: number;
+  taxPaise: number;
+  totalPaise: number;
+  couponCode?: string;
+  paymentMethod: 'PAY_AT_COLLECTION' | 'ONLINE';
+  paymentStatus: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+  status: 'CONFIRMED' | 'PARTIAL' | 'COMPLETED' | 'CANCELLED';
+}
+
+const customerOrderSchema = new Schema<ICustomerOrder>(
+  {
+    orderNumber: { type: String, required: true, unique: true, index: true },
+    customerId: { type: Schema.Types.ObjectId, ref: 'CustomerAccount', required: true, index: true },
+    idempotencyKey: { type: String, sparse: true, unique: true },
+    addressId: { type: Schema.Types.ObjectId, ref: 'CustomerAddress', required: true },
+    addressSummary: { type: String, required: true },
+    city: { type: String, required: true, index: true },
+    state: { type: String, required: true },
+    pincode: { type: String, required: true, index: true },
+    appointmentDate: { type: String, required: true },
+    appointmentSlot: { type: String, required: true },
+    collectionSlotId: { type: Schema.Types.ObjectId, ref: 'CollectionSlot' },
+    items: {
+      type: [
+        {
+          itemType: { type: String, enum: ['PACKAGE', 'TEST'], required: true },
+          itemId: { type: Schema.Types.ObjectId, required: true },
+          name: { type: String, required: true },
+          slug: { type: String, required: true },
+          memberCount: { type: Number, required: true, min: 1, max: 4 },
+          assignedPatients: {
+            type: [
+              {
+                patientId: { type: Schema.Types.ObjectId, ref: 'CustomerPatient', required: true },
+                fullName: { type: String, required: true },
+              },
+            ],
+            default: [],
+          },
+          collectionMethod: { type: String, enum: ['HOME', 'LAB_VISIT'], default: 'HOME' },
+          laboratoryId: { type: Schema.Types.ObjectId, ref: 'Laboratory' },
+          laboratoryName: { type: String, required: true },
+          unitPricePaise: { type: Number, required: true },
+          groupDiscountPaise: { type: Number, default: 0 },
+          lineTotalPaise: { type: Number, required: true },
+          includedTestNames: { type: [String], default: [] },
+        },
+      ],
+      default: [],
+    },
+    overlappingTests: {
+      type: [
+        {
+          patientId: { type: String, required: true },
+          patientName: { type: String, required: true },
+          testName: { type: String, required: true },
+          packageNames: { type: [String], default: [] },
+        },
+      ],
+      default: [],
+    },
+    bookingIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Booking' }], default: [] },
+    subtotalPaise: { type: Number, required: true, min: 0 },
+    groupDiscountPaise: { type: Number, default: 0, min: 0 },
+    couponDiscountPaise: { type: Number, default: 0, min: 0 },
+    collectionChargesPaise: { type: Number, default: 0, min: 0 },
+    taxPaise: { type: Number, default: 0, min: 0 },
+    totalPaise: { type: Number, required: true, min: 0 },
+    couponCode: { type: String, uppercase: true, trim: true },
+    paymentMethod: { type: String, enum: ['PAY_AT_COLLECTION', 'ONLINE'], required: true },
+    paymentStatus: { type: String, enum: ['PENDING', 'PAID', 'FAILED', 'REFUNDED'], default: 'PENDING' },
+    status: { type: String, enum: ['CONFIRMED', 'PARTIAL', 'COMPLETED', 'CANCELLED'], default: 'CONFIRMED' },
+  },
+  { timestamps: true },
+);
+
+export const CustomerOrderModel =
+  (mongoose.models.CustomerOrder as Model<ICustomerOrder> | undefined) ??
+  mongoose.model<ICustomerOrder>('CustomerOrder', customerOrderSchema);

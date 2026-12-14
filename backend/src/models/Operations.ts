@@ -23,6 +23,8 @@ export interface IBooking extends Document {
   paymentStatus: 'PAID' | 'PENDING' | 'FAILED' | 'REFUNDED';
   totalPaise: number;
   packageId?: string;
+  orderId?: mongoose.Types.ObjectId;
+  isInternalTest?: boolean;
   configurationVersion?: number;
   packageSnapshot?: {
     name: string;
@@ -32,7 +34,7 @@ export interface IBooking extends Document {
     unitPricePaise: number;
     collectionChargesPaise: number;
   };
-  memberCount: 1 | 2;
+  memberCount: 1 | 2 | 3 | 4;
   createdByAdminId?: string;
   statusHistory: Array<{
     from: string;
@@ -71,6 +73,8 @@ const bookingSchema = new Schema<IBooking>(
     },
     totalPaise: { type: Number, required: true, min: 0 },
     packageId: { type: String },
+    orderId: { type: Schema.Types.ObjectId, ref: 'CustomerOrder', index: true },
+    isInternalTest: { type: Boolean, default: false, index: true },
     configurationVersion: { type: Number },
     packageSnapshot: {
       type: {
@@ -84,7 +88,7 @@ const bookingSchema = new Schema<IBooking>(
       required: false,
       _id: false,
     },
-    memberCount: { type: Number, enum: [1, 2], default: 1 },
+    memberCount: { type: Number, enum: [1, 2, 3, 4], default: 1 },
     createdByAdminId: { type: String },
     statusHistory: {
       type: [

@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CheckCircle2, Globe2, ShieldCheck, Sliders } from 'lucide-react';
+import { BarChart3, CheckCircle2, Globe2, ShieldCheck, Sliders, Sparkles } from 'lucide-react';
 import { Button, EnterpriseBadge } from '@pathline/shared-ui';
 import { adminApi } from '../services/adminApi';
-import { superAdminApi } from '../services/superAdminApi';
+import { superAdminApi, type PackageRankingConfig } from '../services/superAdminApi';
 
 export const SuperAdminCatalogGovernancePage: React.FC = () => {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<'categories' | 'approvals' | 'support' | 'audit'>('approvals');
+  const [tab, setTab] = useState<'categories' | 'approvals' | 'ranking' | 'analytics' | 'support' | 'audit'>('approvals');
+  const [analyticsCity, setAnalyticsCity] = useState('ALL');
 
   const { data: categories = [] } = useQuery({
     queryKey: ['admin', 'categories'],
@@ -25,6 +26,58 @@ export const SuperAdminCatalogGovernancePage: React.FC = () => {
   const { data: auditLogs = [] } = useQuery({
     queryKey: ['sa', 'audit-logs'],
     queryFn: superAdminApi.getAuditLogs,
+  });
+  const { data: rankingConfigData } = useQuery({
+    queryKey: ['sa', 'ranking-config'],
+    queryFn: superAdminApi.getRankingConfig,
+  });
+  const { data: packageAnalytics, isLoading: analyticsLoading } = useQuery({
+    queryKey: ['sa', 'package-analytics', analyticsCity],
+    queryFn: () => superAdminApi.getPackageAnalytics({ city: analyticsCity }),
+  });
+
+  const [rankingDraft, setRankingDraft] = useState<PackageRankingConfig>({
+    weights: {
+      audienceMatch: 30,
+      bookingPopularity: 25,
+      verifiedValue: 20,
+      packageCoverage: 15,
+      adminPriority: 10,
+    },
+    mostBooked: {
+      rollingDays: 30,
+      minBookingThreshold: 2,
+      scope: 'LOCATION_WITH_NETWORK_FALLBACK',
+      maxBadges: 2,
+      badgesVisible: true,
+    },
+    bestValue: {
+      minUniqueTests: 2,
+      minSavingsPercent: 10,
+      maxBadges: 2,
+      badgesVisible: true,
+    },
+  });
+
+  useEffect(() => {
+    if (rankingConfigData) setRankingDraft(rankingConfigData);
+  }, [rankingConfigData]);
+
+  const weightsTotal =
+    Number(rankingDraft.weights.audienceMatch) +
+    Number(rankingDraft.weights.bookingPopularity) +
+    Number(rankingDraft.weights.verifiedValue) +
+    Number(rankingDraft.weights.packageCoverage) +
+    Number(rankingDraft.weights.adminPriority);
+
+  const saveRankingMutation = useMutation({
+    mutationFn: () => superAdminApi.updateRankingConfig(rankingDraft),
+    onSuccess: () => {
+      toast.success('Recommendation scoring & badge rules saved');
+      void qc.invalidateQueries({ queryKey: ['sa', 'ranking-config'] });
+      void qc.invalidateQueries({ queryKey: ['sa', 'audit-logs'] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Unable to save rules'),
   });
 
   const [supportPhone, setSupportPhone] = useState('+91 1800-000-2400');
@@ -104,6 +157,8 @@ export const SuperAdminCatalogGovernancePage: React.FC = () => {
       <div className="flex flex-wrap gap-2">
         {[
           { key: 'approvals', label: 'Approval & Publication Queue' },
+          { key: 'ranking', label: 'Recommendation & Badge Rules' },
+          { key: 'analytics', label: 'Package Analytics' },
           { key: 'categories', label: 'Disease Categories (15)' },
           { key: 'support', label: 'Global Support & Doctor Visibility' },
           { key: 'audit', label: 'Catalog Audit History' },
@@ -279,6 +334,275 @@ export const SuperAdminCatalogGovernancePage: React.FC = () => {
             {settingsMutation.isPending ? 'Saving...' : 'Save Global Settings'}
           </Button>
         </form>
+      ) : null}
+
+      {tab === 'ranking' ? (
+        <div className="max-w-3xl space-y-5 rounded-2xl border border-[#E4E7EC] bg-white p-6 text-xs shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#101828]">
+              <Sparkles className="h-4 w-4 text-[#A16207]" /> Transparent Package Recommendation Weights
+            </div>
+            <span
+              className={`rounded-full px-3 py-1 font-bold ${
+                Math.round(weightsTotal) === 100
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-red-50 text-red-700'
+              }`}
+            >
+              Total: {weightsTotal}% {Math.round(weightsTotal) === 100 ? '(Valid)' : '(Must equal 100%)'}
+            </span>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(
+              [
+                ['audienceMatch', 'Audience Match (%)'],
+                ['bookingPopularity', 'Confirmed Booking Popularity (%)'],
+                ['verifiedValue', 'Verified Package Value (%)'],
+                ['packageCoverage', 'Package Coverage (%)'],
+                ['adminPriority', 'Admin Recommendation Priority (%)'],
+              ] as const
+            ).map(([field, label]) => (
+              <div key={field}>
+                <label className="block font-semibold text-[#344054]">{label}</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={rankingDraft.weights[field]}
+                  onChange={(e) =>
+                    setRankingDraft((prev) => ({
+                      ...prev,
+                      weights: { ...prev.weights, [field]: Number(e.target.value) },
+                    }))
+                  }
+                  className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-4 border-t border-[#E4E7EC] pt-4 sm:grid-cols-2">
+            <div className="space-y-2.5">
+              <p className="font-bold text-[#101828]">MOST BOOKED Rules (Real Bookings Only)</p>
+              <label className="block font-semibold text-[#344054]">
+                Rolling Analytics Window (Days)
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={rankingDraft.mostBooked.rollingDays}
+                  onChange={(e) =>
+                    setRankingDraft((p) => ({
+                      ...p,
+                      mostBooked: { ...p.mostBooked, rollingDays: Number(e.target.value) },
+                    }))
+                  }
+                  className="mt-1 h-9 w-full rounded-lg border border-[#E4E7EC] px-2.5"
+                />
+              </label>
+              <label className="block font-semibold text-[#344054]">
+                Minimum Booking Units Threshold
+                <input
+                  type="number"
+                  min={1}
+                  value={rankingDraft.mostBooked.minBookingThreshold}
+                  onChange={(e) =>
+                    setRankingDraft((p) => ({
+                      ...p,
+                      mostBooked: { ...p.mostBooked, minBookingThreshold: Number(e.target.value) },
+                    }))
+                  }
+                  className="mt-1 h-9 w-full rounded-lg border border-[#E4E7EC] px-2.5"
+                />
+              </label>
+              <label className="block font-semibold text-[#344054]">
+                Ranking Scope
+                <select
+                  value={rankingDraft.mostBooked.scope}
+                  onChange={(e) =>
+                    setRankingDraft((p) => ({
+                      ...p,
+                      mostBooked: {
+                        ...p.mostBooked,
+                        scope: e.target.value as PackageRankingConfig['mostBooked']['scope'],
+                      },
+                    }))
+                  }
+                  className="mt-1 h-9 w-full rounded-lg border border-[#E4E7EC] px-2.5"
+                >
+                  <option value="LOCATION_WITH_NETWORK_FALLBACK">Location with Network Fallback</option>
+                  <option value="LOCATION_ONLY">Location Specific Only</option>
+                  <option value="NETWORK_WIDE">Network Wide</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2 font-semibold text-[#101828]">
+                <input
+                  type="checkbox"
+                  checked={rankingDraft.mostBooked.badgesVisible}
+                  onChange={(e) =>
+                    setRankingDraft((p) => ({
+                      ...p,
+                      mostBooked: { ...p.mostBooked, badgesVisible: e.target.checked },
+                    }))
+                  }
+                />
+                Show Most Booked Badges When Threshold Met
+              </label>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="font-bold text-[#101828]">BEST VALUE Rules (Verified Test Prices Only)</p>
+              <label className="block font-semibold text-[#344054]">
+                Minimum Unique Tests
+                <input
+                  type="number"
+                  min={1}
+                  value={rankingDraft.bestValue.minUniqueTests}
+                  onChange={(e) =>
+                    setRankingDraft((p) => ({
+                      ...p,
+                      bestValue: { ...p.bestValue, minUniqueTests: Number(e.target.value) },
+                    }))
+                  }
+                  className="mt-1 h-9 w-full rounded-lg border border-[#E4E7EC] px-2.5"
+                />
+              </label>
+              <label className="block font-semibold text-[#344054]">
+                Minimum Savings vs Individual Tests (%)
+                <input
+                  type="number"
+                  min={0}
+                  max={90}
+                  value={rankingDraft.bestValue.minSavingsPercent}
+                  onChange={(e) =>
+                    setRankingDraft((p) => ({
+                      ...p,
+                      bestValue: { ...p.bestValue, minSavingsPercent: Number(e.target.value) },
+                    }))
+                  }
+                  className="mt-1 h-9 w-full rounded-lg border border-[#E4E7EC] px-2.5"
+                />
+              </label>
+              <label className="flex items-center gap-2 font-semibold text-[#101828]">
+                <input
+                  type="checkbox"
+                  checked={rankingDraft.bestValue.badgesVisible}
+                  onChange={(e) =>
+                    setRankingDraft((p) => ({
+                      ...p,
+                      bestValue: { ...p.bestValue, badgesVisible: e.target.checked },
+                    }))
+                  }
+                />
+                Show Best Value Badges When Verified
+              </label>
+            </div>
+          </div>
+
+          <Button
+            disabled={Math.round(weightsTotal) !== 100 || saveRankingMutation.isPending}
+            onClick={() => saveRankingMutation.mutate()}
+            className="bg-[#FFCC00] font-bold text-[#101828] hover:bg-[#F5B800]"
+          >
+            {saveRankingMutation.isPending ? 'Saving Rules...' : 'Save Ranking & Badge Rules'}
+          </Button>
+        </div>
+      ) : null}
+
+      {tab === 'analytics' ? (
+        <div className="space-y-5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E7EC] bg-white p-4">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#101828]">
+              <BarChart3 className="h-4 w-4 text-[#A16207]" /> Real Package Booking &amp; Order Analytics
+            </div>
+            <input
+              value={analyticsCity === 'ALL' ? '' : analyticsCity}
+              onChange={(e) => setAnalyticsCity(e.target.value.trim() || 'ALL')}
+              placeholder="Filter city (or leave blank for All)"
+              className="h-9 rounded-lg border border-[#E4E7EC] px-3 text-xs"
+            />
+          </div>
+
+          {analyticsLoading ? (
+            <div className="rounded-xl border border-[#E4E7EC] bg-white p-6 text-[#667085]">
+              Aggregating database transactions...
+            </div>
+          ) : packageAnalytics ? (
+            <>
+              <div className="grid gap-3 sm:grid-cols-4">
+                <div className="rounded-xl border border-[#E4E7EC] bg-white p-4">
+                  <p className="text-[11px] text-[#667085]">Total Package Bookings</p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#101828]">
+                    {packageAnalytics.summary.totalPackageBookings}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E4E7EC] bg-white p-4">
+                  <p className="text-[11px] text-[#667085]">Package Units / Patients</p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#101828]">
+                    {packageAnalytics.summary.totalPackageUnitsSold} / {packageAnalytics.summary.totalPatientsServed}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E4E7EC] bg-white p-4">
+                  <p className="text-[11px] text-[#667085]">Package Revenue (AOV)</p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#101828]">
+                    ₹{Math.round(packageAnalytics.summary.packageRevenuePaise / 100).toLocaleString('en-IN')}
+                  </p>
+                  <p className="text-[11px] text-[#667085]">
+                    AOV: ₹{Math.round(packageAnalytics.summary.averageOrderValuePaise / 100)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E4E7EC] bg-white p-4">
+                  <p className="text-[11px] text-[#667085]">Group Booking % • Cancel Rate</p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#101828]">
+                    {packageAnalytics.summary.groupBookingPercentage}% • {packageAnalytics.summary.cancellationRate}%
+                  </p>
+                  <p className="text-[11px] text-[#667085]">
+                    Single Orders: {packageAnalytics.summary.singlePackageOrders} • Multi-Package:{' '}
+                    {packageAnalytics.summary.multiPackageOrders}
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border border-[#E4E7EC] bg-white">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#F8FAFC] text-[11px] uppercase text-[#667085]">
+                    <tr>
+                      <th className="p-3">Package</th>
+                      <th className="p-3">Category</th>
+                      <th className="p-3">Orders</th>
+                      <th className="p-3">Units Sold</th>
+                      <th className="p-3">Cancelled</th>
+                      <th className="p-3">Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E4E7EC]">
+                    {packageAnalytics.mostBookedPackages.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="p-5 text-center text-[#667085]">
+                          No verified non-demo package bookings recorded yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      packageAnalytics.mostBookedPackages.map((row) => (
+                        <tr key={row.packageId}>
+                          <td className="p-3 font-bold text-[#101828]">{row.name}</td>
+                          <td className="p-3 text-[#667085]">{row.categorySlug}</td>
+                          <td className="p-3">{row.orders}</td>
+                          <td className="p-3 font-semibold">{row.unitsSold}</td>
+                          <td className="p-3">{row.cancelled}</td>
+                          <td className="p-3 font-bold">
+                            ₹{Math.round(row.revenuePaise / 100).toLocaleString('en-IN')}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
+        </div>
       ) : null}
 
       {tab === 'audit' ? (

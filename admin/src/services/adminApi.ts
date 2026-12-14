@@ -197,6 +197,18 @@ export interface PackageRecord {
   fastingHours?: number;
   preparation: string;
   recommendedPatientGroup?: string;
+  recommendedAudiences?: string[];
+  displayCategories?: string[];
+  sexApplicability?: 'ALL' | 'MALE' | 'FEMALE';
+  clinicalEligibilityNotes?: string;
+  contraindications?: string;
+  maxMembers?: number;
+  memberPricingTiers?: Array<{
+    memberCount: 1 | 2 | 3 | 4;
+    totalPricePaise: number;
+    discountPercent?: number;
+  }>;
+  recommendationPriority?: number;
   reportTurnaroundHours: number;
   homeCollection: boolean;
   labVisitAvailable?: boolean;
@@ -545,4 +557,11 @@ export const adminApi = {
       labs: Array<{ _id: string; name: string; city: string }>;
       tests: Array<{ _id: string; code: string; name: string }>;
     }>(`/admin/global-search?q=${encodeURIComponent(q)}`),
+  getPackageAnalytics: (params?: { from?: string; to?: string; city?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.city) qs.set('city', params.city);
+    return adminClient.get(`/admin/catalogue/package-analytics?${qs.toString()}`);
+  },
 };

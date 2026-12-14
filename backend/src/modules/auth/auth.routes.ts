@@ -242,8 +242,8 @@ authRouter.post('/demo-session', async (req, res, next) => {
       throw new AppError('Demo mode is disabled.', 404, 'DEMO_MODE_DISABLED');
     }
     const customer = await ensureDemoCustomer();
-    setCustomerSessionCookie(res, String(customer._id));
-    sendSuccess(req, res, { customer: toPublicCustomer(customer) });
+    const accessToken = setCustomerSessionCookie(res, String(customer._id));
+    sendSuccess(req, res, { customer: toPublicCustomer(customer), accessToken });
   } catch (error) {
     next(error);
   }
@@ -346,8 +346,8 @@ authRouter.post('/verify-otp', otpVerificationRateLimit, async (req, res, next) 
       }
     }
     if (!customer) throw new AppError('Unable to load customer account.', 500, 'CUSTOMER_NOT_READY');
-    setCustomerSessionCookie(res, String(customer._id));
-    sendSuccess(req, res, { customer: toPublicCustomer(customer) });
+    const accessToken = setCustomerSessionCookie(res, String(customer._id));
+    sendSuccess(req, res, { customer: toPublicCustomer(customer), accessToken });
   } catch (error) {
     next(error);
   }

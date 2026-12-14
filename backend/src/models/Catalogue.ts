@@ -384,6 +384,18 @@ export interface IHealthPackage extends Document {
   fastingHours?: number;
   preparation: string;
   recommendedPatientGroup?: string;
+  recommendedAudiences: string[];
+  displayCategories: string[];
+  sexApplicability: 'ALL' | 'MALE' | 'FEMALE';
+  clinicalEligibilityNotes?: string;
+  contraindications?: string;
+  maxMembers: number;
+  memberPricingTiers: Array<{
+    memberCount: 1 | 2 | 3 | 4;
+    totalPricePaise: number;
+    discountPercent?: number;
+  }>;
+  recommendationPriority: number;
   reportTurnaroundHours: number;
   twoMemberPricePaise?: number;
   homeCollection: boolean;
@@ -467,6 +479,23 @@ const packageSchema = new Schema<IHealthPackage>(
     fastingHours: { type: Number, min: 1 },
     preparation: { type: String, default: 'No special preparation details provided.' },
     recommendedPatientGroup: { type: String, trim: true },
+    recommendedAudiences: { type: [String], default: ['Everyone'] },
+    displayCategories: { type: [String], default: [] },
+    sexApplicability: { type: String, enum: ['ALL', 'MALE', 'FEMALE'], default: 'ALL' },
+    clinicalEligibilityNotes: { type: String, trim: true },
+    contraindications: { type: String, trim: true },
+    maxMembers: { type: Number, default: 4, min: 1, max: 4 },
+    memberPricingTiers: {
+      type: [
+        {
+          memberCount: { type: Number, enum: [1, 2, 3, 4], required: true },
+          totalPricePaise: { type: Number, required: true, min: 100 },
+          discountPercent: { type: Number, min: 0, max: 90 },
+        },
+      ],
+      default: [],
+    },
+    recommendationPriority: { type: Number, default: 50, min: 0, max: 100 },
     reportTurnaroundHours: { type: Number, default: 24, min: 1 },
     twoMemberPricePaise: { type: Number, min: 100 },
     homeCollection: { type: Boolean, default: true },
@@ -631,5 +660,6 @@ const packageSchema = new Schema<IHealthPackage>(
 );
 
 packageSchema.index({ publicationStatus: 1, isActive: 1, displayOrder: 1 });
+packageSchema.index({ categorySlug: 1, publicationStatus: 1, isActive: 1 });
 
 export const HealthPackageModel = mongoose.model<IHealthPackage>('HealthPackage', packageSchema);

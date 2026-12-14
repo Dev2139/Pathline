@@ -26,8 +26,10 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { getAuthenticatedCustomer } from '../../middleware/customerAuth.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
+import { cartOrderRouter } from './cartOrder.routes.js';
 
 export const customerRouter: RouterType = Router();
+customerRouter.use(cartOrderRouter);
 
 const patientSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
@@ -73,11 +75,11 @@ const addressSchema = z.object({
 
 function packagePrice(
   packageInfo: { pricePaise: number; twoMemberPricePaise?: number },
-  memberCount: 1 | 2,
+  memberCount: 1 | 2 | 3 | 4,
 ): number {
   return memberCount === 2
     ? (packageInfo.twoMemberPricePaise ?? packageInfo.pricePaise * 2)
-    : packageInfo.pricePaise;
+    : packageInfo.pricePaise * memberCount;
 }
 
 function escapeRegex(value: string): string {
