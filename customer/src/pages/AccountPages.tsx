@@ -34,14 +34,20 @@ export const AccountOverviewPage: React.FC = () => {
         <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
           <p className="text-xs font-semibold uppercase text-[#667085]">Active Bookings</p>
           <p className="mt-2 text-2xl font-extrabold text-[#101828]">{bookings.length}</p>
-          <Link to="/account/bookings" className="mt-2 inline-block text-xs font-bold text-[#A16207]">
+          <Link
+            to="/account/bookings"
+            className="mt-2 inline-block text-xs font-bold text-[#A16207]"
+          >
             View bookings →
           </Link>
         </div>
         <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
           <p className="text-xs font-semibold uppercase text-[#667085]">Available Reports</p>
           <p className="mt-2 text-2xl font-extrabold text-[#101828]">{reports.length}</p>
-          <Link to="/account/reports" className="mt-2 inline-block text-xs font-bold text-[#A16207]">
+          <Link
+            to="/account/reports"
+            className="mt-2 inline-block text-xs font-bold text-[#A16207]"
+          >
             Open report locker →
           </Link>
         </div>
@@ -65,14 +71,20 @@ export const AccountOverviewPage: React.FC = () => {
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E7EC] p-4"
             >
               <div>
-                <p className="text-sm font-bold text-[#101828]">{b.bookingNumber} • {b.labName}</p>
+                <p className="text-sm font-bold text-[#101828]">
+                  {b.bookingNumber} • {b.labName}
+                </p>
                 <p className="text-xs text-[#667085]">
                   {b.patientName} • {b.appointmentDate} ({b.appointmentSlot})
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <StatusBadge tone="yellow">{b.status.replace(/_/g, ' ')}</StatusBadge>
-                <YellowButton size="sm" variant="outline" onClick={() => navigate(`/track/${b.id}`)}>
+                <YellowButton
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate(`/track/${b.id}`)}
+                >
                   Track
                 </YellowButton>
               </div>
@@ -96,7 +108,10 @@ export const AccountBookingsPage: React.FC = () => {
   });
 
   return (
-    <AccountLayout title="My Bookings" subtitle="Track sample collection and review appointment history.">
+    <AccountLayout
+      title="My Bookings"
+      subtitle="Track sample collection and review appointment history."
+    >
       <div className="flex flex-wrap gap-2">
         {[
           { key: 'all', label: 'All Bookings' },
@@ -256,7 +271,9 @@ export const AccountReportsPage: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <StatusBadge tone="success">{rep.status}</StatusBadge>
-                  <span className="text-xs text-[#667085]">v{rep.version} • {rep.bookingNumber}</span>
+                  <span className="text-xs text-[#667085]">
+                    v{rep.version} • {rep.bookingNumber}
+                  </span>
                 </div>
                 <h2 className="mt-2 text-base font-bold text-[#101828]">{rep.testName}</h2>
                 <p className="text-xs text-[#667085]">
@@ -338,7 +355,10 @@ export const AccountPatientsPage: React.FC = () => {
       subtitle="Adult family profiles require explicit patient authorization to access medical reports."
     >
       <div className="flex justify-end">
-        <YellowButton size="sm" onClick={() => toast.info('Add Patient form connects to POST /api/v1/patients')}>
+        <YellowButton
+          size="sm"
+          onClick={() => toast.info('Add Patient form connects to POST /api/v1/patients')}
+        >
           <UserPlus className="h-4 w-4" /> Add Family Member
         </YellowButton>
       </div>
@@ -409,7 +429,11 @@ export const AccountPaymentsPage: React.FC = () => {
                 <td className="p-4 font-semibold text-[#101828]">{b.bookingNumber}</td>
                 <td className="p-4 text-[#667085]">{b.appointmentDate}</td>
                 <td className="p-4 font-bold text-[#101828]">{formatInr(b.totalPaise)}</td>
-                <td className="p-4"><StatusBadge tone="success">PAID (DEMO)</StatusBadge></td>
+                <td className="p-4">
+                  <StatusBadge tone={b.paymentStatus === 'PAID' ? 'success' : 'yellow'}>
+                    {b.paymentStatus ?? 'PENDING'}
+                  </StatusBadge>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -425,10 +449,16 @@ export const AccountNotificationsPage: React.FC = () => {
     queryFn: () => marketplaceService.getNotifications(),
   });
   return (
-    <AccountLayout title="Notifications" subtitle="Booking, collection, and report availability alerts.">
+    <AccountLayout
+      title="Notifications"
+      subtitle="Booking, collection, and report availability alerts."
+    >
       <div className="space-y-3">
         {notifications.map((n) => (
-          <div key={n.id} className="flex items-start gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-4">
+          <div
+            key={n.id}
+            className="flex items-start gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-4"
+          >
             <Bell className="mt-0.5 h-4 w-4 text-[#A16207]" />
             <div className="flex-1">
               <div className="flex items-center justify-between">

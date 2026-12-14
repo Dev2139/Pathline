@@ -1,12 +1,41 @@
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, MapPin } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
-import { YellowButton } from '../components/ui/Primitives';
+import { EmptyState, LoadingSkeleton, YellowButton } from '../components/ui/Primitives';
+import { marketplaceService } from '../services/marketplaceService';
 
 export const BookingSuccessPage: React.FC = () => {
-  const { id = 'bk-101' } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { data: booking, isLoading } = useQuery({
+    queryKey: ['booking', id],
+    queryFn: () => marketplaceService.getBookingById(id),
+    enabled: Boolean(id),
+  });
+
+  if (isLoading) {
+    return (
+      <MainLayout>
+        <div className="mx-auto max-w-2xl px-4 py-8">
+          <LoadingSkeleton count={2} />
+        </div>
+      </MainLayout>
+    );
+  }
+  if (!booking) {
+    return (
+      <MainLayout>
+        <div className="mx-auto max-w-2xl px-4 py-8">
+          <EmptyState
+            title="Booking not found"
+            description="Sign in with the phone number used for this booking to view its confirmation."
+          />
+        </div>
+      </MainLayout>
+    );
+  }
 
   return (
     <MainLayout>
@@ -16,21 +45,29 @@ export const BookingSuccessPage: React.FC = () => {
             <CheckCircle2 className="h-9 w-9" />
           </div>
           <h1 className="mt-4 text-2xl font-extrabold text-[#101828] sm:text-3xl">
-            Booking Confirmed (Demo)
+            Booking Confirmed
           </h1>
           <p className="mt-2 text-sm text-[#344054]">
-            Booking reference: <strong className="text-[#101828]">PL-2026-1042</strong>
+            Booking reference: <strong className="text-[#101828]">{booking.bookingNumber}</strong>
           </p>
           <p className="mt-2 text-xs text-[#667085]">
-            A qualified phlebotomist will be assigned for your doorstep sample collection slot.
+            Collection: {booking.appointmentDate} · {booking.appointmentSlot}
           </p>
+          {booking.paymentStatus === 'PENDING' ? (
+            <p className="mt-3 rounded-lg bg-[#FFF9E5] px-4 py-3 text-sm text-[#7A5200]">
+              Payment is due at collection. This booking has not been marked as paid.
+            </p>
+          ) : null}
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <YellowButton onClick={() => navigate(`/track/${id}`)}>
+            <YellowButton onClick={() => navigate(`/track/${encodeURIComponent(id)}`)}>
               <MapPin className="h-4 w-4" />
               Track Booking
             </YellowButton>
-            <YellowButton variant="outline" onClick={() => navigate(`/account/bookings/${id}`)}>
+            <YellowButton
+              variant="outline"
+              onClick={() => navigate(`/account/bookings/${encodeURIComponent(id)}`)}
+            >
               View Booking Details
             </YellowButton>
           </div>

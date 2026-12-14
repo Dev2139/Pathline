@@ -179,6 +179,7 @@ export interface CustomerBooking {
   id: string;
   bookingNumber: string;
   status: BookingState;
+  paymentStatus?: 'PAID' | 'PENDING' | 'FAILED' | 'REFUNDED';
   createdAt: string;
   appointmentDate: string;
   appointmentSlot: string;

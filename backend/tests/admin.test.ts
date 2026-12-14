@@ -3,17 +3,24 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { configureTestMfa, currentTestMfaCode } from './helpers/mfa.js';
 
 describe('Admin & Super Admin API, RBAC, and MongoDB integration', () => {
   const app = createApp();
   let adminToken = '';
   let superAdminToken = '';
+  let restoreMfa = async () => {};
 
   beforeAll(async () => {
     await mongoose.connect(env.MONGO_URI);
+    restoreMfa = await configureTestMfa([
+      'ops.admin@pathlinehealth.in',
+      'superadmin@pathlinehealth.in',
+    ]);
   });
 
   afterAll(async () => {
+    await restoreMfa();
     await mongoose.disconnect();
   });
 
@@ -33,7 +40,7 @@ describe('Admin & Super Admin API, RBAC, and MongoDB integration', () => {
 
     const mfaRes = await request(app).post('/api/v1/auth/admin/verify-mfa').send({
       mfaToken: loginRes.body.data.mfaToken,
-      code: '123456',
+      code: currentTestMfaCode(),
       portal: 'admin',
     });
     expect(mfaRes.status).toBe(200);
@@ -68,7 +75,7 @@ describe('Admin & Super Admin API, RBAC, and MongoDB integration', () => {
     expect(loginRes.status).toBe(200);
     const mfaRes = await request(app).post('/api/v1/auth/admin/verify-mfa').send({
       mfaToken: loginRes.body.data.mfaToken,
-      code: '123456',
+      code: currentTestMfaCode(),
       portal: 'super-admin',
     });
     expect(mfaRes.status).toBe(200);

@@ -1,23 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Lock, Phone, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandMark } from '../components/common/BrandMark';
 import { YellowButton } from '../components/ui/Primitives';
 import { useAuthStore } from '../stores/authStore';
+import { marketplaceService } from '../services/marketplaceService';
 import heroImg from '../assets/illustrations/life-stages/lifestage-wellness.jpg';
 
-export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password' }> = ({ mode }) => {
+export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password' }> = ({
+  mode,
+}) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
 
   const [phone, setPhone] = useState('');
   const [fullName, setFullName] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>('Other');
   const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState('');
+  const [otp, setOtp] = useState(Array<string>(6).fill(''));
+  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [resendSeconds, setResendSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
 
   useEffect(() => {
     if (resendSeconds <= 0) return;
@@ -25,48 +32,105 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
     return () => clearTimeout(t);
   }, [resendSeconds]);
 
-  const handleRequestOtp = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRequestOtp = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setError(null);
     if (!/^[6-9]\d{9}$/.test(phone.trim())) {
       setError('Enter a valid 10-digit Indian mobile number.');
       return;
     }
-    if (mode === 'register' && fullName.trim().length < 2) {
-      setError('Please enter your full name.');
+    if (mode === 'register' && (fullName.trim().length < 2 || !dateOfBirth)) {
+      setError('Enter your full name and date of birth.');
       return;
     }
-    setOtpSent(true);
-    setResendSeconds(30);
-    toast.info('OTP flow ready. Connect POST /api/v1/auth/request-otp for live SMS delivery.');
+    setWorking(true);
+    try {
+      const result = await marketplaceService.requestCustomerOtp(phone.trim());
+      setOtpSent(true);
+      setResendSeconds(result.resendInSeconds);
+      setOtp(Array<string>(6).fill(''));
+      window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to send a verification code.',
+      );
+    } finally {
+      setWorking(false);
+    }
   };
 
-  const handleVerifyOtp = (e: React.FormEvent) => {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!/^\d{6}$/.test(otp.trim())) {
+    const code = otp.join('');
+    if (!/^\d{6}$/.test(code)) {
       setError('Enter the 6-digit OTP.');
       return;
     }
-    if (!import.meta.env.DEV) {
-      setError('Live backend authentication endpoint is required in production.');
-      return;
+    setWorking(true);
+    try {
+      const result = await marketplaceService.verifyCustomerOtp(phone.trim(), code);
+      setSession({
+        id: result.customer.id,
+        name: result.customer.fullName || 'Customer',
+        phone: result.customer.phone,
+        email: result.customer.email || undefined,
+      });
+      let customer = result.customer;
+      if (mode === 'register') {
+        try {
+          customer = await marketplaceService.updateCustomerProfile({
+            fullName: fullName.trim(),
+            dateOfBirth,
+            gender,
+          });
+        } catch (profileError) {
+          toast.error(
+            profileError instanceof Error
+              ? `Signed in, but profile details were not saved: ${profileError.message}`
+              : 'Signed in, but profile details were not saved.',
+          );
+        }
+      }
+      setSession({
+        id: customer.id,
+        name: customer.fullName || 'Customer',
+        phone: customer.phone,
+        email: customer.email || undefined,
+      });
+      if (mode !== 'register' || customer.fullName === fullName.trim()) {
+        toast.success('Signed in securely.');
+      }
+      const redirect = searchParams.get('redirect');
+      navigate(redirect?.startsWith('/') && !redirect.startsWith('//') ? redirect : '/account');
+    } catch (verifyError) {
+      setError(verifyError instanceof Error ? verifyError.message : 'Unable to verify the code.');
+    } finally {
+      setWorking(false);
     }
-    setSession({
-      id: 'usr-demo-1',
-      name: fullName.trim() || 'Aarav Sharma (Demo)',
-      phone: phone.trim(),
-    });
-    toast.success('Signed in (Development Demo Session)');
-    const redirect = searchParams.get('redirect');
-    navigate(redirect?.startsWith('/') ? redirect : '/account');
+  };
+
+  const handleOtpInput = (index: number, value: string) => {
+    const digit = value.replace(/\D/g, '').slice(-1);
+    setOtp((current) => current.map((item, position) => (position === index ? digit : item)));
+    if (digit && index < 5) otpRefs.current[index + 1]?.focus();
+  };
+
+  const handleOtpPaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    event.preventDefault();
+    setOtp(Array.from({ length: 6 }, (_, index) => pasted[index] ?? ''));
+    otpRefs.current[Math.min(pasted.length, 5)]?.focus();
   };
 
   const title =
     mode === 'register'
       ? 'Create your patient account'
       : mode === 'forgot-password'
-        ? 'Recover your account'
+        ? 'Verify your mobile number'
         : 'Welcome back';
 
   return (
@@ -107,7 +171,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
           <h1 className="text-2xl font-extrabold text-[#101828]">{title}</h1>
           <p className="mt-1.5 text-sm text-[#667085]">
             {mode === 'forgot-password'
-              ? 'Verify your mobile number to regain access to your account.'
+              ? 'Use a verified mobile number to securely sign in to your account.'
               : 'Sign in quickly using your 10-digit mobile number and OTP.'}
           </p>
 
@@ -136,7 +200,10 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
               ) : null}
 
               <div>
-                <label htmlFor="mobile-number" className="block text-xs font-semibold text-[#344054]">
+                <label
+                  htmlFor="mobile-number"
+                  className="block text-xs font-semibold text-[#344054]"
+                >
                   Mobile Number
                 </label>
                 <div className="relative mt-1.5">
@@ -151,10 +218,42 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
                     className="h-11 w-full rounded-xl border border-[#E4E7EC] pl-10 pr-3.5 text-sm focus:border-[#FFCC00] focus:outline-none"
                   />
                 </div>
+                {mode === 'register' ? (
+                  <>
+                    <label
+                      htmlFor="date-of-birth"
+                      className="block text-xs font-semibold text-[#344054]"
+                    >
+                      Date of Birth
+                    </label>
+                    <input
+                      id="date-of-birth"
+                      type="date"
+                      max={new Date().toISOString().slice(0, 10)}
+                      value={dateOfBirth}
+                      onChange={(e) => setDateOfBirth(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFCC00] focus:outline-none"
+                      required
+                    />
+                    <label htmlFor="gender" className="block text-xs font-semibold text-[#344054]">
+                      Gender
+                    </label>
+                    <select
+                      id="gender"
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value as 'Male' | 'Female' | 'Other')}
+                      className="h-11 w-full rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFCC00] focus:outline-none"
+                    >
+                      <option>Female</option>
+                      <option>Male</option>
+                      <option>Other</option>
+                    </select>
+                  </>
+                ) : null}
               </div>
 
-              <YellowButton type="submit" size="lg" className="w-full">
-                Send OTP
+              <YellowButton type="submit" size="lg" className="w-full" disabled={working}>
+                {working ? 'Sending code…' : 'Send OTP'}
               </YellowButton>
             </form>
           ) : (
@@ -163,36 +262,62 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
                 <span>OTP sent to +91 {phone}</span>
                 <button
                   type="button"
-                  onClick={() => setOtpSent(false)}
+                  onClick={() => {
+                    setOtpSent(false);
+                    setOtp(Array<string>(6).fill(''));
+                  }}
                   className="font-semibold text-[#A16207] hover:underline"
                 >
                   Change number
                 </button>
               </div>
               <div>
-                <label htmlFor="otp-input" className="block text-xs font-semibold text-[#344054]">
-                  6-Digit OTP
-                </label>
-                <input
-                  id="otp-input"
-                  type="text"
-                  maxLength={6}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                  placeholder="Enter 6-digit OTP"
-                  className="mt-1.5 h-11 w-full rounded-xl border border-[#E4E7EC] px-3.5 text-center text-base font-bold tracking-[0.35em] focus:border-[#FFCC00] focus:outline-none"
-                />
+                <label className="block text-xs font-semibold text-[#344054]">6-Digit OTP</label>
+                <div
+                  className="mt-2 flex justify-between gap-2"
+                  aria-label="Six-digit verification code"
+                >
+                  {otp.map((digit, index) => (
+                    <input
+                      key={index}
+                      ref={(element) => {
+                        otpRefs.current[index] = element;
+                      }}
+                      value={digit}
+                      onChange={(event) => handleOtpInput(index, event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Backspace' && !otp[index] && index > 0)
+                          otpRefs.current[index - 1]?.focus();
+                      }}
+                      onPaste={handleOtpPaste}
+                      aria-label={`Verification digit ${index + 1}`}
+                      inputMode="numeric"
+                      autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                      maxLength={1}
+                      className="h-11 w-10 rounded-xl border border-[#E4E7EC] text-center text-base font-bold focus:border-[#FFCC00] focus:outline-none sm:w-12"
+                    />
+                  ))}
+                </div>
               </div>
-              <YellowButton type="submit" size="lg" className="w-full">
-                Verify & Continue
+              <YellowButton
+                type="submit"
+                size="lg"
+                className="w-full"
+                disabled={working || otp.join('').length !== 6}
+              >
+                {working ? 'Verifying…' : 'Verify & Continue'}
               </YellowButton>
               <button
                 type="button"
-                disabled={resendSeconds > 0}
-                onClick={() => setResendSeconds(30)}
+                disabled={working || resendSeconds > 0}
+                onClick={() => void handleRequestOtp()}
                 className="w-full text-center text-xs font-semibold text-[#A16207] disabled:text-[#667085]"
               >
-                {resendSeconds > 0 ? `Resend OTP in ${resendSeconds}s` : 'Resend OTP'}
+                {resendSeconds > 0
+                  ? `Resend OTP in ${resendSeconds}s`
+                  : working
+                    ? 'Sending…'
+                    : 'Resend OTP'}
               </button>
             </form>
           )}
@@ -218,8 +343,14 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
             <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
             <span>
               By continuing, you agree to our{' '}
-              <Link to="/terms" className="underline">Terms</Link> and{' '}
-              <Link to="/privacy-policy" className="underline">Privacy Policy</Link>.
+              <Link to="/terms" className="underline">
+                Terms
+              </Link>{' '}
+              and{' '}
+              <Link to="/privacy-policy" className="underline">
+                Privacy Policy
+              </Link>
+              .
             </span>
           </p>
         </div>

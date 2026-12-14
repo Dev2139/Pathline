@@ -3,25 +3,29 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { configureTestMfa, currentTestMfaCode } from './helpers/mfa.js';
 
 describe('Cross-portal MongoDB sync (Admin <-> Customer)', () => {
   const app = createApp();
   let superAdminToken = '';
+  let restoreMfa = async () => {};
 
   beforeAll(async () => {
     await mongoose.connect(env.MONGO_URI);
+    restoreMfa = await configureTestMfa(['superadmin@pathlinehealth.in']);
     const loginRes = await request(app).post('/api/v1/auth/admin/login').send({
       email: 'superadmin@pathlinehealth.in',
       password: 'SuperAdmin#2026',
     });
     const mfaRes = await request(app).post('/api/v1/auth/admin/verify-mfa').send({
       mfaToken: loginRes.body.data.mfaToken,
-      code: '123456',
+      code: currentTestMfaCode(),
     });
     superAdminToken = mfaRes.body.data.accessToken as string;
   });
 
   afterAll(async () => {
+    await restoreMfa();
     await mongoose.disconnect();
   });
 
@@ -44,10 +48,12 @@ describe('Cross-portal MongoDB sync (Admin <-> Customer)', () => {
 
     const customerRes = await request(app).get('/api/v1/catalog/tests');
     expect(customerRes.status).toBe(200);
-    expect((customerRes.body.data as Array<{ code: string }>).some((t) => t.code === code)).toBe(true);
+    expect((customerRes.body.data as Array<{ code: string }>).some((t) => t.code === code)).toBe(
+      true,
+    );
   });
 
-  it('Customer creates a booking in MongoDB and Admin /admin/bookings immediately sees it', async () => {
+  it('Rejects the unverified legacy customer booking endpoint', async () => {
     const bkRes = await request(app)
       .post('/api/v1/customer/bookings')
       .send({
@@ -63,17 +69,7 @@ describe('Cross-portal MongoDB sync (Admin <-> Customer)', () => {
         appointmentSlot: '7:30 AM – 8:30 AM',
         totalPaise: 29900,
       });
-    expect(bkRes.status).toBe(201);
-    const bookingNumber = bkRes.body.data.bookingNumber as string;
-
-    const adminRes = await request(app)
-      .get(`/api/v1/admin/bookings?q=${encodeURIComponent(bookingNumber)}`)
-      .set('Authorization', `Bearer ${superAdminToken}`);
-    expect(adminRes.status).toBe(200);
-    expect(
-      (adminRes.body.data as Array<{ bookingNumber: string }>).some(
-        (b) => b.bookingNumber === bookingNumber,
-      ),
-    ).toBe(true);
+    expect(bkRes.status).toBe(410);
+    expect(bkRes.body.error.code).toBe('LEGACY_BOOKING_FLOW_DISABLED');
   });
 });

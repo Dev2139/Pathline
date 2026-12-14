@@ -24,11 +24,13 @@ A production-oriented MERN + TypeScript monorepo for an Indian diagnostic health
 ```
 
 ## Prerequisites
+
 - Node.js >= 20
 - pnpm >= 9 (`corepack enable pnpm`)
 - Docker & Docker Compose (for local MongoDB Replica Set & Redis)
 
 ## Quick Start
+
 1. Copy `.env.example` to `.env` (and per-app `.env.example` files).
 2. Start infrastructure: `docker compose up -d`
 3. Install dependencies: `pnpm install`
@@ -36,7 +38,16 @@ A production-oriented MERN + TypeScript monorepo for an Indian diagnostic health
 5. Start backend: `pnpm dev:backend`
 6. Start any frontend portal: `pnpm dev:customer`, `pnpm dev:admin`, `pnpm dev:super-admin`, `pnpm dev:agent`, `pnpm dev:lab`
 
+## Customer Package Booking Configuration
+
+The customer package flow uses verified customer sessions, customer-owned patient/address records, server-calculated package prices, and configured collection slots. OTP delivery is unavailable until `OTP_PROVIDER_URL` and `OTP_PROVIDER_API_KEY` point to an approved SMS adapter that accepts `POST` JSON `{ "phone": "+91...", "message": "..." }` with a bearer token. Responses never include the OTP.
+
+For local testing only, set `OTP_TEST_MODE=true`, configure comma-separated 10-digit Indian numbers in `OTP_TEST_ALLOWED_PHONES`, and use the separately configured `OTP_TEST_CODE`. Test mode is rejected in production and is disabled by default.
+
+Collection slots are not generated automatically. Operations users with `bookings.manage` can configure and maintain slots through `/api/v1/admin/collection-slots`; only configured, active slots are offered to customers. Online payment remains unavailable until a payment-gateway integration is implemented. Pay-at-collection remains disabled unless explicitly enabled with `PAY_AT_COLLECTION_ENABLED=true` and an operational collection/payment-verification process is in place.
+
 ## Documentation
+
 - [Product Requirements](docs/PRD.md)
 - [System Architecture](docs/ARCHITECTURE.md)
 - [Database Design](docs/DATABASE_DESIGN.md)

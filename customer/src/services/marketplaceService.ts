@@ -21,7 +21,8 @@ import type {
 import partnerLabImg from '../assets/illustrations/packages/package-shield.jpg';
 import wellnessImg from '../assets/illustrations/life-stages/lifestage-wellness.jpg';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1';
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1';
 
 export const customerApiClient = createApiClient({
   baseUrl: API_BASE_URL,
@@ -76,9 +77,16 @@ interface BackendPackage {
   shortDescription?: string;
   description?: string;
   includedTests?: Array<{
-    id: string; name: string; code: string; description?: string; sampleType?: string;
-    fastingRequired?: boolean; preparation?: string; reportTurnaroundHours?: number;
-    parameterCount: number; parameters: string[];
+    id: string;
+    name: string;
+    code: string;
+    description?: string;
+    sampleType?: string;
+    fastingRequired?: boolean;
+    preparation?: string;
+    reportTurnaroundHours?: number;
+    parameterCount: number;
+    parameters: string[];
   }>;
   minimumAge?: number;
   maximumAge?: number;
@@ -104,6 +112,7 @@ interface BackendBooking {
   _id: string;
   bookingNumber: string;
   status: CustomerBooking['status'];
+  paymentStatus?: CustomerBooking['paymentStatus'];
   createdAt: string;
   appointmentDate: string;
   appointmentSlot: string;
@@ -137,6 +146,73 @@ const CATEGORY_ICONS: Record<string, string> = {
   'kidney-health': 'Stethoscope',
 };
 
+export interface CustomerProfile {
+  id: string;
+  phone: string;
+  fullName: string;
+  email: string;
+  dateOfBirth: string;
+  gender: 'Male' | 'Female' | 'Other' | '';
+  phoneVerified: boolean;
+}
+
+export interface BookingPatientRecord {
+  _id: string;
+  fullName: string;
+  relationship: string;
+  dateOfBirth: string;
+  gender: 'Male' | 'Female' | 'Other';
+  phone?: string;
+  consentConfirmed: boolean;
+}
+
+export interface BookingAddressRecord {
+  _id: string;
+  label: 'Home' | 'Office' | 'Other';
+  houseNumber: string;
+  buildingName?: string;
+  street: string;
+  area: string;
+  landmark?: string;
+  pincode: string;
+  city: string;
+  state: string;
+  isDefault: boolean;
+  serviceable: boolean;
+}
+
+export interface BookingSlotOption {
+  id: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  remaining: number;
+  reservationExpiresAt?: string;
+}
+
+export interface BookingDraftData {
+  draftId: string;
+  package: {
+    id: string;
+    name: string;
+    includedTests: string[];
+    fastingRequired: boolean;
+    preparation: string;
+    reportTurnaroundHours: number;
+  };
+  memberCount: 1 | 2;
+  totalPaise: number;
+  patients?: BookingPatientRecord[];
+  addresses?: BookingAddressRecord[];
+  selectedPatientIds?: string[];
+  selectedAddressId?: string | null;
+  selectedSlot?: BookingSlotOption | null;
+  currentStep: number;
+  paymentMethod?: 'PAY_AT_COLLECTION' | 'ONLINE';
+  consentAccepted?: boolean;
+  paymentOptions: { payAtCollection: boolean; online: boolean };
+}
+
 function mapTest(t: BackendTest): DiagnosticTest {
   return {
     id: t._id,
@@ -166,7 +242,8 @@ function mapPackage(p: BackendPackage): HealthPackage {
     slug: p.slug,
     name: p.name,
     categorySlug: p.categorySlug,
-    shortDescription: p.includedTestNames?.join(', ') || p.includedTests?.map((test) => test.name).join(', ') || '',
+    shortDescription:
+      p.includedTestNames?.join(', ') || p.includedTests?.map((test) => test.name).join(', ') || '',
     parameterCount: p.parameterCount,
     testCount: p.testCount,
     includedTests: p.includedTestNames?.length
@@ -221,6 +298,7 @@ function mapBooking(b: BackendBooking): CustomerBooking {
     id: b._id,
     bookingNumber: b.bookingNumber,
     status: b.status,
+    paymentStatus: b.paymentStatus,
     createdAt: b.createdAt,
     appointmentDate: b.appointmentDate,
     appointmentSlot: b.appointmentSlot,
@@ -263,7 +341,11 @@ export const marketplaceService = {
     return customerApiClient.get<CustomerReviewsResponse>('/customer/reviews');
   },
 
-  async getTests(params?: { category?: string; q?: string; labId?: string }): Promise<DiagnosticTest[]> {
+  async getTests(params?: {
+    category?: string;
+    q?: string;
+    labId?: string;
+  }): Promise<DiagnosticTest[]> {
     const qs = new URLSearchParams();
     if (params?.category) qs.set('category', params.category);
     if (params?.q) qs.set('q', params.q);
@@ -272,17 +354,26 @@ export const marketplaceService = {
   },
 
   async getTestBySlug(slug: string): Promise<DiagnosticTest | undefined> {
-    const row = await customerApiClient.get<BackendTest>(`/catalog/tests/${encodeURIComponent(slug)}`);
+    const row = await customerApiClient.get<BackendTest>(
+      `/catalog/tests/${encodeURIComponent(slug)}`,
+    );
     return mapTest(row);
   },
 
-  async getPackages(params?: { category?: string; q?: string; city?: string; pincode?: string }): Promise<HealthPackage[]> {
+  async getPackages(params?: {
+    category?: string;
+    q?: string;
+    city?: string;
+    pincode?: string;
+  }): Promise<HealthPackage[]> {
     const qs = new URLSearchParams();
     if (params?.category) qs.set('category', params.category);
     if (params?.q) qs.set('q', params.q);
     if (params?.city) qs.set('city', params.city);
     if (params?.pincode) qs.set('pincode', params.pincode);
-    const rows = await customerApiClient.get<BackendPackage[]>(`/catalog/packages?${qs.toString()}`);
+    const rows = await customerApiClient.get<BackendPackage[]>(
+      `/catalog/packages?${qs.toString()}`,
+    );
     return rows.map(mapPackage);
   },
 
@@ -293,7 +384,9 @@ export const marketplaceService = {
     return mapPackage(row);
   },
 
-  async getPackageCityPrices(slug: string): Promise<Array<{ city: string; state: string; pricePaise: number; available: boolean }>> {
+  async getPackageCityPrices(
+    slug: string,
+  ): Promise<Array<{ city: string; state: string; pricePaise: number; available: boolean }>> {
     return customerApiClient.get(`/catalog/packages/${encodeURIComponent(slug)}/city-prices`);
   },
 
@@ -311,7 +404,9 @@ export const marketplaceService = {
   },
 
   async getLabBySlug(slug: string): Promise<PartnerLab | undefined> {
-    const row = await customerApiClient.get<BackendLab>(`/catalog/labs/${encodeURIComponent(slug)}`);
+    const row = await customerApiClient.get<BackendLab>(
+      `/catalog/labs/${encodeURIComponent(slug)}`,
+    );
     return mapLab(row);
   },
 
@@ -334,14 +429,21 @@ export const marketplaceService = {
 
   async getOffers(): Promise<CouponOffer[]> {
     const rows = await customerApiClient.get<
-      Array<{ _id: string; code: string; discountType: string; value: number; minOrderPaise: number }>
+      Array<{
+        _id: string;
+        code: string;
+        discountType: string;
+        value: number;
+        minOrderPaise: number;
+      }>
     >('/catalog/offers');
     return rows.map((c) => ({
       id: c._id,
       code: c.code,
       title: `${c.discountType === 'PERCENT' ? `${c.value}%` : `₹${Math.round(c.value / 100)}`} off with ${c.code}`,
       description: 'Active marketplace coupon from MongoDB.',
-      discountLabel: c.discountType === 'PERCENT' ? `${c.value}% OFF` : `₹${Math.round(c.value / 100)} OFF`,
+      discountLabel:
+        c.discountType === 'PERCENT' ? `${c.value}% OFF` : `₹${Math.round(c.value / 100)} OFF`,
       minOrderPaise: c.minOrderPaise,
       validUntil: '2026-12-31',
       terms: 'Validated at checkout on the backend.',
@@ -365,6 +467,130 @@ export const marketplaceService = {
   }): Promise<CustomerBooking> {
     const created = await customerApiClient.post<BackendBooking>('/customer/bookings', payload);
     return mapBooking(created);
+  },
+
+  async requestCustomerOtp(
+    phone: string,
+  ): Promise<{ phone: string; expiresInSeconds: number; resendInSeconds: number }> {
+    return customerApiClient.post('/auth/send-otp', { phone });
+  },
+
+  async verifyCustomerOtp(phone: string, code: string): Promise<{ customer: CustomerProfile }> {
+    return customerApiClient.post('/auth/verify-otp', { phone, code });
+  },
+
+  async getCustomerProfile(): Promise<CustomerProfile> {
+    const result = await customerApiClient.get<{ customer: CustomerProfile }>('/auth/customer/me');
+    return result.customer;
+  },
+
+  async updateCustomerProfile(payload: {
+    fullName: string;
+    email?: string;
+    dateOfBirth: string;
+    gender: 'Male' | 'Female' | 'Other';
+  }): Promise<CustomerProfile> {
+    const result = await customerApiClient.patch<{ customer: CustomerProfile }>(
+      '/auth/customer/me',
+      payload,
+    );
+    return result.customer;
+  },
+
+  async logoutCustomer(): Promise<void> {
+    await customerApiClient.post('/auth/customer/logout');
+  },
+
+  async getBookingPatients(): Promise<BookingPatientRecord[]> {
+    return customerApiClient.get('/customer/patients');
+  },
+
+  async createBookingPatient(payload: {
+    fullName: string;
+    relationship: string;
+    dateOfBirth: string;
+    gender: 'Male' | 'Female' | 'Other';
+    phone?: string;
+    consentConfirmed: true;
+  }): Promise<BookingPatientRecord> {
+    return customerApiClient.post('/customer/patients', payload);
+  },
+
+  async getBookingAddresses(): Promise<BookingAddressRecord[]> {
+    return customerApiClient.get('/customer/addresses');
+  },
+
+  async createBookingAddress(payload: {
+    label: 'Home' | 'Office' | 'Other';
+    houseNumber: string;
+    buildingName?: string;
+    street: string;
+    area: string;
+    landmark?: string;
+    pincode: string;
+  }): Promise<BookingAddressRecord> {
+    return customerApiClient.post('/customer/addresses', payload);
+  },
+
+  async createBookingDraft(packageId: string, memberCount: 1 | 2): Promise<BookingDraftData> {
+    return customerApiClient.post('/customer/booking-drafts', { packageId, memberCount });
+  },
+
+  async getBookingDraft(draftId: string): Promise<BookingDraftData> {
+    return customerApiClient.get(`/customer/booking-drafts/${encodeURIComponent(draftId)}`);
+  },
+
+  async selectBookingPatients(draftId: string, patientIds: string[]): Promise<void> {
+    await customerApiClient.patch(
+      `/customer/booking-drafts/${encodeURIComponent(draftId)}/patients`,
+      { patientIds },
+    );
+  },
+
+  async selectBookingAddress(draftId: string, addressId: string): Promise<void> {
+    await customerApiClient.patch(
+      `/customer/booking-drafts/${encodeURIComponent(draftId)}/address`,
+      { addressId },
+    );
+  },
+
+  async getBookingSlots(draftId: string, date: string): Promise<BookingSlotOption[]> {
+    return customerApiClient.get(
+      `/customer/booking-drafts/${encodeURIComponent(draftId)}/slots?date=${encodeURIComponent(date)}`,
+    );
+  },
+
+  async reserveBookingSlot(
+    draftId: string,
+    slotId: string,
+  ): Promise<{ slotId: string; expiresAt: string }> {
+    return customerApiClient.patch(`/customer/booking-drafts/${encodeURIComponent(draftId)}/slot`, {
+      slotId,
+    });
+  },
+
+  async setBookingPaymentMethod(
+    draftId: string,
+    method: 'PAY_AT_COLLECTION' | 'ONLINE',
+  ): Promise<void> {
+    await customerApiClient.patch(
+      `/customer/booking-drafts/${encodeURIComponent(draftId)}/payment-method`,
+      { method },
+    );
+  },
+
+  async acceptBookingConsent(draftId: string, accepted = true): Promise<void> {
+    await customerApiClient.patch(
+      `/customer/booking-drafts/${encodeURIComponent(draftId)}/consent`,
+      { accepted },
+    );
+  },
+
+  async confirmBookingDraft(draftId: string): Promise<CustomerBooking> {
+    const result = await customerApiClient.post<{ booking: BackendBooking }>(
+      `/customer/booking-drafts/${encodeURIComponent(draftId)}/confirm`,
+    );
+    return mapBooking(result.booking);
   },
 
   async getBookings(): Promise<CustomerBooking[]> {
@@ -395,7 +621,9 @@ export const marketplaceService = {
   },
 
   async getReportById(id: string): Promise<MedicalReportSummary | undefined> {
-    const r = await customerApiClient.get<BackendReport>(`/customer/reports/${encodeURIComponent(id)}`);
+    const r = await customerApiClient.get<BackendReport>(
+      `/customer/reports/${encodeURIComponent(id)}`,
+    );
     return {
       id: r._id,
       bookingNumber: r.bookingNumber,
@@ -410,32 +638,40 @@ export const marketplaceService = {
   },
 
   async getPatients(): Promise<PatientProfile[]> {
-    return [
-      {
-        id: 'pat-self',
-        fullName: 'Primary Account Holder',
-        dob: '1992-01-01',
-        gender: 'Other',
-        relationship: 'Self',
-        isMinor: false,
-        authorizationStatus: 'OWNER',
-      },
-    ];
+    const patients = await this.getBookingPatients();
+    return patients.map((patient) => ({
+      id: patient._id,
+      fullName: patient.fullName,
+      dob: patient.dateOfBirth.slice(0, 10),
+      gender: patient.gender,
+      relationship:
+        patient.relationship === 'Father' || patient.relationship === 'Mother'
+          ? 'Parent'
+          : patient.relationship === 'Son' || patient.relationship === 'Daughter'
+            ? 'Child'
+            : ['Self', 'Spouse'].includes(patient.relationship)
+              ? (patient.relationship as 'Self' | 'Spouse')
+              : 'Other',
+      isMinor:
+        new Date(patient.dateOfBirth).getTime() > Date.now() - 18 * 365.25 * 24 * 60 * 60 * 1000,
+      authorizationStatus: patient.relationship === 'Self' ? 'OWNER' : 'AUTHORIZED',
+    }));
   },
 
   async getAddresses(): Promise<SavedAddress[]> {
-    return [
-      {
-        id: 'addr-1',
-        label: 'Home',
-        line1: 'Satellite Road',
-        area: 'Satellite',
-        city: 'Ahmedabad',
-        pincode: '380015',
-        isDefault: true,
-        serviceable: true,
-      },
-    ];
+    const addresses = await this.getBookingAddresses();
+    return addresses.map((address) => ({
+      id: address._id,
+      label: address.label === 'Office' ? 'Work' : address.label,
+      line1: [address.houseNumber, address.buildingName, address.street, address.landmark]
+        .filter(Boolean)
+        .join(', '),
+      area: address.area,
+      city: address.city,
+      pincode: address.pincode,
+      isDefault: address.isDefault,
+      serviceable: address.serviceable,
+    }));
   },
 
   async getNotifications(): Promise<CustomerNotification[]> {

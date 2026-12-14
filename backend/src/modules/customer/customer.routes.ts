@@ -1,93 +1,1048 @@
-import { Router, type Request, type Router as RouterType } from 'express';
-import jwt from 'jsonwebtoken';
+import { Router, type Router as RouterType } from 'express';
+import mongoose from 'mongoose';
+import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { HealthPackageModel } from '../../models/Catalogue.js';
 import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
 import { SupportTicketModel } from '../../models/Finance.js';
+import { LaboratoryModel } from '../../models/Partner.js';
+import { CityModel, ServiceAreaModel } from '../../models/Location.js';
+import {
+  BookingPatientModel,
+  CollectionSlotModel,
+  CustomerAddressModel,
+  CustomerBookingDraftModel,
+  CustomerPatientModel,
+  CustomerPaymentModel,
+  SlotReservationModel,
+} from '../../models/CustomerBooking.js';
 import {
   CallbackRequestModel,
   CustomerReviewModel,
   PartnerApplicationModel,
 } from '../../models/ControlTower.js';
 import { AppError } from '../../middleware/errorHandler.js';
+import { getAuthenticatedCustomer } from '../../middleware/customerAuth.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 
 export const customerRouter: RouterType = Router();
 
-function extractCustomerUserId(req: Request): string {
-  const authHeader = req.header('Authorization');
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
-  if (!token) {
-    throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
-  }
-  try {
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as { userId?: string };
-    if (!decoded.userId) {
-      throw new AppError('Invalid customer session token', 401, 'INVALID_TOKEN');
+const patientSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  relationship: z.enum([
+    'Self',
+    'Spouse',
+    'Father',
+    'Mother',
+    'Son',
+    'Daughter',
+    'Brother',
+    'Sister',
+    'Grandfather',
+    'Grandmother',
+    'Other',
+  ]),
+  dateOfBirth: z
+    .string()
+    .date()
+    .refine(
+      (date) =>
+        date <= new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()),
+      'Date of birth cannot be in the future.',
+    ),
+  gender: z.enum(['Male', 'Female', 'Other']),
+  phone: z
+    .string()
+    .regex(/^[6-9]\d{9}$/)
+    .optional()
+    .or(z.literal('')),
+  consentConfirmed: z.literal(true),
+});
+
+const addressSchema = z.object({
+  label: z.enum(['Home', 'Office', 'Other']),
+  houseNumber: z.string().trim().min(1).max(120),
+  buildingName: z.string().trim().max(160).optional(),
+  street: z.string().trim().min(2).max(240),
+  area: z.string().trim().min(2).max(160),
+  landmark: z.string().trim().max(160).optional(),
+  pincode: z.string().regex(/^[1-9]\d{5}$/),
+});
+
+function packagePrice(
+  packageInfo: { pricePaise: number; twoMemberPricePaise?: number },
+  memberCount: 1 | 2,
+): number {
+  return memberCount === 2
+    ? (packageInfo.twoMemberPricePaise ?? packageInfo.pricePaise * 2)
+    : packageInfo.pricePaise;
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function toAddressSummary(address: {
+  houseNumber: string;
+  buildingName?: string;
+  street: string;
+  area: string;
+  landmark?: string;
+}): string {
+  return [address.houseNumber, address.buildingName, address.street, address.area, address.landmark]
+    .filter(Boolean)
+    .join(', ');
+}
+
+async function findServiceableLab(
+  packageName: string,
+  pincode: string,
+): Promise<{
+  lab: { _id: mongoose.Types.ObjectId; name: string };
+  city: string;
+  state: string;
+} | null> {
+  const serviceArea = await ServiceAreaModel.findOne({
+    pincode,
+    isActive: true,
+    homeCollectionAvailable: true,
+  }).lean();
+  if (!serviceArea) return null;
+  const city = await CityModel.findById(serviceArea.cityId).lean();
+  if (!city || !city.isActive) return null;
+
+  const name = packageName.replace(/\s*\(Demo\)\s*$/i, '').trim();
+  const lab = await LaboratoryModel.findOne({
+    name: new RegExp(`^${escapeRegex(name)}(?:\\s*\\(Demo\\))?$`, 'i'),
+    pincodes: pincode,
+    isActive: true,
+    verificationStatus: 'APPROVED',
+  })
+    .sort({ rating: -1 })
+    .lean();
+  if (!lab) return null;
+  return { lab, city: city.name, state: city.state };
+}
+
+async function getOwnedDraft(draftId: string, customerId: mongoose.Types.ObjectId) {
+  if (!mongoose.isValidObjectId(draftId))
+    throw new AppError('Booking draft not found.', 404, 'DRAFT_NOT_FOUND');
+  const draft = await CustomerBookingDraftModel.findOne({
+    _id: draftId,
+    customerId,
+    status: 'IN_PROGRESS',
+    expiresAt: { $gt: new Date() },
+  });
+  if (!draft) throw new AppError('Booking draft not found or expired.', 404, 'DRAFT_NOT_FOUND');
+  return draft;
+}
+
+async function releaseExpiredSlotReservations(): Promise<void> {
+  const expired = await SlotReservationModel.find({
+    status: 'HELD',
+    expiresAt: { $lte: new Date() },
+  })
+    .limit(100)
+    .lean();
+  for (const reservation of expired) {
+    const released = await SlotReservationModel.findOneAndUpdate(
+      { _id: reservation._id, status: 'HELD', expiresAt: { $lte: new Date() } },
+      { $set: { status: 'RELEASED' } },
+    );
+    if (released) {
+      await CollectionSlotModel.updateOne(
+        { _id: reservation.slotId, reservedCount: { $gt: 0 } },
+        { $inc: { reservedCount: -1 } },
+      );
     }
-    return decoded.userId;
-  } catch {
-    throw new AppError('Invalid or expired session token', 401, 'INVALID_TOKEN');
   }
 }
 
-const createCustomerBookingSchema = z.object({
-  customerName: z.string().min(2),
-  patientName: z.string().min(2),
-  state: z.string().min(2),
-  city: z.string().min(2),
-  pincode: z.string().regex(/^[1-9][0-9]{5}$/),
-  addressSummary: z.string().min(3),
-  laboratoryName: z.string().min(2),
-  testsSummary: z.array(z.string()).min(1),
-  appointmentDate: z.string().min(4),
-  appointmentSlot: z.string().min(3),
-  totalPaise: z.coerce.number().int().min(100),
-  packageId: z.string().optional(),
-  memberCount: z.union([z.literal(1), z.literal(2)]).default(1),
+customerRouter.get('/patients', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const patients = await CustomerPatientModel.find({
+      customerId: customer._id,
+      isActive: true,
+    })
+      .sort({ relationship: 1, createdAt: 1 })
+      .lean();
+    sendSuccess(req, res, patients);
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.post('/patients', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const body = patientSchema.parse(req.body);
+    if (body.relationship === 'Self') {
+      throw new AppError(
+        'Update your own details in the customer profile.',
+        400,
+        'SELF_PROFILE_ONLY',
+      );
+    }
+    const patient = await CustomerPatientModel.create({
+      ...body,
+      phone: body.phone || undefined,
+      dateOfBirth: new Date(`${body.dateOfBirth}T00:00:00.000Z`),
+      customerId: customer._id,
+      isActive: true,
+    });
+    sendSuccess(req, res, patient, 201);
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.patch('/patients/:id', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const body = patientSchema.partial().parse(req.body);
+    const patient = await CustomerPatientModel.findOne({
+      _id: req.params.id,
+      customerId: customer._id,
+      isActive: true,
+      relationship: { $ne: 'Self' },
+    });
+    if (!patient) throw new AppError('Patient profile not found.', 404, 'PATIENT_NOT_FOUND');
+    if (body.fullName !== undefined) patient.fullName = body.fullName;
+    if (body.relationship !== undefined) patient.relationship = body.relationship;
+    if (body.dateOfBirth !== undefined)
+      patient.dateOfBirth = new Date(`${body.dateOfBirth}T00:00:00.000Z`);
+    if (body.gender !== undefined) patient.gender = body.gender;
+    if (body.phone !== undefined) patient.phone = body.phone || undefined;
+    if (body.consentConfirmed !== undefined) patient.consentConfirmed = body.consentConfirmed;
+    await patient.save();
+    sendSuccess(req, res, patient);
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.delete('/patients/:id', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const patient = await CustomerPatientModel.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        customerId: customer._id,
+        isActive: true,
+        relationship: { $ne: 'Self' },
+      },
+      { $set: { isActive: false } },
+      { new: true },
+    );
+    if (!patient) throw new AppError('Patient profile not found.', 404, 'PATIENT_NOT_FOUND');
+    sendSuccess(req, res, { deleted: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.get('/addresses', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const addresses = await CustomerAddressModel.find({
+      customerId: customer._id,
+      isActive: true,
+    })
+      .sort({ isDefault: -1, createdAt: -1 })
+      .lean();
+    sendSuccess(req, res, addresses);
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.post('/addresses', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const body = addressSchema.parse(req.body);
+    const area = await ServiceAreaModel.findOne({
+      pincode: body.pincode,
+      isActive: true,
+      homeCollectionAvailable: true,
+    }).lean();
+    if (!area)
+      throw new AppError(
+        'Home collection is not available at this PIN code.',
+        422,
+        'AREA_NOT_SERVICEABLE',
+      );
+    const city = await CityModel.findById(area.cityId).lean();
+    if (!city || !city.isActive)
+      throw new AppError(
+        'Home collection is not available at this PIN code.',
+        422,
+        'AREA_NOT_SERVICEABLE',
+      );
+    const existing = await CustomerAddressModel.exists({
+      customerId: customer._id,
+      isActive: true,
+    });
+    const address = await CustomerAddressModel.create({
+      ...body,
+      city: city.name,
+      state: city.state,
+      customerId: customer._id,
+      isDefault: !existing,
+      serviceable: false,
+      serviceabilityCheckedAt: new Date(),
+      isActive: true,
+    });
+    sendSuccess(req, res, address, 201);
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.patch('/addresses/:id', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const body = addressSchema.partial().parse(req.body);
+    const address = await CustomerAddressModel.findOne({
+      _id: req.params.id,
+      customerId: customer._id,
+      isActive: true,
+    });
+    if (!address) throw new AppError('Address not found.', 404, 'ADDRESS_NOT_FOUND');
+    const pincode = body.pincode ?? address.pincode;
+    const area = await ServiceAreaModel.findOne({
+      pincode,
+      isActive: true,
+      homeCollectionAvailable: true,
+    }).lean();
+    const city = area ? await CityModel.findById(area.cityId).lean() : null;
+    if (!area || !city || !city.isActive) {
+      throw new AppError(
+        'Home collection is not available at this PIN code.',
+        422,
+        'AREA_NOT_SERVICEABLE',
+      );
+    }
+    Object.assign(address, body, {
+      city: city.name,
+      state: city.state,
+      serviceable: false,
+      serviceabilityCheckedAt: new Date(),
+    });
+    await address.save();
+    sendSuccess(req, res, address);
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.delete('/addresses/:id', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const address = await CustomerAddressModel.findOneAndUpdate(
+      { _id: req.params.id, customerId: customer._id, isActive: true },
+      { $set: { isActive: false, isDefault: false } },
+      { new: true },
+    );
+    if (!address) throw new AppError('Address not found.', 404, 'ADDRESS_NOT_FOUND');
+    sendSuccess(req, res, { deleted: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.post('/booking-drafts', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const body = z
+      .object({
+        packageId: z.string().refine(mongoose.isValidObjectId),
+        memberCount: z.union([z.literal(1), z.literal(2)]).default(1),
+      })
+      .parse(req.body);
+    const packageInfo = await HealthPackageModel.findOne({
+      _id: body.packageId,
+      isActive: true,
+      homeCollection: true,
+    }).lean();
+    if (!packageInfo)
+      throw new AppError(
+        'This package is not available for home collection.',
+        404,
+        'PACKAGE_UNAVAILABLE',
+      );
+    const quotedTotalPaise = packagePrice(packageInfo, body.memberCount);
+    if (!Number.isSafeInteger(quotedTotalPaise) || quotedTotalPaise < 100) {
+      throw new AppError('Package pricing is not configured.', 503, 'PACKAGE_PRICE_UNAVAILABLE');
+    }
+    const draft = await CustomerBookingDraftModel.create({
+      tokenHash: createHash('sha256').update(randomBytes(32)).digest('hex'),
+      customerId: customer._id,
+      packageId: packageInfo._id,
+      memberCount: body.memberCount,
+      quotedTotalPaise,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      currentStep: 1,
+    });
+    sendSuccess(
+      req,
+      res,
+      {
+        draftId: String(draft._id),
+        package: {
+          id: String(packageInfo._id),
+          name: packageInfo.name,
+          includedTests: packageInfo.includedTestNames,
+          fastingRequired: packageInfo.fastingRequired,
+          preparation: packageInfo.preparation,
+          reportTurnaroundHours: packageInfo.reportTurnaroundHours,
+        },
+        memberCount: draft.memberCount,
+        totalPaise: draft.quotedTotalPaise,
+        paymentOptions: {
+          payAtCollection: env.PAY_AT_COLLECTION_ENABLED,
+          online: false,
+        },
+        currentStep: draft.currentStep,
+      },
+      201,
+    );
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.get('/booking-drafts/:id', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const draft = await getOwnedDraft(req.params.id, customer._id);
+    const [packageInfo, patients, addresses] = await Promise.all([
+      HealthPackageModel.findById(draft.packageId).lean(),
+      CustomerPatientModel.find({ customerId: customer._id, isActive: true }).lean(),
+      CustomerAddressModel.find({ customerId: customer._id, isActive: true }).lean(),
+    ]);
+    if (!packageInfo)
+      throw new AppError('This package is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
+    const slot = draft.collectionSlotId
+      ? await CollectionSlotModel.findById(draft.collectionSlotId).lean()
+      : null;
+    const reservation = slot
+      ? await SlotReservationModel.findOne({
+          draftId: draft._id,
+          slotId: slot._id,
+          status: 'HELD',
+          expiresAt: { $gt: new Date() },
+        }).lean()
+      : null;
+    sendSuccess(req, res, {
+      draftId: String(draft._id),
+      package: {
+        id: String(packageInfo._id),
+        name: packageInfo.name,
+        includedTests: packageInfo.includedTestNames,
+        fastingRequired: packageInfo.fastingRequired,
+        preparation: packageInfo.preparation,
+        reportTurnaroundHours: packageInfo.reportTurnaroundHours,
+      },
+      memberCount: draft.memberCount,
+      totalPaise: draft.quotedTotalPaise,
+      patients,
+      addresses,
+      selectedPatientIds: draft.patientIds.map(String),
+      selectedAddressId: draft.addressId ? String(draft.addressId) : null,
+      selectedSlot: slot
+        ? {
+            id: String(slot._id),
+            date: slot.date,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            remaining: Math.max(0, slot.capacity - slot.bookedCount - slot.reservedCount),
+            reservationExpiresAt: reservation?.expiresAt.toISOString(),
+          }
+        : null,
+      currentStep: draft.currentStep,
+      paymentMethod: draft.paymentMethod,
+      consentAccepted: draft.consentAccepted,
+      paymentOptions: { payAtCollection: env.PAY_AT_COLLECTION_ENABLED, online: false },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.patch('/booking-drafts/:id/patients', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const draft = await getOwnedDraft(req.params.id, customer._id);
+    const { patientIds } = z
+      .object({
+        patientIds: z.array(z.string().refine(mongoose.isValidObjectId)).min(1).max(2),
+      })
+      .parse(req.body);
+    if (patientIds.length !== draft.memberCount || new Set(patientIds).size !== patientIds.length) {
+      throw new AppError(
+        'Select one patient per package member.',
+        400,
+        'INVALID_PATIENT_SELECTION',
+      );
+    }
+    const patients = await CustomerPatientModel.find({
+      _id: { $in: patientIds },
+      customerId: customer._id,
+      isActive: true,
+      consentConfirmed: true,
+    }).lean();
+    if (patients.length !== patientIds.length) {
+      throw new AppError(
+        'One or more patient profiles are unavailable.',
+        400,
+        'INVALID_PATIENT_SELECTION',
+      );
+    }
+    draft.patientIds = patients.map((patient) => patient._id);
+    draft.currentStep = Math.max(draft.currentStep, 2);
+    await draft.save();
+    sendSuccess(req, res, {
+      patientIds: draft.patientIds.map(String),
+      currentStep: draft.currentStep,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.patch('/booking-drafts/:id/address', async (req, res, next) => {
+  let session: mongoose.ClientSession | undefined;
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const draft = await getOwnedDraft(req.params.id, customer._id);
+    const body = z
+      .object({ addressId: z.string().refine(mongoose.isValidObjectId) })
+      .parse(req.body);
+    const address = await CustomerAddressModel.findOne({
+      _id: body.addressId,
+      customerId: customer._id,
+      isActive: true,
+    });
+    if (!address) throw new AppError('Address not found.', 404, 'ADDRESS_NOT_FOUND');
+    const packageInfo = await HealthPackageModel.findById(draft.packageId).lean();
+    if (!packageInfo)
+      throw new AppError('This package is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
+    const serviceability = await findServiceableLab(packageInfo.laboratoryName, address.pincode);
+    if (!serviceability) {
+      address.serviceable = false;
+      address.serviceabilityCheckedAt = new Date();
+      await address.save();
+      throw new AppError(
+        'Home collection for this package is not available at this address.',
+        422,
+        'PACKAGE_NOT_SERVICEABLE',
+      );
+    }
+    const activeSession = await mongoose.startSession();
+    session = activeSession;
+    await activeSession.withTransaction(async () => {
+      const currentDraft = await CustomerBookingDraftModel.findOne({
+        _id: draft._id,
+        customerId: customer._id,
+        status: 'IN_PROGRESS',
+        expiresAt: { $gt: new Date() },
+      }).session(activeSession);
+      if (!currentDraft)
+        throw new AppError('Booking draft not found or expired.', 404, 'DRAFT_NOT_FOUND');
+      const reservation = await SlotReservationModel.findOneAndUpdate(
+        { draftId: currentDraft._id, status: 'HELD' },
+        { $set: { status: 'RELEASED' } },
+        { new: true, session: activeSession },
+      );
+      if (reservation) {
+        await CollectionSlotModel.updateOne(
+          { _id: reservation.slotId, reservedCount: { $gt: 0 } },
+          { $inc: { reservedCount: -1 } },
+          { session: activeSession },
+        );
+      }
+      address.serviceable = true;
+      address.serviceabilityCheckedAt = new Date();
+      await address.save({ session: activeSession });
+      currentDraft.addressId = address._id;
+      currentDraft.laboratoryId = serviceability.lab._id;
+      currentDraft.collectionSlotId = undefined;
+      currentDraft.paymentMethod = undefined;
+      currentDraft.currentStep = Math.max(currentDraft.currentStep, 3);
+      await currentDraft.save({ session: activeSession });
+      draft.addressId = currentDraft.addressId;
+      draft.laboratoryId = currentDraft.laboratoryId;
+      draft.collectionSlotId = undefined;
+      draft.paymentMethod = undefined;
+      draft.currentStep = currentDraft.currentStep;
+    });
+    sendSuccess(req, res, {
+      addressId: String(address._id),
+      city: serviceability.city,
+      state: serviceability.state,
+      laboratory: { id: String(serviceability.lab._id), name: serviceability.lab.name },
+      currentStep: draft.currentStep,
+    });
+  } catch (error) {
+    next(error);
+  } finally {
+    await session?.endSession();
+  }
+});
+
+customerRouter.get('/booking-drafts/:id/slots', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const draft = await getOwnedDraft(req.params.id, customer._id);
+    if (!draft.addressId || !draft.laboratoryId) {
+      throw new AppError('Choose a serviceable collection address first.', 400, 'ADDRESS_REQUIRED');
+    }
+    await releaseExpiredSlotReservations();
+    const now = new Date();
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+    const date = String(req.query.date ?? today);
+    const parsedDate = new Date(`${date}T00:00:00Z`);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Number.isFinite(parsedDate.getTime()) ||
+      parsedDate.toISOString().slice(0, 10) !== date ||
+      date < today
+    ) {
+      throw new AppError('Choose a valid collection date.', 400, 'INVALID_COLLECTION_DATE');
+    }
+    const address = await CustomerAddressModel.findOne({
+      _id: draft.addressId,
+      customerId: customer._id,
+      isActive: true,
+      serviceable: true,
+    }).lean();
+    if (!address)
+      throw new AppError('Choose a serviceable collection address first.', 400, 'ADDRESS_REQUIRED');
+    const timeNow = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(now);
+    const slots = await CollectionSlotModel.find({
+      laboratoryId: draft.laboratoryId,
+      pincode: address.pincode,
+      date,
+      isActive: true,
+      $expr: { $lt: [{ $add: ['$reservedCount', '$bookedCount'] }, '$capacity'] },
+      ...(date === today ? { startTime: { $gt: timeNow } } : {}),
+    })
+      .sort({ startTime: 1 })
+      .lean();
+    sendSuccess(
+      req,
+      res,
+      slots.map((slot) => ({
+        id: String(slot._id),
+        date: slot.date,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        remaining: slot.capacity - slot.bookedCount - slot.reservedCount,
+      })),
+    );
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.patch('/booking-drafts/:id/slot', async (req, res, next) => {
+  let session: mongoose.ClientSession | undefined;
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    await releaseExpiredSlotReservations();
+    const draftId = req.params.id;
+    const { slotId } = z
+      .object({ slotId: z.string().refine(mongoose.isValidObjectId) })
+      .parse(req.body);
+    let response: { slotId: string; expiresAt: Date } | undefined;
+    const activeSession = await mongoose.startSession();
+    session = activeSession;
+    await activeSession.withTransaction(async () => {
+      const draft = await CustomerBookingDraftModel.findOne({
+        _id: draftId,
+        customerId: customer._id,
+        status: 'IN_PROGRESS',
+        expiresAt: { $gt: new Date() },
+      }).session(activeSession);
+      if (!draft || !draft.addressId || !draft.laboratoryId) {
+        throw new AppError(
+          'Booking draft or serviceable address not found.',
+          404,
+          'DRAFT_NOT_FOUND',
+        );
+      }
+      const address = await CustomerAddressModel.findOne({
+        _id: draft.addressId,
+        customerId: customer._id,
+        isActive: true,
+        serviceable: true,
+      }).session(activeSession);
+      if (!address)
+        throw new AppError('Choose a serviceable address first.', 400, 'ADDRESS_REQUIRED');
+      const currentTime = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(new Date());
+      const currentDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+        new Date(),
+      );
+      const priorReservation = await SlotReservationModel.findOne({
+        draftId: draft._id,
+        status: 'HELD',
+      }).session(activeSession);
+      if (
+        priorReservation &&
+        priorReservation.expiresAt > new Date() &&
+        String(priorReservation.slotId) === slotId
+      ) {
+        response = { slotId, expiresAt: priorReservation.expiresAt };
+        return;
+      }
+      if (priorReservation) {
+        await CollectionSlotModel.updateOne(
+          { _id: priorReservation.slotId, reservedCount: { $gt: 0 } },
+          { $inc: { reservedCount: -1 } },
+          { session: activeSession },
+        );
+        priorReservation.status = 'RELEASED';
+        await priorReservation.save({ session: activeSession });
+      }
+      const slot = await CollectionSlotModel.findOneAndUpdate(
+        {
+          _id: slotId,
+          laboratoryId: draft.laboratoryId,
+          pincode: address.pincode,
+          isActive: true,
+          $or: [
+            { date: { $gt: currentDate } },
+            { date: currentDate, startTime: { $gt: currentTime } },
+          ],
+          $expr: { $lt: [{ $add: ['$reservedCount', '$bookedCount'] }, '$capacity'] },
+        },
+        { $inc: { reservedCount: 1 } },
+        { new: true, session: activeSession },
+      );
+      if (!slot)
+        throw new AppError('That collection slot is no longer available.', 409, 'SLOT_UNAVAILABLE');
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+      await SlotReservationModel.findOneAndUpdate(
+        { draftId: draft._id },
+        { $set: { slotId: slot._id, expiresAt, status: 'HELD' } },
+        { upsert: true, new: true, setDefaultsOnInsert: true, session: activeSession },
+      );
+      draft.collectionSlotId = slot._id;
+      draft.currentStep = Math.max(draft.currentStep, 4);
+      await draft.save({ session: activeSession });
+      response = { slotId: String(slot._id), expiresAt };
+    });
+    if (!response)
+      throw new AppError('Unable to reserve collection slot.', 409, 'SLOT_UNAVAILABLE');
+    sendSuccess(req, res, response);
+  } catch (error) {
+    next(error);
+  } finally {
+    await session?.endSession();
+  }
+});
+
+customerRouter.patch('/booking-drafts/:id/payment-method', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const draft = await getOwnedDraft(req.params.id, customer._id);
+    const { method } = z
+      .object({ method: z.enum(['PAY_AT_COLLECTION', 'ONLINE']) })
+      .parse(req.body);
+    if (method === 'ONLINE') {
+      throw new AppError(
+        'Online payment is not available until a payment gateway is configured.',
+        503,
+        'PAYMENT_GATEWAY_NOT_CONFIGURED',
+      );
+    }
+    if (!env.PAY_AT_COLLECTION_ENABLED) {
+      throw new AppError(
+        'Pay at collection is not enabled for this service.',
+        503,
+        'PAYMENT_METHOD_UNAVAILABLE',
+      );
+    }
+    if (!draft.collectionSlotId || !draft.patientIds.length || !draft.addressId) {
+      throw new AppError(
+        'Complete patient, address and collection-slot selection first.',
+        400,
+        'BOOKING_DETAILS_REQUIRED',
+      );
+    }
+    draft.paymentMethod = method;
+    draft.currentStep = Math.max(draft.currentStep, 5);
+    await draft.save();
+    sendSuccess(req, res, { method, currentStep: draft.currentStep });
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.patch('/booking-drafts/:id/consent', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const draft = await getOwnedDraft(req.params.id, customer._id);
+    const { accepted } = z.object({ accepted: z.boolean() }).parse(req.body);
+    draft.consentAccepted = accepted;
+    draft.currentStep = Math.max(draft.currentStep, 6);
+    await draft.save();
+    sendSuccess(req, res, { accepted: draft.consentAccepted, currentStep: draft.currentStep });
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
+  let session: mongoose.ClientSession | undefined;
+  let booking: mongoose.Types.ObjectId | undefined;
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const activeSession = await mongoose.startSession();
+    session = activeSession;
+    await activeSession.withTransaction(async () => {
+      const draft = await CustomerBookingDraftModel.findOne({
+        _id: req.params.id,
+        customerId: customer._id,
+        status: 'IN_PROGRESS',
+        expiresAt: { $gt: new Date() },
+      }).session(activeSession);
+      if (!draft) throw new AppError('Booking draft not found or expired.', 404, 'DRAFT_NOT_FOUND');
+      if (
+        !draft.consentAccepted ||
+        draft.paymentMethod !== 'PAY_AT_COLLECTION' ||
+        !env.PAY_AT_COLLECTION_ENABLED
+      ) {
+        throw new AppError(
+          'Required consent or payment option is not available.',
+          400,
+          'BOOKING_NOT_READY',
+        );
+      }
+      if (
+        !draft.addressId ||
+        !draft.laboratoryId ||
+        !draft.collectionSlotId ||
+        draft.patientIds.length !== draft.memberCount
+      ) {
+        throw new AppError(
+          'Complete all booking steps before confirmation.',
+          400,
+          'BOOKING_DETAILS_REQUIRED',
+        );
+      }
+      const packageInfo = await HealthPackageModel.findOne({
+        _id: draft.packageId,
+        isActive: true,
+        homeCollection: true,
+      }).session(activeSession);
+      if (!packageInfo)
+        throw new AppError('This package is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
+      const currentTotalPaise = packagePrice(packageInfo, draft.memberCount);
+      if (currentTotalPaise !== draft.quotedTotalPaise) {
+        throw new AppError(
+          'Package price changed. Restart booking to review the updated price.',
+          409,
+          'PRICE_CHANGED',
+        );
+      }
+      const currentDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+        new Date(),
+      );
+      const currentTime = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(new Date());
+      const [address, patients, lab, reservation, slot] = await Promise.all([
+        CustomerAddressModel.findOne({
+          _id: draft.addressId,
+          customerId: customer._id,
+          isActive: true,
+          serviceable: true,
+        }).session(activeSession),
+        CustomerPatientModel.find({
+          _id: { $in: draft.patientIds },
+          customerId: customer._id,
+          isActive: true,
+          consentConfirmed: true,
+        }).session(activeSession),
+        LaboratoryModel.findOne({
+          _id: draft.laboratoryId,
+          isActive: true,
+          verificationStatus: 'APPROVED',
+        }).session(activeSession),
+        SlotReservationModel.findOne({
+          draftId: draft._id,
+          slotId: draft.collectionSlotId,
+          status: 'HELD',
+          expiresAt: { $gt: new Date() },
+        }).session(activeSession),
+        CollectionSlotModel.findOne({
+          _id: draft.collectionSlotId,
+          isActive: true,
+          $or: [
+            { date: { $gt: currentDate } },
+            { date: currentDate, startTime: { $gt: currentTime } },
+          ],
+        }).session(activeSession),
+      ]);
+      if (
+        !address ||
+        !patients.length ||
+        patients.length !== draft.memberCount ||
+        !lab ||
+        !reservation ||
+        !slot
+      ) {
+        throw new AppError(
+          'Booking details or slot reservation are no longer valid.',
+          409,
+          'BOOKING_DETAILS_EXPIRED',
+        );
+      }
+      const currentServiceability = await findServiceableLab(
+        packageInfo.laboratoryName,
+        address.pincode,
+      );
+      if (
+        !currentServiceability ||
+        String(currentServiceability.lab._id) !== String(lab._id) ||
+        String(slot.laboratoryId) !== String(lab._id) ||
+        slot.pincode !== address.pincode
+      ) {
+        throw new AppError(
+          'Package collection availability changed. Recheck your address and slot.',
+          409,
+          'PACKAGE_NOT_SERVICEABLE',
+        );
+      }
+      const bookingNumber = `PL-${new Date().getFullYear()}-${randomBytes(5).toString('hex').toUpperCase()}`;
+      const created = await BookingModel.create(
+        [
+          {
+            bookingNumber,
+            customerId: customer._id,
+            customerName: customer.fullName || patients[0]!.fullName,
+            customerPhoneMasked: `+91-${customer.phone.slice(0, 2)}****${customer.phone.slice(-4)}`,
+            patientName: patients.map((patient) => patient.fullName).join(', '),
+            state: address.state,
+            city: address.city,
+            pincode: address.pincode,
+            addressSummary: toAddressSummary(address),
+            laboratoryId: lab._id,
+            laboratoryName: lab.name,
+            testsSummary: packageInfo.includedTestNames,
+            appointmentDate: slot.date,
+            appointmentSlot: `${slot.startTime}-${slot.endTime}`,
+            status: 'AGENT_ASSIGNMENT_PENDING',
+            paymentStatus: 'PENDING',
+            totalPaise: currentTotalPaise,
+            packageId: String(packageInfo._id),
+            memberCount: draft.memberCount,
+            statusHistory: [
+              {
+                from: 'PENDING_PAYMENT',
+                to: 'AGENT_ASSIGNMENT_PENDING',
+                actorId: String(customer._id),
+                actorRole: 'CUSTOMER',
+                reason: 'Customer confirmed package booking with pay-at-collection.',
+                timestamp: new Date(),
+              },
+            ],
+          },
+        ],
+        { session: activeSession },
+      );
+      const createdBooking = created[0]!;
+      booking = createdBooking._id;
+      await BookingPatientModel.create(
+        patients.map((patient, index) => ({
+          bookingId: createdBooking._id,
+          patientId: patient._id,
+          fullName: patient.fullName,
+          relationship: patient.relationship,
+          dateOfBirth: patient.dateOfBirth,
+          gender: patient.gender,
+          sampleCode: `${bookingNumber}-S${index + 1}`,
+        })),
+        { session: activeSession },
+      );
+      const slotUpdate = await CollectionSlotModel.updateOne(
+        { _id: slot._id, reservedCount: { $gt: 0 } },
+        { $inc: { reservedCount: -1, bookedCount: 1 } },
+        { session: activeSession },
+      );
+      if (slotUpdate.modifiedCount !== 1) {
+        throw new AppError(
+          'Collection slot capacity changed. Select another slot.',
+          409,
+          'SLOT_UNAVAILABLE',
+        );
+      }
+      reservation.status = 'CONFIRMED';
+      await reservation.save({ session: activeSession });
+      await CustomerPaymentModel.create(
+        [
+          {
+            bookingId: createdBooking._id,
+            customerId: customer._id,
+            method: 'PAY_AT_COLLECTION',
+            amountPaise: currentTotalPaise,
+            currency: 'INR',
+            status: 'PENDING',
+          },
+        ],
+        { session: activeSession },
+      );
+      draft.status = 'CONFIRMED';
+      draft.bookingId = createdBooking._id;
+      await draft.save({ session: activeSession });
+    });
+    if (!booking)
+      throw new AppError('Booking confirmation failed.', 500, 'BOOKING_CONFIRMATION_FAILED');
+    const confirmed = await BookingModel.findOne({ _id: booking, customerId: customer._id }).lean();
+    if (!confirmed)
+      throw new AppError(
+        'Confirmed booking could not be loaded.',
+        500,
+        'BOOKING_CONFIRMATION_FAILED',
+      );
+    emitSyncEvent('booking:updated', {
+      bookingId: String(confirmed._id),
+      bookingNumber: confirmed.bookingNumber,
+      city: confirmed.city,
+      state: confirmed.state,
+    });
+    sendSuccess(req, res, { booking: confirmed }, 201);
+  } catch (error) {
+    next(error);
+  } finally {
+    await session?.endSession();
+  }
 });
 
 customerRouter.post('/bookings', async (req, res, next) => {
   try {
-    const body = createCustomerBookingSchema.parse(req.body);
-    if (body.packageId) {
-      const pkg = await HealthPackageModel.findOne({ _id: body.packageId, isActive: true }).lean();
-      if (!pkg) throw new AppError('Health package is unavailable', 404, 'PACKAGE_UNAVAILABLE');
-      const expectedPrice = body.memberCount === 2
-        ? (pkg.twoMemberPricePaise ?? pkg.pricePaise * 2)
-        : pkg.pricePaise;
-      if (body.totalPaise !== expectedPrice) {
-        throw new AppError('Package price has changed. Refresh checkout and confirm again.', 409, 'PRICE_CHANGED');
-      }
-    }
-    const bookingNumber = `PL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const created = await BookingModel.create({
-      ...body,
-      customerPhoneMasked: '+91-98****0000',
-      bookingNumber,
-      status: 'AGENT_ASSIGNMENT_PENDING',
-      paymentStatus: 'PAID',
-      dispatchEligibleAt: new Date(),
-      statusHistory: [
-        {
-          from: 'PENDING_PAYMENT',
-          to: 'AGENT_ASSIGNMENT_PENDING',
-          actorId: 'customer',
-          actorRole: 'CUSTOMER',
-          reason: 'Customer checkout confirmed',
-          timestamp: new Date(),
-        },
-      ],
-    });
-    emitSyncEvent('booking:updated', {
-      bookingId: String(created._id),
-      bookingNumber: created.bookingNumber,
-      city: created.city,
-      state: created.state,
-    });
-    sendSuccess(req, res, created, 201);
+    throw new AppError(
+      'Use the authenticated package booking flow.',
+      410,
+      'LEGACY_BOOKING_FLOW_DISABLED',
+    );
   } catch (err) {
     next(err);
   }
@@ -95,7 +1050,11 @@ customerRouter.post('/bookings', async (req, res, next) => {
 
 customerRouter.get('/bookings', async (req, res, next) => {
   try {
-    const bookings = await BookingModel.find().sort({ createdAt: -1 }).limit(50).lean();
+    const customer = await getAuthenticatedCustomer(req);
+    const bookings = await BookingModel.find({ customerId: customer._id })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
     sendSuccess(req, res, bookings);
   } catch (err) {
     next(err);
@@ -104,7 +1063,9 @@ customerRouter.get('/bookings', async (req, res, next) => {
 
 customerRouter.get('/bookings/:id', async (req, res, next) => {
   try {
+    const customer = await getAuthenticatedCustomer(req);
     const booking = await BookingModel.findOne({
+      customerId: customer._id,
       $or: [
         { bookingNumber: req.params.id },
         { _id: req.params.id.match(/^[0-9a-fA-F]{24}$/) ? req.params.id : null },
@@ -119,7 +1080,16 @@ customerRouter.get('/bookings/:id', async (req, res, next) => {
 
 customerRouter.get('/reports', async (req, res, next) => {
   try {
-    const reports = await MedicalReportModel.find().sort({ createdAt: -1 }).limit(50).lean();
+    const customer = await getAuthenticatedCustomer(req);
+    const bookings = await BookingModel.find({ customerId: customer._id })
+      .select('bookingNumber')
+      .lean();
+    const reports = await MedicalReportModel.find({
+      bookingNumber: { $in: bookings.map((booking) => booking.bookingNumber) },
+    })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
     sendSuccess(req, res, reports);
   } catch (err) {
     next(err);
@@ -128,6 +1098,7 @@ customerRouter.get('/reports', async (req, res, next) => {
 
 customerRouter.get('/reports/:id', async (req, res, next) => {
   try {
+    const customer = await getAuthenticatedCustomer(req);
     const report = await MedicalReportModel.findOne({
       $or: [
         { reportNumber: req.params.id },
@@ -135,6 +1106,11 @@ customerRouter.get('/reports/:id', async (req, res, next) => {
       ],
     }).lean();
     if (!report) throw new AppError('Report not found', 404, 'NOT_FOUND');
+    const ownsBooking = await BookingModel.exists({
+      bookingNumber: report.bookingNumber,
+      customerId: customer._id,
+    });
+    if (!ownsBooking) throw new AppError('Report not found', 404, 'NOT_FOUND');
     sendSuccess(req, res, report);
   } catch (err) {
     next(err);
@@ -274,7 +1250,10 @@ customerRouter.post('/callbacks', async (req, res, next) => {
         preferredTime: z.string().optional(),
         state: z.string().default('Gujarat'),
         city: z.string().default('Ahmedabad'),
-        pincode: z.string().regex(/^[1-9][0-9]{5}$/).optional(),
+        pincode: z
+          .string()
+          .regex(/^[1-9][0-9]{5}$/)
+          .optional(),
         packageId: z.string().optional(),
         consentToContact: z.boolean().default(true),
       })
@@ -311,7 +1290,9 @@ customerRouter.get('/reviews', async (req, res, next) => {
     })
       .sort({ createdAt: -1 })
       .limit(24)
-      .select('displayName city state rating comment reviewTarget verifiedBooking createdAt isDevSeed')
+      .select(
+        'displayName city state rating comment reviewTarget verifiedBooking createdAt isDevSeed',
+      )
       .lean();
 
     const totalCount = reviews.length;
@@ -331,7 +1312,7 @@ customerRouter.get('/reviews', async (req, res, next) => {
 
 customerRouter.post('/reviews', async (req, res, next) => {
   try {
-    const customerId = extractCustomerUserId(req);
+    const customer = await getAuthenticatedCustomer(req);
     const body = z
       .object({
         bookingId: z.string().min(4),
@@ -343,7 +1324,10 @@ customerRouter.post('/reviews', async (req, res, next) => {
       })
       .parse(req.body);
 
-    const booking = await BookingModel.findById(body.bookingId).lean();
+    const booking = await BookingModel.findOne({
+      _id: body.bookingId,
+      customerId: customer._id,
+    }).lean();
     if (!booking) {
       throw new AppError('Booking not found', 404, 'BOOKING_NOT_FOUND');
     }
@@ -366,7 +1350,7 @@ customerRouter.post('/reviews', async (req, res, next) => {
 
     const created = await CustomerReviewModel.create({
       bookingId: body.bookingId,
-      customerId,
+      customerId: String(customer._id),
       displayName: body.displayName.replace(/[<>]/g, '').trim(),
       city: booking.city,
       state: booking.state,
@@ -387,13 +1371,13 @@ customerRouter.post('/reviews', async (req, res, next) => {
 
 customerRouter.patch('/reviews/:id/consent', async (req, res, next) => {
   try {
-    const customerId = extractCustomerUserId(req);
+    const customer = await getAuthenticatedCustomer(req);
     const body = z.object({ consentToPublicDisplay: z.boolean() }).parse(req.body);
     const review = await CustomerReviewModel.findById(req.params.id);
     if (!review) {
       throw new AppError('Review not found', 404, 'REVIEW_NOT_FOUND');
     }
-    if (review.customerId !== customerId) {
+    if (String(review.customerId) !== String(customer._id)) {
       throw new AppError('You can only update consent on your own review', 403, 'FORBIDDEN');
     }
     review.consentToPublicDisplay = body.consentToPublicDisplay;

@@ -3,6 +3,7 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { BookingModel } from '../src/models/Operations.js';
 
 describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', () => {
   const app = createApp();
@@ -32,9 +33,30 @@ describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', 
   });
 
   it('completes booking -> phlebotomist collection -> lab QC -> signatory report publication', async () => {
-    // 1. Customer creates booking
-    const bkRes = await request(app).post('/api/v1/customer/bookings').send({
+    const legacyBookingRes = await request(app)
+      .post('/api/v1/customer/bookings')
+      .send({
+        customerName: 'E2E Patient',
+        patientName: 'E2E Patient',
+        state: 'Gujarat',
+        city: 'Ahmedabad',
+        pincode: '380015',
+        addressSummary: 'Satellite Road, Ahmedabad',
+        laboratoryName: 'Kaveri Pathology Lab (Demo)',
+        testsSummary: ['HbA1c (Glycated Hemoglobin)'],
+        appointmentDate: '2026-12-12',
+        appointmentSlot: '7:30 AM – 8:30 AM',
+        totalPaise: 44900,
+      });
+    expect(legacyBookingRes.status).toBe(410);
+    expect((await request(app).get('/api/v1/customer/bookings')).status).toBe(401);
+
+    // The remaining assertions cover the existing operations lifecycle, not customer checkout.
+    const bookingNumber = `PL-E2E-${Date.now()}`;
+    const fixture = await BookingModel.create({
+      bookingNumber,
       customerName: 'E2E Patient',
+      customerPhoneMasked: '+91-98****0000',
       patientName: 'E2E Patient',
       state: 'Gujarat',
       city: 'Ahmedabad',
@@ -43,12 +65,14 @@ describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', 
       laboratoryName: 'Kaveri Pathology Lab (Demo)',
       testsSummary: ['HbA1c (Glycated Hemoglobin)'],
       appointmentDate: '2026-12-12',
-      appointmentSlot: '7:30 AM – 8:30 AM',
+      appointmentSlot: '7:30 AM - 8:30 AM',
+      status: 'AGENT_ASSIGNMENT_PENDING',
+      paymentStatus: 'PENDING',
       totalPaise: 44900,
+      memberCount: 1,
+      statusHistory: [],
     });
-    expect(bkRes.status).toBe(201);
-    const bookingId = bkRes.body.data._id as string;
-    const bookingNumber = bkRes.body.data.bookingNumber as string;
+    const bookingId = String(fixture._id);
 
     // 2. Agent accepts and executes guided workflow
     const acceptRes = await request(app)
@@ -104,16 +128,18 @@ describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', 
   });
 
   it('persists public partner application to MongoDB', async () => {
-    const res = await request(app).post('/api/v1/customer/partner-applications').send({
-      partnerType: 'COLLECTION_PARTNER',
-      applicantName: 'Rajesh Parmar',
-      phone: '9876543219',
-      email: 'rajesh.parmar@example.com',
-      state: 'Gujarat',
-      city: 'Ahmedabad',
-      pincodes: ['380015', '380054'],
-      roleOrBranches: 'Qualified Phlebotomist (DMLT)',
-    });
+    const res = await request(app)
+      .post('/api/v1/customer/partner-applications')
+      .send({
+        partnerType: 'COLLECTION_PARTNER',
+        applicantName: 'Rajesh Parmar',
+        phone: '9876543219',
+        email: 'rajesh.parmar@example.com',
+        state: 'Gujarat',
+        city: 'Ahmedabad',
+        pincodes: ['380015', '380054'],
+        roleOrBranches: 'Qualified Phlebotomist (DMLT)',
+      });
     expect(res.status).toBe(201);
     expect(res.body.data.applicationCode).toMatch(/^APP-/);
   });

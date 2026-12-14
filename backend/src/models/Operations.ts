@@ -3,6 +3,7 @@ import type { BookingState } from '@pathline/shared-types';
 
 export interface IBooking extends Document {
   bookingNumber: string;
+  customerId?: mongoose.Types.ObjectId;
   customerName: string;
   customerPhoneMasked: string;
   patientName: string;
@@ -37,6 +38,7 @@ export interface IBooking extends Document {
 const bookingSchema = new Schema<IBooking>(
   {
     bookingNumber: { type: String, required: true, unique: true },
+    customerId: { type: Schema.Types.ObjectId, ref: 'CustomerAccount', index: true },
     customerName: { type: String, required: true },
     customerPhoneMasked: { type: String, required: true },
     patientName: { type: String, required: true },

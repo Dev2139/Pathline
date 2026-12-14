@@ -3,6 +3,7 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { configureTestMfa, currentTestMfaCode } from './helpers/mfa.js';
 
 describe('Control Tower Regional Isolation, SLA Breaches & RBAC', () => {
   const app = createApp();
@@ -11,13 +12,14 @@ describe('Control Tower Regional Isolation, SLA Breaches & RBAC', () => {
   let superAdminToken = '';
   let mumbaiBookingId = '';
   let ahmedabadBookingId = '';
+  let restoreMfa = async () => {};
 
   async function loginMfa(email: string, password: string): Promise<string> {
     const loginRes = await request(app).post('/api/v1/auth/admin/login').send({ email, password });
     expect(loginRes.status).toBe(200);
     const mfaRes = await request(app).post('/api/v1/auth/admin/verify-mfa').send({
       mfaToken: loginRes.body.data.mfaToken,
-      code: '123456',
+      code: currentTestMfaCode(),
     });
     expect(mfaRes.status).toBe(200);
     return mfaRes.body.data.accessToken as string;
@@ -25,12 +27,18 @@ describe('Control Tower Regional Isolation, SLA Breaches & RBAC', () => {
 
   beforeAll(async () => {
     await mongoose.connect(env.MONGO_URI);
+    restoreMfa = await configureTestMfa([
+      'gujarat.admin@pathlinehealth.in',
+      'ahmedabad.admin@pathlinehealth.in',
+      'superadmin@pathlinehealth.in',
+    ]);
     gujaratToken = await loginMfa('gujarat.admin@pathlinehealth.in', 'OpsAdmin#2026');
     ahmedabadToken = await loginMfa('ahmedabad.admin@pathlinehealth.in', 'OpsAdmin#2026');
     superAdminToken = await loginMfa('superadmin@pathlinehealth.in', 'SuperAdmin#2026');
   });
 
   afterAll(async () => {
+    await restoreMfa();
     await mongoose.disconnect();
   });
 
@@ -57,8 +65,8 @@ describe('Control Tower Regional Isolation, SLA Breaches & RBAC', () => {
     }>;
     expect(bookings.length).toBeGreaterThan(0);
     expect(bookings.every((b) => b.city === 'Ahmedabad')).toBe(true);
-    ahmedabadBookingId =
-      (bookings.find((b) => b.bookingNumber === 'PL-2026-1043') ?? bookings[0])!._id;
+    ahmedabadBookingId = (bookings.find((b) => b.bookingNumber === 'PL-2026-1043') ?? bookings[0])!
+      ._id;
   });
 
   it('Scenario 3: Super Admin has global oversight across all states', async () => {
@@ -86,13 +94,21 @@ describe('Control Tower Regional Isolation, SLA Breaches & RBAC', () => {
       .get('/api/v1/admin/sla-breaches')
       .set('Authorization', `Bearer ${ahmedabadToken}`);
     expect(slaRes.status).toBe(200);
-    const breaches = slaRes.body.data as Array<{ _id: string; city: string; elapsedMinutes: number }>;
+    const breaches = slaRes.body.data as Array<{
+      _id: string;
+      city: string;
+      elapsedMinutes: number;
+    }>;
     expect(breaches.some((b) => b._id === ahmedabadBookingId && b.elapsedMinutes >= 10)).toBe(true);
 
     const matchRes = await request(app)
       .get(`/api/v1/admin/matching-phlebotomists?bookingId=${ahmedabadBookingId}`)
       .set('Authorization', `Bearer ${ahmedabadToken}`);
     expect(matchRes.status).toBe(200);
-    expect((matchRes.body.data as Array<{ agentType: string }>).every((a) => a.agentType === 'PHLEBOTOMIST')).toBe(true);
+    expect(
+      (matchRes.body.data as Array<{ agentType: string }>).every(
+        (a) => a.agentType === 'PHLEBOTOMIST',
+      ),
+    ).toBe(true);
   });
 });
