@@ -831,7 +831,11 @@ customerRouter.patch('/booking-drafts/:id/payment-method', async (req, res, next
     draft.paymentMethod = method;
     draft.currentStep = Math.max(draft.currentStep, 5);
     await draft.save();
-    sendSuccess(req, res, { method, currentStep: draft.currentStep, demoOnly: customer.isDemoAccount });
+    sendSuccess(req, res, {
+      method,
+      currentStep: draft.currentStep,
+      demoOnly: customer.isDemoAccount,
+    });
   } catch (error) {
     next(error);
   }

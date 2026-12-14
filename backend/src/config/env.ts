@@ -10,15 +10,17 @@ const envSchema = z
     REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
     JWT_ACCESS_SECRET: z.string().min(16).default('dev-only-access-secret-key-change-me'),
     JWT_REFRESH_SECRET: z.string().min(16).default('dev-only-refresh-secret-key-change-me'),
+    OTP_DEMO_MODE: z
+      .enum(['true', 'false'])
+      .default(
+        process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'test' ? 'false' : 'true',
+      )
+      .transform((value) => value === 'true'),
+    OTP_DEMO_PHONE: z.literal('0000000000').default('0000000000'),
     OTP_TEST_MODE: z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
-    OTP_DEMO_MODE: z
-      .enum(['true', 'false'])
-      .default('true')
-      .transform((value) => value === 'true'),
-    OTP_DEMO_PHONE: z.literal('0000000000').default('0000000000'),
     OTP_TEST_CODE: z
       .string()
       .regex(/^\d{6}$/)
@@ -46,6 +48,13 @@ const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ['OTP_TEST_MODE'],
         message: 'OTP test mode cannot be enabled in production.',
+      });
+    }
+    if (config.OTP_DEMO_MODE && config.NODE_ENV === 'production') {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['OTP_DEMO_MODE'],
+        message: 'OTP demo mode cannot be enabled in production.',
       });
     }
     if (config.OTP_TEST_MODE && allowedTestPhones.length === 0) {

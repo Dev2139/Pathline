@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { MainLayout } from './MainLayout';
 import { useAuthStore } from '../stores/authStore';
+import { marketplaceService } from '../services/marketplaceService';
+import { toast } from 'sonner';
 
 const ACCOUNT_NAV = [
   { to: '/account', label: 'Overview', icon: LayoutDashboard, end: true },
@@ -38,6 +40,15 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; title: string;
 }) => {
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
+  const handleLogout = async () => {
+    try {
+      await marketplaceService.logoutCustomer();
+      logout();
+      navigate('/');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to sign out.');
+    }
+  };
 
   return (
     <MainLayout>
@@ -67,10 +78,7 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; title: string;
               })}
               <button
                 type="button"
-                onClick={() => {
-                  logout();
-                  navigate('/');
-                }}
+                onClick={() => void handleLogout()}
                 className="mt-2 flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#DC2626] hover:bg-[#FEF2F2]"
               >
                 <LogOut className="h-4 w-4" />

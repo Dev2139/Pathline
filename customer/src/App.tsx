@@ -3,11 +3,14 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import { Toaster } from 'sonner';
+import { ApiClientError } from '@pathline/api-client';
 import { BRAND } from './config/brand';
 import { LoadingSkeleton } from './components/ui/Primitives';
 import { CookieConsentProvider } from './context/CookieConsentContext';
 import { CookieConsentBanner } from './components/privacy/CookieConsentBanner';
 import { CookiePreferencesModal } from './components/privacy/CookiePreferencesModal';
+import { marketplaceService } from './services/marketplaceService';
+import { useAuthStore } from './stores/authStore';
 
 const CookiePolicyPage = lazy(() =>
   import('./pages/CookiePolicyPage').then((m) => ({ default: m.CookiePolicyPage })),
@@ -133,11 +136,40 @@ function ScrollManager() {
 }
 
 export function App() {
+  const setSession = useAuthStore((state) => state.setSession);
+  const logout = useAuthStore((state) => state.logout);
+
   useEffect(() => {
-    const socketUrl = (
-      import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1'
-    ).replace(/\/api\/v1\/?$/, '');
-    if (socketUrl.includes('.vercel.app')) return undefined;
+    let active = true;
+    void marketplaceService
+      .getCustomerProfile()
+      .then((profile) => {
+        if (active) {
+          setSession({
+            id: profile.id,
+            name: profile.fullName || 'Customer',
+            phone: profile.phone,
+            email: profile.email || undefined,
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof ApiClientError && error.status === 401) {
+          logout();
+          return;
+        }
+        console.error('Unable to restore the customer session.', error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [logout, setSession]);
+
+  useEffect(() => {
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+    const socketUrl = apiBaseUrl.replace(/\/api\/v1\/?$/, '');
+    if (!socketUrl.startsWith('http') || socketUrl.includes('.vercel.app')) return undefined;
     const socket = io(socketUrl, { withCredentials: true });
     socket.on('catalog:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['tests'] });

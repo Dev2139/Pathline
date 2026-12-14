@@ -64,17 +64,6 @@ async function requestCustomerOtp(
     throw new AppError('Enter a valid 10-digit Indian mobile number.', 400, 'INVALID_PHONE');
   }
 
-  if (isDemoPhone) {
-    const existingCustomer = await CustomerAccountModel.findOne({ phone });
-    if (existingCustomer && !existingCustomer.isDemoAccount) {
-      throw new AppError(
-        'The reserved demo account number is unavailable.',
-        409,
-        'DEMO_ACCOUNT_CONFLICT',
-      );
-    }
-  }
-
   const isApprovedTestPhone = env.OTP_TEST_MODE && approvedOtpTestPhones.has(phone);
   const usesTestOtp = isDemoPhone || isApprovedTestPhone;
   if (!usesTestOtp && (!env.OTP_PROVIDER_URL || !env.OTP_PROVIDER_API_KEY)) {
@@ -296,6 +285,13 @@ authRouter.post('/verify-otp', otpVerificationRateLimit, async (req, res, next) 
         phone,
         phoneVerifiedAt: new Date(),
         isDemoAccount: isDemoPhone,
+        ...(isDemoPhone
+          ? {
+              fullName: 'Demo Customer',
+              dateOfBirth: new Date('1990-01-01T00:00:00.000Z'),
+              gender: 'Other' as const,
+            }
+          : {}),
       });
     } else {
       if (customer.status !== 'ACTIVE') {
@@ -303,6 +299,23 @@ authRouter.post('/verify-otp', otpVerificationRateLimit, async (req, res, next) 
       }
       customer.phoneVerifiedAt = new Date();
       await customer.save();
+    }
+    if (customer.isDemoAccount) {
+      await CustomerPatientModel.findOneAndUpdate(
+        { customerId: customer._id, relationship: 'Self', isActive: true },
+        {
+          $setOnInsert: {
+            customerId: customer._id,
+            fullName: customer.fullName || 'Demo Customer',
+            relationship: 'Self',
+            dateOfBirth: customer.dateOfBirth || new Date('1990-01-01T00:00:00.000Z'),
+            gender: customer.gender || 'Other',
+            consentConfirmed: true,
+            isActive: true,
+          },
+        },
+        { upsert: true, new: true, runValidators: true },
+      );
     }
     setCustomerSessionCookie(res, String(customer._id));
     sendSuccess(req, res, { customer: toPublicCustomer(customer) });

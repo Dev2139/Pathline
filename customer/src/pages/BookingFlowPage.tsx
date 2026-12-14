@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { MainLayout } from '../layouts/MainLayout';
 import { LoadingSkeleton, YellowButton } from '../components/ui/Primitives';
 import { useAuthStore } from '../stores/authStore';
+import { ApiClientError } from '@pathline/api-client';
 import {
   marketplaceService,
   type BookingAddressRecord,
@@ -59,6 +60,7 @@ export const BookingFlowPage: React.FC = () => {
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
   const [draft, setDraft] = useState<BookingDraftData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [draftLoadAttempt, setDraftLoadAttempt] = useState(0);
   const [working, setWorking] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [phone, setPhone] = useState('');
@@ -160,8 +162,15 @@ export const BookingFlowPage: React.FC = () => {
       .then((profile) => {
         if (active) setCustomerSession(profile);
       })
-      .catch(() => {
-        if (active) setCustomer(null);
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof ApiClientError && error.status === 401) {
+          setCustomer(null);
+          return;
+        }
+        setErrorMessage(
+          error instanceof Error ? error.message : 'Unable to verify your customer session.',
+        );
       })
       .finally(() => {
         if (active) {
@@ -193,10 +202,11 @@ export const BookingFlowPage: React.FC = () => {
         : Promise.reject(new Error('Choose a package before starting a booking.'));
     void operation
       .catch((error: unknown) => {
+        initializedFor.current = '';
         setErrorMessage(error instanceof Error ? error.message : 'Unable to load booking details.');
       })
       .finally(() => setLoading(false));
-  }, [authChecked, customer, navigate, packageId, requestedMembers, routeDraftId]);
+  }, [authChecked, customer, draftLoadAttempt, navigate, packageId, requestedMembers, routeDraftId]);
 
   useEffect(() => {
     if (!otpSent || resendSeconds <= 0) return undefined;
@@ -260,8 +270,9 @@ export const BookingFlowPage: React.FC = () => {
     setWorking(true);
     setErrorMessage('');
     try {
-      const result = await marketplaceService.verifyCustomerOtp(phone, code);
-      setCustomerSession(result.customer);
+      await marketplaceService.verifyCustomerOtp(phone, code);
+      const profile = await marketplaceService.getCustomerProfile();
+      setCustomerSession(profile);
       setOtpSent(false);
       setOtp(Array<string>(6).fill(''));
     } catch (error) {
@@ -457,15 +468,30 @@ export const BookingFlowPage: React.FC = () => {
   if (!customer) {
     return (
       <MainLayout>
-        <div className="mx-auto max-w-lg px-4 py-10 sm:px-6">
-          <section className="rounded-2xl border border-[#EAECF0] bg-white p-6 shadow-sm sm:p-8">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#101828]/50 px-4 py-8">
+          <div className="mx-auto flex min-h-full max-w-lg items-center">
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="booking-auth-title"
+              className="w-full rounded-2xl border border-[#EAECF0] bg-white p-6 shadow-xl sm:p-8"
+            >
             <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-[#FFF4C2]">
               <ShieldCheck className="h-6 w-6 text-[#A16207]" />
             </div>
-            <h1 className="text-2xl font-extrabold text-[#101828]">Secure your booking</h1>
+            <h1 id="booking-auth-title" className="text-2xl font-extrabold text-[#101828]">
+              Secure your booking
+            </h1>
             <p className="mt-2 text-sm text-[#667085]">
               Verify your mobile number to manage patient details and confirm your package booking.
             </p>
+            {packageId ? (
+              <p className="mt-3 rounded-lg bg-[#FFF9E5] px-3 py-2 text-sm text-[#475467]">
+                Your selected package
+                {requestedMembers === 2 ? ' and two-member selection' : ''} will be kept while you
+                verify.
+              </p>
+            ) : null}
             {!otpSent ? (
               <form className="mt-6 space-y-4" onSubmit={handleRequestOtp}>
                 <label
@@ -485,12 +511,12 @@ export const BookingFlowPage: React.FC = () => {
                     autoComplete="tel-national"
                     maxLength={10}
                     value={phone}
+                    readOnly={Boolean(demoPhone)}
                     onChange={(event) =>
                       setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))
                     }
                     required
                     aria-label="10 digit Indian mobile number"
-                    readOnly={Boolean(demoPhone)}
                   />
                 </div>
                 {demoPhone ? (
@@ -578,7 +604,8 @@ export const BookingFlowPage: React.FC = () => {
                 </div>
               </form>
             )}
-          </section>
+            </section>
+          </div>
         </div>
       </MainLayout>
     );
@@ -593,6 +620,18 @@ export const BookingFlowPage: React.FC = () => {
             <p className="mt-2 text-sm text-[#667085]">
               {errorMessage || 'The selected package is unavailable.'}
             </p>
+            {(packageId || routeDraftId) && (
+              <button
+                type="button"
+                className="mt-5 mr-3 rounded-lg border border-[#D0D5DD] px-4 py-2 text-sm font-semibold text-[#344054]"
+                onClick={() => {
+                  setErrorMessage('');
+                  setDraftLoadAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Try again
+              </button>
+            )}
             <YellowButton className="mt-5" onClick={() => navigate('/packages')}>
               Browse packages
             </YellowButton>

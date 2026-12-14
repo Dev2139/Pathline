@@ -29,12 +29,6 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
   const [working, setWorking] = useState(false);
 
   useEffect(() => {
-    if (resendSeconds <= 0) return;
-    const t = setTimeout(() => setResendSeconds((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [resendSeconds]);
-
-  useEffect(() => {
     let active = true;
     void marketplaceService
       .getCustomerOtpMode()
@@ -58,13 +52,17 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
     };
   }, []);
 
+  useEffect(() => {
+    if (resendSeconds <= 0) return;
+    const t = setTimeout(() => setResendSeconds((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendSeconds]);
+
   const handleRequestOtp = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setError(null);
     if (demoPhone ? phone !== demoPhone : !/^[6-9]\d{9}$/.test(phone.trim())) {
-      setError(
-        demoPhone ? 'Use the reserved demo account number.' : 'Enter a valid 10-digit Indian mobile number.',
-      );
+      setError(demoPhone ? 'Use the reserved demo account number.' : 'Enter a valid 10-digit Indian mobile number.');
       return;
     }
     if (mode === 'register' && (fullName.trim().length < 2 || !dateOfBirth)) {
@@ -100,15 +98,9 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
     }
     setWorking(true);
     try {
-      const result = await marketplaceService.verifyCustomerOtp(phone.trim(), code);
-      setSession({
-        id: result.customer.id,
-        name: result.customer.fullName || 'Customer',
-        phone: result.customer.phone,
-        email: result.customer.email || undefined,
-      });
-      let customer = result.customer;
-      if (mode === 'register') {
+      await marketplaceService.verifyCustomerOtp(phone.trim(), code);
+      let customer = await marketplaceService.getCustomerProfile();
+      if (mode === 'register' && !customer.demoAccount) {
         try {
           customer = await marketplaceService.updateCustomerProfile({
             fullName: fullName.trim(),
@@ -129,7 +121,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
         phone: customer.phone,
         email: customer.email || undefined,
       });
-      if (mode !== 'register' || customer.fullName === fullName.trim()) {
+      if (mode !== 'register' || customer.demoAccount || customer.fullName === fullName.trim()) {
         toast.success('Signed in securely.');
       }
       const redirect = searchParams.get('redirect');
@@ -249,7 +241,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
                   />
                 </div>
                 {demoPhone ? (
-                  <p className="text-sm font-semibold text-[#A16207]">
+                  <p className="mt-2 text-sm font-semibold text-[#A16207]">
                     Demo account. Use fictional details only; demo code: 123456.
                   </p>
                 ) : null}

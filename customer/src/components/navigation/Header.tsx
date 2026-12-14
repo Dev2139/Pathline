@@ -17,6 +17,8 @@ import { LocationSelector } from '../location/LocationSelector';
 import { CallbackModal } from '../support/CallbackModal';
 import { YellowButton } from '../ui/Primitives';
 import { useAuthStore } from '../../stores/authStore';
+import { marketplaceService } from '../../services/marketplaceService';
+import { toast } from 'sonner';
 
 const SECONDARY_LINKS = [
   { to: '/', label: 'Home' },
@@ -55,6 +57,16 @@ export const Header: React.FC = () => {
   }, []);
 
   const { isAuthenticated, user, logout } = useAuthStore();
+  const handleLogout = async () => {
+    try {
+      await marketplaceService.logoutCustomer();
+      logout();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to sign out.');
+      return;
+    }
+    navigate('/');
+  };
 
   return (
     <>
@@ -87,7 +99,7 @@ export const Header: React.FC = () => {
               </YellowButton>
               <button
                 type="button"
-                onClick={logout}
+                onClick={() => void handleLogout()}
                 className="hidden text-xs font-medium text-[#667085] hover:text-[#DC2626] sm:inline"
               >
                 Logout
