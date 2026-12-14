@@ -1,6 +1,18 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, CheckCircle2, MapPin, Phone } from 'lucide-react';
+import {
+  Activity,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  Droplets,
+  FileText,
+  FlaskConical,
+  Home,
+  MapPin,
+  Phone,
+  TrendingUp,
+} from 'lucide-react';
 import { useLocationStore } from '../../stores/locationStore';
 import { useAuthStore } from '../../stores/authStore';
 
@@ -285,12 +297,12 @@ export function HeroSearchBanner() {
   return isMobileLayout ? (
     <section
       {...commonProps}
-      className="overflow-hidden border-b border-[#E5E7EB] bg-[#FFFBEB] py-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
+      className="overflow-hidden border-b border-[#E5E7EB] bg-[#FFFCF0] py-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
       style={{ touchAction: 'pan-y' }}
     >
       <div className="overflow-hidden">
         <div
-          className={`flex items-stretch ${transitionEnabled && !reducedMotion ? 'transition-transform duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
+          className={`flex items-stretch ${transitionEnabled && !reducedMotion ? 'transition-transform duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
           style={{
             gap: `${mobileGap}px`,
             transform: `translate3d(${mobileOffset}px, 0, 0)`,
@@ -319,6 +331,8 @@ export function HeroSearchBanner() {
               >
                 <MobileHeroSlide
                   slide={slide}
+                  slideIndex={slideIndex}
+                  onSelectSlide={setTrackPositionForDot}
                   locationLabel={locationLabel}
                   cityName={cityName}
                   active={isActive}
@@ -331,10 +345,6 @@ export function HeroSearchBanner() {
           })}
         </div>
       </div>
-      <HeroPagination activeIndex={activeSlideIndex} onSelect={setTrackPositionForDot} mobile />
-      <span className="sr-only">
-        Focus the carousel and press Space to stop or resume automatic slide changes.
-      </span>
     </section>
   ) : (
     <section
@@ -535,8 +545,52 @@ function DesktopSlideContent({
   );
 }
 
+const OVERLAY_BY_SLIDE: Record<
+  string,
+  { heading: string; items: Array<{ label: string; icon: typeof CalendarDays }> }
+> = {
+  'doorstep-care': {
+    heading: 'The Pathline Care Journey',
+    items: [
+      { label: 'Book with Ease', icon: CalendarDays },
+      { label: 'Home Sample Collection', icon: Home },
+      { label: 'Safe Lab Transfer', icon: FlaskConical },
+      { label: 'Fast Digital Reports', icon: FileText },
+    ],
+  },
+  'organ-panels': {
+    heading: 'Vital Organ Screening',
+    items: [
+      { label: 'Liver Function', icon: Activity },
+      { label: 'Kidney Function', icon: FlaskConical },
+      { label: 'Thyroid Profile', icon: Activity },
+      { label: 'Lipid Profile', icon: Droplets },
+    ],
+  },
+  'health-progress': {
+    heading: 'Health Progress Tracking',
+    items: [
+      { label: 'Compare Reports', icon: FileText },
+      { label: 'View Health Trends', icon: TrendingUp },
+      { label: 'Track Parameters', icon: Activity },
+      { label: 'Digital Reports', icon: CheckCircle2 },
+    ],
+  },
+  'preventive-screening': {
+    heading: 'Preventive Health Screening',
+    items: [
+      { label: 'Blood Sugar', icon: Droplets },
+      { label: 'HbA1c', icon: Activity },
+      { label: 'Vitamin Screening', icon: FlaskConical },
+      { label: 'Uric Acid', icon: CheckCircle2 },
+    ],
+  },
+};
+
 function MobileHeroSlide({
   slide,
+  slideIndex,
+  onSelectSlide,
   locationLabel,
   cityName,
   active,
@@ -545,6 +599,8 @@ function MobileHeroSlide({
   uploadDestination,
 }: {
   slide: HeroSlide;
+  slideIndex: number;
+  onSelectSlide: (idx: number) => void;
   locationLabel: string;
   cityName?: string;
   active: boolean;
@@ -554,92 +610,67 @@ function MobileHeroSlide({
 }) {
   const isOrganPanels = slide.id === 'organ-panels';
   const isHealthProgress = slide.id === 'health-progress';
-  const isPreventiveScreening = slide.id === 'preventive-screening';
   const isHaldwani = !cityName || cityName.toLowerCase().includes('haldwani');
   const badgeText =
     slide.id === 'doorstep-care'
-      ? 'Haldwani & Surrounding Locations • 8 AM – 8 PM'
+      ? 'Haldwani & Surrounding Locations · 8 AM – 8 PM'
       : isOrganPanels
         ? isHaldwani
-          ? 'Haldwani & Nearby • Open Daily 8 AM – 8 PM'
-          : `${cityName} • Service availability • Open hours vary by laboratory`
+          ? 'Haldwani & Nearby · Open Daily 8 AM – 8 PM'
+          : `${cityName} · Service availability`
         : isHealthProgress
-          ? 'PATHLINE DIAGNOSTICS LABS • HEALTH TRACKING'
-          : '• Pathline Diagnostics Labs •';
+          ? 'PATHLINE DIAGNOSTICS · HEALTH TRACKING'
+          : 'Pathline Diagnostics Labs · Preventive Care';
   const description =
     isOrganPanels && !isHaldwani
       ? slide.description.replace('Haldwani', cityName ?? 'Haldwani')
       : slide.description;
-  const mobileHighlights = slide.mobileHighlights(locationLabel);
+  const mobileHighlights = slide.mobileHighlights(locationLabel).slice(0, 3);
+  const overlay = OVERLAY_BY_SLIDE[slide.id] ?? OVERLAY_BY_SLIDE['doorstep-care']!;
 
   return (
-    <div className="flex h-full flex-col rounded-[18px] border border-[#E5E7EB] bg-white p-3.5 shadow-[0_8px_24px_rgba(16,24,40,0.08)] sm:p-4">
-      <Badge icon={isOrganPanels ? <MapPin className="h-3.5 w-3.5" /> : undefined}>
-        {badgeText}
-      </Badge>
-      <h2 className="mt-3 text-[22px] font-extrabold leading-[1.12] text-[#101828] min-[380px]:text-[24px] sm:text-[28px]">
+    <div className="flex h-full flex-col items-center px-1 text-center">
+      {/* 1. Location & Service Availability Badge */}
+      <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F3D878] bg-[#FFF4C2] px-3 py-1 text-[11px] font-bold text-[#101828]">
+        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#946200]" />
+        <span>{badgeText}</span>
+      </div>
+
+      {/* 2. Slide Number & Pagination Dots */}
+      <div className="mt-2.5 flex items-center justify-center gap-2 text-xs font-extrabold text-[#101828]">
+        <span>{String(slideIndex + 1).padStart(2, '0')} / 04</span>
+        <div className="flex items-center gap-1.5">
+          {HERO_SLIDES.map((s, idx) => (
+            <button
+              key={s.id}
+              type="button"
+              tabIndex={interactive ? undefined : -1}
+              onClick={() => onSelectSlide(idx)}
+              aria-label={`View slide ${idx + 1}`}
+              className="p-0.5"
+            >
+              <span
+                className={`block h-2 rounded-full transition-all ${
+                  idx === slideIndex ? 'w-4 bg-[#FFC700]' : 'w-2 border border-[#98A2B3] bg-transparent'
+                }`}
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 3. Main Headline */}
+      <h2 className="mt-2.5 text-[24px] font-extrabold leading-[1.15] text-[#101828] min-[380px]:text-[26px]">
         {slide.title.join(' ')}
       </h2>
-      <p className="mt-2 text-[12px] font-medium leading-relaxed text-[#475467] sm:text-[13px]">
+
+      {/* 4. Supporting Description */}
+      <p className="mt-1.5 max-w-sm text-[12px] font-medium leading-relaxed text-[#475467]">
         {description}
       </p>
 
-      {isPreventiveScreening ? (
-        <div className="mt-3">
-          <h3 className="mb-2 text-[12px] font-bold text-[#101828]">
-            Essential Preventive Screenings
-          </h3>
-          <div className="grid grid-cols-2 gap-x-2 gap-y-2 text-[11px] font-medium leading-snug text-[#344054] sm:text-[12px]">
-            {mobileHighlights.slice(0, 6).map((item) => (
-              <span key={item} className="flex items-start gap-1.5">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16835D]" />
-                {item}
-              </span>
-            ))}
-          </div>
-          <ul className="mt-2 space-y-1 text-[11px] font-medium leading-snug text-[#344054] sm:text-[12px]">
-            {mobileHighlights.slice(6).map((item) => (
-              <li key={item} className="flex items-start gap-1.5">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16835D]" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <ul className="mt-3 space-y-1.5 text-[11px] font-medium leading-snug text-[#344054] sm:text-[12px]">
-          {mobileHighlights.map((item) => (
-            <li key={item} className="flex items-start gap-2">
-              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16835D]" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {slide.phoneNote ? (
-        <a
-          href="tel:+918755245919"
-          tabIndex={interactive ? undefined : -1}
-          className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#475467]"
-        >
-          <Phone className="h-3.5 w-3.5 shrink-0" />
-          {slide.phoneNote}
-        </a>
-      ) : null}
-
-      <div className="mt-auto pt-4">
-        <HeroButtons
-          primary={slide.primaryLabel}
-          primaryTo={resolveSlideDestination(slide.primaryTo, uploadDestination)}
-          secondary={slide.secondaryLabel}
-          secondaryTo={resolveSlideDestination(slide.secondaryTo, uploadDestination)}
-          mobile
-          interactive={interactive}
-        />
-      </div>
-
-      <div className="mt-4 overflow-hidden rounded-[14px] border border-[#E5E7EB] bg-[#FFFBEB]">
+      {/* 5. Central Hero Image */}
+      <div className="relative mt-3.5 w-[92%] overflow-hidden rounded-[14px] border-2 border-white bg-[#FFFBEB] shadow-md">
         {showImage ? (
           <img
             src={slide.mobileImageSrc}
@@ -653,6 +684,53 @@ function MobileHeroSlide({
         ) : (
           <div aria-hidden="true" className="aspect-[4/3] w-full" />
         )}
+      </div>
+
+      {/* 6. Floating Pathline Care Journey Overlay */}
+      <div className="relative z-10 -mt-5 w-[94%] rounded-2xl border border-[#E4E7EC] bg-white/95 p-3 shadow-md backdrop-blur-sm">
+        <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#946200]">
+          {overlay.heading}
+        </p>
+        <div className="mt-2 grid grid-cols-4 gap-1.5">
+          {overlay.items.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.label} className="flex flex-col items-center gap-1">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FFF4C2] text-[#946200]">
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+                <span className="text-[10px] font-semibold leading-tight text-[#101828]">
+                  {item.label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 7. Mint-Green Service Benefit Pills */}
+      <div className="mt-3.5 flex w-full flex-col items-start gap-1.5 px-1 text-left">
+        {mobileHighlights.map((item) => (
+          <span
+            key={item}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#CBEAD7] bg-[#EAF7EF] px-3 py-1 text-[11px] font-semibold text-[#101828]"
+          >
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16834B]" />
+            <span>{item}</span>
+          </span>
+        ))}
+      </div>
+
+      {/* 8. Primary and Secondary CTA Buttons */}
+      <div className="mt-auto w-full pt-3.5">
+        <HeroButtons
+          primary={slide.primaryLabel}
+          primaryTo={resolveSlideDestination(slide.primaryTo, uploadDestination)}
+          secondary={slide.secondaryLabel}
+          secondaryTo={resolveSlideDestination(slide.secondaryTo, uploadDestination)}
+          mobile
+          interactive={interactive}
+        />
       </div>
     </div>
   );
