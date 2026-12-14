@@ -27,8 +27,6 @@ import {
 import { LoadingSkeleton } from '../components/ui/Primitives';
 import {
   bookingJourneyImages,
-  quickServiceImages,
-  supportImages,
 } from '../config/illustrationRegistry';
 
 const JOURNEY_STEPS = [
@@ -115,29 +113,6 @@ const JOURNEY_STEPS = [
     stepNumClass: 'text-[#FACC15]/30',
     stepLabelClass: 'text-[#FACC15]',
     cardBgClass: 'bg-[#FFFDF7]',
-  },
-];
-
-const WHY_CHOOSE_ITEMS = [
-  {
-    title: 'Choose Your Laboratory',
-    description: 'Compare available diagnostic laboratories before booking.',
-    imageSrc: quickServiceImages.prescription,
-  },
-  {
-    title: 'Professional Home Collection',
-    description: 'Schedule sample collection with qualified professionals.',
-    imageSrc: supportImages.customerSupport,
-  },
-  {
-    title: 'Transparent Pricing',
-    description: 'Know your selected laboratory and applicable charges before confirming.',
-    imageSrc: quickServiceImages.compare,
-  },
-  {
-    title: 'Private Digital Reports',
-    description: 'Access your released diagnostic reports securely through your account.',
-    imageSrc: quickServiceImages.reports,
   },
 ];
 
@@ -436,31 +411,6 @@ export function HomePage() {
                   </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-[#64748B]">{item.description}</p>
                 </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 13. Why Choose Pathline? (Compact service benefits) */}
-        <section className="bg-white py-6">
-          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-            <h2 className="font-heading text-[24px] font-bold tracking-tight text-[#111827] sm:text-[28px]">
-              Why Choose Pathline?
-            </h2>
-            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {WHY_CHOOSE_ITEMS.map(({ title, description, imageSrc }) => (
-                <div
-                  key={title}
-                  className="flex items-start gap-3.5 rounded-[16px] border border-[#E5E7EB] bg-[#F8FAFC] p-4"
-                >
-                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#FFFBEB] ring-1 ring-[#FEF3C7]">
-                    <img src={imageSrc} alt={title} loading="lazy" className="h-full w-full object-cover" />
-                  </div>
-                  <div>
-                    <h3 className="font-heading text-[15px] font-bold text-[#111827]">{title}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-[#64748B]">{description}</p>
-                  </div>
-                </div>
               ))}
             </div>
           </div>
