@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
   CalendarCheck,
@@ -39,7 +39,17 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; title: string;
   subtitle,
 }) => {
   const navigate = useNavigate();
-  const logout = useAuthStore((s) => s.logout);
+  const location = useLocation();
+  const { isAuthenticated, user, logout } = useAuthStore();
+
+  if (!isAuthenticated || !user) {
+    return (
+      <Navigate
+        to={`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`}
+        replace
+      />
+    );
+  }
   const handleLogout = async () => {
     try {
       await marketplaceService.logoutCustomer();
