@@ -134,6 +134,13 @@ export const superAdminApi = {
     >('/super-admin/feature-flags'),
   toggleFeatureFlag: (key: string, enabled: boolean) =>
     adminClient.patch(`/super-admin/feature-flags/${key}`, { enabled }),
+  getSettings: () =>
+    adminClient.get<
+      Array<{ _id: string; key: string; category: string; value: string; description: string }>
+    >('/super-admin/settings'),
+  updateSettings: (
+    settings: Array<{ key: string; category?: string; value: string; description?: string }>,
+  ) => adminClient.patch('/super-admin/settings', { settings }),
   getHealth: () => adminClient.get<{ status: string; timestamp: string }>('/health'),
   getReady: () =>
     adminClient.get<{ status: string; dependencies: { mongodb: string } }>('/ready'),

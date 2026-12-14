@@ -49,10 +49,13 @@ export function usePackages(params?: { category?: string; q?: string; city?: str
   });
 }
 
-export function usePackageBySlug(slug: string) {
+export function usePackageBySlug(
+  slug: string,
+  location?: { city?: string; pincode?: string },
+) {
   return useQuery({
-    queryKey: ['package', slug],
-    queryFn: () => marketplaceService.getPackageBySlug(slug),
+    queryKey: ['package', slug, location?.city ?? '', location?.pincode ?? ''],
+    queryFn: () => marketplaceService.getPackageBySlug(slug, location),
     enabled: Boolean(slug),
   });
 }

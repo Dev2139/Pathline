@@ -180,6 +180,7 @@ export interface ICustomerBookingDraft extends Document {
   packageId?: mongoose.Types.ObjectId;
   testId?: mongoose.Types.ObjectId;
   laboratoryId?: mongoose.Types.ObjectId;
+  configurationVersion?: number;
   memberCount: 1 | 2;
   quotedTotalPaise: number;
   patientIds: mongoose.Types.ObjectId[];
@@ -201,6 +202,7 @@ const customerBookingDraftSchema = new Schema<ICustomerBookingDraft>(
     packageId: { type: Schema.Types.ObjectId, ref: 'HealthPackage', required: false },
     testId: { type: Schema.Types.ObjectId, ref: 'Test', required: false },
     laboratoryId: { type: Schema.Types.ObjectId, ref: 'Laboratory' },
+    configurationVersion: { type: Number, default: 1 },
     memberCount: { type: Number, enum: [1, 2], default: 1 },
     quotedTotalPaise: { type: Number, required: true, min: 100 },
     patientIds: { type: [{ type: Schema.Types.ObjectId, ref: 'CustomerPatient' }], default: [] },

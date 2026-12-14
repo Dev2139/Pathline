@@ -166,24 +166,78 @@ export interface DiagnosticTest {
 
 export interface IncludedDiagnosticTest {
   id: string;
+  slug?: string;
   name: string;
   code: string;
   description?: string;
+  clinicalRelevance?: string;
   sampleType?: string;
   fastingRequired?: boolean;
+  fastingHours?: number;
   preparation?: string;
   reportTurnaroundHours?: number;
   parameterCount: number;
   parameters: string[];
+  parameterDetails?: Array<{
+    name: string;
+    abbreviation?: string;
+    description?: string;
+    unit?: string;
+    specimenType?: string;
+  }>;
+}
+
+export interface PackageContentBlock {
+  blockId: string;
+  sectionKey: string;
+  heading: string;
+  contentType: 'PARAGRAPH' | 'RICH_TEXT' | 'NUMBERED_LIST' | 'BULLET_LIST' | 'TABLE' | 'INFO_NOTE' | 'WARNING_NOTE';
+  content: string;
+  listItems?: string[];
+  tableRows?: Array<{ label: string; value: string }>;
+  displayOrder: number;
+}
+
+export interface PackageReferenceRange {
+  parameterName: string;
+  unit?: string;
+  lowerLimit?: string;
+  upperLimit?: string;
+  comparator?: string;
+  qualitativeReference?: string;
+  ageRange?: string;
+  applicableSex?: string;
+  physiologicalContext?: string;
+  methodology?: string;
+}
+
+export interface PackageCityPriceRow {
+  city: string;
+  state: string;
+  pricePaise: number;
+  mrpPaise?: number;
+  laboratoryName?: string;
+  available: boolean;
+}
+
+export interface PackageSupportConfig {
+  supportPhone: string;
+  supportWhatsapp: string;
+  supportEmail?: string;
+  showDoctorReviewerSection?: boolean;
 }
 
 export interface HealthPackage {
   id: string;
+  packageCode?: string;
   slug: string;
   name: string;
+  shortName?: string;
+  aliases?: string[];
   categorySlug: string;
   shortDescription: string;
   parameterCount: number;
+  totalRawParameterCount?: number;
   testCount?: number;
   includedTests: string[];
   fastingRequired: boolean;
@@ -193,6 +247,9 @@ export interface HealthPackage {
   reportTurnaroundHours: number;
   twoMemberPricePaise?: number;
   homeCollection: boolean;
+  labVisitAvailable?: boolean;
+  collectionChargesPaise?: number;
+  sampleTypes?: string[];
   shortDescriptionDetail?: string;
   description?: string;
   includedTestDetails?: IncludedDiagnosticTest[];
@@ -200,6 +257,35 @@ export interface HealthPackage {
   maximumAge?: number;
   genderEligibility?: string;
   featured?: boolean;
+  configurationVersion?: number;
+  medicalReviewStatus?: 'NOT_REQUIRED' | 'PENDING' | 'CHANGES_REQUESTED' | 'APPROVED';
+  availableInLocation?: boolean;
+  medicalContentBlocks?: PackageContentBlock[];
+  resolvedFaqs?: Array<{ faqId: string; question: string; answer: string }>;
+  referenceRanges?: PackageReferenceRange[];
+  cityPrices?: PackageCityPriceRow[];
+  supportConfig?: PackageSupportConfig;
+  medicalReviewer?: MedicalReviewer & {
+    registrationNumber?: string;
+    designation?: string;
+    lastReviewedAt?: string;
+  };
+  relatedPackages?: HealthPackage[];
+  popularTests?: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    shortName?: string;
+    pricePaise: number;
+    parameterCount: number;
+  }>;
+  seo?: {
+    metaTitle?: string;
+    metaDescription?: string;
+    canonicalUrl?: string;
+    socialImage?: string;
+    indexable?: boolean;
+  };
   incompleteCatalogue?: boolean;
   mrpPaise: number;
   pricePaise: number;

@@ -86,10 +86,14 @@ interface BackendTest {
 
 interface BackendPackage {
   _id: string;
+  packageCode?: string;
   slug: string;
   name: string;
+  shortName?: string;
+  aliases?: string[];
   categorySlug: string;
   parameterCount: number;
+  totalRawParameterCount?: number;
   testCount?: number;
   includedTestNames: string[];
   laboratoryName: string;
@@ -102,24 +106,35 @@ interface BackendPackage {
   reportTurnaroundHours?: number;
   twoMemberPricePaise?: number;
   homeCollection?: boolean;
+  labVisitAvailable?: boolean;
+  collectionChargesPaise?: number;
+  sampleTypes?: string[];
   shortDescription?: string;
   description?: string;
-  includedTests?: Array<{
-    id: string;
-    name: string;
-    code: string;
-    description?: string;
-    sampleType?: string;
-    fastingRequired?: boolean;
-    preparation?: string;
-    reportTurnaroundHours?: number;
-    parameterCount: number;
-    parameters: string[];
-  }>;
+  includedTests?: HealthPackage['includedTestDetails'];
   minimumAge?: number;
   maximumAge?: number;
   genderEligibility?: string;
   featured?: boolean;
+  configurationVersion?: number;
+  medicalReviewStatus?: HealthPackage['medicalReviewStatus'];
+  availableInLocation?: boolean;
+  medicalContentBlocks?: HealthPackage['medicalContentBlocks'];
+  resolvedFaqs?: HealthPackage['resolvedFaqs'];
+  referenceRanges?: HealthPackage['referenceRanges'];
+  cityPrices?: HealthPackage['cityPrices'];
+  supportConfig?: HealthPackage['supportConfig'];
+  medicalReviewer?: HealthPackage['medicalReviewer'];
+  relatedPackages?: BackendPackage[];
+  popularTests?: Array<{
+    _id: string;
+    name: string;
+    slug: string;
+    shortName?: string;
+    pricePaise: number;
+    parameterCount: number;
+  }>;
+  seo?: HealthPackage['seo'];
   incompleteCatalogue?: boolean;
 }
 
@@ -297,12 +312,19 @@ function mapTest(t: BackendTest): DiagnosticTest {
 function mapPackage(p: BackendPackage): HealthPackage {
   return {
     id: p._id,
+    packageCode: p.packageCode,
     slug: p.slug,
     name: p.name,
+    shortName: p.shortName,
+    aliases: p.aliases ?? [],
     categorySlug: p.categorySlug,
     shortDescription:
-      p.includedTestNames?.join(', ') || p.includedTests?.map((test) => test.name).join(', ') || '',
+      p.shortDescription ||
+      p.includedTestNames?.join(', ') ||
+      p.includedTests?.map((test) => test.name).join(', ') ||
+      '',
     parameterCount: p.parameterCount,
+    totalRawParameterCount: p.totalRawParameterCount,
     testCount: p.testCount,
     includedTests: p.includedTestNames?.length
       ? p.includedTestNames
@@ -315,12 +337,34 @@ function mapPackage(p: BackendPackage): HealthPackage {
     reportTurnaroundHours: p.reportTurnaroundHours ?? 24,
     twoMemberPricePaise: p.twoMemberPricePaise,
     homeCollection: p.homeCollection ?? true,
+    labVisitAvailable: p.labVisitAvailable ?? true,
+    collectionChargesPaise: p.collectionChargesPaise ?? 0,
+    sampleTypes: p.sampleTypes ?? [],
     shortDescriptionDetail: p.shortDescription,
     description: p.description,
     minimumAge: p.minimumAge,
     maximumAge: p.maximumAge,
     genderEligibility: p.genderEligibility,
     featured: p.featured,
+    configurationVersion: p.configurationVersion ?? 1,
+    medicalReviewStatus: p.medicalReviewStatus,
+    availableInLocation: p.availableInLocation ?? true,
+    medicalContentBlocks: p.medicalContentBlocks ?? [],
+    resolvedFaqs: p.resolvedFaqs ?? [],
+    referenceRanges: p.referenceRanges ?? [],
+    cityPrices: p.cityPrices ?? [],
+    supportConfig: p.supportConfig,
+    medicalReviewer: p.medicalReviewer,
+    relatedPackages: (p.relatedPackages ?? []).map(mapPackage),
+    popularTests: (p.popularTests ?? []).map((t) => ({
+      id: t._id,
+      name: t.name,
+      slug: t.slug,
+      shortName: t.shortName,
+      pricePaise: t.pricePaise,
+      parameterCount: t.parameterCount,
+    })),
+    seo: p.seo,
     incompleteCatalogue: p.incompleteCatalogue,
     mrpPaise: p.mrpPaise,
     pricePaise: p.pricePaise,
@@ -515,11 +559,27 @@ export const marketplaceService = {
     return rows.map(mapPackage);
   },
 
-  async getPackageBySlug(slug: string): Promise<HealthPackage | undefined> {
+  async getPackageBySlug(
+    slug: string,
+    location?: { city?: string; pincode?: string },
+  ): Promise<HealthPackage | undefined> {
+    const qs = new URLSearchParams();
+    if (location?.city) qs.set('city', location.city);
+    if (location?.pincode) qs.set('pincode', location.pincode);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
     const row = await customerApiClient.get<BackendPackage>(
-      `/catalog/packages/${encodeURIComponent(slug)}`,
+      `/catalog/packages/${encodeURIComponent(slug)}${suffix}`,
     );
     return mapPackage(row);
+  },
+
+  async getSupportConfig(): Promise<{
+    supportPhone: string;
+    supportWhatsapp: string;
+    supportEmail?: string;
+    showDoctorReviewerSection?: boolean;
+  }> {
+    return customerApiClient.get('/catalog/support-config');
   },
 
   async getPackageCityPrices(

@@ -447,6 +447,7 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
       _id: body.packageId,
       isActive: true,
       homeCollection: true,
+      publicationStatus: { $in: ['APPROVED', 'PUBLISHED'] },
     }).lean();
     if (!packageInfo)
       throw new AppError(
@@ -454,7 +455,8 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
         404,
         'PACKAGE_UNAVAILABLE',
       );
-    const quotedTotalPaise = packagePrice(packageInfo, body.memberCount);
+    const quotedTotalPaise =
+      packagePrice(packageInfo, body.memberCount) + (packageInfo.collectionChargesPaise ?? 0);
     if (!Number.isSafeInteger(quotedTotalPaise) || quotedTotalPaise < 100) {
       throw new AppError('Package pricing is not configured.', 503, 'PACKAGE_PRICE_UNAVAILABLE');
     }
@@ -463,6 +465,7 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
       customerId: customer._id,
       bookingKind: 'PACKAGE',
       packageId: packageInfo._id,
+      configurationVersion: packageInfo.configurationVersion ?? 1,
       memberCount: body.memberCount,
       quotedTotalPaise,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
@@ -634,10 +637,13 @@ customerRouter.patch('/booking-drafts/:id/address', async (req, res, next) => {
     if (!packageInfo && !testInfo)
       throw new AppError('This diagnostic item is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
     const targetLabName = packageInfo?.laboratoryName ?? testInfo!.laboratoryName;
+    const resolvedModel =
+      packageInfo?.businessModel ??
+      (/franchise\s+network/i.test(targetLabName) ? 'FRANCHISE' : testInfo?.businessModel);
     const serviceability = await findServiceableLab(
       targetLabName,
       address.pincode,
-      testInfo?.businessModel,
+      resolvedModel,
     );
     if (!serviceability) {
       address.serviceable = false;
@@ -1015,6 +1021,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
               _id: draft.packageId,
               isActive: true,
               homeCollection: true,
+              publicationStatus: { $in: ['APPROVED', 'PUBLISHED'] },
             }).session(activeSession)
           : null;
       const testInfo =
@@ -1027,7 +1034,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
       if (!packageInfo && (!testInfo || testInfo.homeCollectionAvailable === false))
         throw new AppError('This item is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
       const currentTotalPaise = packageInfo
-        ? packagePrice(packageInfo, draft.memberCount)
+        ? packagePrice(packageInfo, draft.memberCount) + (packageInfo.collectionChargesPaise ?? 0)
         : testInfo!.pricePaise * draft.memberCount + (testInfo!.collectionChargesPaise ?? 0);
       if (currentTotalPaise !== draft.quotedTotalPaise) {
         throw new AppError(
@@ -1092,10 +1099,16 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
           'BOOKING_DETAILS_EXPIRED',
         );
       }
+      const targetLabNameConfirm = packageInfo?.laboratoryName ?? testInfo!.laboratoryName;
+      const resolvedModelConfirm =
+        packageInfo?.businessModel ??
+        (/franchise\s+network/i.test(targetLabNameConfirm)
+          ? 'FRANCHISE'
+          : testInfo?.businessModel);
       const currentServiceability = await findServiceableLab(
-        packageInfo?.laboratoryName ?? testInfo!.laboratoryName,
+        targetLabNameConfirm,
         address.pincode,
-        testInfo?.businessModel,
+        resolvedModelConfirm,
       );
       if (
         !currentServiceability ||
@@ -1131,6 +1144,26 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
             paymentStatus: 'PENDING',
             totalPaise: currentTotalPaise,
             packageId: packageInfo ? String(packageInfo._id) : undefined,
+            configurationVersion: packageInfo
+              ? (packageInfo.configurationVersion ?? 1)
+              : (testInfo!.configurationVersion ?? 1),
+            packageSnapshot: packageInfo
+              ? {
+                  name: packageInfo.name,
+                  configurationVersion: packageInfo.configurationVersion ?? 1,
+                  includedTests: packageInfo.includedTestNames,
+                  parameterCount: packageInfo.parameterCount,
+                  unitPricePaise: packageInfo.pricePaise,
+                  collectionChargesPaise: packageInfo.collectionChargesPaise ?? 0,
+                }
+              : {
+                  name: testInfo!.name,
+                  configurationVersion: testInfo!.configurationVersion ?? 1,
+                  includedTests: [testInfo!.name],
+                  parameterCount: testInfo!.parameterCount,
+                  unitPricePaise: testInfo!.pricePaise,
+                  collectionChargesPaise: testInfo!.collectionChargesPaise ?? 0,
+                },
             memberCount: draft.memberCount,
             statusHistory: [
               {

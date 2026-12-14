@@ -128,6 +128,117 @@ export interface ReportMetadataRecord {
   version: number;
 }
 
+export interface PackageContentBlockRecord {
+  blockId: string;
+  sectionKey: string;
+  heading: string;
+  contentType: 'PARAGRAPH' | 'RICH_TEXT' | 'NUMBERED_LIST' | 'BULLET_LIST' | 'TABLE' | 'INFO_NOTE' | 'WARNING_NOTE';
+  content: string;
+  listItems?: string[];
+  tableRows?: Array<{ label: string; value: string }>;
+  displayOrder: number;
+  visibility: boolean;
+  reviewStatus: 'DRAFT' | 'PENDING_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED' | 'PUBLISHED' | 'ARCHIVED';
+  version: number;
+}
+
+export interface PackageFaqRecord {
+  faqId: string;
+  question: string;
+  answer: string;
+  displayOrder: number;
+  reviewStatus: 'DRAFT' | 'PENDING_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED' | 'PUBLISHED' | 'ARCHIVED';
+  isActive: boolean;
+}
+
+export interface PackageLocationOfferingRecord {
+  city: string;
+  state?: string;
+  laboratoryName?: string;
+  sellingPricePaise: number;
+  originalPricePaise?: number;
+  collectionChargesPaise?: number;
+  homeCollectionAvailable: boolean;
+  labVisitAvailable: boolean;
+  reportTurnaroundHours?: number;
+  availabilityStatus: 'AVAILABLE' | 'UNAVAILABLE';
+  isActive: boolean;
+}
+
+export interface PackageReferenceRangeRecord {
+  parameterName: string;
+  unit?: string;
+  lowerLimit?: string;
+  upperLimit?: string;
+  comparator?: string;
+  qualitativeReference?: string;
+  ageRange?: string;
+  applicableSex?: string;
+  physiologicalContext?: string;
+  methodology?: string;
+  approvalStatus: 'PENDING' | 'APPROVED';
+}
+
+export interface PackageRecord {
+  _id: string;
+  packageCode?: string;
+  name: string;
+  slug: string;
+  shortName?: string;
+  aliases?: string[];
+  categorySlug: string;
+  businessModel?: 'COLLABORATION' | 'FRANCHISE';
+  laboratoryName: string;
+  mrpPaise: number;
+  pricePaise: number;
+  twoMemberPricePaise?: number;
+  collectionChargesPaise?: number;
+  fastingRequired: boolean;
+  fastingHours?: number;
+  preparation: string;
+  recommendedPatientGroup?: string;
+  reportTurnaroundHours: number;
+  homeCollection: boolean;
+  labVisitAvailable?: boolean;
+  includedTestIds?: string[];
+  includedTestNames: string[];
+  testCount?: number;
+  parameterCount: number;
+  sampleTypes?: string[];
+  shortDescription?: string;
+  description?: string;
+  featured: boolean;
+  displayOrder?: number;
+  configurationVersion?: number;
+  relatedPackageSlugs?: string[];
+  showDoctorSection?: boolean;
+  medicalContentBlocks?: PackageContentBlockRecord[];
+  faqs?: PackageFaqRecord[];
+  referenceRanges?: PackageReferenceRangeRecord[];
+  locationOfferings?: PackageLocationOfferingRecord[];
+  referenceSources?: Array<{
+    sourceName: string;
+    sourceUrl: string;
+    sourceType?: string;
+    verificationStatus: 'VERIFIED' | 'MISMATCHED' | 'INACCESSIBLE' | 'PENDING';
+    reviewNotes?: string;
+  }>;
+  seo?: {
+    metaTitle?: string;
+    metaDescription?: string;
+    canonicalUrl?: string;
+    socialImage?: string;
+    indexable: boolean;
+  };
+  publicationStatus: 'DRAFT' | 'PENDING_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED' | 'PUBLISHED' | 'ARCHIVED';
+  medicalReviewStatus: 'NOT_REQUIRED' | 'PENDING' | 'CHANGES_REQUESTED' | 'APPROVED';
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewNotes?: string;
+  isActive: boolean;
+  updatedAt?: string;
+}
+
 export interface AdminTestParameter {
   parameterCode?: string;
   name: string;
@@ -319,9 +430,16 @@ export const adminApi = {
   getReports: () => adminClient.get<ReportMetadataRecord[]>('/admin/reports'),
   getTests: () => adminClient.get<TestRecord[]>('/admin/catalogue/tests'),
   getCategories: () =>
-    adminClient.get<Array<{ _id: string; name: string; slug: string; categoryType?: string }>>(
-      '/admin/catalogue/categories',
-    ),
+    adminClient.get<
+      Array<{
+        _id: string;
+        name: string;
+        slug: string;
+        categoryType?: string;
+        displayOrder?: number;
+        isActive?: boolean;
+      }>
+    >('/admin/catalogue/categories'),
   createTest: (payload: {
     code: string;
     name: string;
@@ -354,6 +472,49 @@ export const adminApi = {
       parameterGroups?: AdminTestParameterGroup[];
     },
   ) => adminClient.patch<TestRecord>(`/admin/catalogue/tests/${id}`, payload),
+  updateCategory: (
+    id: string,
+    payload: {
+      name?: string;
+      shortDescription?: string;
+      description?: string;
+      illustrationKey?: string;
+      displayOrder?: number;
+      isActive?: boolean;
+    },
+  ) => adminClient.patch(`/admin/catalogue/categories/${id}`, payload),
+  createCategory: (payload: {
+    name: string;
+    slug?: string;
+    categoryType?: 'DISEASE' | 'HEALTH_CONCERN' | 'ORGAN' | 'LIFE_STAGE';
+    shortDescription?: string;
+    description?: string;
+    illustrationKey?: string;
+    displayOrder?: number;
+  }) => adminClient.post('/admin/catalogue/categories', payload),
+  getPackages: () => adminClient.get<PackageRecord[]>('/admin/catalogue/packages'),
+  getPackageById: (id: string) => adminClient.get<PackageRecord>(`/admin/catalogue/packages/${id}`),
+  createPackage: (payload: Partial<PackageRecord> & { name: string; mrpPaise: number; pricePaise: number }) =>
+    adminClient.post<PackageRecord>('/admin/catalogue/packages', payload),
+  updatePackage: (id: string, payload: Partial<PackageRecord>) =>
+    adminClient.patch<PackageRecord>(`/admin/catalogue/packages/${id}`, payload),
+  reviewPackage: (
+    id: string,
+    payload: {
+      medicalReviewStatus: 'APPROVED' | 'CHANGES_REQUESTED' | 'PENDING';
+      reviewNotes?: string;
+      approveBlocksAndFaqs?: boolean;
+    },
+  ) => adminClient.patch<PackageRecord>(`/admin/catalogue/packages/${id}/medical-review`, payload),
+  publishPackage: (
+    id: string,
+    publicationStatus: 'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED' | 'ARCHIVED',
+  ) =>
+    adminClient.patch<PackageRecord>(`/admin/catalogue/packages/${id}/publish`, {
+      publicationStatus,
+    }),
+  duplicatePackage: (id: string) =>
+    adminClient.post<PackageRecord>(`/admin/catalogue/packages/${id}/duplicate`),
   getTransactions: () =>
     adminClient.get<
       Array<{

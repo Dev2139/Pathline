@@ -180,6 +180,8 @@ export function App() {
       void queryClient.invalidateQueries({ queryKey: ['disease-categories'] });
       void queryClient.invalidateQueries({ queryKey: ['disease-category'] });
       void queryClient.invalidateQueries({ queryKey: ['packages'] });
+      void queryClient.invalidateQueries({ queryKey: ['package'] });
+      void queryClient.invalidateQueries({ queryKey: ['package-quote'] });
       void queryClient.invalidateQueries({ queryKey: ['labs'] });
     });
     socket.on('booking:updated', () => {
@@ -220,6 +222,7 @@ export function App() {
               <Route path="/packages" element={<PackagesPage />} />
               <Route path="/packages/:slug" element={<PackageDetailsPage />} />
               <Route path="/packages/:citySlug/:packageSlug" element={<PackageDetailsPage />} />
+              <Route path="/health-packages/:packageSlug" element={<PackageDetailsPage />} />
               <Route path="/labs" element={<LabsPage />} />
               <Route path="/labs/:slug" element={<LabStorefrontPage />} />
               <Route path="/compare" element={<ComparePage />} />

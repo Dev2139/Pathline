@@ -23,6 +23,15 @@ export interface IBooking extends Document {
   paymentStatus: 'PAID' | 'PENDING' | 'FAILED' | 'REFUNDED';
   totalPaise: number;
   packageId?: string;
+  configurationVersion?: number;
+  packageSnapshot?: {
+    name: string;
+    configurationVersion: number;
+    includedTests: string[];
+    parameterCount: number;
+    unitPricePaise: number;
+    collectionChargesPaise: number;
+  };
   memberCount: 1 | 2;
   createdByAdminId?: string;
   statusHistory: Array<{
@@ -62,6 +71,19 @@ const bookingSchema = new Schema<IBooking>(
     },
     totalPaise: { type: Number, required: true, min: 0 },
     packageId: { type: String },
+    configurationVersion: { type: Number },
+    packageSnapshot: {
+      type: {
+        name: { type: String },
+        configurationVersion: { type: Number },
+        includedTests: { type: [String], default: [] },
+        parameterCount: { type: Number },
+        unitPricePaise: { type: Number },
+        collectionChargesPaise: { type: Number },
+      },
+      required: false,
+      _id: false,
+    },
     memberCount: { type: Number, enum: [1, 2], default: 1 },
     createdByAdminId: { type: String },
     statusHistory: {

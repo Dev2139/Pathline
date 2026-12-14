@@ -366,6 +366,51 @@ superAdminRouter.get('/settings', requirePermission('settings.manage'), async (r
   }
 });
 
+superAdminRouter.patch('/settings', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        settings: z.array(
+          z.object({
+            key: z.string().min(2),
+            category: z.string().default('Catalog & Support'),
+            value: z.string(),
+            description: z.string().optional(),
+          }),
+        ),
+      })
+      .parse(req.body);
+
+    const updated = [];
+    for (const item of body.settings) {
+      const doc = await PlatformSettingModel.findOneAndUpdate(
+        { key: item.key },
+        {
+          $set: {
+            category: item.category,
+            value: item.value,
+            ...(item.description !== undefined ? { description: item.description } : {}),
+          },
+        },
+        { upsert: true, new: true },
+      ).lean();
+      updated.push(doc);
+    }
+
+    await recordAuditLog(req, {
+      action: 'UPDATE_PLATFORM_SETTINGS',
+      resourceType: 'PlatformSetting',
+      resourceId: body.settings.map((s) => s.key).join(','),
+      summary: `Updated settings: ${body.settings.map((s) => `${s.key}=${s.value}`).join(', ')}`,
+    });
+    const { emitSyncEvent } = await import('../../sockets/realtime.js');
+    emitSyncEvent('catalog:updated', { type: 'settings' });
+    sendSuccess(req, res, updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
 superAdminRouter.post('/pricing-slabs', requirePermission('settings.manage'), async (req, res, next) => {
   try {
     const { PricingRuleModel } = await import('../../models/ControlTower.js');

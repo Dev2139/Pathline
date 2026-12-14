@@ -12,6 +12,7 @@ import {
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
+import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/catalogHelpers.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import {
@@ -871,6 +872,27 @@ const createTestSchema = z.object({
   referenceSources: z.array(testReferenceSchema).optional(),
 });
 
+async function recalculatePackagesContainingTest(testId: mongoose.Types.ObjectId) {
+  const affected = await HealthPackageModel.find({
+    $or: [{ includedTestIds: testId }, { 'includedTestsConfig.testId': testId }],
+  });
+  for (const pkg of affected) {
+    const queryIds = pkg.includedTestsConfig?.length
+      ? pkg.includedTestsConfig.filter((c) => c.isActive).map((c) => c.testId)
+      : pkg.includedTestIds;
+    const tests = queryIds.length
+      ? await TestModel.find({ _id: { $in: queryIds }, isActive: true }).lean()
+      : [];
+    const comp = computePackageComposition(pkg, tests);
+    pkg.testCount = comp.testCount;
+    pkg.parameterCount = comp.uniqueParameterCount || Math.max(1, pkg.parameterCount);
+    pkg.includedTestNames = comp.includedTests.map((t) => t.name);
+    if (comp.sampleTypes.length > 0) pkg.sampleTypes = comp.sampleTypes;
+    pkg.configurationVersion = (pkg.configurationVersion ?? 1) + 1;
+    await pkg.save();
+  }
+}
+
 async function syncCategoryMappingsForTest(
   testId: mongoose.Types.ObjectId,
   categorySlugs: string[],
@@ -1014,6 +1036,7 @@ adminRouter.patch(
       existing.parameterCount = Math.max(1, calcCount);
 
       await existing.save();
+      await recalculatePackagesContainingTest(existing._id);
 
       if (body.categorySlug !== undefined || body.categorySlugs !== undefined) {
         const mergedSlugs = Array.from(
@@ -1071,13 +1094,560 @@ adminRouter.patch(
   },
 );
 
+adminRouter.post(
+  '/catalogue/categories',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          name: z.string().min(2),
+          slug: z.string().min(2).optional(),
+          categoryType: z
+            .enum(['DISEASE', 'HEALTH_CONCERN', 'ORGAN', 'LIFE_STAGE'])
+            .default('DISEASE'),
+          shortDescription: z.string().optional(),
+          description: z.string().default(''),
+          illustrationKey: z.string().default('default'),
+          displayOrder: z.coerce.number().int().default(16),
+          isActive: z.boolean().default(true),
+        })
+        .parse(req.body);
+      const slug =
+        body.slug ??
+        body.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+      const created = await HealthCategoryModel.create({ ...body, slug });
+      await recordAuditLog(req, {
+        action: 'CREATE_CATEGORY',
+        resourceType: 'HealthCategory',
+        resourceId: String(created._id),
+        summary: `Created category ${created.name} (${created.categoryType})`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'category', slug: created.slug });
+      sendSuccess(req, res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 adminRouter.get(
   '/catalogue/packages',
   requirePermission('catalogue.read'),
   async (req, res, next) => {
     try {
-      const packages = await HealthPackageModel.find().sort({ createdAt: -1 }).lean();
+      const packages = await HealthPackageModel.find()
+        .sort({ displayOrder: 1, createdAt: -1 })
+        .lean();
       sendSuccess(req, res, packages);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.get(
+  '/catalogue/packages/:id',
+  requirePermission('catalogue.read'),
+  async (req, res, next) => {
+    try {
+      const pkg = await HealthPackageModel.findById(req.params.id).lean();
+      if (!pkg) throw new AppError('Package not found', 404, 'NOT_FOUND');
+      const queryIds = pkg.includedTestsConfig?.length
+        ? pkg.includedTestsConfig.filter((c) => c.isActive).map((c) => c.testId)
+        : pkg.includedTestIds;
+      const tests = queryIds.length
+        ? await TestModel.find({ _id: { $in: queryIds } }).lean()
+        : [];
+      const composition = computePackageComposition(pkg, tests);
+      sendSuccess(req, res, {
+        ...pkg,
+        calculatedComposition: composition,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+const packageContentBlockSchema = z.object({
+  blockId: z.string().min(1),
+  sectionKey: z.string().min(1),
+  heading: z.string().min(1),
+  contentType: z
+    .enum(['PARAGRAPH', 'RICH_TEXT', 'NUMBERED_LIST', 'BULLET_LIST', 'TABLE', 'INFO_NOTE', 'WARNING_NOTE'])
+    .default('PARAGRAPH'),
+  content: z.string().default(''),
+  listItems: z.array(z.string()).default([]),
+  tableRows: z
+    .array(z.object({ label: z.string(), value: z.string() }))
+    .default([]),
+  displayOrder: z.coerce.number().int().default(0),
+  visibility: z.boolean().default(true),
+  reviewStatus: z
+    .enum(['DRAFT', 'PENDING_REVIEW', 'CHANGES_REQUESTED', 'APPROVED', 'PUBLISHED', 'ARCHIVED'])
+    .default('PENDING_REVIEW'),
+  version: z.coerce.number().int().default(1),
+});
+
+const packageFaqSchema = z.object({
+  faqId: z.string().min(1),
+  question: z.string().min(2),
+  answer: z.string().min(2),
+  displayOrder: z.coerce.number().int().default(0),
+  reviewStatus: z
+    .enum(['DRAFT', 'PENDING_REVIEW', 'CHANGES_REQUESTED', 'APPROVED', 'PUBLISHED', 'ARCHIVED'])
+    .default('PENDING_REVIEW'),
+  isActive: z.boolean().default(true),
+});
+
+const packageLocationOfferingSchema = z.object({
+  city: z.string().min(1),
+  state: z.string().optional(),
+  laboratoryId: z.string().optional(),
+  laboratoryName: z.string().optional(),
+  sellingPricePaise: z.coerce.number().int().min(100),
+  originalPricePaise: z.coerce.number().int().min(100).optional(),
+  collectionChargesPaise: z.coerce.number().int().min(0).default(0),
+  homeCollectionAvailable: z.boolean().default(true),
+  labVisitAvailable: z.boolean().default(true),
+  reportTurnaroundHours: z.coerce.number().int().min(1).optional(),
+  fastingRequired: z.boolean().optional(),
+  fastingHours: z.coerce.number().int().min(1).optional(),
+  preparation: z.string().optional(),
+  availabilityStatus: z.enum(['AVAILABLE', 'UNAVAILABLE']).default('AVAILABLE'),
+  isActive: z.boolean().default(true),
+});
+
+const packageReferenceRangeSchema = z.object({
+  parameterName: z.string().min(1),
+  unit: z.string().optional(),
+  lowerLimit: z.string().optional(),
+  upperLimit: z.string().optional(),
+  comparator: z.string().optional(),
+  qualitativeReference: z.string().optional(),
+  ageRange: z.string().optional(),
+  applicableSex: z.string().optional(),
+  physiologicalContext: z.string().optional(),
+  methodology: z.string().optional(),
+  approvalStatus: z.enum(['PENDING', 'APPROVED']).default('PENDING'),
+});
+
+const upsertPackageSchema = z.object({
+  packageCode: z.string().optional(),
+  name: z.string().min(2),
+  slug: z.string().min(2).optional(),
+  shortName: z.string().optional(),
+  aliases: z.array(z.string()).default([]),
+  categorySlug: z.string().min(2).default('full-body-checkup'),
+  businessModel: z.enum(['COLLABORATION', 'FRANCHISE']).default('FRANCHISE'),
+  laboratoryName: z.string().min(2).default('Pathline Franchise Network'),
+  mrpPaise: z.coerce.number().int().min(100),
+  pricePaise: z.coerce.number().int().min(100),
+  twoMemberPricePaise: z.coerce.number().int().min(100).optional(),
+  collectionChargesPaise: z.coerce.number().int().min(0).default(0),
+  fastingRequired: z.boolean().default(false),
+  fastingHours: z.coerce.number().int().min(1).optional(),
+  preparation: z.string().default('No special preparation details provided.'),
+  recommendedPatientGroup: z.string().optional(),
+  reportTurnaroundHours: z.coerce.number().int().min(1).default(24),
+  homeCollection: z.boolean().default(true),
+  labVisitAvailable: z.boolean().default(true),
+  shortDescription: z.string().optional(),
+  description: z.string().optional(),
+  includedTestIds: z.array(z.string().refine(mongoose.isValidObjectId)).default([]),
+  minimumAge: z.coerce.number().int().min(0).optional(),
+  maximumAge: z.coerce.number().int().min(0).optional(),
+  genderEligibility: z.string().optional(),
+  featured: z.boolean().default(false),
+  displayOrder: z.coerce.number().int().default(0),
+  relatedPackageSlugs: z.array(z.string()).default([]),
+  showDoctorSection: z.boolean().default(false),
+  medicalContentBlocks: z.array(packageContentBlockSchema).default([]),
+  faqs: z.array(packageFaqSchema).default([]),
+  referenceRanges: z.array(packageReferenceRangeSchema).default([]),
+  locationOfferings: z.array(packageLocationOfferingSchema).default([]),
+  referenceSources: z.array(testReferenceSchema).default([]),
+  seo: z
+    .object({
+      metaTitle: z.string().optional(),
+      metaDescription: z.string().optional(),
+      canonicalUrl: z.string().optional(),
+      socialImage: z.string().optional(),
+      indexable: z.boolean().default(true),
+    })
+    .optional(),
+  publicationStatus: z
+    .enum(['DRAFT', 'PENDING_REVIEW', 'CHANGES_REQUESTED', 'APPROVED', 'PUBLISHED', 'ARCHIVED'])
+    .default('DRAFT'),
+  medicalReviewStatus: z
+    .enum(['NOT_REQUIRED', 'PENDING', 'CHANGES_REQUESTED', 'APPROVED'])
+    .default('PENDING'),
+  reviewNotes: z.string().optional(),
+  isActive: z.boolean().default(true),
+});
+
+function hasPermission(req: { principal?: { permissions: string[] } }, perm: string): boolean {
+  const perms = req.principal?.permissions ?? [];
+  return perms.includes('*') || perms.includes(perm);
+}
+
+adminRouter.post(
+  '/catalogue/packages',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const body = upsertPackageSchema.parse(req.body);
+      if (['PUBLISHED', 'APPROVED'].includes(body.publicationStatus) && !hasPermission(req, 'catalogue.publish')) {
+        throw new AppError('Missing permission catalogue.publish to publish package directly.', 403, 'FORBIDDEN');
+      }
+      if (body.medicalReviewStatus === 'APPROVED' && !hasPermission(req, 'medical.review')) {
+        throw new AppError('Missing permission medical.review to approve medical content.', 403, 'FORBIDDEN');
+      }
+
+      const slugBase =
+        body.slug ??
+        body.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+      const existingSlug = await HealthPackageModel.exists({ slug: slugBase });
+      const slug = existingSlug ? `${slugBase}-${Date.now().toString().slice(-4)}` : slugBase;
+
+      const objectIds = body.includedTestIds.map((id) => new mongoose.Types.ObjectId(id));
+      const tests = objectIds.length
+        ? await TestModel.find({ _id: { $in: objectIds }, isActive: true }).lean()
+        : [];
+      const composition = computePackageComposition(
+        {
+          name: body.name,
+          includedTestNames: [],
+          includedTestIds: objectIds,
+          includedTestsConfig: [],
+        },
+        tests,
+      );
+
+      const sanitizedBlocks = body.medicalContentBlocks.map((b) => ({
+        ...b,
+        content: sanitizeCatalogHtml(b.content),
+      }));
+
+      const created = await HealthPackageModel.create({
+        ...body,
+        slug,
+        includedTestIds: objectIds,
+        includedTestsConfig: objectIds.map((id, idx) => ({
+          testId: id,
+          displayOrder: idx + 1,
+          isRequired: true,
+          isActive: true,
+          configurationVersion: 1,
+        })),
+        includedTestNames: composition.includedTests.map((t) => t.name),
+        testCount: composition.testCount,
+        parameterCount: Math.max(1, composition.uniqueParameterCount),
+        sampleTypes: composition.sampleTypes,
+        medicalContentBlocks: sanitizedBlocks,
+        seo: body.seo ?? { indexable: true },
+      });
+
+      await recordAuditLog(req, {
+        action: 'CREATE_PACKAGE',
+        resourceType: 'HealthPackage',
+        resourceId: String(created._id),
+        summary: `Created package ${created.name} (${created.publicationStatus}, ${created.testCount} tests, ${created.parameterCount} parameters)`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'package', slug: created.slug });
+      sendSuccess(req, res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.patch(
+  '/catalogue/packages/:id',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const body = upsertPackageSchema.partial().parse(req.body);
+      const existing = await HealthPackageModel.findById(req.params.id);
+      if (!existing) throw new AppError('Package not found', 404, 'NOT_FOUND');
+
+      if (
+        body.publicationStatus &&
+        ['PUBLISHED', 'APPROVED'].includes(body.publicationStatus) &&
+        !hasPermission(req, 'catalogue.publish')
+      ) {
+        throw new AppError('Missing permission catalogue.publish to publish package.', 403, 'FORBIDDEN');
+      }
+      if (body.medicalReviewStatus === 'APPROVED' && !hasPermission(req, 'medical.review')) {
+        throw new AppError('Missing permission medical.review to approve medical review status.', 403, 'FORBIDDEN');
+      }
+
+      const prevPrice = existing.pricePaise;
+      const prevVersion = existing.configurationVersion ?? 1;
+
+      if (body.packageCode !== undefined) existing.packageCode = body.packageCode;
+      if (body.name !== undefined) existing.name = body.name;
+      if (body.slug !== undefined) existing.slug = body.slug.toLowerCase();
+      if (body.shortName !== undefined) existing.shortName = body.shortName;
+      if (body.aliases !== undefined) existing.aliases = body.aliases;
+      if (body.categorySlug !== undefined) existing.categorySlug = body.categorySlug;
+      if (body.businessModel !== undefined) existing.businessModel = body.businessModel;
+      if (body.laboratoryName !== undefined) existing.laboratoryName = body.laboratoryName;
+      if (body.mrpPaise !== undefined) existing.mrpPaise = body.mrpPaise;
+      if (body.pricePaise !== undefined) existing.pricePaise = body.pricePaise;
+      if (body.twoMemberPricePaise !== undefined) existing.twoMemberPricePaise = body.twoMemberPricePaise;
+      if (body.collectionChargesPaise !== undefined) existing.collectionChargesPaise = body.collectionChargesPaise;
+      if (body.fastingRequired !== undefined) existing.fastingRequired = body.fastingRequired;
+      if (body.fastingHours !== undefined) existing.fastingHours = body.fastingHours;
+      if (body.preparation !== undefined) existing.preparation = body.preparation;
+      if (body.recommendedPatientGroup !== undefined) existing.recommendedPatientGroup = body.recommendedPatientGroup;
+      if (body.reportTurnaroundHours !== undefined) existing.reportTurnaroundHours = body.reportTurnaroundHours;
+      if (body.homeCollection !== undefined) existing.homeCollection = body.homeCollection;
+      if (body.labVisitAvailable !== undefined) existing.labVisitAvailable = body.labVisitAvailable;
+      if (body.shortDescription !== undefined) existing.shortDescription = body.shortDescription;
+      if (body.description !== undefined) existing.description = body.description;
+      if (body.minimumAge !== undefined) existing.minimumAge = body.minimumAge;
+      if (body.maximumAge !== undefined) existing.maximumAge = body.maximumAge;
+      if (body.genderEligibility !== undefined) existing.genderEligibility = body.genderEligibility;
+      if (body.featured !== undefined) existing.featured = body.featured;
+      if (body.displayOrder !== undefined) existing.displayOrder = body.displayOrder;
+      if (body.relatedPackageSlugs !== undefined) existing.relatedPackageSlugs = body.relatedPackageSlugs;
+      if (body.showDoctorSection !== undefined) existing.showDoctorSection = body.showDoctorSection;
+      if (body.isActive !== undefined) existing.isActive = body.isActive;
+      if (body.seo !== undefined) existing.seo = body.seo;
+      if (body.reviewNotes !== undefined) existing.reviewNotes = body.reviewNotes;
+
+      if (body.includedTestIds !== undefined) {
+        const objectIds = body.includedTestIds.map((id) => new mongoose.Types.ObjectId(id));
+        const tests = objectIds.length
+          ? await TestModel.find({ _id: { $in: objectIds }, isActive: true }).lean()
+          : [];
+        const composition = computePackageComposition(
+          {
+            name: existing.name,
+            includedTestNames: [],
+            includedTestIds: objectIds,
+            includedTestsConfig: [],
+          },
+          tests,
+        );
+        existing.includedTestIds = objectIds;
+        existing.includedTestsConfig = objectIds.map((id, idx) => ({
+          testId: id,
+          displayOrder: idx + 1,
+          isRequired: true,
+          isActive: true,
+          configurationVersion: prevVersion + 1,
+        }));
+        existing.includedTestNames = composition.includedTests.map((t) => t.name);
+        existing.testCount = composition.testCount;
+        existing.parameterCount = Math.max(1, composition.uniqueParameterCount);
+        if (composition.sampleTypes.length > 0) existing.sampleTypes = composition.sampleTypes;
+        existing.configurationVersion = prevVersion + 1;
+      }
+
+      if (body.medicalContentBlocks !== undefined) {
+        existing.medicalContentBlocks = body.medicalContentBlocks.map((b) => ({
+          ...b,
+          content: sanitizeCatalogHtml(b.content),
+          reviewStatus:
+            !hasPermission(req, 'medical.review') && ['APPROVED', 'PUBLISHED'].includes(b.reviewStatus)
+              ? 'PENDING_REVIEW'
+              : b.reviewStatus,
+        }));
+      }
+
+      if (body.faqs !== undefined) {
+        existing.faqs = body.faqs.map((f) => ({
+          ...f,
+          reviewStatus:
+            !hasPermission(req, 'medical.review') && ['APPROVED', 'PUBLISHED'].includes(f.reviewStatus)
+              ? 'PENDING_REVIEW'
+              : f.reviewStatus,
+        }));
+      }
+
+      if (body.referenceRanges !== undefined) {
+        existing.referenceRanges = body.referenceRanges.map((r) => ({
+          ...r,
+          approvalStatus:
+            !hasPermission(req, 'medical.review') ? 'PENDING' : r.approvalStatus,
+        }));
+      }
+
+      if (body.locationOfferings !== undefined) {
+        existing.locationOfferings = body.locationOfferings.map((o) => ({
+          ...o,
+          laboratoryId: o.laboratoryId ? new mongoose.Types.ObjectId(o.laboratoryId) : undefined,
+        }));
+      }
+
+      if (body.referenceSources !== undefined) {
+        existing.referenceSources = body.referenceSources.map((src) => ({
+          ...src,
+          lastVerifiedAt: new Date(),
+        }));
+      }
+
+      if (body.medicalReviewStatus !== undefined) {
+        existing.medicalReviewStatus = body.medicalReviewStatus;
+        if (body.medicalReviewStatus === 'APPROVED') {
+          existing.reviewedBy = req.principal?.fullName ?? req.principal?.email ?? 'Reviewer';
+          existing.reviewedAt = new Date();
+        }
+      }
+
+      if (body.publicationStatus !== undefined) {
+        if (
+          ['PUBLISHED', 'APPROVED'].includes(body.publicationStatus) &&
+          ['PENDING', 'CHANGES_REQUESTED'].includes(existing.medicalReviewStatus)
+        ) {
+          throw new AppError(
+            'Package requires qualified medical review approval before publication.',
+            409,
+            'MEDICAL_REVIEW_REQUIRED',
+          );
+        }
+        existing.publicationStatus = body.publicationStatus;
+      }
+
+      await existing.save();
+
+      await recordAuditLog(req, {
+        action: 'UPDATE_PACKAGE',
+        resourceType: 'HealthPackage',
+        resourceId: String(existing._id),
+        summary: `Updated package ${existing.name} (price: ${prevPrice} -> ${existing.pricePaise}, v${existing.configurationVersion}, status: ${existing.publicationStatus})`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'package', slug: existing.slug });
+      sendSuccess(req, res, existing);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.patch(
+  '/catalogue/packages/:id/medical-review',
+  requirePermission('medical.review'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          medicalReviewStatus: z.enum(['APPROVED', 'CHANGES_REQUESTED', 'PENDING']),
+          reviewNotes: z.string().optional(),
+          approveBlocksAndFaqs: z.boolean().default(true),
+        })
+        .parse(req.body);
+      const existing = await HealthPackageModel.findById(req.params.id);
+      if (!existing) throw new AppError('Package not found', 404, 'NOT_FOUND');
+
+      const reviewerName = req.principal?.fullName ?? req.principal?.email ?? 'Medical Reviewer';
+      existing.medicalReviewStatus = body.medicalReviewStatus;
+      existing.reviewedBy = reviewerName;
+      existing.reviewedAt = new Date();
+      if (body.reviewNotes !== undefined) existing.reviewNotes = body.reviewNotes;
+
+      if (body.medicalReviewStatus === 'APPROVED' && body.approveBlocksAndFaqs) {
+        existing.medicalContentBlocks = (existing.medicalContentBlocks ?? []).map((b) => ({
+          ...b,
+          reviewStatus: b.reviewStatus === 'ARCHIVED' ? 'ARCHIVED' : 'PUBLISHED',
+          reviewedBy: reviewerName,
+          reviewedAt: new Date(),
+        }));
+        existing.faqs = (existing.faqs ?? []).map((f) => ({
+          ...f,
+          reviewStatus: f.reviewStatus === 'ARCHIVED' ? 'ARCHIVED' : 'PUBLISHED',
+        }));
+      }
+
+      await existing.save();
+      await recordAuditLog(req, {
+        action: 'MEDICAL_REVIEW_PACKAGE',
+        resourceType: 'HealthPackage',
+        resourceId: String(existing._id),
+        summary: `Medical review set to ${body.medicalReviewStatus} by ${reviewerName} for ${existing.name}`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'package', slug: existing.slug });
+      sendSuccess(req, res, existing);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.patch(
+  '/catalogue/packages/:id/publish',
+  requirePermission('catalogue.publish'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          publicationStatus: z.enum(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED', 'ARCHIVED']),
+        })
+        .parse(req.body);
+      const existing = await HealthPackageModel.findById(req.params.id);
+      if (!existing) throw new AppError('Package not found', 404, 'NOT_FOUND');
+      if (
+        body.publicationStatus === 'PUBLISHED' &&
+        ['PENDING', 'CHANGES_REQUESTED'].includes(existing.medicalReviewStatus)
+      ) {
+        throw new AppError(
+          'Package medical review must be approved before publishing.',
+          409,
+          'MEDICAL_REVIEW_REQUIRED',
+        );
+      }
+      existing.publicationStatus = body.publicationStatus;
+      if (body.publicationStatus === 'PUBLISHED') existing.isActive = true;
+      await existing.save();
+
+      await recordAuditLog(req, {
+        action: 'PUBLISH_PACKAGE',
+        resourceType: 'HealthPackage',
+        resourceId: String(existing._id),
+        summary: `Set publicationStatus=${body.publicationStatus} for ${existing.name}`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'package', slug: existing.slug });
+      sendSuccess(req, res, existing);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.post(
+  '/catalogue/packages/:id/duplicate',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const source = await HealthPackageModel.findById(req.params.id).lean();
+      if (!source) throw new AppError('Package not found', 404, 'NOT_FOUND');
+      const stamp = Date.now().toString().slice(-4);
+      const { _id, ...rest } = source;
+      void _id;
+      const duplicated = await HealthPackageModel.create({
+        ...rest,
+        name: `${source.name} (Draft Copy)`,
+        slug: `${source.slug}-copy-${stamp}`,
+        publicationStatus: 'DRAFT',
+        medicalReviewStatus: 'PENDING',
+        featured: false,
+      });
+      await recordAuditLog(req, {
+        action: 'DUPLICATE_PACKAGE',
+        resourceType: 'HealthPackage',
+        resourceId: String(duplicated._id),
+        summary: `Duplicated package ${source.name} as draft ${duplicated.slug}`,
+      });
+      sendSuccess(req, res, duplicated, 201);
     } catch (err) {
       next(err);
     }

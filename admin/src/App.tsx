@@ -18,6 +18,7 @@ import {
   HelpCircle,
   LayoutDashboard,
   MapPin,
+  Package,
   PlusCircle,
   ShieldAlert,
   TestTube,
@@ -47,6 +48,8 @@ import {
   PhleboAreaRequestsView,
   PricingSlabsView,
 } from './pages/ControlTowerModulesPage';
+import { PackageManagementPage } from './pages/PackageManagementPage';
+import { SuperAdminCatalogGovernancePage } from './pages/SuperAdminCatalogGovernancePage';
 import { adminApi } from './services/adminApi';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
@@ -62,6 +65,7 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
     label: 'DIAGNOSTIC CATALOGUE',
     items: [
+      { key: 'packages', label: 'Health Packages', icon: Package },
       { key: 'tests', label: 'Pathology Tests', icon: FlaskConical },
       { key: 'labs', label: 'Partner Laboratories', icon: Building2 },
     ],
@@ -106,7 +110,9 @@ const SUPER_ADMIN_NAV_GROUPS: NavGroup[] = [
   {
     label: 'CATALOGUE & PRICING',
     items: [
+      { key: 'packages', label: 'Health Packages', icon: Package },
       { key: 'tests', label: 'Master Pathology Tests', icon: FlaskConical },
+      { key: 'super/catalog-governance', label: 'Catalog Governance & Support', icon: ShieldAlert },
       { key: 'pricing-slabs', label: 'Pricing Slabs & Profits', icon: Calculator },
     ],
   },
@@ -236,6 +242,7 @@ function UnifiedAdminShellLayout() {
           <Route path="/area-requests" element={<PhleboAreaRequestsView />} />
           <Route path="/samples" element={<AdminGenericListView section="samples" />} />
           <Route path="/tests" element={<AdminCatalogueTestsView />} />
+          <Route path="/packages" element={<PackageManagementPage />} />
           <Route path="/pricing-slabs" element={<PricingSlabsView />} />
           <Route path="/reports" element={<AdminReportsMetadataView />} />
           <Route path="/finance" element={<AdminGenericListView section="finance" />} />
@@ -256,6 +263,16 @@ function UnifiedAdminShellLayout() {
             element={
               isSuperAdmin ? (
                 <SuperAdminDashboardPage onNavigate={(k) => navigate(`/${k}`)} />
+              ) : (
+                <Navigate to="/dashboard" replace />
+              )
+            }
+          />
+          <Route
+            path="/super/catalog-governance"
+            element={
+              isSuperAdmin ? (
+                <SuperAdminCatalogGovernancePage />
               ) : (
                 <Navigate to="/dashboard" replace />
               )
@@ -397,6 +414,9 @@ export function App() {
     });
     socket.on('catalog:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'tests'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'packages'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['sa', 'settings'] });
     });
     socket.on('location:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['sa', 'cities'] });

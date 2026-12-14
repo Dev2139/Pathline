@@ -297,13 +297,86 @@ export const DiseaseCategoryTestMapModel = mongoose.model<IDiseaseCategoryTestMa
   diseaseCategoryTestMapSchema,
 );
 
+export interface IPackageContentBlock {
+  blockId: string;
+  sectionKey: string;
+  heading: string;
+  contentType: 'PARAGRAPH' | 'RICH_TEXT' | 'NUMBERED_LIST' | 'BULLET_LIST' | 'TABLE' | 'INFO_NOTE' | 'WARNING_NOTE';
+  content: string;
+  listItems?: string[];
+  tableRows?: Array<{ label: string; value: string }>;
+  displayOrder: number;
+  visibility: boolean;
+  reviewStatus: 'DRAFT' | 'PENDING_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED' | 'PUBLISHED' | 'ARCHIVED';
+  reviewedBy?: string;
+  reviewedAt?: Date;
+  version: number;
+}
+
+export interface IPackageFaq {
+  faqId: string;
+  question: string;
+  answer: string;
+  displayOrder: number;
+  reviewStatus: 'DRAFT' | 'PENDING_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED' | 'PUBLISHED' | 'ARCHIVED';
+  isActive: boolean;
+}
+
+export interface IPackageReferenceRange {
+  parameterName: string;
+  unit?: string;
+  lowerLimit?: string;
+  upperLimit?: string;
+  comparator?: string;
+  qualitativeReference?: string;
+  ageRange?: string;
+  applicableSex?: string;
+  physiologicalContext?: string;
+  methodology?: string;
+  approvalStatus: 'PENDING' | 'APPROVED';
+  reviewedBy?: string;
+}
+
+export interface IPackageLocationOffering {
+  city: string;
+  state?: string;
+  laboratoryId?: mongoose.Types.ObjectId;
+  laboratoryName?: string;
+  sellingPricePaise: number;
+  originalPricePaise?: number;
+  collectionChargesPaise?: number;
+  homeCollectionAvailable: boolean;
+  labVisitAvailable: boolean;
+  reportTurnaroundHours?: number;
+  fastingRequired?: boolean;
+  fastingHours?: number;
+  preparation?: string;
+  effectiveFrom?: Date;
+  effectiveTo?: Date;
+  availabilityStatus: 'AVAILABLE' | 'UNAVAILABLE';
+  isActive: boolean;
+}
+
+export interface IPackageIncludedTestConfig {
+  testId: mongoose.Types.ObjectId;
+  displayOrder: number;
+  isRequired: boolean;
+  isActive: boolean;
+  configurationVersion: number;
+}
+
 export interface IHealthPackage extends Document {
+  packageCode?: string;
   name: string;
   slug: string;
+  shortName?: string;
+  aliases: string[];
   categorySlug: string;
+  businessModel: 'COLLABORATION' | 'FRANCHISE';
   parameterCount: number;
   testCount?: number;
   includedTestNames: string[];
+  includedTestsConfig: IPackageIncludedTestConfig[];
   laboratoryName: string;
   mrpPaise: number;
   pricePaise: number;
@@ -314,6 +387,9 @@ export interface IHealthPackage extends Document {
   reportTurnaroundHours: number;
   twoMemberPricePaise?: number;
   homeCollection: boolean;
+  labVisitAvailable: boolean;
+  collectionChargesPaise: number;
+  sampleTypes: string[];
   shortDescription?: string;
   description?: string;
   includedTestIds: mongoose.Types.ObjectId[];
@@ -321,19 +397,69 @@ export interface IHealthPackage extends Document {
   maximumAge?: number;
   genderEligibility?: string;
   featured: boolean;
-  publicationStatus: 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED';
-  medicalReviewStatus: 'NOT_REQUIRED' | 'PENDING' | 'APPROVED';
+  displayOrder: number;
+  configurationVersion: number;
+  relatedPackageSlugs: string[];
+  showDoctorSection: boolean;
+  medicalReviewer?: {
+    name: string;
+    qualification: string;
+    specialization: string;
+    registrationNumber?: string;
+    designation?: string;
+    profileImage?: string;
+    lastReviewedAt?: Date;
+    isActive: boolean;
+  };
+  medicalContentBlocks: IPackageContentBlock[];
+  faqs: IPackageFaq[];
+  referenceRanges: IPackageReferenceRange[];
+  locationOfferings: IPackageLocationOffering[];
+  referenceSources: ITestReferenceSource[];
+  seo: {
+    metaTitle?: string;
+    metaDescription?: string;
+    canonicalUrl?: string;
+    socialImage?: string;
+    indexable: boolean;
+  };
+  publicationStatus: 'DRAFT' | 'PENDING_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED' | 'PUBLISHED' | 'ARCHIVED';
+  medicalReviewStatus: 'NOT_REQUIRED' | 'PENDING' | 'CHANGES_REQUESTED' | 'APPROVED';
+  reviewedBy?: string;
+  reviewedAt?: Date;
+  reviewNotes?: string;
   isActive: boolean;
 }
 
 const packageSchema = new Schema<IHealthPackage>(
   {
+    packageCode: { type: String, uppercase: true, trim: true },
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true },
+    shortName: { type: String, trim: true },
+    aliases: { type: [String], default: [] },
     categorySlug: { type: String, required: true, index: true },
+    businessModel: {
+      type: String,
+      enum: ['COLLABORATION', 'FRANCHISE'],
+      default: 'COLLABORATION',
+      index: true,
+    },
     parameterCount: { type: Number, required: true },
     testCount: { type: Number, min: 0, default: 0 },
     includedTestNames: { type: [String], default: [] },
+    includedTestsConfig: {
+      type: [
+        {
+          testId: { type: Schema.Types.ObjectId, ref: 'Test', required: true },
+          displayOrder: { type: Number, default: 0 },
+          isRequired: { type: Boolean, default: true },
+          isActive: { type: Boolean, default: true },
+          configurationVersion: { type: Number, default: 1 },
+        },
+      ],
+      default: [],
+    },
     laboratoryName: { type: String, required: true },
     mrpPaise: { type: Number, required: true },
     pricePaise: { type: Number, required: true },
@@ -344,6 +470,9 @@ const packageSchema = new Schema<IHealthPackage>(
     reportTurnaroundHours: { type: Number, default: 24, min: 1 },
     twoMemberPricePaise: { type: Number, min: 100 },
     homeCollection: { type: Boolean, default: true },
+    labVisitAvailable: { type: Boolean, default: true },
+    collectionChargesPaise: { type: Number, default: 0, min: 0 },
+    sampleTypes: { type: [String], default: [] },
     shortDescription: { type: String, trim: true },
     description: { type: String, trim: true },
     includedTestIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Test' }], default: [] },
@@ -351,11 +480,156 @@ const packageSchema = new Schema<IHealthPackage>(
     maximumAge: { type: Number, min: 0 },
     genderEligibility: { type: String, trim: true },
     featured: { type: Boolean, default: false },
-    publicationStatus: { type: String, enum: ['DRAFT', 'PENDING_REVIEW', 'APPROVED'], default: 'APPROVED' },
-    medicalReviewStatus: { type: String, enum: ['NOT_REQUIRED', 'PENDING', 'APPROVED'], default: 'NOT_REQUIRED' },
+    displayOrder: { type: Number, default: 0 },
+    configurationVersion: { type: Number, default: 1, min: 1 },
+    relatedPackageSlugs: { type: [String], default: [] },
+    showDoctorSection: { type: Boolean, default: false },
+    medicalReviewer: {
+      name: { type: String, trim: true },
+      qualification: { type: String, trim: true },
+      specialization: { type: String, trim: true },
+      registrationNumber: { type: String, trim: true },
+      designation: { type: String, trim: true },
+      profileImage: { type: String, trim: true },
+      lastReviewedAt: { type: Date },
+      isActive: { type: Boolean, default: false },
+    },
+    medicalContentBlocks: {
+      type: [
+        {
+          blockId: { type: String, required: true },
+          sectionKey: { type: String, required: true },
+          heading: { type: String, required: true },
+          contentType: {
+            type: String,
+            enum: ['PARAGRAPH', 'RICH_TEXT', 'NUMBERED_LIST', 'BULLET_LIST', 'TABLE', 'INFO_NOTE', 'WARNING_NOTE'],
+            default: 'PARAGRAPH',
+          },
+          content: { type: String, default: '' },
+          listItems: { type: [String], default: [] },
+          tableRows: {
+            type: [{ label: { type: String }, value: { type: String } }],
+            default: [],
+          },
+          displayOrder: { type: Number, default: 0 },
+          visibility: { type: Boolean, default: true },
+          reviewStatus: {
+            type: String,
+            enum: ['DRAFT', 'PENDING_REVIEW', 'CHANGES_REQUESTED', 'APPROVED', 'PUBLISHED', 'ARCHIVED'],
+            default: 'PENDING_REVIEW',
+          },
+          reviewedBy: { type: String },
+          reviewedAt: { type: Date },
+          version: { type: Number, default: 1 },
+        },
+      ],
+      default: [],
+    },
+    faqs: {
+      type: [
+        {
+          faqId: { type: String, required: true },
+          question: { type: String, required: true },
+          answer: { type: String, required: true },
+          displayOrder: { type: Number, default: 0 },
+          reviewStatus: {
+            type: String,
+            enum: ['DRAFT', 'PENDING_REVIEW', 'CHANGES_REQUESTED', 'APPROVED', 'PUBLISHED', 'ARCHIVED'],
+            default: 'PENDING_REVIEW',
+          },
+          isActive: { type: Boolean, default: true },
+        },
+      ],
+      default: [],
+    },
+    referenceRanges: {
+      type: [
+        {
+          parameterName: { type: String, required: true },
+          unit: { type: String },
+          lowerLimit: { type: String },
+          upperLimit: { type: String },
+          comparator: { type: String },
+          qualitativeReference: { type: String },
+          ageRange: { type: String },
+          applicableSex: { type: String },
+          physiologicalContext: { type: String },
+          methodology: { type: String },
+          approvalStatus: { type: String, enum: ['PENDING', 'APPROVED'], default: 'PENDING' },
+          reviewedBy: { type: String },
+        },
+      ],
+      default: [],
+    },
+    locationOfferings: {
+      type: [
+        {
+          city: { type: String, required: true, trim: true },
+          state: { type: String, trim: true },
+          laboratoryId: { type: Schema.Types.ObjectId, ref: 'Laboratory' },
+          laboratoryName: { type: String, trim: true },
+          sellingPricePaise: { type: Number, required: true, min: 100 },
+          originalPricePaise: { type: Number, min: 100 },
+          collectionChargesPaise: { type: Number, default: 0, min: 0 },
+          homeCollectionAvailable: { type: Boolean, default: true },
+          labVisitAvailable: { type: Boolean, default: true },
+          reportTurnaroundHours: { type: Number, min: 1 },
+          fastingRequired: { type: Boolean },
+          fastingHours: { type: Number, min: 1 },
+          preparation: { type: String },
+          effectiveFrom: { type: Date },
+          effectiveTo: { type: Date },
+          availabilityStatus: { type: String, enum: ['AVAILABLE', 'UNAVAILABLE'], default: 'AVAILABLE' },
+          isActive: { type: Boolean, default: true },
+        },
+      ],
+      default: [],
+    },
+    referenceSources: {
+      type: [
+        {
+          sourceName: { type: String, required: true },
+          sourceUrl: { type: String, required: true },
+          sourceType: { type: String, default: 'CLINICAL_REFERENCE' },
+          retrievedAt: { type: Date },
+          lastVerifiedAt: { type: Date },
+          verificationStatus: {
+            type: String,
+            enum: ['VERIFIED', 'MISMATCHED', 'INACCESSIBLE', 'PENDING'],
+            default: 'PENDING',
+          },
+          reviewedBy: { type: String },
+          reviewNotes: { type: String },
+        },
+      ],
+      default: [],
+    },
+    seo: {
+      metaTitle: { type: String, trim: true },
+      metaDescription: { type: String, trim: true },
+      canonicalUrl: { type: String, trim: true },
+      socialImage: { type: String, trim: true },
+      indexable: { type: Boolean, default: true },
+    },
+    publicationStatus: {
+      type: String,
+      enum: ['DRAFT', 'PENDING_REVIEW', 'CHANGES_REQUESTED', 'APPROVED', 'PUBLISHED', 'ARCHIVED'],
+      default: 'APPROVED',
+      index: true,
+    },
+    medicalReviewStatus: {
+      type: String,
+      enum: ['NOT_REQUIRED', 'PENDING', 'CHANGES_REQUESTED', 'APPROVED'],
+      default: 'NOT_REQUIRED',
+    },
+    reviewedBy: { type: String, trim: true },
+    reviewedAt: { type: Date },
+    reviewNotes: { type: String, trim: true },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true },
 );
+
+packageSchema.index({ publicationStatus: 1, isActive: 1, displayOrder: 1 });
 
 export const HealthPackageModel = mongoose.model<IHealthPackage>('HealthPackage', packageSchema);
