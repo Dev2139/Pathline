@@ -433,7 +433,7 @@ export function HomePage() {
             <div className="mb-6 flex items-center gap-2">
               <FileCheck2 className="h-5 w-5 text-[#A16207]" />
               <h2 className="font-heading text-[24px] font-bold tracking-tight text-[#111827] sm:text-[28px]">
-                Partner With Pathline
+                Network With Pathline
               </h2>
             </div>
 
@@ -442,14 +442,14 @@ export function HomePage() {
                 type="lab"
                 title="Grow Your Laboratory with Pathline"
                 description="Connect your diagnostic laboratory with customers seeking convenient testing and home sample collection."
-                ctaLabel="Become a Lab Partner"
+                ctaLabel="Become a Lab Network"
                 href="/partner/laboratory"
               />
               <PartnerOpportunityCard
                 type="agent"
                 title="Join Our Collection Network"
                 description="Join Pathline as a qualified sample collection professional and manage eligible collection assignments in your service area."
-                ctaLabel="Become a Collection Partner"
+                ctaLabel="Become a Collection Network"
                 href="/partner/collection"
               />
             </div>
