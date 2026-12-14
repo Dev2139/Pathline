@@ -16,6 +16,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
   const setSession = useAuthStore((s) => s.setSession);
 
   const [phone, setPhone] = useState('');
+  const [demoPhone, setDemoPhone] = useState<string | null>(null);
   const [fullName, setFullName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>('Other');
@@ -33,11 +34,37 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
     return () => clearTimeout(t);
   }, [resendSeconds]);
 
+  useEffect(() => {
+    let active = true;
+    void marketplaceService
+      .getCustomerOtpMode()
+      .then((config) => {
+        if (active && config.demoMode && config.demoPhone) {
+          setDemoPhone(config.demoPhone);
+          setPhone(config.demoPhone);
+        }
+      })
+      .catch((configError: unknown) => {
+        if (active) {
+          setError(
+            configError instanceof Error
+              ? `Unable to load sign-in configuration: ${configError.message}`
+              : 'Unable to load sign-in configuration.',
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleRequestOtp = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setError(null);
-    if (!/^[6-9]\d{9}$/.test(phone.trim())) {
-      setError('Enter a valid 10-digit Indian mobile number.');
+    if (demoPhone ? phone !== demoPhone : !/^[6-9]\d{9}$/.test(phone.trim())) {
+      setError(
+        demoPhone ? 'Use the reserved demo account number.' : 'Enter a valid 10-digit Indian mobile number.',
+      );
       return;
     }
     if (mode === 'register' && (fullName.trim().length < 2 || !dateOfBirth)) {
@@ -215,11 +242,17 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
                     type="tel"
                     maxLength={10}
                     value={phone}
+                    readOnly={Boolean(demoPhone)}
                     onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
                     placeholder="10-digit Indian mobile number"
                     className="h-11 w-full rounded-xl border border-[#E4E7EC] pl-10 pr-3.5 text-sm focus:border-[#FFCC00] focus:outline-none"
                   />
                 </div>
+                {demoPhone ? (
+                  <p className="text-sm font-semibold text-[#A16207]">
+                    Demo account. Use fictional details only; demo code: 123456.
+                  </p>
+                ) : null}
                 {mode === 'register' ? (
                   <>
                     <label

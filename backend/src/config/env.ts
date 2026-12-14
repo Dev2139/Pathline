@@ -16,8 +16,9 @@ const envSchema = z
       .transform((value) => value === 'true'),
     OTP_DEMO_MODE: z
       .enum(['true', 'false'])
-      .default('false')
+      .default('true')
       .transform((value) => value === 'true'),
+    OTP_DEMO_PHONE: z.literal('0000000000').default('0000000000'),
     OTP_TEST_CODE: z
       .string()
       .regex(/^\d{6}$/)
@@ -45,13 +46,6 @@ const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ['OTP_TEST_MODE'],
         message: 'OTP test mode cannot be enabled in production.',
-      });
-    }
-    if (config.OTP_DEMO_MODE && config.NODE_ENV === 'production') {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['OTP_DEMO_MODE'],
-        message: 'OTP demo mode cannot be enabled in production.',
       });
     }
     if (config.OTP_TEST_MODE && allowedTestPhones.length === 0) {

@@ -69,5 +69,6 @@ export function toPublicCustomer(customer: ICustomerAccount) {
     dateOfBirth: customer.dateOfBirth?.toISOString().slice(0, 10) ?? '',
     gender: customer.gender ?? '',
     phoneVerified: Boolean(customer.phoneVerifiedAt),
+    demoAccount: customer.isDemoAccount,
   };
 }

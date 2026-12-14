@@ -657,11 +657,56 @@ customerRouter.patch('/booking-drafts/:id/slot', async (req, res, next) => {
   let session: mongoose.ClientSession | undefined;
   try {
     const customer = await getAuthenticatedCustomer(req);
-    await releaseExpiredSlotReservations();
     const draftId = req.params.id;
     const { slotId } = z
       .object({ slotId: z.string().refine(mongoose.isValidObjectId) })
       .parse(req.body);
+    if (customer.isDemoAccount) {
+      const draft = await getOwnedDraft(draftId, customer._id);
+      if (!draft.addressId || !draft.laboratoryId) {
+        throw new AppError(
+          'Booking draft or serviceable address not found.',
+          404,
+          'DRAFT_NOT_FOUND',
+        );
+      }
+      const address = await CustomerAddressModel.findOne({
+        _id: draft.addressId,
+        customerId: customer._id,
+        isActive: true,
+        serviceable: true,
+      }).lean();
+      if (!address)
+        throw new AppError('Choose a serviceable address first.', 400, 'ADDRESS_REQUIRED');
+      const currentTime = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(new Date());
+      const currentDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+        new Date(),
+      );
+      const slot = await CollectionSlotModel.findOne({
+        _id: slotId,
+        laboratoryId: draft.laboratoryId,
+        pincode: address.pincode,
+        isActive: true,
+        $or: [
+          { date: { $gt: currentDate } },
+          { date: currentDate, startTime: { $gt: currentTime } },
+        ],
+        $expr: { $lt: [{ $add: ['$reservedCount', '$bookedCount'] }, '$capacity'] },
+      });
+      if (!slot)
+        throw new AppError('That collection slot is no longer available.', 409, 'SLOT_UNAVAILABLE');
+      draft.collectionSlotId = slot._id;
+      draft.currentStep = Math.max(draft.currentStep, 4);
+      await draft.save();
+      sendSuccess(req, res, { slotId: String(slot._id), expiresAt: null, demoOnly: true });
+      return;
+    }
+    await releaseExpiredSlotReservations();
     let response: { slotId: string; expiresAt: Date } | undefined;
     const activeSession = await mongoose.startSession();
     session = activeSession;
@@ -769,13 +814,6 @@ customerRouter.patch('/booking-drafts/:id/payment-method', async (req, res, next
         'PAYMENT_GATEWAY_NOT_CONFIGURED',
       );
     }
-    if (!env.PAY_AT_COLLECTION_ENABLED) {
-      throw new AppError(
-        'Pay at collection is not enabled for this service.',
-        503,
-        'PAYMENT_METHOD_UNAVAILABLE',
-      );
-    }
     if (!draft.collectionSlotId || !draft.patientIds.length || !draft.addressId) {
       throw new AppError(
         'Complete patient, address and collection-slot selection first.',
@@ -783,10 +821,17 @@ customerRouter.patch('/booking-drafts/:id/payment-method', async (req, res, next
         'BOOKING_DETAILS_REQUIRED',
       );
     }
+    if (!customer.isDemoAccount && !env.PAY_AT_COLLECTION_ENABLED) {
+      throw new AppError(
+        'Pay at collection is not enabled for this service.',
+        503,
+        'PAYMENT_METHOD_UNAVAILABLE',
+      );
+    }
     draft.paymentMethod = method;
     draft.currentStep = Math.max(draft.currentStep, 5);
     await draft.save();
-    sendSuccess(req, res, { method, currentStep: draft.currentStep });
+    sendSuccess(req, res, { method, currentStep: draft.currentStep, demoOnly: customer.isDemoAccount });
   } catch (error) {
     next(error);
   }
@@ -811,6 +856,13 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
   let booking: mongoose.Types.ObjectId | undefined;
   try {
     const customer = await getAuthenticatedCustomer(req);
+    if (customer.isDemoAccount) {
+      throw new AppError(
+        'Demo accounts cannot create real bookings or payments.',
+        403,
+        'DEMO_BOOKING_DISABLED',
+      );
+    }
     const activeSession = await mongoose.startSession();
     session = activeSession;
     await activeSession.withTransaction(async () => {

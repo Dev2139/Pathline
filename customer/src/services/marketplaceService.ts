@@ -154,6 +154,7 @@ export interface CustomerProfile {
   dateOfBirth: string;
   gender: 'Male' | 'Female' | 'Other' | '';
   phoneVerified: boolean;
+  demoAccount?: boolean;
 }
 
 export interface BookingPatientRecord {
@@ -478,6 +479,10 @@ export const marketplaceService = {
     demoMode: boolean;
   }> {
     return customerApiClient.post('/auth/send-otp', { phone });
+  },
+
+  async getCustomerOtpMode(): Promise<{ demoMode: boolean; demoPhone: string | null }> {
+    return customerApiClient.get('/auth/otp-mode');
   },
 
   async verifyCustomerOtp(phone: string, code: string): Promise<{ customer: CustomerProfile }> {

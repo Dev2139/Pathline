@@ -62,8 +62,10 @@ export const BookingFlowPage: React.FC = () => {
   const [working, setWorking] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [phone, setPhone] = useState('');
+  const [demoPhone, setDemoPhone] = useState<string | null>(null);
   const [otpSent, setOtpSent] = useState(false);
   const [demoOtp, setDemoOtp] = useState(false);
+  const [demoCompleted, setDemoCompleted] = useState(false);
   const [otp, setOtp] = useState(Array<string>(6).fill(''));
   const [resendSeconds, setResendSeconds] = useState(0);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -126,6 +128,30 @@ export const BookingFlowPage: React.FC = () => {
     setSelectedSlotId(data.selectedSlot?.id ?? '');
     setStep(Math.max(0, Math.min(STEPS.length - 1, data.currentStep - 1)));
   };
+
+  useEffect(() => {
+    let active = true;
+    void marketplaceService
+      .getCustomerOtpMode()
+      .then((config) => {
+        if (active && config.demoMode && config.demoPhone) {
+          setDemoPhone(config.demoPhone);
+          setPhone(config.demoPhone);
+        }
+      })
+      .catch((configError: unknown) => {
+        if (active) {
+          setErrorMessage(
+            configError instanceof Error
+              ? `Unable to load sign-in configuration: ${configError.message}`
+              : 'Unable to load sign-in configuration.',
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -404,6 +430,20 @@ export const BookingFlowPage: React.FC = () => {
     }
   };
 
+  const finishDemo = async () => {
+    if (!draft || !draft.consentAccepted) return;
+    setWorking(true);
+    setErrorMessage('');
+    try {
+      await marketplaceService.setBookingPaymentMethod(draft.draftId, 'PAY_AT_COLLECTION');
+      setDemoCompleted(true);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to finish the demo flow.');
+    } finally {
+      setWorking(false);
+    }
+  };
+
   if (loading || !authChecked) {
     return (
       <MainLayout>
@@ -450,8 +490,14 @@ export const BookingFlowPage: React.FC = () => {
                     }
                     required
                     aria-label="10 digit Indian mobile number"
+                    readOnly={Boolean(demoPhone)}
                   />
                 </div>
+                {demoPhone ? (
+                  <p className="text-sm font-semibold text-[#A16207]">
+                    Demo account: +91 {demoPhone}. Use fictional details only.
+                  </p>
+                ) : null}
                 {errorMessage ? (
                   <p role="alert" className="text-sm text-red-600">
                     {errorMessage}
@@ -1074,7 +1120,12 @@ export const BookingFlowPage: React.FC = () => {
                 </h2>
                 <div className="rounded-xl border border-[#EAECF0] p-4">
                   <p className="font-semibold text-[#101828]">Payment options</p>
-                  {draft.paymentOptions.payAtCollection ? (
+                  {customer.demoAccount ? (
+                    <p className="mt-2 text-sm text-[#667085]">
+                      Demo checkout only. No payment will be collected and no real booking will be
+                      created.
+                    </p>
+                  ) : draft.paymentOptions.payAtCollection ? (
                     <label className="mt-3 flex items-start gap-3 text-sm text-[#344054]">
                       <input type="radio" checked readOnly className="mt-1 accent-[#D9A900]" />
                       <span>
@@ -1090,7 +1141,7 @@ export const BookingFlowPage: React.FC = () => {
                       requires a configured gateway; pay-at-collection must be explicitly enabled.
                     </p>
                   )}
-                  {draft.paymentOptions.online ? null : (
+                  {customer.demoAccount || draft.paymentOptions.online ? null : (
                     <p className="mt-3 text-xs text-[#667085]">
                       Online payment is unavailable until a payment gateway is configured.
                     </p>
@@ -1125,8 +1176,9 @@ export const BookingFlowPage: React.FC = () => {
                     }}
                     className="mt-1 accent-[#D9A900]"
                   />
-                  I confirm the patient information is accurate and consent to Pathline sharing the
-                  minimum booking information with the selected laboratory and collection partner.
+                  {customer.demoAccount
+                    ? 'I confirm these are fictional demo details and understand no real booking or payment will be made.'
+                    : 'I confirm the patient information is accurate and consent to Pathline sharing the minimum booking information with the selected laboratory and collection partner.'}
                 </label>
                 {errorMessage ? (
                   <p role="alert" className="text-sm text-red-600">
@@ -1141,15 +1193,33 @@ export const BookingFlowPage: React.FC = () => {
                     <ChevronLeft className="h-4 w-4" />
                     Back
                   </button>
-                  <button
-                    className={primaryButtonClass}
-                    onClick={() => void confirmBooking()}
-                    disabled={
-                      working || !draft.paymentOptions.payAtCollection || !draft.consentAccepted
-                    }
-                  >
-                    {working ? 'Confirming…' : 'Confirm booking'}
-                  </button>
+                  {customer.demoAccount ? (
+                    <div className="text-right">
+                      {demoCompleted ? (
+                        <p className="text-sm font-semibold text-green-700">
+                          Demo complete. No booking or payment was created.
+                        </p>
+                      ) : (
+                        <button
+                          className={primaryButtonClass}
+                          onClick={() => void finishDemo()}
+                          disabled={working || !draft.consentAccepted}
+                        >
+                          {working ? 'Finishing…' : 'Finish demo'}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <button
+                      className={primaryButtonClass}
+                      onClick={() => void confirmBooking()}
+                      disabled={
+                        working || !draft.paymentOptions.payAtCollection || !draft.consentAccepted
+                      }
+                    >
+                      {working ? 'Confirming…' : 'Confirm booking'}
+                    </button>
+                  )}
                 </div>
               </div>
             ) : null}

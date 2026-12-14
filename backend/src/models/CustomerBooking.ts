@@ -7,6 +7,7 @@ export interface ICustomerAccount extends Document {
   email?: string;
   dateOfBirth?: Date;
   gender?: 'Male' | 'Female' | 'Other';
+  isDemoAccount: boolean;
   status: 'ACTIVE' | 'SUSPENDED';
 }
 
@@ -18,6 +19,7 @@ const customerAccountSchema = new Schema<ICustomerAccount>(
     email: { type: String, lowercase: true, trim: true, sparse: true, unique: true },
     dateOfBirth: { type: Date },
     gender: { type: String, enum: ['Male', 'Female', 'Other'] },
+    isDemoAccount: { type: Boolean, default: false, index: true },
     status: { type: String, enum: ['ACTIVE', 'SUSPENDED'], default: 'ACTIVE', index: true },
   },
   { timestamps: true },

@@ -52,12 +52,31 @@ async function requestCustomerOtp(
   phoneInput: string,
 ): Promise<{ phone: string; expiresInSeconds: number; demoMode: boolean }> {
   const phone = normalizePhone(phoneInput);
-  if (!/^[6-9]\d{9}$/.test(phone)) {
+  const isDemoPhone = env.OTP_DEMO_MODE && phone === env.OTP_DEMO_PHONE;
+  if (env.OTP_DEMO_MODE && !isDemoPhone) {
+    throw new AppError(
+      `Demo sign-in is limited to +91 ${env.OTP_DEMO_PHONE}.`,
+      400,
+      'DEMO_PHONE_REQUIRED',
+    );
+  }
+  if (!isDemoPhone && !/^[6-9]\d{9}$/.test(phone)) {
     throw new AppError('Enter a valid 10-digit Indian mobile number.', 400, 'INVALID_PHONE');
   }
 
+  if (isDemoPhone) {
+    const existingCustomer = await CustomerAccountModel.findOne({ phone });
+    if (existingCustomer && !existingCustomer.isDemoAccount) {
+      throw new AppError(
+        'The reserved demo account number is unavailable.',
+        409,
+        'DEMO_ACCOUNT_CONFLICT',
+      );
+    }
+  }
+
   const isApprovedTestPhone = env.OTP_TEST_MODE && approvedOtpTestPhones.has(phone);
-  const usesTestOtp = env.OTP_DEMO_MODE || isApprovedTestPhone;
+  const usesTestOtp = isDemoPhone || isApprovedTestPhone;
   if (!usesTestOtp && (!env.OTP_PROVIDER_URL || !env.OTP_PROVIDER_API_KEY)) {
     throw new AppError(
       'Mobile verification is temporarily unavailable.',
@@ -85,7 +104,7 @@ async function requestCustomerOtp(
     );
   }
 
-  const code = env.OTP_DEMO_MODE
+  const code = isDemoPhone
     ? '123456'
     : isApprovedTestPhone
       ? env.OTP_TEST_CODE
@@ -128,7 +147,7 @@ async function requestCustomerOtp(
     }
   }
 
-  return { phone: `+91${phone}`, expiresInSeconds: 300, demoMode: env.OTP_DEMO_MODE };
+  return { phone: `+91${phone}`, expiresInSeconds: 300, demoMode: isDemoPhone };
 }
 
 function decodeBase32(secret: string): Buffer | undefined {
@@ -177,6 +196,13 @@ const verifyOtpSchema = z.object({
   code: z.string().regex(/^\d{6}$/),
 });
 
+authRouter.get('/otp-mode', (_req, res) => {
+  sendSuccess(_req, res, {
+    demoMode: env.OTP_DEMO_MODE,
+    demoPhone: env.OTP_DEMO_MODE ? env.OTP_DEMO_PHONE : null,
+  });
+});
+
 authRouter.post('/send-otp', otpRateLimit, async (req, res, next) => {
   try {
     const body = requestOtpSchema.parse(req.body);
@@ -211,7 +237,15 @@ authRouter.post('/verify-otp', otpVerificationRateLimit, async (req, res, next) 
   try {
     const body = verifyOtpSchema.parse(req.body);
     const phone = normalizePhone(body.phone);
-    if (!/^[6-9]\d{9}$/.test(phone)) {
+    const isDemoPhone = env.OTP_DEMO_MODE && phone === env.OTP_DEMO_PHONE;
+    if (env.OTP_DEMO_MODE && !isDemoPhone) {
+      throw new AppError(
+        `Demo sign-in is limited to +91 ${env.OTP_DEMO_PHONE}.`,
+        400,
+        'DEMO_PHONE_REQUIRED',
+      );
+    }
+    if (!isDemoPhone && !/^[6-9]\d{9}$/.test(phone)) {
       throw new AppError('Enter a valid 10-digit Indian mobile number.', 400, 'INVALID_PHONE');
     }
     const challenge = await OtpChallengeModel.findOne({ phone, expiresAt: { $gt: new Date() } });
@@ -250,8 +284,19 @@ authRouter.post('/verify-otp', otpVerificationRateLimit, async (req, res, next) 
       );
     }
     let customer = await CustomerAccountModel.findOne({ phone });
+    if (isDemoPhone && customer && !customer.isDemoAccount) {
+      throw new AppError(
+        'The reserved demo account number is unavailable.',
+        409,
+        'DEMO_ACCOUNT_CONFLICT',
+      );
+    }
     if (!customer) {
-      customer = await CustomerAccountModel.create({ phone, phoneVerifiedAt: new Date() });
+      customer = await CustomerAccountModel.create({
+        phone,
+        phoneVerifiedAt: new Date(),
+        isDemoAccount: isDemoPhone,
+      });
     } else {
       if (customer.status !== 'ACTIVE') {
         throw new AppError('This customer account is unavailable.', 403, 'ACCOUNT_INACTIVE');
