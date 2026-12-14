@@ -6,7 +6,7 @@ import {
   FileCheck2,
 } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
-import { useCategories, useLabs, usePackages, useTests } from '../hooks/useMarketplace';
+import { useCategories, usePackages, useTests } from '../hooks/useMarketplace';
 import { useLocationStore } from '../stores/locationStore';
 import { CardCarousel } from '../components/common/CardCarousel';
 import { HeroSearchBanner } from '../components/homepage/HeroSearchBanner';
@@ -14,19 +14,16 @@ import { FileText, PhoneCall, MessageCircle, MapPin } from 'lucide-react';
 import { ExplorePackagesSection } from '../components/homepage/ExplorePackagesSection';
 import { WhyBookWithPathline } from '../components/homepage/WhyBookWithPathline';
 import { PackageDiscoveryTabs } from '../components/homepage/PackageDiscoveryTabs';
-import { LifestyleHabitsSection } from '../components/homepage/LifestyleHabitsSection';
 import { CustomerReviewsSection } from '../components/homepage/CustomerReviewsSection';
 import { BookingAssistanceSection } from '../components/homepage/BookingAssistanceSection';
 import {
   CompactPackageCategoryCard,
   HealthConcernCard,
-  LabTestCard,
   LifeStageBannerCard,
   OrganCategoryCard,
   PartnerOpportunityCard,
   QuickServiceCard,
 } from '../components/homepage/HomepageCards';
-import { LaboratoryCard } from '../components/laboratories/LaboratoryCard';
 import { LoadingSkeleton } from '../components/ui/Primitives';
 import {
   bookingJourneyImages,
@@ -182,17 +179,13 @@ export function HomePage() {
   const { data: packages, isLoading: packagesLoading } = usePackages(
     selectedLocation ? { city: selectedLocation.cityName, pincode: selectedLocation.pincode } : undefined,
   );
-  const { data: tests, isLoading: testsLoading } = useTests();
-  const { data: labs, isLoading: labsLoading } = useLabs(
-    selectedLocation ? { city: selectedLocation.cityName } : undefined,
-  );
+  const { data: tests } = useTests();
   const { data: lifeStageCategories, isLoading: lifeStageLoading } = useCategories('LIFE_STAGE');
   const { data: concernCategories, isLoading: concernsLoading } = useCategories('HEALTH_CONCERN');
   const { data: organCategories, isLoading: organsLoading } = useCategories('ORGAN');
 
   const safePackages = packages ?? [];
   const safeTests = tests ?? [];
-  const safeLabs = labs ?? [];
   const safeLifeStages = lifeStageCategories ?? [];
   const safeConcerns = concernCategories ?? [];
   const safeOrgans = organCategories ?? [];
@@ -386,52 +379,6 @@ export function HomePage() {
           </section>
         ) : null}
 
-        {/* 8b. Lifestyle & Daily Habits */}
-        {!packagesLoading ? <LifestyleHabitsSection packages={safePackages} /> : null}
-
-        {/* 9. Popular Individual Lab Tests */}
-        <section className="bg-[#F8FAFC] py-7">
-          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-            {testsLoading ? (
-              <CarouselSkeletonRow />
-            ) : (
-              <CardCarousel
-                title="Popular Lab Tests"
-                description="Compare parameters, sample requirements and transparent pricing across partner laboratories."
-                viewAllLabel="View All Tests"
-                viewAllHref="/tests"
-              >
-                {safeTests.map((test) => (
-                  <LabTestCard key={test.id} test={test} />
-                ))}
-              </CardCarousel>
-            )}
-          </div>
-        </section>
-
-        {/* 10. Find Trusted Laboratories Near You */}
-        <section className="bg-white py-7">
-          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-            {labsLoading ? (
-              <CarouselSkeletonRow />
-            ) : (
-              <CardCarousel
-                title={
-                  selectedLocation
-                    ? `Find Trusted Laboratories in ${selectedLocation.cityName}`
-                    : 'Find Trusted Laboratories Near You'
-                }
-                description="Compare diagnostic laboratories based on available tests, pricing and report turnaround."
-                viewAllLabel="View All Labs"
-                viewAllHref="/labs"
-              >
-                {safeLabs.map((lab) => (
-                  <LaboratoryCard key={lab.id} lab={lab} />
-                ))}
-              </CardCarousel>
-            )}
-          </div>
-        </section>
 
         {/* 12. 6 Simple Steps to Get Tested with Pathline */}
         <section className="border-y border-[#E5E7EB] bg-[#FFFBEB] py-7">
