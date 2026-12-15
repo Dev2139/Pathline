@@ -78,7 +78,7 @@ export const ExplorePackagesSection: React.FC = () => {
   };
 
   return (
-    <section className="bg-[#FFFCF2] py-6 lg:bg-[#FFFCF0] lg:py-10">
+    <section className="bg-[#FFFCF2] py-6 lg:py-10">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
         {/* ==================== MOBILE & TABLET LAYOUT (< lg) ==================== */}
         <div className="lg:hidden">

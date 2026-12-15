@@ -25,7 +25,7 @@ export const TestInformationPage: React.FC = () => {
 
   return (
     <MainLayout>
-      <section className="bg-gradient-to-b from-[#FFFDF7] to-[#FFFBEB] py-10">
+      <section className="bg-[#FFFCF2] py-10">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           <h1 className="text-2xl font-extrabold text-[#101828] sm:text-3xl">
             Understand Your Tests. Make Informed Healthcare Decisions.
@@ -46,7 +46,7 @@ export const TestInformationPage: React.FC = () => {
         </div>
       </section>
 
-      <section className="bg-white py-8">
+      <section className="bg-[#FFFCF2] py-8">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#E4E7EC] bg-[#FFFBEB] p-3.5 text-xs text-[#344054]">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#A16207]" />

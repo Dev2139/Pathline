@@ -86,7 +86,7 @@ export const CareersPage: React.FC = () => {
   return (
     <MainLayout>
       {/* Hero */}
-      <section className="bg-gradient-to-b from-[#FFFDF7] to-[#FFFBEB] py-12 sm:py-16">
+      <section className="bg-[#FFFCF2] py-12 sm:py-16">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           <p className="text-xs font-bold uppercase tracking-widest text-[#A16207]">CAREERS AT PATHLINE</p>
           <h1 className="mt-2 max-w-2xl text-3xl font-extrabold tracking-tight text-[#101828] sm:text-4xl">
@@ -114,7 +114,7 @@ export const CareersPage: React.FC = () => {
       </section>
 
       {/* Departments */}
-      <section className="bg-white py-12">
+      <section className="bg-[#FFFCF2] py-12">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           <h2 className="text-2xl font-bold text-[#101828]">Find Where You Belong.</h2>
           <p className="mt-1 text-sm text-[#667085]">
@@ -135,7 +135,7 @@ export const CareersPage: React.FC = () => {
       </section>
 
       {/* Open Positions */}
-      <section id="open-positions" className="bg-gradient-to-b from-[#FFFFFF] to-[#FFFBEB] py-12">
+      <section id="open-positions" className="bg-[#FFFCF2] py-12">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           <h2 className="text-2xl font-bold text-[#101828]">Find Your Next Opportunity.</h2>
           <p className="mt-1 text-sm text-[#667085]">

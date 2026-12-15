@@ -54,7 +54,7 @@ export const WhyBookWithPathline: React.FC = () => {
   }, []);
 
   return (
-    <section className="bg-gradient-to-b from-[#FFFFFF] to-[#FFFDF7] py-10 sm:py-12">
+    <section className="bg-[#FFFCF2] py-10 sm:py-12">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
         <div className="grid items-center gap-8 lg:grid-cols-12">
           {/* Left: Heading + 2x2 Feature Cards */}

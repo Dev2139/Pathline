@@ -34,7 +34,7 @@ export const DiseaseCategoryPage: React.FC = () => {
   if (isLoading) {
     return (
       <MainLayout>
-        <div className="bg-[#FFFCF0] py-8">
+        <div className="bg-[#FFFCF2] py-8">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="h-32 animate-pulse rounded-2xl border border-[#E7E5DC] bg-white" />
             <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -54,7 +54,7 @@ export const DiseaseCategoryPage: React.FC = () => {
   if (isError) {
     return (
       <MainLayout>
-        <div className="bg-[#FFFCF0] py-10">
+        <div className="bg-[#FFFCF2] py-10">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="rounded-2xl border border-[#E7E5DC] bg-white p-8 text-center">
               <h1 className="text-xl font-bold text-[#101828]">Unable to load disease category</h1>
@@ -74,7 +74,7 @@ export const DiseaseCategoryPage: React.FC = () => {
   if (!data?.category) {
     return (
       <MainLayout>
-        <div className="bg-[#FFFCF0] py-10">
+        <div className="bg-[#FFFCF2] py-10">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <EmptyState
               title="Disease category not found"
@@ -92,7 +92,7 @@ export const DiseaseCategoryPage: React.FC = () => {
 
   return (
     <MainLayout>
-      <div className="bg-[#FFFCF0] py-6 sm:py-8">
+      <div className="bg-[#FFFCF2] py-6 sm:py-8">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           {/* Breadcrumb */}
           <nav aria-label="Breadcrumb" className="text-xs text-[#475467]">
@@ -128,7 +128,7 @@ export const DiseaseCategoryPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={openLocationModal}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E5DC] bg-[#FFFCF0] px-3 py-1 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700]"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E5DC] bg-[#FFFCF2] px-3 py-1 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700]"
                       >
                         <MapPin className="h-3.5 w-3.5 text-[#A16207]" />
                         <span>
@@ -195,7 +195,7 @@ export const DiseaseCategoryPage: React.FC = () => {
                         {test.shortDescription || test.description}
                       </p>
 
-                      <div className="mt-3.5 space-y-1.5 rounded-xl bg-[#FFFCF0] p-3 text-xs text-[#344054]">
+                      <div className="mt-3.5 space-y-1.5 rounded-xl bg-[#FFFCF2] p-3 text-xs text-[#344054]">
                         <p className="flex items-center gap-1.5">
                           <Droplets className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
                           <span>Sample: {test.sampleType}</span>

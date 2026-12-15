@@ -155,7 +155,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
         : 'Welcome back';
 
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-[#F8FAFC] lg:grid-cols-12">
+    <div className="grid min-h-screen grid-cols-1 bg-[#FFFCF2] lg:grid-cols-12">
       <div className="relative hidden flex-col justify-between bg-[#FFF9E5] p-12 lg:col-span-5 lg:flex">
         <BrandMark />
         <div className="my-auto space-y-6">

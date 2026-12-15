@@ -68,12 +68,12 @@ export function HomePage() {
 
   return (
     <MainLayout>
-      <div className="bg-[#F8FAFC]">
+      <div className="bg-[#FFFCF2]">
         {/* 2. Search-Focused Hero */}
         <HeroSearchBanner />
 
         {/* 3. Quick Services */}
-        <section className="bg-gradient-to-b from-[#FFFFFF] to-[#FFFDF7] py-6">
+        <section className="bg-[#FFFCF2] py-6">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               <Link
@@ -136,7 +136,7 @@ export function HomePage() {
         <ExplorePackagesSection />
 
         {/* 4. Popular Health Checkup Packages */}
-        <section className="bg-[#FCF9ED] py-7">
+        <section className="bg-[#FFFCF2] py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <PackageDiscoveryTabs
               packages={safePackages}
@@ -148,7 +148,7 @@ export function HomePage() {
 
         {/* 6. Packages for Every Life Stage */}
         {lifeStageLoading || safeLifeStages.length > 0 ? (
-          <section className="bg-white py-7">
+          <section className="bg-[#FFFCF2] py-7">
             <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
               {lifeStageLoading ? (
                 <CarouselSkeletonRow />
@@ -186,14 +186,14 @@ export function HomePage() {
         <WhyBookWithPathline />
 
         {/* 14. Booking Assistance & Prescription Upload */}
-        <section className="bg-[#F8FAFC] py-7">
+        <section className="bg-[#FFFCF2] py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <BookingAssistanceSection />
           </div>
         </section>
 
         {/* 15. Partner With Pathline */}
-        <section className="bg-white py-7">
+        <section className="bg-[#FFFCF2] py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <div className="mb-6 flex items-center gap-2">
               <FileCheck2 className="h-5 w-5 text-[#A16207]" />
@@ -222,7 +222,7 @@ export function HomePage() {
         </section>
 
         {/* 16. Frequently Asked Questions */}
-        <section className="border-t border-[#E5E7EB] bg-[#F8FAFC] py-7">
+        <section className="border-t border-[#EFE6C9] bg-[#FFFCF2] py-7">
           <div className="mx-auto max-w-[920px] px-4 sm:px-6 lg:px-10">
             <h2 className="text-center font-heading text-[24px] font-bold tracking-tight text-[#111827] sm:text-[28px]">
               Frequently Asked Questions

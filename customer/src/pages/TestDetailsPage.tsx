@@ -76,7 +76,7 @@ const ParameterGroupAccordion: React.FC<{
       </button>
 
       {open ? (
-        <div className="border-t border-[#E7E5DC] bg-[#FFFCF0]/60 px-4 py-3">
+        <div className="border-t border-[#E7E5DC] bg-[#FFFCF2]/60 px-4 py-3">
           <ul className="divide-y divide-[#E7E5DC]/70">
             {group.parameters.map((param, idx) => (
               <li
@@ -169,7 +169,7 @@ export const TestDetailsPage: React.FC = () => {
   if (isLoading) {
     return (
       <MainLayout>
-        <div className="bg-[#FFFCF0] py-8">
+        <div className="bg-[#FFFCF2] py-8">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
               <div className="space-y-4 lg:col-span-8">
@@ -187,7 +187,7 @@ export const TestDetailsPage: React.FC = () => {
   if (isError) {
     return (
       <MainLayout>
-        <div className="bg-[#FFFCF0] py-10">
+        <div className="bg-[#FFFCF2] py-10">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="rounded-2xl border border-[#E7E5DC] bg-white p-8 text-center">
               <h1 className="text-xl font-bold text-[#101828]">Unable to load diagnostic test</h1>
@@ -207,7 +207,7 @@ export const TestDetailsPage: React.FC = () => {
   if (!test) {
     return (
       <MainLayout>
-        <div className="bg-[#FFFCF0] py-10">
+        <div className="bg-[#FFFCF2] py-10">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <EmptyState
               title="Diagnostic test not found"
@@ -268,7 +268,7 @@ export const TestDetailsPage: React.FC = () => {
 
   return (
     <MainLayout>
-      <div className="bg-[#FFFCF0] py-6 pb-32 sm:py-8 lg:pb-12">
+      <div className="bg-[#FFFCF2] py-6 pb-32 sm:py-8 lg:pb-12">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           {/* Breadcrumb */}
           <nav
@@ -354,7 +354,7 @@ export const TestDetailsPage: React.FC = () => {
                     </StatusBadge>
                   ) : null}
                   {test.contentReviewStatus === 'PENDING_REVIEW' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#E7E5DC] bg-[#FFFCF0] px-2.5 py-0.5 text-[11px] font-medium text-[#475467]">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#E7E5DC] bg-[#FFFCF2] px-2.5 py-0.5 text-[11px] font-medium text-[#475467]">
                       <Info className="h-3 w-3 text-[#A16207]" /> Pending Clinical Sign-Off
                     </span>
                   ) : null}
@@ -378,7 +378,7 @@ export const TestDetailsPage: React.FC = () => {
                       <Link
                         key={cat.slug}
                         to={`/health-categories/${cat.slug}`}
-                        className="rounded-full border border-[#E7E5DC] bg-[#FFFCF0] px-3 py-1 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF4C2]"
+                        className="rounded-full border border-[#E7E5DC] bg-[#FFFCF2] px-3 py-1 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF4C2]"
                       >
                         {cat.name}
                       </Link>
@@ -445,7 +445,7 @@ export const TestDetailsPage: React.FC = () => {
                     ))}
                   </div>
                 ) : (
-                  <p className="mt-4 rounded-xl border border-[#E7E5DC] bg-[#FFFCF0] p-4 text-xs text-[#475467]">
+                  <p className="mt-4 rounded-xl border border-[#E7E5DC] bg-[#FFFCF2] p-4 text-xs text-[#475467]">
                     Detailed parameter breakdown is pending laboratory configuration for this
                     offering.
                   </p>
@@ -515,7 +515,7 @@ export const TestDetailsPage: React.FC = () => {
                 <div>
                   <h2 className="text-lg font-bold text-[#101828]">Test Preparation</h2>
                   <p className="mt-2 text-sm leading-relaxed text-[#475467]">{test.preparation}</p>
-                  <p className="mt-2 rounded-xl bg-[#FFFCF0] px-3.5 py-2.5 text-xs text-[#475467]">
+                  <p className="mt-2 rounded-xl bg-[#FFFCF2] px-3.5 py-2.5 text-xs text-[#475467]">
                     Never discontinue prescribed medications without consulting your healthcare
                     professional first.
                   </p>
@@ -592,7 +592,7 @@ export const TestDetailsPage: React.FC = () => {
                       <Link
                         key={rel.id}
                         to={`/tests/${rel.slug}`}
-                        className="flex flex-col justify-between rounded-xl border border-[#E7E5DC] bg-[#FFFCF0]/50 p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+                        className="flex flex-col justify-between rounded-xl border border-[#E7E5DC] bg-[#FFFCF2]/50 p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
                       >
                         <div>
                           <p className="text-sm font-bold text-[#101828]">{rel.name}</p>
