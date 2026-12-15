@@ -6,7 +6,7 @@ import {
   FileCheck2,
 } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
-import { useCategories, usePackages, useTests } from '../hooks/useMarketplace';
+import { useCategories, usePackages } from '../hooks/useMarketplace';
 import { useLocationStore } from '../stores/locationStore';
 import { CardCarousel } from '../components/common/CardCarousel';
 import { HeroSearchBanner } from '../components/homepage/HeroSearchBanner';
@@ -17,9 +17,7 @@ import { PackageDiscoveryTabs } from '../components/homepage/PackageDiscoveryTab
 import { CustomerReviewsSection } from '../components/homepage/CustomerReviewsSection';
 import { BookingAssistanceSection } from '../components/homepage/BookingAssistanceSection';
 import {
-  HealthConcernCard,
   LifeStageBannerCard,
-  OrganCategoryCard,
   PartnerOpportunityCard,
 } from '../components/homepage/HomepageCards';
 import { LoadingSkeleton } from '../components/ui/Primitives';
@@ -152,16 +150,10 @@ export function HomePage() {
   const { data: packages, isLoading: packagesLoading } = usePackages(
     selectedLocation ? { city: selectedLocation.cityName, pincode: selectedLocation.pincode } : undefined,
   );
-  const { data: tests } = useTests();
   const { data: lifeStageCategories, isLoading: lifeStageLoading } = useCategories('LIFE_STAGE');
-  const { data: concernCategories, isLoading: concernsLoading } = useCategories('HEALTH_CONCERN');
-  const { data: organCategories, isLoading: organsLoading } = useCategories('ORGAN');
 
   const safePackages = packages ?? [];
-  const safeTests = tests ?? [];
   const safeLifeStages = lifeStageCategories ?? [];
-  const safeConcerns = concernCategories ?? [];
-  const safeOrgans = organCategories ?? [];
 
   return (
     <MainLayout>
@@ -237,7 +229,7 @@ export function HomePage() {
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <PackageDiscoveryTabs
               packages={safePackages}
-              categories={[...safeLifeStages, ...safeConcerns, ...safeOrgans]}
+              categories={safeLifeStages}
               isLoading={packagesLoading}
             />
           </div>
@@ -276,54 +268,6 @@ export function HomePage() {
             </div>
           </section>
         ) : null}
-
-        {/* 7. Tests for Your Health Concerns */}
-        {concernsLoading || safeConcerns.length > 0 ? (
-          <section className="bg-[#FFFBEB] py-7">
-            <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-              {concernsLoading ? (
-                <CarouselSkeletonRow />
-              ) : (
-                <CardCarousel
-                  title="Tests for Your Health Concerns"
-                  description="Explore diagnostic tests commonly used to investigate or monitor specific health concerns."
-                  viewAllLabel="Explore All Tests"
-                  viewAllHref="/tests"
-                >
-                  {safeConcerns.map((cat) => (
-                    <HealthConcernCard key={cat.id} category={cat} />
-                  ))}
-                </CardCarousel>
-              )}
-            </div>
-          </section>
-        ) : null}
-
-        {/* 8. Tests by Organ & Body System */}
-        {organsLoading || safeOrgans.length > 0 ? (
-          <section className="bg-white py-7">
-            <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-              {organsLoading ? (
-                <CarouselSkeletonRow />
-              ) : (
-                <CardCarousel
-                  title="Tests by Organ & Body System"
-                  description="Targeted organ-specific diagnostic panels reviewed by partner laboratories."
-                  viewAllLabel="Browse Categories"
-                  viewAllHref="/tests"
-                >
-                  {safeOrgans.map((cat) => {
-                    const related = safeTests.filter((t) => t.categorySlug === cat.slug);
-                    return (
-                      <OrganCategoryCard key={cat.id} category={cat} relatedTests={related} />
-                    );
-                  })}
-                </CardCarousel>
-              )}
-            </div>
-          </section>
-        ) : null}
-
 
         {/* 12. 6 Simple Steps to Get Tested with Pathline */}
         <section className="border-y border-[#E5E7EB] bg-[#FFFBEB] py-7">
