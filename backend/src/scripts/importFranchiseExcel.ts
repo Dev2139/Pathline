@@ -115,7 +115,7 @@ async function runImport() {
 
   for (const g of geoRecords) {
     const citySlug = toSlug(`${g.state}-${g.city}`);
-    await CityModel.findOneAndUpdate(
+    const cityDoc = await CityModel.findOneAndUpdate(
       { slug: citySlug },
       {
         $set: {
@@ -129,17 +129,21 @@ async function runImport() {
           isActive: true,
         },
       },
-      { upsert: true },
+      { upsert: true, new: true },
     );
     await ServiceAreaModel.findOneAndUpdate(
       { pincode: g.pincode },
       {
         $set: {
+          cityId: cityDoc?._id,
           citySlug,
           cityName: g.city,
           state: g.state,
+          locality: g.area || g.city,
           areaName: g.area || g.city,
           pincode: g.pincode,
+          isActive: true,
+          homeCollectionAvailable: true,
           isServiceable: true,
         },
       },

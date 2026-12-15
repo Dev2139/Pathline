@@ -32,20 +32,30 @@ citySchema.index({ isActive: 1, isPopular: 1, displayOrder: 1 });
 export const CityModel = mongoose.model<ICity>('City', citySchema);
 
 export interface IServiceArea extends Document {
-  cityId: mongoose.Types.ObjectId;
-  locality: string;
+  cityId?: mongoose.Types.ObjectId;
+  citySlug?: string;
+  cityName?: string;
+  state?: string;
+  locality?: string;
+  areaName?: string;
   pincode: string;
   isActive: boolean;
   homeCollectionAvailable: boolean;
+  isServiceable?: boolean;
 }
 
 const serviceAreaSchema = new Schema<IServiceArea>(
   {
-    cityId: { type: Schema.Types.ObjectId, ref: 'City', required: true, index: true },
-    locality: { type: String, required: true, trim: true },
+    cityId: { type: Schema.Types.ObjectId, ref: 'City', index: true },
+    citySlug: { type: String, trim: true, lowercase: true },
+    cityName: { type: String, trim: true },
+    state: { type: String, trim: true },
+    locality: { type: String, trim: true },
+    areaName: { type: String, trim: true },
     pincode: { type: String, required: true, trim: true, index: true },
     isActive: { type: Boolean, default: true },
     homeCollectionAvailable: { type: Boolean, default: true },
+    isServiceable: { type: Boolean, default: true },
   },
   { timestamps: true },
 );

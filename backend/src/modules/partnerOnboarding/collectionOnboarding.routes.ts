@@ -235,8 +235,8 @@ collectionOnboardingRouter.post('/applications', applicationSubmitLimiter, async
     // 2. Revalidate all preferred service PIN codes against active Pathline serviceability master
     const activeAreas = await ServiceAreaModel.find({
       pincode: { $in: parsed.preferredPincodes },
-      isActive: true,
-      homeCollectionAvailable: true,
+      isActive: { $ne: false },
+      $or: [{ homeCollectionAvailable: true }, { isServiceable: true }],
     })
       .populate('cityId')
       .lean();
@@ -244,7 +244,7 @@ collectionOnboardingRouter.post('/applications', applicationSubmitLimiter, async
     const activePinSet = new Set(
       activeAreas
         .filter((area) => {
-          const cityDoc = area.cityId as { isActive?: boolean } | null;
+          const cityDoc = area.cityId as { isActive?: boolean } | null | undefined;
           return cityDoc?.isActive !== false;
         })
         .map((area) => area.pincode),

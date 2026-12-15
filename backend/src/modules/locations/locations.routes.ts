@@ -54,13 +54,22 @@ locationsRouter.get('/cities/:cityId/areas', async (req, res, next) => {
 locationsRouter.get('/serviceability', async (req, res, next) => {
   try {
     const pincode = String(req.query.pincode ?? '').trim();
-    const area = await ServiceAreaModel.findOne({ pincode, isActive: true }).populate('cityId').lean();
-    if (area && area.homeCollectionAvailable) {
+    const area = await ServiceAreaModel.findOne({
+      pincode,
+      isActive: { $ne: false },
+    })
+      .populate('cityId')
+      .lean();
+    if (area && (area.homeCollectionAvailable || area.isServiceable)) {
+      const resolvedCity =
+        area.cityId ||
+        (area.citySlug ? await CityModel.findOne({ slug: area.citySlug, isActive: true }).lean() : null) ||
+        (area.cityName ? { name: area.cityName, state: area.state ?? '' } : null);
       sendSuccess(req, res, {
         serviceable: true,
         pincode,
-        locality: area.locality,
-        city: area.cityId,
+        locality: area.locality || area.areaName || area.cityName || '',
+        city: resolvedCity,
         message: 'Great! Home sample collection is available in your area.',
       });
       return;
@@ -82,28 +91,43 @@ locationsRouter.get('/service-pins', async (req, res, next) => {
 
     const [activeCities, serviceAreas] = await Promise.all([
       CityModel.find({ isActive: true }).sort({ displayOrder: 1, name: 1 }).lean(),
-      ServiceAreaModel.find({ isActive: true })
-        .sort({ pincode: 1, locality: 1 })
+      ServiceAreaModel.find({ isActive: { $ne: false } })
+        .sort({ pincode: 1, locality: 1, areaName: 1 })
         .lean(),
     ]);
 
     const cityById = new Map(activeCities.map((c) => [String(c._id), c]));
+    const cityBySlug = new Map(activeCities.map((c) => [c.slug.toLowerCase(), c]));
     const statesSet = new Set<string>();
+    const seenPincodes = new Set<string>();
 
     const allItems = serviceAreas
       .map((area) => {
-        const cityDoc = cityById.get(String(area.cityId));
-        if (!cityDoc) return null;
-        statesSet.add(cityDoc.state);
+        if (seenPincodes.has(area.pincode)) return null;
+        const cityDoc =
+          (area.cityId ? cityById.get(String(area.cityId)) : undefined) ??
+          (area.citySlug ? cityBySlug.get(area.citySlug.toLowerCase()) : undefined);
+
+        const cityName = cityDoc?.name ?? area.cityName ?? '';
+        const state = cityDoc?.state ?? area.state ?? '';
+        const locality = area.locality || area.areaName || cityName || area.pincode;
+
+        if (!cityName || !state) return null;
+        if (cityDoc && !cityDoc.isActive) return null;
+
+        seenPincodes.add(area.pincode);
+        statesSet.add(state);
+        const serviceable = area.homeCollectionAvailable !== false || area.isServiceable === true;
+
         return {
           id: String(area._id),
           pincode: area.pincode,
-          locality: area.locality,
-          cityId: String(cityDoc._id),
-          cityName: cityDoc.name,
-          state: cityDoc.state,
-          isActive: area.isActive && area.homeCollectionAvailable,
-          homeCollectionAvailable: area.homeCollectionAvailable,
+          locality,
+          cityId: cityDoc ? String(cityDoc._id) : '',
+          cityName,
+          state,
+          isActive: area.isActive !== false && serviceable,
+          homeCollectionAvailable: serviceable,
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
