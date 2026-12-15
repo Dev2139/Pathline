@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
   ChevronDown,
   FileCheck2,
 } from 'lucide-react';
@@ -10,7 +8,6 @@ import { useCategories, usePackages } from '../hooks/useMarketplace';
 import { useLocationStore } from '../stores/locationStore';
 import { CardCarousel } from '../components/common/CardCarousel';
 import { HeroSearchBanner } from '../components/homepage/HeroSearchBanner';
-import { FileText, PhoneCall, MessageCircle, MapPin } from 'lucide-react';
 import { ExplorePackagesSection } from '../components/homepage/ExplorePackagesSection';
 import { WhyBookWithPathline } from '../components/homepage/WhyBookWithPathline';
 import { PackageDiscoveryTabs } from '../components/homepage/PackageDiscoveryTabs';
@@ -71,67 +68,6 @@ export function HomePage() {
       <div className="bg-white">
         {/* 2. Search-Focused Hero */}
         <HeroSearchBanner />
-
-        {/* 3. Quick Services */}
-        <section className="bg-white py-6">
-          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              <Link
-                to="/account/reports"
-                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
-                    <FileText className="h-5 w-5" />
-                  </div>
-                  <span className="text-sm font-bold text-[#101828]">View My Reports</span>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#667085] group-hover:text-[#101828]" />
-              </Link>
-
-              <a
-                href="tel:+9118000002400"
-                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
-                    <PhoneCall className="h-5 w-5" />
-                  </div>
-                  <span className="text-sm font-bold text-[#101828]">Book by Call</span>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#667085] group-hover:text-[#101828]" />
-              </a>
-
-              <a
-                href="https://wa.me/9118000002400?text=Hello%20Pathline%20Diagnostics%2C%20I%20would%20like%20assistance%20with%20booking%20a%20lab%20test%20or%20health%20checkup%20package."
-                target="_blank"
-                rel="noreferrer"
-                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
-                    <MessageCircle className="h-5 w-5" />
-                  </div>
-                  <span className="text-sm font-bold text-[#101828]">WhatsApp Call</span>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#667085] group-hover:text-[#101828]" />
-              </a>
-
-              <Link
-                to="/labs"
-                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
-                    <MapPin className="h-5 w-5" />
-                  </div>
-                  <span className="text-sm font-bold text-[#101828]">Find Nearby Labs</span>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#667085] group-hover:text-[#101828]" />
-              </Link>
-            </div>
-          </div>
-        </section>
 
         <ExplorePackagesSection />
 
