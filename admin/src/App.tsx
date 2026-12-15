@@ -23,6 +23,7 @@ import {
   ShieldAlert,
   TestTube,
   Truck,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import { EnterpriseShell, SideDrawer, type NavGroup } from '@pathline/shared-ui';
@@ -50,6 +51,7 @@ import {
 } from './pages/ControlTowerModulesPage';
 import { PackageManagementPage } from './pages/PackageManagementPage';
 import { SuperAdminCatalogGovernancePage } from './pages/SuperAdminCatalogGovernancePage';
+import { CollectionApplicationsPage } from './pages/CollectionApplicationsPage';
 import { adminApi } from './services/adminApi';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
@@ -75,6 +77,7 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'bookings', label: 'Patient Bookings', icon: CalendarCheck },
       { key: 'book-order', label: 'Book Patient Order', icon: PlusCircle },
+      { key: 'collection-applications', label: 'Collection Partner Onboarding', icon: UserCheck },
       { key: 'agents', label: 'Phlebotomists', icon: Truck },
       { key: 'area-requests', label: 'Phlebo Area Requests', icon: MapPin },
       { key: 'samples', label: 'Sample Tracking', icon: TestTube },
@@ -121,6 +124,7 @@ const SUPER_ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'bookings', label: 'All Patient Bookings', icon: CalendarCheck },
       { key: 'book-order', label: 'Book Patient Order', icon: PlusCircle },
+      { key: 'collection-applications', label: 'Collection Partner Onboarding', icon: UserCheck },
       { key: 'agents', label: 'Phlebotomists', icon: Truck },
       { key: 'area-requests', label: 'Phlebo Area Requests', icon: MapPin },
       { key: 'samples', label: 'Sample Tracking', icon: TestTube },
@@ -237,6 +241,7 @@ function UnifiedAdminShellLayout() {
           />
           <Route path="/bookings" element={<AdminBookingsView />} />
           <Route path="/book-order" element={<ManualBookingView />} />
+          <Route path="/collection-applications" element={<CollectionApplicationsPage />} />
           <Route path="/labs" element={<AdminGenericListView section="labs" />} />
           <Route path="/agents" element={<AdminGenericListView section="agents" />} />
           <Route path="/area-requests" element={<PhleboAreaRequestsView />} />

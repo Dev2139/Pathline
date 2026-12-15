@@ -214,7 +214,7 @@ export function HomePage() {
                 type="agent"
                 title="Join Our Collection Network"
                 description="Join Pathline as a qualified sample collection professional and manage eligible collection assignments in your service area."
-                ctaLabel="Become a Collection Network"
+                ctaLabel="Become a Collection Partner"
                 href="/partner/collection"
               />
             </div>

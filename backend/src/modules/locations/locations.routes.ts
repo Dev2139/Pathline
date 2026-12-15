@@ -75,6 +75,62 @@ locationsRouter.get('/serviceability', async (req, res, next) => {
   }
 });
 
+locationsRouter.get('/service-pins', async (req, res, next) => {
+  try {
+    const q = String(req.query.q ?? '').trim().toLowerCase();
+    const stateFilter = String(req.query.state ?? '').trim();
+
+    const [activeCities, serviceAreas] = await Promise.all([
+      CityModel.find({ isActive: true }).sort({ displayOrder: 1, name: 1 }).lean(),
+      ServiceAreaModel.find({ isActive: true })
+        .sort({ pincode: 1, locality: 1 })
+        .lean(),
+    ]);
+
+    const cityById = new Map(activeCities.map((c) => [String(c._id), c]));
+    const statesSet = new Set<string>();
+
+    const allItems = serviceAreas
+      .map((area) => {
+        const cityDoc = cityById.get(String(area.cityId));
+        if (!cityDoc) return null;
+        statesSet.add(cityDoc.state);
+        return {
+          id: String(area._id),
+          pincode: area.pincode,
+          locality: area.locality,
+          cityId: String(cityDoc._id),
+          cityName: cityDoc.name,
+          state: cityDoc.state,
+          isActive: area.isActive && area.homeCollectionAvailable,
+          homeCollectionAvailable: area.homeCollectionAvailable,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+
+    const filtered = allItems.filter((item) => {
+      if (stateFilter && stateFilter !== 'ALL' && item.state.toLowerCase() !== stateFilter.toLowerCase()) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.pincode.toLowerCase().includes(q) ||
+        item.locality.toLowerCase().includes(q) ||
+        item.cityName.toLowerCase().includes(q) ||
+        item.state.toLowerCase().includes(q)
+      );
+    });
+
+    sendSuccess(req, res, {
+      items: filtered,
+      states: Array.from(statesSet).sort((a, b) => a.localeCompare(b)),
+      totalActive: allItems.filter((i) => i.isActive).length,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 const createCitySchema = z.object({
   name: z.string().min(2),
   state: z.string().min(2),

@@ -564,4 +564,118 @@ export const adminApi = {
     if (params?.city) qs.set('city', params.city);
     return adminClient.get(`/admin/catalogue/package-analytics?${qs.toString()}`);
   },
+  getCollectionApplications: (params?: {
+    q?: string;
+    status?: string;
+    engagementType?: string;
+    pincode?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    const { selectedStateFilter, selectedCityFilter } = useAdminAuthStore.getState();
+    if (selectedStateFilter && selectedStateFilter !== 'ALL') qs.set('state', selectedStateFilter);
+    if (selectedCityFilter && selectedCityFilter !== 'ALL') qs.set('city', selectedCityFilter);
+    if (params?.q) qs.set('q', params.q);
+    if (params?.status) qs.set('status', params.status);
+    if (params?.engagementType) qs.set('engagementType', params.engagementType);
+    if (params?.pincode) qs.set('pincode', params.pincode);
+    return adminClient.get<CollectionApplicationRecord[]>(
+      `/admin/collection-applications?${qs.toString()}`,
+    );
+  },
+  getCollectionApplicationById: (id: string) =>
+    adminClient.get<CollectionApplicationDetail>(`/admin/collection-applications/${id}`),
+  verifyCollectionDocument: (
+    appId: string,
+    docId: string,
+    payload: { verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED'; reviewerRemarks?: string },
+  ) =>
+    adminClient.patch(`/admin/collection-applications/${appId}/documents/${docId}/verify`, payload),
+  updateCollectionApplicationStatus: (
+    id: string,
+    payload: {
+      status: CollectionApplicationRecord['status'];
+      note?: string;
+      approvedPincodes?: string[];
+    },
+  ) =>
+    adminClient.patch<{ applicationReference: string; status: string }>(
+      `/admin/collection-applications/${id}/status`,
+      payload,
+    ),
+  async fetchCollectionDocumentBlob(appId: string, docId: string): Promise<Blob> {
+    const token = useAdminAuthStore.getState().accessToken;
+    const response = await fetch(
+      `${BASE_URL}/admin/collection-applications/${encodeURIComponent(appId)}/documents/${encodeURIComponent(docId)}`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      },
+    );
+    if (!response.ok) {
+      throw new Error('Authorized KYC document retrieval failed.');
+    }
+    return response.blob();
+  },
 };
+
+export interface CollectionApplicationDocSummary {
+  documentId: string;
+  documentType: string;
+  side: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  reviewerRemarks?: string;
+}
+
+export interface CollectionApplicationRecord {
+  _id: string;
+  applicationReference: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  city: string;
+  state: string;
+  designation: string;
+  customDesignation?: string;
+  totalExperienceYears: number;
+  engagementType: string;
+  preferredPincodes: string[];
+  approvedPincodes: string[];
+  documents: CollectionApplicationDocSummary[];
+  verifiedDocCount?: number;
+  totalDocCount?: number;
+  status:
+    | 'PENDING_VERIFICATION'
+    | 'UNDER_REVIEW'
+    | 'CORRECTION_REQUIRED'
+    | 'APPROVED'
+    | 'REJECTED';
+  submittedAt: string;
+}
+
+export interface CollectionApplicationDetail extends CollectionApplicationRecord {
+  dateOfBirth: string;
+  gender?: string;
+  residentialAddress: string;
+  residentialPincode: string;
+  specialization?: string;
+  educationalQualification: string;
+  certification?: string;
+  professionalRegNumber?: string;
+  languagesKnown: string[];
+  regionalLanguages: string[];
+  vehicleLicenseStatus: string;
+  drivingLicenseNumberMasked?: string | null;
+  reviewRemarks?: string;
+  correctionReason?: string;
+  rejectionReason?: string;
+  reviewHistory: Array<{
+    fromStatus: string;
+    toStatus: string;
+    actorName: string;
+    actorRole: string;
+    note?: string;
+    timestamp: string;
+  }>;
+}

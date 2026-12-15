@@ -6,6 +6,7 @@ import { canTransitionBookingState, type BookingState } from '@pathline/shared-t
 import { env } from '../../config/env.js';
 import { UserModel } from '../../models/User.js';
 import { CollectionAgentModel } from '../../models/Partner.js';
+import { CollectionPartnerApplicationModel } from '../../models/CollectionOnboarding.js';
 import { BookingModel, SampleModel } from '../../models/Operations.js';
 import { PhleboAreaRequestModel } from '../../models/ControlTower.js';
 import { AppError } from '../../middleware/errorHandler.js';
@@ -34,8 +35,24 @@ function authenticateAgent(req: Request, _res: Response, next: NextFunction): vo
     const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
       audience: 'agent',
     }) as AgentTokenPayload;
-    (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal = decoded;
-    next();
+    void (async () => {
+      const [user, agent] = await Promise.all([
+        UserModel.findById(decoded.userId).select('status').lean(),
+        CollectionAgentModel.findById(decoded.agentId).select('approvalStatus').lean(),
+      ]);
+      if (!user || user.status !== 'ACTIVE' || (agent && agent.approvalStatus !== 'APPROVED')) {
+        next(
+          new AppError(
+            'Technician Portal access requires an approved active account.',
+            403,
+            'ACCOUNT_NOT_APPROVED',
+          ),
+        );
+        return;
+      }
+      (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal = decoded;
+      next();
+    })().catch(next);
   } catch {
     next(new AppError('Invalid or expired agent session', 401, 'INVALID_TOKEN'));
   }
@@ -48,7 +65,7 @@ agentRouter.post('/auth/login', async (req, res, next) => {
       .parse(req.body);
 
     const user = await UserModel.findOne({ email: email.toLowerCase(), portalScope: 'agent' });
-    if (!user || user.status !== 'ACTIVE') {
+    if (!user) {
       throw new AppError('Invalid collection partner credentials', 401, 'INVALID_CREDENTIALS');
     }
     const ok = await argon2.verify(user.passwordHash, password);
@@ -56,7 +73,41 @@ agentRouter.post('/auth/login', async (req, res, next) => {
       throw new AppError('Invalid collection partner credentials', 401, 'INVALID_CREDENTIALS');
     }
 
+    if (user.status !== 'ACTIVE') {
+      const app = await CollectionPartnerApplicationModel.findOne({ linkedUserId: user._id })
+        .select('applicationReference status correctionReason rejectionReason')
+        .lean();
+
+      if (app) {
+        const statusMsgMap: Record<string, string> = {
+          PENDING_VERIFICATION: `Application ${app.applicationReference} is Pending Verification. Technician Portal access is enabled after admin approval.`,
+          UNDER_REVIEW: `Application ${app.applicationReference} is currently Under Review by Admin Operations.`,
+          CORRECTION_REQUIRED: `Application ${app.applicationReference} requires updates: ${app.correctionReason ?? 'Please contact onboarding support.'}`,
+          REJECTED: `Application ${app.applicationReference} was not approved.${app.rejectionReason ? ` Reason: ${app.rejectionReason}` : ''}`,
+        };
+        throw new AppError(
+          statusMsgMap[app.status] ?? 'Your onboarding application is awaiting verification.',
+          403,
+          `APPLICATION_${app.status}`,
+        );
+      }
+
+      throw new AppError(
+        'Your collection partner account is pending administrative approval.',
+        403,
+        'ACCOUNT_PENDING_APPROVAL',
+      );
+    }
+
     const agent = await CollectionAgentModel.findOne({ phone: user.phone ?? '9876500002' });
+    if (agent && agent.approvalStatus !== 'APPROVED') {
+      throw new AppError(
+        'Your collection partner profile is not approved for active operations.',
+        403,
+        'ACCOUNT_NOT_APPROVED',
+      );
+    }
+
     const accessToken = jwt.sign(
       {
         userId: String(user._id),
@@ -93,11 +144,16 @@ agentRouter.use(authenticateAgent as never);
 agentRouter.get('/assignments', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const agent = await CollectionAgentModel.findById(principal.agentId).select('pincodes city').lean();
+    const pendingAreaFilter =
+      agent?.pincodes && agent.pincodes.length > 0
+        ? { status: 'AGENT_ASSIGNMENT_PENDING', pincode: { $in: agent.pincodes } }
+        : { status: 'AGENT_ASSIGNMENT_PENDING', city: principal.city };
     const bookings = await BookingModel.find({
       $or: [
         { assignedAgentId: principal.agentId },
         { assignedAgentName: principal.fullName },
-        { status: 'AGENT_ASSIGNMENT_PENDING', city: principal.city },
+        pendingAreaFilter,
       ],
     })
       .sort({ createdAt: -1 })
