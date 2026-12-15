@@ -185,9 +185,6 @@ export function HomePage() {
 
         <WhyBookWithPathline />
 
-        {/* 13b. Customer Reviews (Two-row bidirectional marquee) */}
-        <CustomerReviewsSection />
-
         {/* 14. Booking Assistance & Prescription Upload */}
         <section className="bg-[#F8FAFC] py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
@@ -262,6 +259,9 @@ export function HomePage() {
             </div>
           </div>
         </section>
+
+        {/* 17. Customer Feedback (Just above footer) */}
+        <CustomerReviewsSection />
       </div>
     </MainLayout>
   );

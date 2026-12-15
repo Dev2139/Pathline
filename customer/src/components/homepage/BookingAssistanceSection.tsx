@@ -3,12 +3,15 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   CheckCircle2,
+  FileText,
   Loader2,
   MapPin,
 } from 'lucide-react';
 import { useLocationStore } from '../../stores/locationStore';
 import { marketplaceService } from '../../services/marketplaceService';
-import { supportImages } from '../../config/illustrationRegistry';
+
+const CALLBACK_BANNER_IMAGE =
+  'https://res.cloudinary.com/urzka7oz/image/upload/v1797318586/Screenshot_2026-12-15_123754.webp';
 
 export function BookingAssistanceSection() {
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
@@ -68,57 +71,41 @@ export function BookingAssistanceSection() {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left Card: Upload Prescription */}
-      <div className="flex flex-col justify-between rounded-[16px] border border-[#E5E7EB] bg-[#FFFBEB] p-6 sm:p-8 lg:col-span-5">
-        <div>
-          <div className="h-14 w-14 overflow-hidden rounded-2xl bg-white ring-1 ring-[#FEF3C7]">
-            <img
-              src={supportImages.prescriptionUpload}
-              alt="Prescription Upload"
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-          </div>
-          <h2 className="mt-5 font-heading text-2xl font-bold text-[#111827]">
-            Have a Doctor Prescription?
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#344054]">
-            Upload your prescription (PDF or image) and our support team will help you identify the
-            matching tests and eligible partner laboratories in your area.
-          </p>
+      {/* Left Card: Callback Support Visual + Quick Prescription Upload Bar */}
+      <div className="flex flex-col justify-between overflow-hidden rounded-[16px] border border-[#E5E7EB] bg-[#FFFDF7] shadow-[0_1px_4px_rgba(17,24,39,0.04)] lg:col-span-6">
+        <div className="flex flex-1 items-center justify-center bg-[#FFFDF7]">
+          <img
+            src={CALLBACK_BANNER_IMAGE}
+            alt="Need Help Booking? Request a Callback — Our health experts are just a call away"
+            loading="lazy"
+            className="aspect-[16/9] w-full object-contain object-center"
+          />
         </div>
 
-        <div className="mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F2ECE1] bg-[#FFFBEB] px-5 py-3.5 sm:px-6">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#344054] sm:text-sm">
+            <FileText className="h-4 w-4 shrink-0 text-[#A16207]" aria-hidden="true" />
+            <span>Have a doctor prescription?</span>
+          </div>
           <Link
             to="/prescription/upload"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#FACC15] px-5 text-sm font-bold text-[#111827] transition-colors hover:bg-[#EAB308]"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] bg-[#FACC15] px-4 text-xs font-bold text-[#111827] transition-colors hover:bg-[#EAB308] sm:text-sm"
           >
             <span>Upload Prescription</span>
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
       </div>
 
       {/* Right Card: Request a Callback */}
-      <div className="rounded-[16px] border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_4px_rgba(17,24,39,0.04)] sm:p-8 lg:col-span-7">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="font-heading text-2xl font-bold text-[#111827]">
-              Need Help Booking? Request a Callback
-            </h2>
-            <p className="mt-1 text-sm text-[#64748B]">
-              Leave your contact details and our regional support team will assist you with
-              booking.
-            </p>
-          </div>
-          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#FFFBEB] ring-1 ring-[#FEF3C7]">
-            <img
-              src={supportImages.customerSupport}
-              alt="Booking Assistance Support"
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-          </div>
+      <div className="flex flex-col justify-center rounded-[16px] border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_4px_rgba(17,24,39,0.04)] sm:p-8 lg:col-span-6">
+        <div>
+          <h2 className="font-heading text-2xl font-bold text-[#111827]">
+            Request a Callback
+          </h2>
+          <p className="mt-1 text-sm text-[#64748B]">
+            Leave your contact details and our regional support team will assist you with booking.
+          </p>
         </div>
 
         {submittedCode ? (
