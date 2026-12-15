@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { indianPhoneSchema, pincodeSchema } from './index.js';
+import { indianPhoneSchema, pincodeSchema } from './primitives.js';
 
 export const COLLECTION_DESIGNATIONS = [
   'Phlebotomist',
