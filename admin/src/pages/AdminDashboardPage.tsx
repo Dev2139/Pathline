@@ -6,16 +6,19 @@ import {
   Building2,
   CalendarCheck,
   Clock,
+  Download,
   FileText,
   FlaskConical,
   IndianRupee,
   RefreshCw,
+  ShieldAlert,
   Truck,
   Users,
 } from 'lucide-react';
 import {
   Bar,
   BarChart,
+  CartesianGrid,
   Cell,
   Pie,
   PieChart,
@@ -43,7 +46,29 @@ function formatInr(paise: number): string {
 export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }> = ({
   onNavigate,
 }) => {
-  const { selectedStateFilter, selectedCityFilter } = useAdminAuthStore();
+  const { user, selectedStateFilter, selectedCityFilter, setRegionFilter } = useAdminAuthStore();
+  const isSuperAdmin = user?.portalScope === 'super-admin';
+  const assignedState = isSuperAdmin
+    ? selectedStateFilter !== 'ALL'
+      ? selectedStateFilter
+      : 'All States'
+    : user?.assignedStates[0] ?? 'Assigned State';
+
+  const { data: territories } = useQuery({
+    queryKey: ['admin', 'territories', selectedStateFilter],
+    queryFn: () => adminApi.getTerritories(),
+  });
+
+  const { data: controlTower } = useQuery({
+    queryKey: ['admin', 'control-tower', selectedStateFilter],
+    queryFn: () => adminApi.getControlTower(),
+  });
+
+  const { data: stateAnalytics } = useQuery({
+    queryKey: ['admin', 'state-analytics', selectedStateFilter, selectedCityFilter],
+    queryFn: () => adminApi.getStateAnalytics(),
+  });
+
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin', 'dashboard', selectedStateFilter, selectedCityFilter],
     queryFn: () => adminApi.getDashboard(),
@@ -62,7 +87,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
   if (isError || !data) {
     return (
       <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-6 text-sm text-[#DC2626]">
-        Unable to load Operations Overview from backend.{' '}
+        Unable to load State Operations Overview.{' '}
         <button type="button" onClick={() => void refetch()} className="font-bold underline">
           Retry
         </button>
@@ -71,89 +96,188 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
   }
 
   const { kpis, statusDistribution, recentBookings } = data;
+  const cityPerformance = stateAnalytics?.cityDistribution ?? [];
+  const availableCities = territories?.cities ?? [];
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      {/* Header Banner */}
+      <div className="flex flex-col gap-4 rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="font-heading text-2xl font-extrabold text-[#101828] sm:text-3xl">
-            Pathline Diagnostics — Regional Control Tower
+          <span className="inline-flex items-center rounded-full bg-[#FFF4C2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#A16207]">
+            {isSuperAdmin ? 'Regional Drill-Down' : `State Operations — ${assignedState}`}
+          </span>
+          <h1 className="mt-1 font-heading text-2xl font-bold text-[#101828]">
+            {isSuperAdmin ? 'Regional Operations Dashboard' : `State Operations Dashboard — ${assignedState}`}
           </h1>
-          <p className="mt-1 text-sm text-[#667085]">
-            Manage diagnostic bookings, collection professionals, laboratories and operational
-            performance across your assigned region.
+          <p className="text-xs text-[#667085]">
+            Live SLA control tower, city bookings, partner dispatch, laboratory TAT, and sample custody in {assignedState}.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-[#667085]">
-            Updated {new Date(data.lastUpdated).toLocaleTimeString()}
-          </span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter by city"
+            value={selectedCityFilter}
+            onChange={(e) =>
+              setRegionFilter(
+                isSuperAdmin ? selectedStateFilter : user?.assignedStates[0] ?? 'ALL',
+                e.target.value,
+              )
+            }
+            className="h-9 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-medium text-[#101828]"
+          >
+            <option value="ALL">All Cities in {assignedState}</option>
+            {availableCities.map((c) => (
+              <option key={c._id} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
-            onClick={() => void refetch()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3.5 py-2 text-xs font-semibold text-[#101828] hover:border-[#FFCC00]"
+            onClick={() => void adminApi.exportStateCsv('bookings')}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#FFCC00] px-3 text-xs font-bold text-[#101828] hover:bg-[#EAB308]"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
+            <Download className="h-3.5 w-3.5" />
+            Export Bookings
           </button>
         </div>
       </div>
 
-      {/* 1. Critical SLA Breach Alert Panel */}
+      {/* 1. Operational SLA Control Tower Strip */}
       <SLABreachPanel />
 
-      {/* 2. KPI Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          label="Total Bookings"
-          value={kpis.totalBookings}
-          hint="Within authorized regional scope"
-          icon={CalendarCheck}
-          tone="yellow"
-        />
-        <KpiCard
-          label="Pending Assignments"
-          value={kpis.pendingAssignments}
-          hint="Requires phlebotomist dispatch"
-          icon={Clock}
-          tone="warning"
-        />
-        <KpiCard
-          label="Active Collections"
-          value={kpis.activeCollections}
-          hint="En route or at customer doorstep"
-          icon={Truck}
-          tone="info"
-        />
-        <KpiCard
-          label="Authorized Revenue"
-          value={formatInr(kpis.authorizedRevenuePaise)}
-          hint={`${kpis.completedBookings} completed bookings`}
-          icon={IndianRupee}
-          tone="success"
-        />
-        <KpiCard label="Samples in Transit" value={kpis.inTransit} icon={FlaskConical} tone="info" />
-        <KpiCard label="Reports Pending" value={kpis.pendingReports} icon={FileText} tone="warning" />
-        <KpiCard label="Active Laboratories" value={kpis.activeLabs} icon={Building2} tone="success" />
-        <KpiCard label="Online Phlebotomists" value={kpis.onlineAgents} icon={Users} tone="yellow" />
+      {/* 2. Top 8 State KPIs (Clickable Drill-Downs) */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <button type="button" onClick={() => onNavigate('bookings')} className="text-left transition-transform hover:-translate-y-0.5">
+          <KpiCard label="Total Bookings" value={kpis.totalBookings} hint={`${kpis.completedBookings} completed`} icon={CalendarCheck} tone="yellow" />
+        </button>
+        <button type="button" onClick={() => onNavigate('finance')} className="text-left transition-transform hover:-translate-y-0.5">
+          <KpiCard label="Authorized Revenue" value={formatInr(kpis.authorizedRevenuePaise)} icon={IndianRupee} tone="success" />
+        </button>
+        <button type="button" onClick={() => onNavigate('labs')} className="text-left transition-transform hover:-translate-y-0.5">
+          <KpiCard label="Active Labs" value={kpis.activeLabs} icon={Building2} tone="info" />
+        </button>
+        <button type="button" onClick={() => onNavigate('agents')} className="text-left transition-transform hover:-translate-y-0.5">
+          <KpiCard
+            label="Online Collection Partners"
+            value={kpis.onlineAgents}
+            hint={`${kpis.activeCollections} active visits`}
+            icon={Users}
+            tone="warning"
+          />
+        </button>
+        <button type="button" onClick={() => onNavigate('bookings')} className="text-left transition-transform hover:-translate-y-0.5">
+          <KpiCard label="Pending Assignment" value={kpis.pendingAssignments} icon={Clock} tone="warning" />
+        </button>
+        <button type="button" onClick={() => onNavigate('samples')} className="text-left transition-transform hover:-translate-y-0.5">
+          <KpiCard label="Samples in Transit" value={kpis.inTransit} icon={FlaskConical} tone="info" />
+        </button>
+        <button type="button" onClick={() => onNavigate('reports')} className="text-left transition-transform hover:-translate-y-0.5">
+          <KpiCard label="Pending Reports" value={kpis.pendingReports} icon={FileText} tone="yellow" />
+        </button>
+        <button type="button" onClick={() => onNavigate('control-tower')} className="text-left transition-transform hover:-translate-y-0.5">
+          <KpiCard
+            label="Open SLA Escalations"
+            value={controlTower?.openEscalations.length ?? kpis.slaBreachCount}
+            hint={`${controlTower?.failedCollections.length ?? 0} failed collections`}
+            icon={ShieldAlert}
+            tone="warning"
+          />
+        </button>
       </div>
 
-      {/* Charts Row */}
+      {/* 2B. Today's Action Queue */}
+      <div className="rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-heading text-base font-bold text-[#101828]">Today&apos;s Operations Queue</h2>
+            <p className="text-xs text-[#667085]">Live exceptions requiring immediate State Admin attention</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EC] px-2.5 py-1.5 text-xs font-semibold hover:border-[#FFCC00]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh Queue
+          </button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 text-xs">
+          <button
+            type="button"
+            onClick={() => onNavigate('bookings')}
+            className="rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] p-3 text-left hover:border-[#FFCC00]"
+          >
+            <p className="text-[#667085]">Awaiting Dispatch</p>
+            <p className="mt-1 font-heading text-lg font-extrabold text-[#101828]">
+              {controlTower?.unassignedBookings.length ?? kpis.pendingAssignments}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('control-tower')}
+            className="rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] p-3 text-left hover:border-[#FFCC00]"
+          >
+            <p className="text-[#667085]">Failed Collections</p>
+            <p className="mt-1 font-heading text-lg font-extrabold text-[#DC2626]">
+              {controlTower?.failedCollections.length ?? 0}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('reports')}
+            className="rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] p-3 text-left hover:border-[#FFCC00]"
+          >
+            <p className="text-[#667085]">Delayed Reports</p>
+            <p className="mt-1 font-heading text-lg font-extrabold text-[#D97706]">
+              {controlTower?.delayedReports.length ?? 0}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('territories')}
+            className="rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] p-3 text-left hover:border-[#FFCC00]"
+          >
+            <p className="text-[#667085]">Active Cities / PINs</p>
+            <p className="mt-1 font-heading text-lg font-extrabold text-[#101828]">
+              {territories?.cities.length ?? 0} / {territories?.areas.length ?? 0}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('escalations')}
+            className="rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] p-3 text-left hover:border-[#FFCC00]"
+          >
+            <p className="text-[#667085]">SLA Breaches / Escalations</p>
+            <p className="mt-1 font-heading text-lg font-extrabold text-[#101828]">
+              {kpis.slaBreachCount} / {controlTower?.openEscalations.length ?? 0}
+            </p>
+          </button>
+        </div>
+      </div>
+
+      {/* 3. Charts */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm lg:col-span-7">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading text-base font-bold text-[#101828]">
-              Bookings by Lifecycle Stage
-            </h2>
-            <EnterpriseBadge tone="yellow">Live MongoDB Aggregation</EnterpriseBadge>
+            <div>
+              <h2 className="font-heading text-base font-bold text-[#101828]">
+                City Performance — {assignedState}
+              </h2>
+              <p className="text-xs text-[#667085]">Booking distribution across serviceable cities</p>
+            </div>
+            <Truck className="h-4 w-4 text-[#A16207]" />
           </div>
           <div className="mt-4 h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={statusDistribution}>
-                <XAxis dataKey="status" tick={{ fontSize: 10 }} />
+              <BarChart data={cityPerformance}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
+                <XAxis dataKey="city" tick={{ fontSize: 11 }} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#FFCC00" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="bookings" fill="#FFCC00" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -226,14 +350,16 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
             ) : null}
             <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3.5 text-xs text-[#667085]">
               <Activity className="mb-1 h-4 w-4 text-[#15803D]" />
-              Report contents are restricted; only operational metadata is visible to Admin users.
+              Report contents are restricted; only operational metadata is visible to State Admin users.
             </div>
           </div>
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm lg:col-span-8">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading text-base font-bold text-[#101828]">Recent Bookings</h2>
+            <h2 className="font-heading text-base font-bold text-[#101828]">
+              Recent Bookings in {assignedState}
+            </h2>
             <button
               type="button"
               onClick={() => onNavigate('bookings')}

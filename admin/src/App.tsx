@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import { Toaster } from 'sonner';
 import {
   Activity,
+  BarChart3,
   BookOpen,
   Building2,
   Calculator,
@@ -20,13 +21,22 @@ import {
   MapPin,
   Package,
   PlusCircle,
+  Radar,
   ShieldAlert,
   TestTube,
   Truck,
   UserCheck,
   Users,
+  Wallet,
 } from 'lucide-react';
-import { EnterpriseShell, SideDrawer, WorkspaceSwitcher, type NavGroup } from '@pathline/shared-ui';
+import {
+  EnterpriseShell,
+  NotificationCenter,
+  SideDrawer,
+  WorkspaceSwitcher,
+  type BreadcrumbItem,
+  type NavGroup,
+} from '@pathline/shared-ui';
 import type { PortalAudience } from '@pathline/shared-types';
 import { useAdminAuthStore, type AdminUser } from './stores/adminAuthStore';
 import {
@@ -49,6 +59,26 @@ import {
   SuperAdminSystemView,
 } from './pages/SuperAdminGovernancePages';
 import {
+  SuperAdminAnalyticsPage,
+  SuperAdminControlTowerPage,
+  SuperAdminPayoutsPage,
+  SuperAdminPricingSimulatorPage,
+  SuperAdminStateDetailPage,
+  SuperAdminStatesPage,
+} from './pages/SuperAdminStatesControlPages';
+import {
+  PaginatedBookingsDirectoryView,
+  StateActivityLogsPage,
+  StateAgentsManagementView,
+  StateAnalyticsPage,
+  StateControlTowerPage,
+  StateLaboratoryDetailPage,
+  StateLabsListView,
+  StateSettlementsPage,
+  StateSupportTicketsView,
+  StateTerritoriesPage,
+} from './pages/StateAdminWorkspacePages';
+import {
   EscalationsAndExtrasView,
   ManualBookingView,
   PhleboAreaRequestsView,
@@ -58,101 +88,136 @@ import { PackageManagementPage } from './pages/PackageManagementPage';
 import { SuperAdminCatalogGovernancePage } from './pages/SuperAdminCatalogGovernancePage';
 import { CollectionApplicationsPage } from './pages/CollectionApplicationsPage';
 import { adminApi, adminClient } from './services/adminApi';
+import { superAdminApi } from './services/superAdminApi';
 import { getAuthPortalOrigin } from './config/portals';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
 
 const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
-    label: 'CONTROL TOWER',
+    label: 'OVERVIEW',
     items: [
-      { key: 'dashboard', label: 'Regional Control Tower', icon: LayoutDashboard },
-      { key: 'escalations', label: 'Escalations', icon: ShieldAlert },
+      { key: 'dashboard', label: 'State Dashboard', icon: LayoutDashboard },
+      { key: 'analytics', label: 'State Analytics', icon: BarChart3 },
+      { key: 'control-tower', label: 'State Control Tower', icon: Radar },
     ],
   },
   {
-    label: 'DIAGNOSTIC CATALOGUE',
+    label: 'NETWORK MANAGEMENT',
     items: [
-      { key: 'packages', label: 'Health Packages', icon: Package },
-      { key: 'tests', label: 'Pathology Tests', icon: FlaskConical },
-      { key: 'labs', label: 'Partner Laboratories', icon: Building2 },
-    ],
-  },
-  {
-    label: 'LOGISTICS & ORDERS',
-    items: [
-      { key: 'bookings', label: 'Patient Bookings', icon: CalendarCheck },
-      { key: 'book-order', label: 'Book Patient Order', icon: PlusCircle },
-      { key: 'collection-applications', label: 'Collection Partner Onboarding', icon: UserCheck },
-      { key: 'agents', label: 'Phlebotomists', icon: Truck },
+      { key: 'labs', label: 'Laboratories in State', icon: Building2 },
+      { key: 'agents', label: 'Collection Partners', icon: Truck },
+      { key: 'collection-applications', label: 'Partner Onboarding', icon: UserCheck },
+      { key: 'territories', label: 'Cities & Service PINs', icon: MapPin },
       { key: 'area-requests', label: 'Phlebo Area Requests', icon: MapPin },
-      { key: 'samples', label: 'Sample Tracking', icon: TestTube },
     ],
   },
   {
-    label: 'REPORTS, FINANCE & TOOLS',
+    label: 'DIAGNOSTIC MANAGEMENT',
     items: [
-      { key: 'reports', label: 'Report Workflow', icon: FileText },
-      { key: 'finance', label: 'Transactions', icon: CreditCard },
-      { key: 'support', label: 'Patient Complaints', icon: HelpCircle },
-      { key: 'troubleshooting', label: 'Troubleshooting Guide', icon: BookOpen },
+      { key: 'tests', label: 'Pathology Tests', icon: FlaskConical },
+      { key: 'packages', label: 'Health Packages', icon: Package },
     ],
+  },
+  {
+    label: 'BOOKING & LOGISTICS',
+    items: [
+      { key: 'bookings', label: 'State Bookings', icon: CalendarCheck },
+      { key: 'bookings-directory', label: 'Paginated Directory', icon: CalendarCheck },
+      { key: 'book-order', label: 'Manual Booking', icon: PlusCircle },
+      { key: 'samples', label: 'Samples & Custody', icon: TestTube },
+      { key: 'reports', label: 'Medical Reports', icon: FileText },
+    ],
+  },
+  {
+    label: 'FINANCE',
+    items: [
+      { key: 'settlements', label: 'State Settlements', icon: Wallet },
+      { key: 'finance', label: 'Transactions', icon: CreditCard },
+    ],
+  },
+  {
+    label: 'SUPPORT & COMPLIANCE',
+    items: [
+      { key: 'support', label: 'Support Tickets', icon: HelpCircle },
+      { key: 'escalations', label: 'Escalations', icon: ShieldAlert },
+      { key: 'activity-logs', label: 'My Activity Logs', icon: Activity },
+    ],
+  },
+  {
+    label: 'ACCOUNT',
+    items: [{ key: 'troubleshooting', label: 'Troubleshooting Guide', icon: BookOpen }],
   },
 ];
 
 const SUPER_ADMIN_NAV_GROUPS: NavGroup[] = [
   {
-    label: 'GLOBAL CONTROL TOWER',
+    label: 'OVERVIEW',
     items: [
       { key: 'super/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard },
-      { key: 'dashboard', label: 'Operations View', icon: Activity },
-      { key: 'escalations', label: 'Escalations', icon: ShieldAlert },
+      { key: 'super/analytics', label: 'Analytics & Reports', icon: BarChart3 },
+      { key: 'super/control-tower', label: 'Live SLA Control Tower', icon: Radar },
     ],
   },
   {
-    label: 'ADMINISTRATION',
+    label: 'ORGANIZATION MANAGEMENT',
     items: [
-      { key: 'super/admins', label: 'Administrators & Regions', icon: Users },
-      { key: 'super/approvals', label: 'Lab & Phlebo Approvals', icon: Building2 },
+      { key: 'super/states', label: 'States & Territories', icon: Globe2 },
+      { key: 'super/admins', label: 'State Admins & Users', icon: Users },
+      { key: 'super/approvals', label: 'Lab & Partner Approvals', icon: Building2 },
+      { key: 'agents', label: 'Collection Partners', icon: Truck },
     ],
   },
   {
-    label: 'CATALOGUE & PRICING',
+    label: 'DIAGNOSTIC MANAGEMENT',
     items: [
-      { key: 'packages', label: 'Health Packages', icon: Package },
       { key: 'tests', label: 'Master Pathology Tests', icon: FlaskConical },
-      { key: 'super/catalog-governance', label: 'Catalog Governance & Support', icon: ShieldAlert },
-      { key: 'pricing-slabs', label: 'Pricing Slabs & Profits', icon: Calculator },
+      { key: 'packages', label: 'Health Checkup Packages', icon: Package },
+      { key: 'super/catalog-governance', label: 'Disease & Content Governance', icon: ShieldAlert },
+      { key: 'pricing-slabs', label: 'Pricing Slabs', icon: Calculator },
+      { key: 'super/pricing-simulator', label: 'Pricing Simulator', icon: Calculator },
     ],
   },
   {
-    label: 'LOGISTICS & ORDERS',
+    label: 'OPERATIONS',
     items: [
-      { key: 'bookings', label: 'All Patient Bookings', icon: CalendarCheck },
+      { key: 'bookings', label: 'All Bookings', icon: CalendarCheck },
+      { key: 'bookings-directory', label: 'Paginated Directory', icon: CalendarCheck },
       { key: 'book-order', label: 'Book Patient Order', icon: PlusCircle },
-      { key: 'collection-applications', label: 'Collection Partner Onboarding', icon: UserCheck },
-      { key: 'agents', label: 'Phlebotomists', icon: Truck },
+      { key: 'collection-applications', label: 'Partner Onboarding', icon: UserCheck },
       { key: 'area-requests', label: 'Phlebo Area Requests', icon: MapPin },
-      { key: 'samples', label: 'Sample Tracking', icon: TestTube },
-      { key: 'reports', label: 'Report Workflow', icon: FileText },
+      { key: 'samples', label: 'Samples & Custody', icon: TestTube },
+      { key: 'reports', label: 'Medical Reports', icon: FileText },
+      { key: 'escalations', label: 'SLA Escalations', icon: ShieldAlert },
     ],
   },
   {
-    label: 'LOCATIONS, FINANCE & GROWTH',
+    label: 'FINANCE',
     items: [
-      { key: 'super/locations', label: 'Cities & PIN Zones', icon: Globe2 },
       { key: 'super/finance', label: 'Settlements & Coupons', icon: CreditCard },
-      { key: 'rewards', label: 'Rewards, Wallets & Gifts', icon: Gift },
+      { key: 'super/payouts', label: 'Collection Partner Payouts', icon: Wallet },
+      { key: 'finance', label: 'Transactions Ledger', icon: CreditCard },
     ],
   },
   {
-    label: 'PLATFORM MANAGEMENT',
+    label: 'CUSTOMER MANAGEMENT',
     items: [
-      { key: 'troubleshooting', label: 'Troubleshooting Guide', icon: BookOpen },
+      { key: 'support', label: 'Support Tickets', icon: HelpCircle },
+      { key: 'rewards', label: 'Rewards & Promotions', icon: Gift },
+    ],
+  },
+  {
+    label: 'PLATFORM GOVERNANCE',
+    items: [
+      { key: 'super/locations', label: 'Cities & PIN Zones', icon: MapPin },
       { key: 'super/audit-logs', label: 'Activity & Audit Logs', icon: ShieldAlert },
       { key: 'super/feature-flags', label: 'Feature Flags', icon: Flag },
       { key: 'super/system-health', label: 'System Health', icon: Activity },
     ],
+  },
+  {
+    label: 'ACCOUNT',
+    items: [{ key: 'troubleshooting', label: 'Troubleshooting Guide', icon: BookOpen }],
   },
 ];
 
@@ -169,6 +234,21 @@ function UnifiedAdminShellLayout() {
     labs: Array<{ _id: string; name: string; city: string }>;
     tests: Array<{ _id: string; code: string; name: string }>;
   } | null>(null);
+
+  const isSuperAdmin = user?.portalScope === 'super-admin';
+
+  const { data: notifData } = useQuery({
+    queryKey: ['portal-notifications', user?.id],
+    queryFn: () => adminApi.getNotifications(),
+    enabled: Boolean(accessToken && user),
+    refetchInterval: 30_000,
+  });
+
+  const { data: statesList = [] } = useQuery({
+    queryKey: ['super-admin', 'states-nav'],
+    queryFn: () => superAdminApi.getStates(),
+    enabled: Boolean(accessToken && isSuperAdmin),
+  });
 
   useEffect(() => {
     if (accessToken && user) {
@@ -205,19 +285,36 @@ function UnifiedAdminShellLayout() {
     return <Navigate to="/login" replace />;
   }
 
-  const isSuperAdmin = user.portalScope === 'super-admin';
   const navGroups = isSuperAdmin ? SUPER_ADMIN_NAV_GROUPS : ADMIN_NAV_GROUPS;
   const activeKey =
     location.pathname === '/super-admin/dashboard'
       ? 'super/dashboard'
       : location.pathname === '/admin/dashboard'
         ? 'dashboard'
-        : location.pathname.replace(/^\//, '') || (isSuperAdmin ? 'super/dashboard' : 'dashboard');
+        : location.pathname.startsWith('/super/states/')
+          ? 'super/states'
+          : location.pathname.startsWith('/labs/')
+            ? 'labs'
+            : location.pathname.replace(/^\//, '') || (isSuperAdmin ? 'super/dashboard' : 'dashboard');
 
+  const assignedPrimaryState = user.assignedStates[0] ?? 'Unassigned State';
   const regionBadge = isSuperAdmin
     ? 'Global Control Tower'
-    : [...user.assignedStates, ...user.assignedCities, ...user.assignedPincodes].join(' · ') ||
-      'Unassigned Region';
+    : `State: ${assignedPrimaryState}${user.assignedCities.length ? ` · ${user.assignedCities.join(', ')}` : ''}`;
+
+  const breadcrumbs: BreadcrumbItem[] = [
+    {
+      label: isSuperAdmin ? 'Super Admin' : `State Admin (${assignedPrimaryState})`,
+      onClick: () => navigate(isSuperAdmin ? '/super/dashboard' : '/dashboard'),
+    },
+    {
+      label: activeKey
+        .split('/')
+        .map((seg) => seg.replace(/-/g, ' '))
+        .map((seg) => seg.charAt(0).toUpperCase() + seg.slice(1))
+        .join(' / '),
+    },
+  ];
 
   const handleGlobalSearch = async (val: string) => {
     setCmdQuery(val);
@@ -232,12 +329,14 @@ function UnifiedAdminShellLayout() {
   return (
     <>
       <EnterpriseShell
-        portalTitle={isSuperAdmin ? 'SUPER ADMIN' : `REGIONAL ADMIN`}
+        portalTitle={isSuperAdmin ? 'SUPER ADMIN' : `STATE ADMIN · ${assignedPrimaryState.toUpperCase()}`}
         userName={user.fullName}
         userRole={regionBadge}
         navGroups={navGroups}
         activeKey={activeKey}
         onSelectNav={(key) => navigate(`/${key}`)}
+        breadcrumbs={breadcrumbs}
+        storageKey={isSuperAdmin ? 'pathline_sa_sidebar' : 'pathline_state_sidebar'}
         onLogout={() => {
           void adminClient.post('/auth/logout').catch(() => null);
           logout();
@@ -246,6 +345,20 @@ function UnifiedAdminShellLayout() {
         onOpenCommandPalette={() => setCmdOpen(true)}
         headerRight={
           <div className="flex items-center gap-2">
+            <NotificationCenter
+              items={notifData?.items ?? []}
+              unreadCount={notifData?.unreadCount ?? 0}
+              onMarkRead={(id) => {
+                void adminApi.markNotificationRead(id).then(() => {
+                  void qc.invalidateQueries({ queryKey: ['portal-notifications'] });
+                });
+              }}
+              onMarkAllRead={() => {
+                void adminApi.markAllNotificationsRead().then(() => {
+                  void qc.invalidateQueries({ queryKey: ['portal-notifications'] });
+                });
+              }}
+            />
             {user.portalScopes && user.portalScopes.length > 1 ? (
               <WorkspaceSwitcher
                 activeScope={user.portalScope}
@@ -276,15 +389,17 @@ function UnifiedAdminShellLayout() {
                 onChange={(e) => {
                   setRegionFilter(e.target.value, 'ALL');
                   void qc.invalidateQueries({ queryKey: ['admin'] });
+                  void qc.invalidateQueries({ queryKey: ['super-admin'] });
                 }}
                 aria-label="Filter by state"
                 className="h-9 rounded-xl border border-[#E4E7EC] bg-[#FFF9E5] px-2.5 text-xs font-semibold text-[#101828]"
               >
-                <option value="ALL">All India</option>
-                <option value="Gujarat">Gujarat</option>
-                <option value="Maharashtra">Maharashtra</option>
-                <option value="Karnataka">Karnataka</option>
-                <option value="Delhi">Delhi</option>
+                <option value="ALL">All States ({statesList.length})</option>
+                {statesList.map((st) => (
+                  <option key={st.code} value={st.name}>
+                    {st.name}
+                  </option>
+                ))}
               </select>
             ) : (
               <span className="hidden rounded-xl border border-[#FDE68A] bg-[#FFF9E5] px-3 py-1.5 text-xs font-bold text-[#A16207] sm:inline-block">
@@ -310,19 +425,26 @@ function UnifiedAdminShellLayout() {
             path="/admin/dashboard"
             element={<AdminDashboardPage onNavigate={(k) => navigate(`/${k}`)} />}
           />
+          <Route path="/analytics" element={<StateAnalyticsPage />} />
+          <Route path="/control-tower" element={<StateControlTowerPage />} />
+          <Route path="/territories" element={<StateTerritoriesPage />} />
+          <Route path="/labs" element={<StateLabsListView />} />
+          <Route path="/labs/:id" element={<StateLaboratoryDetailPage />} />
+          <Route path="/agents" element={<StateAgentsManagementView />} />
           <Route path="/bookings" element={<AdminBookingsView />} />
+          <Route path="/bookings-directory" element={<PaginatedBookingsDirectoryView />} />
           <Route path="/book-order" element={<ManualBookingView />} />
           <Route path="/collection-applications" element={<CollectionApplicationsPage />} />
-          <Route path="/labs" element={<AdminGenericListView section="labs" />} />
-          <Route path="/agents" element={<AdminGenericListView section="agents" />} />
           <Route path="/area-requests" element={<PhleboAreaRequestsView />} />
           <Route path="/samples" element={<AdminGenericListView section="samples" />} />
           <Route path="/tests" element={<AdminCatalogueTestsView />} />
           <Route path="/packages" element={<PackageManagementPage />} />
           <Route path="/pricing-slabs" element={<PricingSlabsView />} />
           <Route path="/reports" element={<AdminReportsMetadataView />} />
+          <Route path="/settlements" element={<StateSettlementsPage />} />
           <Route path="/finance" element={<AdminGenericListView section="finance" />} />
-          <Route path="/support" element={<AdminGenericListView section="support" />} />
+          <Route path="/support" element={<StateSupportTicketsView />} />
+          <Route path="/activity-logs" element={<StateActivityLogsPage />} />
           <Route
             path="/escalations"
             element={<EscalationsAndExtrasView mode="escalations" />}
@@ -333,7 +455,7 @@ function UnifiedAdminShellLayout() {
           />
           <Route path="/rewards" element={<EscalationsAndExtrasView mode="rewards" />} />
 
-          {/* Super Admin Routes — restricted by portalScope */}
+          {/* Super Admin Routes — restricted strictly by portalScope === 'super-admin' */}
           <Route
             path="/super/dashboard"
             element={
@@ -353,6 +475,30 @@ function UnifiedAdminShellLayout() {
                 <Navigate to="/admin/dashboard" replace />
               )
             }
+          />
+          <Route
+            path="/super/analytics"
+            element={isSuperAdmin ? <SuperAdminAnalyticsPage /> : <Navigate to="/admin/dashboard" replace />}
+          />
+          <Route
+            path="/super/control-tower"
+            element={isSuperAdmin ? <SuperAdminControlTowerPage /> : <Navigate to="/admin/dashboard" replace />}
+          />
+          <Route
+            path="/super/states"
+            element={isSuperAdmin ? <SuperAdminStatesPage /> : <Navigate to="/admin/dashboard" replace />}
+          />
+          <Route
+            path="/super/states/:code"
+            element={isSuperAdmin ? <SuperAdminStateDetailPage /> : <Navigate to="/admin/dashboard" replace />}
+          />
+          <Route
+            path="/super/pricing-simulator"
+            element={isSuperAdmin ? <SuperAdminPricingSimulatorPage /> : <Navigate to="/admin/dashboard" replace />}
+          />
+          <Route
+            path="/super/payouts"
+            element={isSuperAdmin ? <SuperAdminPayoutsPage /> : <Navigate to="/admin/dashboard" replace />}
           />
           <Route
             path="/super/catalog-governance"
@@ -461,6 +607,20 @@ function UnifiedAdminShellLayout() {
                   {b.bookingNumber} — {b.customerName}
                 </strong>
                 <span>{b.status}</span>
+              </button>
+            ))}
+            {cmdResults.labs.map((l) => (
+              <button
+                key={l._id}
+                type="button"
+                onClick={() => {
+                  setCmdOpen(false);
+                  navigate(`/labs/${l._id}`);
+                }}
+                className="flex w-full justify-between rounded-lg border border-[#E4E7EC] p-2.5 hover:bg-[#FFF9E5]"
+              >
+                <strong>{l.name}</strong>
+                <span>{l.city}</span>
               </button>
             ))}
             {cmdResults.tests.map((t) => (

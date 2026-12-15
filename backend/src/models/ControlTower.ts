@@ -72,6 +72,9 @@ export const PhleboAreaRequestModel = mongoose.model<IPhleboAreaRequest>(
 export interface IEscalation extends Document {
   escalationCode: string;
   bookingNumber?: string;
+  slaRuleKey?: string;
+  uniqueEventKey?: string;
+  assignedStateAdminId?: string;
   state: string;
   city: string;
   category: string;
@@ -80,12 +83,16 @@ export interface IEscalation extends Document {
   raisedBy: string;
   status: 'OPEN' | 'IN_REVIEW' | 'RESOLVED';
   resolutionNote?: string;
+  resolvedAt?: Date;
 }
 
 const escalationSchema = new Schema<IEscalation>(
   {
     escalationCode: { type: String, required: true, unique: true },
     bookingNumber: { type: String },
+    slaRuleKey: { type: String },
+    uniqueEventKey: { type: String, sparse: true, unique: true },
+    assignedStateAdminId: { type: String, index: true },
     state: { type: String, required: true, index: true },
     city: { type: String, required: true, index: true },
     category: { type: String, required: true },
@@ -94,6 +101,7 @@ const escalationSchema = new Schema<IEscalation>(
     raisedBy: { type: String, required: true },
     status: { type: String, enum: ['OPEN', 'IN_REVIEW', 'RESOLVED'], default: 'OPEN' },
     resolutionNote: { type: String },
+    resolvedAt: { type: Date },
   },
   { timestamps: true },
 );

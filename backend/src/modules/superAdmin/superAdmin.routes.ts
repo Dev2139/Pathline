@@ -6,6 +6,7 @@ import { DEFAULT_ROLE_PERMISSIONS } from '@pathline/shared-types';
 import { authenticatePortal, recordAuditLog, requirePermission } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
+import { superAdminGovernanceExtRouter } from './superAdminGovernanceExt.routes.js';
 import { UserModel } from '../../models/User.js';
 import { RoleModel } from '../../models/Role.js';
 import { LaboratoryModel, CollectionAgentModel } from '../../models/Partner.js';
@@ -1351,3 +1352,5 @@ superAdminRouter.post('/pricing-slabs', requirePermission('settings.manage'), as
     next(err);
   }
 });
+
+superAdminRouter.use(superAdminGovernanceExtRouter);

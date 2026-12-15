@@ -15,11 +15,19 @@ export interface ILabBranch {
 export interface ILaboratory extends Document {
   name: string;
   slug: string;
+  laboratoryCode?: string;
+  brandName?: string;
+  laboratoryType?: string;
   state: string;
+  district?: string;
   city: string;
   branchArea: string;
+  address?: string;
+  primaryPincode?: string;
   pincodes: string[];
   accreditations: string[];
+  accreditationValidity?: string;
+  dailyCapacity?: number;
   verificationStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
   isActive: boolean;
   rating: number | null;
@@ -56,11 +64,19 @@ const laboratorySchema = new Schema<ILaboratory>(
   {
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    laboratoryCode: { type: String, sparse: true, unique: true, uppercase: true, trim: true },
+    brandName: { type: String, trim: true },
+    laboratoryType: { type: String, default: 'Diagnostic Pathology Lab' },
     state: { type: String, default: 'Maharashtra', index: true },
+    district: { type: String, trim: true },
     city: { type: String, required: true, index: true },
     branchArea: { type: String, required: true },
+    address: { type: String, trim: true },
+    primaryPincode: { type: String, trim: true },
     pincodes: { type: [String], default: [] },
     accreditations: { type: [String], default: [] },
+    accreditationValidity: { type: String, trim: true },
+    dailyCapacity: { type: Number, default: 100 },
     verificationStatus: {
       type: String,
       enum: ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'],

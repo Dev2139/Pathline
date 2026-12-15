@@ -2,13 +2,33 @@ import { createApiClient } from '@pathline/api-client';
 import { PORTAL_AUDIENCES } from '@pathline/shared-types';
 import { useAdminAuthStore, type AdminUser } from '../stores/adminAuthStore';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1';
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1';
 
 export const adminClient = createApiClient({
   baseUrl: BASE_URL,
   portal: PORTAL_AUDIENCES.ADMIN,
   getAccessToken: () => useAdminAuthStore.getState().accessToken,
 });
+
+export async function downloadAuthorizedCsv(path: string, filename: string): Promise<void> {
+  const token = useAdminAuthStore.getState().accessToken;
+  const response = await fetch(`${BASE_URL}${path}`, {
+    credentials: 'include',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    throw new Error('Authorized CSV export failed.');
+  }
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.URL.revokeObjectURL(url);
+}
 
 function regionQueryString(): string {
   const { selectedStateFilter, selectedCityFilter } = useAdminAuthStore.getState();
@@ -615,7 +635,174 @@ export const adminApi = {
     }
     return response.blob();
   },
+  getNotifications: () =>
+    adminClient.get<{
+      items: Array<{
+        _id: string;
+        title: string;
+        message: string;
+        type: string;
+        isRead: boolean;
+        createdAt: string;
+        actionUrl?: string;
+      }>;
+      unreadCount: number;
+    }>('/notifications'),
+  markNotificationRead: (id: string) => adminClient.patch(`/notifications/${id}/read`),
+  markAllNotificationsRead: () => adminClient.patch('/notifications/read-all'),
+  getStateAnalytics: () => adminClient.get<StateAnalyticsData>(`/admin/analytics${regionQueryString()}`),
+  getControlTower: () => adminClient.get<StateControlTowerData>(`/admin/control-tower${regionQueryString()}`),
+  runSlaSweep: (state?: string) =>
+    adminClient.post<{ checkedBookings: number; checkedReports: number; createdCount: number }>(
+      '/admin/sla/sweep',
+      state ? { state } : {},
+    ),
+  getLaboratoryDetail: (id: string) =>
+    adminClient.get<StateLaboratoryDetail>(`/admin/laboratories/${encodeURIComponent(id)}/detail`),
+  getTerritories: () => adminClient.get<StateTerritoriesData>(`/admin/territories${regionQueryString()}`),
+  createTerritoryCity: (payload: { name: string; district?: string; state?: string }) =>
+    adminClient.post('/admin/territories/city', payload),
+  createTerritoryPincode: (payload: { cityId: string; pincode: string; locality: string; district?: string }) =>
+    adminClient.post('/admin/territories/pincode', payload),
+  inviteAgent: (payload: {
+    fullName: string;
+    email: string;
+    phone: string;
+    city: string;
+    zone: string;
+    pincodes: string[];
+    agentType: 'PHLEBOTOMIST' | 'COURIER';
+    qualification: string;
+    state?: string;
+  }) => adminClient.post('/admin/agents', payload),
+  updateAgentStatus: (id: string, approvalStatus: 'APPROVED' | 'SUSPENDED' | 'REJECTED') =>
+    adminClient.patch(`/admin/agents/${encodeURIComponent(id)}/status`, { approvalStatus }),
+  getStateSettlements: () => adminClient.get<StateSettlementRecord[]>('/admin/settlements'),
+  prepareStateSettlement: (payload: { laboratoryId: string; periodLabel: string }) =>
+    adminClient.post<StateSettlementRecord>('/admin/settlements/prepare', payload),
+  updateSupportTicket: (
+    id: string,
+    payload: { status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED'; escalateToSuperAdmin?: boolean; note?: string },
+  ) => adminClient.patch(`/admin/support/tickets/${encodeURIComponent(id)}`, payload),
+  getStateActivityLogs: () =>
+    adminClient.get<
+      Array<{
+        _id: string;
+        actorEmail: string;
+        actorRole: string;
+        action: string;
+        resourceType: string;
+        result: string;
+        summary: string;
+        createdAt: string;
+      }>
+    >('/admin/activity-logs'),
+  getPaginatedBookings: (params?: { page?: number; limit?: number; status?: string; q?: string; city?: string }) => {
+    const qs = new URLSearchParams();
+    const { selectedStateFilter, selectedCityFilter } = useAdminAuthStore.getState();
+    if (selectedStateFilter && selectedStateFilter !== 'ALL') qs.set('state', selectedStateFilter);
+    const cityVal = params?.city ?? selectedCityFilter;
+    if (cityVal && cityVal !== 'ALL') qs.set('city', cityVal);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.q) qs.set('q', params.q);
+    return adminClient.get<PaginatedBookingsResponse>(`/admin/bookings/paginated?${qs.toString()}`);
+  },
+  exportStateCsv: (resource: 'bookings' | 'transactions') =>
+    downloadAuthorizedCsv(`/admin/export/${resource}`, `pathline-state-${resource}.csv`),
 };
+
+export interface StateAnalyticsData {
+  cityDistribution: Array<{ city: string; bookings: number; revenuePaise: number; completed: number }>;
+  trends: Array<{ date: string; bookings: number; revenuePaise: number }>;
+  statusDistribution: Array<{ status: string; count: number }>;
+  labSummary: Array<{ laboratoryName: string; bookings: number; revenuePaise: number }>;
+}
+
+export interface StateControlTowerData {
+  unassignedBookings: BookingRecord[];
+  failedCollections: BookingRecord[];
+  delayedReports: Array<{
+    _id: string;
+    reportNumber: string;
+    bookingNumber: string;
+    patientName: string;
+    laboratoryName: string;
+    status: string;
+  }>;
+  openEscalations: Array<{
+    _id: string;
+    escalationCode: string;
+    bookingNumber: string;
+    state: string;
+    city: string;
+    category: string;
+    priority: string;
+    description: string;
+    status: string;
+    createdAt: string;
+  }>;
+}
+
+export interface StateLaboratoryDetail {
+  laboratory: LabRecord & {
+    laboratoryCode?: string;
+    brandName?: string;
+    laboratoryType?: string;
+    district?: string;
+    address?: string;
+    primaryPincode?: string;
+    accreditationValidity?: string;
+    dailyCapacity?: number;
+    phone?: string;
+    email?: string;
+    licenseNumber?: string;
+    accreditationNumber?: string;
+    commissionBps?: number;
+    homeCollectionSupported?: boolean;
+    pincodes?: string[];
+  };
+  tests: Array<{ _id: string; code: string; name: string; category: string; pricePaise: number; active: boolean }>;
+  packages: Array<{ _id: string; code: string; title: string; finalPricePaise: number; active: boolean }>;
+  bookings: BookingRecord[];
+  samples: Array<{ _id: string; barcode: string; bookingNumber: string; patientName: string; status: string }>;
+  reports: Array<{ _id: string; reportNumber: string; bookingNumber: string; patientName: string; status: string }>;
+  agents: AgentRecord[];
+  settlements: StateSettlementRecord[];
+}
+
+export interface StateTerritoriesData {
+  cities: Array<{ _id: string; name: string; slug: string; state: string; district?: string; isActive: boolean }>;
+  areas: Array<{
+    _id: string;
+    pincode: string;
+    locality: string;
+    cityName: string;
+    district?: string;
+    state: string;
+    isActive: boolean;
+    coveringLabsCount: number;
+    coveringAgentsCount: number;
+  }>;
+}
+
+export interface StateSettlementRecord {
+  _id: string;
+  settlementRef: string;
+  laboratoryName: string;
+  periodLabel: string;
+  grossPaise: number;
+  commissionPaise: number;
+  netPayablePaise: number;
+  status: string;
+  createdAt?: string;
+}
+
+export interface PaginatedBookingsResponse {
+  items: BookingRecord[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+}
 
 export interface CollectionApplicationDocSummary {
   documentId: string;

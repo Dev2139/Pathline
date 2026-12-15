@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   LogOut,
@@ -13,12 +14,18 @@ import { cn } from './index.js';
 
 export interface NavGroup {
   label: string;
+  collapsible?: boolean;
   items: Array<{
     key: string;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: string | number;
   }>;
+}
+
+export interface BreadcrumbItem {
+  label: string;
+  onClick?: () => void;
 }
 
 export interface EnterpriseShellProps {
@@ -31,6 +38,8 @@ export interface EnterpriseShellProps {
   onLogout: () => void;
   onOpenCommandPalette?: () => void;
   headerRight?: React.ReactNode;
+  breadcrumbs?: BreadcrumbItem[];
+  storageKey?: string;
   children: React.ReactNode;
 }
 
@@ -44,11 +53,35 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
   onLogout,
   onOpenCommandPalette,
   headerRight,
+  breadcrumbs,
+  storageKey = 'pathline_sidebar_collapsed',
   children,
 }) => {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !storageKey) return false;
+    try {
+      return window.localStorage.getItem(storageKey) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
+  const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined' && storageKey) {
+        try {
+          window.localStorage.setItem(storageKey, next ? '1' : '0');
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -89,7 +122,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
         ) : (
           <button
             type="button"
-            onClick={() => setCollapsed((v) => !v)}
+            onClick={toggleCollapsed}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             className="hidden rounded-lg p-1.5 text-[#98A2B3] hover:bg-[#1F2937] hover:text-white lg:inline-flex"
           >
@@ -98,54 +131,77 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
-        {navGroups.map((group) => (
-          <div key={group.label}>
-            {(!collapsed || isMobile) && (
-              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-[#667085]">
-                {group.label}
-              </p>
-            )}
-            <div className="space-y-0.5">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const active = item.key === activeKey;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    title={collapsed && !isMobile ? item.label : undefined}
-                    onClick={() => {
-                      onSelectNav(item.key);
-                      if (isMobile) setMobileOpen(false);
-                    }}
-                    className={cn(
-                      'flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-colors',
-                      active
-                        ? 'bg-[#FFCC00] font-bold text-[#101828]'
-                        : 'text-[#D0D5DD] hover:bg-[#1F2937] hover:text-white',
-                    )}
-                  >
-                    <span className="flex items-center gap-2.5 truncate">
-                      <Icon className="h-4 w-4 shrink-0" />
-                      {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
-                    </span>
-                    {(!collapsed || isMobile) && item.badge !== undefined ? (
-                      <span
+      <nav className="flex-1 overflow-y-auto px-2.5 py-4 space-y-4">
+        {navGroups.map((group) => {
+          const hasActive = group.items.some((item) => item.key === activeKey);
+          const isGroupClosed = Boolean(closedGroups[group.label]) && !hasActive && !collapsed && !isMobile;
+          return (
+            <div key={group.label}>
+              {(!collapsed || isMobile) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setClosedGroups((prev) => ({
+                      ...prev,
+                      [group.label]: !prev[group.label],
+                    }))
+                  }
+                  className="mb-1.5 flex w-full items-center justify-between px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-[#667085] hover:text-[#D0D5DD]"
+                >
+                  <span>{group.label}</span>
+                  {group.collapsible !== false ? (
+                    <ChevronDown
+                      className={cn(
+                        'h-3 w-3 transition-transform',
+                        isGroupClosed ? '-rotate-90' : 'rotate-0',
+                      )}
+                    />
+                  ) : null}
+                </button>
+              )}
+              {!isGroupClosed ? (
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = item.key === activeKey;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        title={collapsed && !isMobile ? item.label : undefined}
+                        onClick={() => {
+                          onSelectNav(item.key);
+                          if (isMobile) setMobileOpen(false);
+                        }}
                         className={cn(
-                          'ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-bold',
-                          active ? 'bg-[#101828] text-[#FFCC00]' : 'bg-[#1F2937] text-[#FFCC00]',
+                          'flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-colors',
+                          active
+                            ? 'bg-[#FFCC00] font-bold text-[#101828]'
+                            : 'text-[#D0D5DD] hover:bg-[#1F2937] hover:text-white',
                         )}
                       >
-                        {item.badge}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
+                        <span className="flex items-center gap-2.5 truncate">
+                          <Icon className="h-4 w-4 shrink-0" />
+                          {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
+                        </span>
+                        {(!collapsed || isMobile) && item.badge !== undefined ? (
+                          <span
+                            className={cn(
+                              'ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-bold',
+                              active ? 'bg-[#101828] text-[#FFCC00]' : 'bg-[#1F2937] text-[#FFCC00]',
+                            )}
+                          >
+                            {item.badge}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </nav>
 
       <div className="border-t border-[#1F2937] p-3">
@@ -237,7 +293,29 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main className="flex-1 p-4 sm:p-6">
+          {breadcrumbs && breadcrumbs.length > 0 ? (
+            <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-[#667085]">
+              {breadcrumbs.map((crumb, idx) => (
+                <React.Fragment key={`${crumb.label}-${idx}`}>
+                  {idx > 0 ? <span className="text-[#CBD5E1]">/</span> : null}
+                  {crumb.onClick ? (
+                    <button
+                      type="button"
+                      onClick={crumb.onClick}
+                      className="font-medium hover:text-[#101828] hover:underline"
+                    >
+                      {crumb.label}
+                    </button>
+                  ) : (
+                    <span className="font-semibold text-[#101828]">{crumb.label}</span>
+                  )}
+                </React.Fragment>
+              ))}
+            </nav>
+          ) : null}
+          {children}
+        </main>
       </div>
     </div>
   );

@@ -1,9 +1,40 @@
 import mongoose, { Schema, type Document } from 'mongoose';
 
+export interface IState extends Document {
+  name: string;
+  code: string;
+  operationalStatus: 'ACTIVE' | 'PAUSED';
+  slaAcceptanceMinutes: number;
+  slaReportDelayHours: number;
+  notes?: string;
+  activatedBy?: string;
+}
+
+const stateSchema = new Schema<IState>(
+  {
+    name: { type: String, required: true, unique: true, trim: true },
+    code: { type: String, required: true, unique: true, uppercase: true, trim: true },
+    operationalStatus: {
+      type: String,
+      enum: ['ACTIVE', 'PAUSED'],
+      default: 'ACTIVE',
+      index: true,
+    },
+    slaAcceptanceMinutes: { type: Number, default: 10, min: 1 },
+    slaReportDelayHours: { type: Number, default: 24, min: 1 },
+    notes: { type: String },
+    activatedBy: { type: String },
+  },
+  { timestamps: true },
+);
+
+export const StateModel = mongoose.model<IState>('State', stateSchema);
+
 export interface ICity extends Document {
   name: string;
   slug: string;
   state: string;
+  district?: string;
   aliases: string[];
   landmarkName: string;
   landmarkIconKey: string;
@@ -16,7 +47,8 @@ const citySchema = new Schema<ICity>(
   {
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    state: { type: String, required: true, trim: true },
+    state: { type: String, required: true, trim: true, index: true },
+    district: { type: String, trim: true },
     aliases: { type: [String], default: [] },
     landmarkName: { type: String, required: true },
     landmarkIconKey: { type: String, required: true },
@@ -35,6 +67,7 @@ export interface IServiceArea extends Document {
   cityId?: mongoose.Types.ObjectId;
   citySlug?: string;
   cityName?: string;
+  district?: string;
   state?: string;
   locality?: string;
   areaName?: string;
@@ -49,7 +82,8 @@ const serviceAreaSchema = new Schema<IServiceArea>(
     cityId: { type: Schema.Types.ObjectId, ref: 'City', index: true },
     citySlug: { type: String, trim: true, lowercase: true },
     cityName: { type: String, trim: true },
-    state: { type: String, trim: true },
+    district: { type: String, trim: true },
+    state: { type: String, trim: true, index: true },
     locality: { type: String, trim: true },
     areaName: { type: String, trim: true },
     pincode: { type: String, required: true, trim: true, index: true },

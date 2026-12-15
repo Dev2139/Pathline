@@ -11,6 +11,7 @@ import {
 } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
+import { stateOperationsExtRouter } from './stateOperationsExt.routes.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/catalogHelpers.js';
 import { computeRealPackageAnalytics } from '../../utils/packageRankingEngine.js';
@@ -2111,3 +2112,5 @@ adminRouter.patch(
     }
   },
 );
+
+adminRouter.use(stateOperationsExtRouter);

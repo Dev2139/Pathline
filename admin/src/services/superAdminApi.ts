@@ -1,4 +1,9 @@
-import { adminClient } from './adminApi';
+import {
+  adminClient,
+  downloadAuthorizedCsv,
+  type BookingRecord,
+  type PaginatedBookingsResponse,
+} from './adminApi';
 
 export interface SuperAdminDashboardData {
   kpis: {
@@ -257,4 +262,187 @@ export const superAdminApi = {
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return adminClient.get<PackageAnalyticsResponse>(`/super-admin/catalogue/package-analytics${suffix}`);
   },
+  getAnalytics: (params?: {
+    preset?: string;
+    from?: string;
+    to?: string;
+    state?: string;
+    city?: string;
+    laboratory?: string;
+    bookingStatus?: string;
+    paymentStatus?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.preset) qs.set('preset', params.preset);
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.state && params.state !== 'ALL') qs.set('state', params.state);
+    if (params?.city && params.city !== 'ALL') qs.set('city', params.city);
+    if (params?.laboratory && params.laboratory !== 'ALL') qs.set('laboratory', params.laboratory);
+    if (params?.bookingStatus && params.bookingStatus !== 'ALL') qs.set('bookingStatus', params.bookingStatus);
+    if (params?.paymentStatus && params.paymentStatus !== 'ALL') qs.set('paymentStatus', params.paymentStatus);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return adminClient.get<SuperAdminAnalyticsResponse>(`/super-admin/analytics${suffix}`);
+  },
+  getStates: (q?: string) => {
+    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
+    return adminClient.get<StatePerformanceRow[]>(`/super-admin/states${qs}`);
+  },
+  upsertState: (payload: {
+    name: string;
+    code: string;
+    operationalStatus?: 'ACTIVE' | 'PAUSED';
+    slaAcceptanceMinutes?: number;
+    slaReportDelayHours?: number;
+    notes?: string;
+  }) => adminClient.post('/super-admin/states', payload),
+  updateState: (
+    code: string,
+    payload: {
+      operationalStatus?: 'ACTIVE' | 'PAUSED';
+      slaAcceptanceMinutes?: number;
+      slaReportDelayHours?: number;
+      notes?: string;
+    },
+  ) => adminClient.patch(`/super-admin/states/${encodeURIComponent(code)}`, payload),
+  getStateDetail: (code: string) =>
+    adminClient.get<StateDetailResponse>(`/super-admin/states/${encodeURIComponent(code)}/detail`),
+  getControlTower: (state?: string) => {
+    const qs = state && state !== 'ALL' ? `?state=${encodeURIComponent(state)}` : '';
+    return adminClient.get<SuperAdminControlTowerResponse>(`/super-admin/control-tower${qs}`);
+  },
+  runSlaSweep: (state?: string) =>
+    adminClient.post<{ checkedBookings: number; checkedReports: number; createdCount: number }>(
+      '/super-admin/sla/sweep',
+      state && state !== 'ALL' ? { state } : {},
+    ),
+  resolveEscalation: (id: string, payload: { resolutionNote: string; status?: 'IN_REVIEW' | 'RESOLVED' }) =>
+    adminClient.patch(`/super-admin/escalations/${encodeURIComponent(id)}/resolve`, payload),
+  simulatePricing: (payload: {
+    patientPayablePaise: number;
+    discountPaise?: number;
+    labProcessingCostPaise: number;
+    collectionPartnerPayoutPaise: number;
+    gatewayFeeBps?: number;
+    taxRateBps?: number;
+  }) => adminClient.post<PricingSimulationResult>('/super-admin/pricing/simulate', payload),
+  getAgentPayouts: (state?: string) => {
+    const qs = state && state !== 'ALL' ? `?state=${encodeURIComponent(state)}` : '';
+    return adminClient.get<AgentPayoutRow[]>(`/super-admin/payouts/agents${qs}`);
+  },
+  approveAgentPayout: (payload: {
+    agentId: string;
+    agentName: string;
+    amountPaise: number;
+    periodLabel: string;
+  }) => adminClient.post('/super-admin/payouts/agents/approve', payload),
+  getPaginatedBookings: (params?: {
+    page?: number;
+    limit?: number;
+    state?: string;
+    city?: string;
+    status?: string;
+    q?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.state && params.state !== 'ALL') qs.set('state', params.state);
+    if (params?.city && params.city !== 'ALL') qs.set('city', params.city);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.q) qs.set('q', params.q);
+    return adminClient.get<PaginatedBookingsResponse>(`/super-admin/bookings/paginated?${qs.toString()}`);
+  },
+  exportCsv: (
+    resource: 'bookings' | 'laboratories' | 'settlements' | 'transactions' | 'audit-logs',
+    state?: string,
+  ) => {
+    const qs = state && state !== 'ALL' ? `?state=${encodeURIComponent(state)}` : '';
+    return downloadAuthorizedCsv(`/super-admin/export/${resource}${qs}`, `pathline-${resource}.csv`);
+  },
 };
+
+export interface SuperAdminAnalyticsResponse {
+  summary: {
+    totalBookings: number;
+    grossRevenuePaise: number;
+    completedBookings: number;
+    publishedReportsCount: number;
+    completionRatePct: number;
+    comparison: {
+      bookingsDeltaPct: number | null;
+      revenueDeltaPct: number | null;
+    };
+  };
+  trends: Array<{ date: string; bookings: number; revenuePaise: number; completed: number }>;
+  stateContribution: Array<{ state: string; bookings: number; revenuePaise: number; completed: number }>;
+  statusDistribution: Array<{ status: string; count: number }>;
+  labPerformance: Array<{ laboratoryName: string; bookings: number; revenuePaise: number; completed: number }>;
+}
+
+export interface StatePerformanceRow {
+  name: string;
+  code: string;
+  operationalStatus: 'ACTIVE' | 'PAUSED' | string;
+  slaAcceptanceMinutes: number;
+  assignedStateAdmins: Array<{ id: string; fullName: string; email: string }>;
+  activeCities: number;
+  serviceablePincodes: number;
+  activeLabs: number;
+  activeAgents: number;
+  totalBookings: number;
+  completedBookings: number;
+  revenuePaise: number;
+  operatingContributionPaise: number;
+  slaCompliancePct: number;
+  openEscalations: number;
+}
+
+export interface StateDetailResponse {
+  state: { name: string; code: string; operationalStatus: string; slaAcceptanceMinutes?: number };
+  admins: Array<{ _id: string; fullName: string; email: string; status: string; assignedCities?: string[] }>;
+  cities: Array<{ _id: string; name: string; district?: string; isActive: boolean }>;
+  labs: Array<{ _id: string; name: string; city: string; verificationStatus: string; reportTurnaroundHours: number }>;
+  agents: Array<{ _id: string; fullName: string; city: string; approvalStatus: string; availability: string }>;
+  bookings: BookingRecord[];
+  settlements: Array<{ _id: string; settlementRef: string; laboratoryName: string; netPayablePaise: number; status: string }>;
+}
+
+export interface SuperAdminControlTowerResponse {
+  unassignedBookings: BookingRecord[];
+  failedCollections: BookingRecord[];
+  rejectedSamples: Array<{ _id: string; barcode: string; bookingNumber: string; patientName: string; laboratoryName: string }>;
+  delayedReports: Array<{ _id: string; reportNumber: string; bookingNumber: string; patientName: string; laboratoryName: string }>;
+  openEscalations: Array<{
+    _id: string;
+    escalationCode: string;
+    bookingNumber: string;
+    state: string;
+    city: string;
+    category: string;
+    priority: string;
+    description: string;
+    status: string;
+    createdAt: string;
+  }>;
+  openTickets: Array<{ _id: string; ticketNumber: string; subject: string; priority: string; status: string }>;
+}
+
+export interface PricingSimulationResult {
+  simulationOnly: boolean;
+  netCollectedPaise: number;
+  paymentGatewayFeePaise: number;
+  taxAmountPaise: number;
+  totalDirectCostsPaise: number;
+  operatingContributionPaise: number;
+  marginPct: number;
+}
+
+export interface AgentPayoutRow {
+  agentId: string;
+  agentName: string;
+  state: string;
+  city: string;
+  tasks: number;
+  payablePaise: number;
+}
