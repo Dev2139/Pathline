@@ -7,6 +7,12 @@ import { authenticatePortal, recordAuditLog, requirePermission } from '../../mid
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { superAdminGovernanceExtRouter } from './superAdminGovernanceExt.routes.js';
+import { superAdminCommandExtRouter } from './superAdminCommandExt.routes.js';
+import {
+  ACTIVE_LAB_QUERY,
+  PRODUCTION_BOOKING_FILTER,
+  SERVICEABLE_PIN_QUERY,
+} from '../../services/superAdminMetricsService.js';
 import { UserModel } from '../../models/User.js';
 import { RoleModel } from '../../models/Role.js';
 import { LaboratoryModel, CollectionAgentModel } from '../../models/Partner.js';
@@ -83,25 +89,27 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
       UserModel.countDocuments({ portalScope: 'admin' }),
       UserModel.countDocuments({ portalScope: 'admin', status: 'ACTIVE' }),
       LaboratoryModel.countDocuments(),
-      LaboratoryModel.countDocuments({ verificationStatus: 'APPROVED', isActive: true }),
+      LaboratoryModel.countDocuments(ACTIVE_LAB_QUERY),
       LaboratoryModel.countDocuments({ verificationStatus: 'PENDING' }),
       CollectionAgentModel.countDocuments(),
       CollectionAgentModel.countDocuments({ approvalStatus: 'APPROVED' }),
       CollectionAgentModel.countDocuments({ approvalStatus: 'APPROVED', availability: 'ONLINE' }),
       CollectionAgentModel.countDocuments({ approvalStatus: 'PENDING' }),
       CustomerAccountModel.countDocuments({ status: 'ACTIVE' }),
-      BookingModel.countDocuments(dateFilter),
-      BookingModel.countDocuments({ appointmentDate: todayIst }),
+      BookingModel.countDocuments({ ...PRODUCTION_BOOKING_FILTER, ...dateFilter }),
+      BookingModel.countDocuments({ ...PRODUCTION_BOOKING_FILTER, appointmentDate: todayIst }),
       BookingModel.countDocuments({
+        ...PRODUCTION_BOOKING_FILTER,
         ...dateFilter,
         status: { $in: ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING', 'AGENT_ASSIGNED'] },
       }),
-      BookingModel.countDocuments({ ...dateFilter, status: 'SAMPLE_IN_TRANSIT' }),
+      BookingModel.countDocuments({ ...PRODUCTION_BOOKING_FILTER, ...dateFilter, status: 'SAMPLE_IN_TRANSIT' }),
       MedicalReportModel.countDocuments({
         ...dateFilter,
         status: { $in: ['AWAITING_SAMPLE', 'PROCESSING', 'AWAITING_CLINICAL_REVIEW', 'DELAYED'] },
       }),
       BookingModel.countDocuments({
+        ...PRODUCTION_BOOKING_FILTER,
         ...dateFilter,
         status: { $in: ['COMPLETED', 'REPORT_PUBLISHED'] },
       }),
@@ -110,7 +118,7 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
       }),
       PartnerApplicationModel.countDocuments({ status: { $in: ['SUBMITTED', 'UNDER_REVIEW'] } }),
       CityModel.countDocuments({ isActive: true }),
-      ServiceAreaModel.countDocuments({ isActive: true, homeCollectionAvailable: true }),
+      ServiceAreaModel.countDocuments(SERVICEABLE_PIN_QUERY),
       TransactionModel.aggregate([
         { $match: { status: 'SUCCESS', ...dateFilter } },
         {
@@ -136,7 +144,7 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
         },
       ]),
       BookingModel.aggregate([
-        { $match: dateFilter },
+        { $match: { ...PRODUCTION_BOOKING_FILTER, ...dateFilter } },
         {
           $group: {
             _id: '$city',
@@ -146,7 +154,7 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
         },
         { $sort: { bookings: -1 } },
       ]),
-      LaboratoryModel.find({ verificationStatus: 'APPROVED' }).limit(5).lean(),
+      LaboratoryModel.find(ACTIVE_LAB_QUERY).limit(5).lean(),
       AuditLogModel.find().sort({ createdAt: -1 }).limit(8).lean(),
     ]);
 
@@ -1354,3 +1362,4 @@ superAdminRouter.post('/pricing-slabs', requirePermission('settings.manage'), as
 });
 
 superAdminRouter.use(superAdminGovernanceExtRouter);
+superAdminRouter.use(superAdminCommandExtRouter);

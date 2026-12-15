@@ -6,6 +6,12 @@ import { env } from '../src/config/env.js';
 import { EscalationModel } from '../src/models/ControlTower.js';
 import { StateModel } from '../src/models/Location.js';
 import { buildCsvDocument, escapeCsvCell } from '../src/utils/csvExport.js';
+import {
+  buildProductionBookingMatch,
+  computeSafeDeltaPct,
+  resolveCommandDateRange,
+  SERVICEABLE_PIN_QUERY,
+} from '../src/services/superAdminMetricsService.js';
 
 function signTestToken(payload: Record<string, unknown>) {
   return jwt.sign(payload, env.JWT_ACCESS_SECRET, { expiresIn: '15m' });
@@ -156,5 +162,57 @@ describe('State Hierarchy, Isolation, SLA Deduplication & CSV Security', () => {
     expect(statePaths.operationalStatus).toBeDefined();
     expect(statePaths.slaAcceptanceMinutes).toBeDefined();
     expect(statePaths.slaReportDelayHours).toBeDefined();
+  });
+
+  it('enforces single-source-of-truth metric filters, IST FY bounds, and null-safe growth deltas', () => {
+    expect(computeSafeDeltaPct(150, 0)).toBeNull();
+    expect(computeSafeDeltaPct(150, 100)).toBe(50);
+    expect(computeSafeDeltaPct(80, 100)).toBe(-20);
+
+    const fyJan = resolveCommandDateRange('fy', undefined, undefined, new Date('2026-01-15T10:00:00Z'));
+    expect(fyJan.label).toBe('FY 2025-26');
+    expect(fyJan.start?.toISOString()).toBe('2025-03-31T18:30:00.000Z'); // Apr 1 00:00 IST
+
+    const defaultProdMatch = buildProductionBookingMatch({ preset: '30d', state: 'Maharashtra' });
+    expect(defaultProdMatch.isInternalTest).toEqual({ $ne: true });
+    expect(defaultProdMatch.state).toBe('Maharashtra');
+
+    const withTestMatch = buildProductionBookingMatch({ preset: 'all', includeTest: true });
+    expect(withTestMatch.isInternalTest).toBeUndefined();
+
+    expect(SERVICEABLE_PIN_QUERY).toEqual({ isActive: true, isServiceable: { $ne: false } });
+  });
+
+  it('forbids State Admin from Super Admin command overview, reconciliation, security, and refund endpoints', async () => {
+    const stateAdminToken = signTestToken({
+      userId: '507f1f77bcf86cd799439012',
+      email: 'state.admin@pathline.test',
+      role: 'ADMIN',
+      roles: ['ADMIN'],
+      portalScope: 'admin',
+      portalScopes: ['admin'],
+      scopeType: 'REGIONAL',
+      permissions: ['*'],
+      assignedStates: ['Maharashtra'],
+      assignedCities: ['Mumbai'],
+      assignedPincodes: [],
+      assignedLabIds: [],
+      assignedAgentIds: [],
+    });
+
+    const checks = [
+      request(app).get('/api/v1/super-admin/command-center/overview').set('Authorization', `Bearer ${stateAdminToken}`),
+      request(app).get('/api/v1/super-admin/finance/reconciliation').set('Authorization', `Bearer ${stateAdminToken}`),
+      request(app).get('/api/v1/super-admin/security-center').set('Authorization', `Bearer ${stateAdminToken}`),
+      request(app)
+        .post('/api/v1/super-admin/finance/refunds/507f1f77bcf86cd799439099/process')
+        .set('Authorization', `Bearer ${stateAdminToken}`)
+        .send({ reason: 'Unauthorized attempt' }),
+    ];
+
+    const responses = await Promise.all(checks);
+    for (const r of responses) {
+      expect(r.status).toBe(403);
+    }
   });
 });

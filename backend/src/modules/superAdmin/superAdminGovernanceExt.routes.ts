@@ -286,7 +286,9 @@ superAdminGovernanceExtRouter.get('/states', requirePermission('analytics.read')
         const esc = openEscalations.find((e) => e._id === st.name);
         const stateAdmins = admins.filter((a) => (a.assignedStates ?? []).includes(st.name));
         const activeCities = cityDocs.filter((c) => c.state === st.name && c.isActive).length;
-        const pincodesCount = areaDocs.filter((a) => a.state === st.name && a.isActive).length;
+        const pincodesCount = areaDocs.filter(
+          (a) => a.state === st.name && a.isActive && a.isServiceable !== false,
+        ).length;
         const activeLabs = labs.filter(
           (l) => l.state === st.name && l.verificationStatus === 'APPROVED' && l.isActive,
         ).length;

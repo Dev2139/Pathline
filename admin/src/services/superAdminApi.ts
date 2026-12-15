@@ -360,7 +360,327 @@ export const superAdminApi = {
     const qs = state && state !== 'ALL' ? `?state=${encodeURIComponent(state)}` : '';
     return downloadAuthorizedCsv(`/super-admin/export/${resource}${qs}`, `pathline-${resource}.csv`);
   },
+  getCommandOverview: (params?: {
+    preset?: string;
+    from?: string;
+    to?: string;
+    state?: string;
+    city?: string;
+    laboratory?: string;
+    agent?: string;
+    bookingStatus?: string;
+    paymentStatus?: string;
+    category?: string;
+    granularity?: 'daily' | 'weekly' | 'monthly';
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.preset) qs.set('preset', params.preset);
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.state && params.state !== 'ALL') qs.set('state', params.state);
+    if (params?.city && params.city !== 'ALL') qs.set('city', params.city);
+    if (params?.laboratory && params.laboratory !== 'ALL') qs.set('laboratory', params.laboratory);
+    if (params?.agent && params.agent !== 'ALL') qs.set('agent', params.agent);
+    if (params?.bookingStatus && params.bookingStatus !== 'ALL') qs.set('bookingStatus', params.bookingStatus);
+    if (params?.paymentStatus && params.paymentStatus !== 'ALL') qs.set('paymentStatus', params.paymentStatus);
+    if (params?.category && params.category !== 'ALL') qs.set('category', params.category);
+    if (params?.granularity) qs.set('granularity', params.granularity);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return adminClient.get<CommandCenterOverview>(`/super-admin/command-center/overview${suffix}`);
+  },
+  getLiveFeed: () => adminClient.get<LiveCommandFeedResponse>('/super-admin/live-feed'),
+  getReconciliation: () =>
+    adminClient.get<ReconciliationResponse>('/super-admin/finance/reconciliation'),
+  processRefund: (txId: string, payload: { reason: string; partialAmountPaise?: number }) =>
+    adminClient.post(`/super-admin/finance/refunds/${encodeURIComponent(txId)}/process`, payload),
+  getSecurityCenter: () => adminClient.get<SecurityCenterResponse>('/super-admin/security-center'),
+  getDetailedHealth: () => adminClient.get<DetailedHealthResponse>('/super-admin/system-health/detailed'),
+  getGrievances: (params?: { status?: string; category?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.category && params.category !== 'ALL') qs.set('category', params.category);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return adminClient.get<GrievancesResponse>(`/super-admin/grievances${suffix}`);
+  },
+  updateGrievance: (
+    id: string,
+    payload: { status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED'; priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'; note?: string },
+  ) => adminClient.patch(`/super-admin/grievances/${encodeURIComponent(id)}`, payload),
+  getBusinessIntelligence: (params?: { preset?: string; from?: string; to?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.preset) qs.set('preset', params.preset);
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return adminClient.get<BusinessIntelligenceResponse>(`/super-admin/business-intelligence${suffix}`);
+  },
+  getBookingDetail: (id: string) =>
+    adminClient.get<BookingDetailResponse>(`/super-admin/bookings/${encodeURIComponent(id)}/detail`),
+  interveneBooking: (id: string, payload: { nextStatus: string; reason: string }) =>
+    adminClient.patch(`/super-admin/bookings/${encodeURIComponent(id)}/intervene`, payload),
+  updateLabGovernance: (
+    id: string,
+    payload: {
+      verificationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+      isActive?: boolean;
+      commissionBps?: number;
+      reason: string;
+    },
+  ) => adminClient.patch(`/super-admin/laboratories/${encodeURIComponent(id)}/governance`, payload),
 };
+
+export interface CommandCenterOverview {
+  meta: { rangeLabel: string; generatedAt: string; timezone: string };
+  kpis: {
+    grossBookingValuePaise: number;
+    paidPaymentsPaise: number;
+    netPlatformRevenuePaise: number;
+    platformCommissionPaise: number;
+    laboratoryPayablesPaise: number;
+    agentPayablesPaise: number;
+    refundsPaise: number;
+    outstandingSettlementsPaise: number;
+    outstandingSettlementsCount: number;
+    averageOrderValuePaise: number;
+    contributionMarginPaise: number;
+    paymentSuccessRatePct: number | null;
+    failedPaymentsCount: number;
+    pendingPaymentsCount: number;
+    totalBookings: number;
+    activeBookings: number;
+    completedBookings: number;
+    cancelledBookings: number;
+    pendingBookings: number;
+    samplesCollected: number;
+    samplesProcessing: number;
+    reportsPublished: number;
+    pendingReports: number;
+    slaCompliancePct: number;
+    activeEscalations: number;
+    criticalEscalations: number;
+    resolvedEscalations: number;
+    activeStates: number;
+    activeCities: number;
+    serviceablePincodes: number;
+    registeredLabs: number;
+    activeLabs: number;
+    activeAgents: number;
+    totalPatients: number;
+    newPatients: number;
+    repeatPatients: number;
+    repeatRatePct: number;
+    deltas: {
+      bookingsDeltaPct: number | null;
+      gbvDeltaPct: number | null;
+      completedDeltaPct: number | null;
+    };
+  };
+  charts: {
+    revenueSeries: Array<{
+      period: string;
+      gbvPaise: number;
+      netPlatformRevenuePaise: number;
+      labPayablesPaise: number;
+      agentPayablesPaise: number;
+      refundsPaise: number;
+      bookings: number;
+      completed: number;
+      cancelled: number;
+      pending: number;
+    }>;
+    revenueDistribution: Array<{ name: string; value: number; color: string }>;
+    waterfall: Array<{ stage: string; amountPaise: number; type: string }>;
+    monthlyPerformance: Array<{
+      month: string;
+      gbvPaise: number;
+      recognizedRevenuePaise: number;
+      refundsPaise: number;
+      bookings: number;
+    }>;
+    paymentMethods: Array<{ method: string; count: number; amountPaise: number }>;
+    statusDistribution: Array<{ status: string; label: string; color: string; count: number }>;
+    lifecycleFunnel: Array<{ stage: string; count: number; conversionPct: number; dropOffPct: number }>;
+    bookingHeatmap: Array<{ dayOfWeek: number; hour: number; count: number }>;
+    turnaroundStats: {
+      avgTurnaroundHours: number | null;
+      medianTurnaroundHours: number | null;
+      p90TurnaroundHours: number | null;
+      sampleSize: number;
+    };
+    stateRanking: Array<{
+      state: string;
+      bookings: number;
+      completedBookings: number;
+      gbvPaise: number;
+      netRevenuePaise: number;
+      aovPaise: number;
+    }>;
+  };
+  filterOptions: {
+    cities: Array<{ name: string; state: string }>;
+    laboratories: string[];
+    agents: string[];
+  };
+}
+
+export interface LiveCommandFeedResponse {
+  syncedAt: string;
+  summary: {
+    activeBookingsCount: number;
+    onlineAgentsCount: number;
+    samplesInTransitCount: number;
+    samplesProcessingCount: number;
+    delayedReportsCount: number;
+    openEscalationsCount: number;
+    openTicketsCount: number;
+    paymentExceptionsCount: number;
+  };
+  activeBookings: BookingRecord[];
+  onlineAgents: Array<{
+    _id: string;
+    fullName: string;
+    city: string;
+    state: string;
+    zone: string;
+    availability: string;
+    activeAssignments: number;
+  }>;
+  criticalEscalations: SuperAdminControlTowerResponse['openEscalations'];
+  failedPayments: Array<{ _id: string; transactionRef: string; bookingNumber: string; amountPaise: number; status: string }>;
+  feed: Array<{
+    id: string;
+    type: string;
+    description: string;
+    timestamp: string;
+    location: string;
+    entity: string;
+    severity: 'CRITICAL' | 'HIGH' | 'INFO';
+    bookingNumber?: string;
+  }>;
+}
+
+export interface ReconciliationResponse {
+  summary: {
+    checkedBookings: number;
+    checkedTransactions: number;
+    mismatchCount: number;
+    totalPaidTxPaise: number;
+    totalCommissionPaise: number;
+    totalRefundedPaise: number;
+    settledPaidPaise: number;
+    settledPendingPaise: number;
+  };
+  mismatches: Array<{
+    kind: string;
+    bookingNumber: string;
+    bookingAmountPaise: number;
+    txAmountPaise: number;
+    detail: string;
+  }>;
+  transactions: Array<{
+    _id: string;
+    transactionRef: string;
+    bookingNumber: string;
+    customerName: string;
+    gateway: string;
+    method: string;
+    amountPaise: number;
+    commissionPaise: number;
+    status: string;
+    reconciled: boolean;
+    createdAt?: string;
+  }>;
+  settlements: Array<{
+    _id: string;
+    settlementRef: string;
+    laboratoryName: string;
+    periodLabel: string;
+    grossPaise: number;
+    commissionPaise: number;
+    netPayablePaise: number;
+    status: string;
+  }>;
+}
+
+export interface SecurityCenterResponse {
+  summary: {
+    totalPrivilegedAccounts: number;
+    activeSessions: number;
+    lockedOrAtRiskAccounts: number;
+    deniedAccessAttempts: number;
+    mfaEnabledAccounts: number;
+  };
+  adminUsers: Array<{
+    _id: string;
+    fullName: string;
+    email: string;
+    role: string;
+    portalScope: string;
+    status: string;
+    lastLoginAt?: string;
+    mfaEnabled?: boolean;
+    failedLoginAttempts?: number;
+    assignedStates?: string[];
+  }>;
+  lockedUsers: Array<{ _id: string; fullName: string; email: string; role: string; failedLoginAttempts?: number }>;
+  deniedAudits: Array<{ _id: string; actorEmail: string; action: string; summary: string; createdAt: string }>;
+  recentLogins: Array<{ _id: string; actorEmail: string; action: string; summary: string; createdAt: string }>;
+}
+
+export interface DetailedHealthResponse {
+  checkedAt: string;
+  uptimeSeconds: number;
+  memoryRssMb: number;
+  components: Array<{
+    key: string;
+    label: string;
+    status: 'OPERATIONAL' | 'DEGRADED' | 'UNAVAILABLE' | 'MONITORING_NOT_CONFIGURED';
+    detail: string;
+  }>;
+}
+
+export interface GrievancesResponse {
+  summary: {
+    totalTickets: number;
+    openTickets: number;
+    inProgressTickets: number;
+    resolvedTickets: number;
+    urgentTickets: number;
+    averageRating: number | null;
+  };
+  tickets: Array<{
+    _id: string;
+    ticketNumber: string;
+    customerName: string;
+    bookingNumber?: string;
+    category: string;
+    priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+    status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+    subject: string;
+    createdAt?: string;
+  }>;
+  reviews: Array<{ _id: string; patientName?: string; rating: number; comment: string; createdAt?: string }>;
+}
+
+export interface BusinessIntelligenceResponse {
+  monthlyGrowth: Array<{ month: string; bookings: number; gbvPaise: number; momGrowthPct: number | null }>;
+  topTests: Array<{ name: string; bookings: number; revenuePaise: number }>;
+  labRankings: Array<{ laboratoryName: string; bookings: number; completed: number; completionPct: number; revenuePaise: number }>;
+  agentRankings: Array<{ agentName: string; assignments: number; completed: number; successRatePct: number }>;
+  cancellationBreakdown: Array<{ reason: string; count: number }>;
+  patientCohorts: Array<{ month: string; newPatients: number }>;
+}
+
+export interface BookingDetailResponse {
+  booking: BookingRecord & {
+    statusHistory?: Array<{ from: string; to: string; actorRole: string; reason?: string; timestamp: string }>;
+  };
+  samples: Array<{ _id: string; sampleCode: string; sampleType: string; currentCustodyHolder: string; status: string }>;
+  reports: Array<{ _id: string; reportNumber: string; testName: string; status: string; version: number }>;
+  transactions: Array<{ _id: string; transactionRef: string; method: string; amountPaise: number; status: string }>;
+  escalations: Array<{ _id: string; escalationCode: string; category: string; priority: string; status: string; description: string }>;
+  audits: Array<{ _id: string; actorEmail: string; action: string; summary: string; createdAt: string }>;
+}
 
 export interface SuperAdminAnalyticsResponse {
   summary: {

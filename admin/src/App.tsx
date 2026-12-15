@@ -14,14 +14,15 @@ import {
   FileText,
   Flag,
   FlaskConical,
-  Gift,
   Globe2,
   HelpCircle,
   LayoutDashboard,
+  Lock,
   MapPin,
   Package,
   PlusCircle,
   Radar,
+  Server,
   ShieldAlert,
   TestTube,
   Truck,
@@ -66,6 +67,14 @@ import {
   SuperAdminStateDetailPage,
   SuperAdminStatesPage,
 } from './pages/SuperAdminStatesControlPages';
+import {
+  SuperAdminBiAnalyticsPage,
+  SuperAdminBookingsWorkspacePage,
+  SuperAdminGovernanceDirectoryPage,
+  SuperAdminGrievancesPage,
+  SuperAdminLiveCommandPage,
+  SuperAdminReconciliationPage,
+} from './pages/SuperAdminEnterprisePages';
 import {
   PaginatedBookingsDirectoryView,
   StateActivityLogsPage,
@@ -150,76 +159,108 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-const SUPER_ADMIN_NAV_GROUPS: NavGroup[] = [
-  {
-    label: 'OVERVIEW',
-    items: [
-      { key: 'super-admin/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard },
-      { key: 'super/analytics', label: 'Analytics & Reports', icon: BarChart3 },
-      { key: 'super/control-tower', label: 'Live SLA Control Tower', icon: Radar },
-    ],
-  },
-  {
-    label: 'ORGANIZATION MANAGEMENT',
-    items: [
-      { key: 'super/states', label: 'States & Territories', icon: Globe2 },
-      { key: 'super/admins', label: 'State Admins & Users', icon: Users },
-      { key: 'super/approvals', label: 'Lab & Partner Approvals', icon: Building2 },
-      { key: 'agents', label: 'Collection Partners', icon: Truck },
-    ],
-  },
-  {
-    label: 'DIAGNOSTIC MANAGEMENT',
-    items: [
-      { key: 'tests', label: 'Master Pathology Tests', icon: FlaskConical },
-      { key: 'packages', label: 'Health Checkup Packages', icon: Package },
-      { key: 'super/catalog-governance', label: 'Disease & Content Governance', icon: ShieldAlert },
-      { key: 'pricing-slabs', label: 'Pricing Slabs', icon: Calculator },
-      { key: 'super/pricing-simulator', label: 'Pricing Simulator', icon: Calculator },
-    ],
-  },
-  {
-    label: 'OPERATIONS',
-    items: [
-      { key: 'bookings', label: 'All Bookings', icon: CalendarCheck },
-      { key: 'bookings-directory', label: 'Paginated Directory', icon: CalendarCheck },
-      { key: 'book-order', label: 'Book Patient Order', icon: PlusCircle },
-      { key: 'collection-applications', label: 'Partner Onboarding', icon: UserCheck },
-      { key: 'area-requests', label: 'Phlebo Area Requests', icon: MapPin },
-      { key: 'samples', label: 'Samples & Custody', icon: TestTube },
-      { key: 'reports', label: 'Medical Reports', icon: FileText },
-      { key: 'escalations', label: 'SLA Escalations', icon: ShieldAlert },
-    ],
-  },
-  {
-    label: 'FINANCE',
-    items: [
-      { key: 'super/finance', label: 'Settlements & Coupons', icon: CreditCard },
-      { key: 'super/payouts', label: 'Collection Partner Payouts', icon: Wallet },
-      { key: 'finance', label: 'Transactions Ledger', icon: CreditCard },
-    ],
-  },
-  {
-    label: 'CUSTOMER MANAGEMENT',
-    items: [
-      { key: 'support', label: 'Support Tickets', icon: HelpCircle },
-      { key: 'rewards', label: 'Rewards & Promotions', icon: Gift },
-    ],
-  },
-  {
-    label: 'PLATFORM GOVERNANCE',
-    items: [
-      { key: 'super/locations', label: 'Cities & PIN Zones', icon: MapPin },
-      { key: 'super/audit-logs', label: 'Activity & Audit Logs', icon: ShieldAlert },
-      { key: 'super/feature-flags', label: 'Feature Flags', icon: Flag },
-      { key: 'super/system-health', label: 'System Health', icon: Activity },
-    ],
-  },
-  {
-    label: 'ACCOUNT',
-    items: [{ key: 'troubleshooting', label: 'Troubleshooting Guide', icon: BookOpen }],
-  },
-];
+function buildSuperAdminNavGroups(counts?: {
+  escalations?: number;
+  approvals?: number;
+  grievances?: number;
+  settlements?: number;
+}): NavGroup[] {
+  return [
+    {
+      label: 'OVERVIEW',
+      items: [
+        { key: 'super-admin/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard },
+        { key: 'super-admin/bi', label: 'Business Intelligence', icon: BarChart3 },
+        { key: 'super-admin/live', label: 'Live Command Center', icon: Radar },
+        { key: 'super/analytics', label: 'Operations Analytics', icon: Activity },
+      ],
+    },
+    {
+      label: 'OPERATIONS',
+      items: [
+        { key: 'super-admin/bookings', label: 'All Bookings', icon: CalendarCheck },
+        { key: 'book-order', label: 'Book Patient Order', icon: PlusCircle },
+        { key: 'samples', label: 'Sample Collection', icon: TestTube },
+        { key: 'reports', label: 'Report Management', icon: FileText },
+        {
+          key: 'super/control-tower',
+          label: 'SLA Control Tower',
+          icon: ShieldAlert,
+          badge: counts?.escalations && counts.escalations > 0 ? counts.escalations : undefined,
+        },
+        { key: 'escalations', label: 'Escalation Management', icon: ShieldAlert },
+      ],
+    },
+    {
+      label: 'GOVERNANCE & NETWORK',
+      items: [
+        { key: 'super/states', label: 'States & Territories', icon: Globe2 },
+        { key: 'super/locations', label: 'Cities & PIN Zones', icon: MapPin },
+        { key: 'super/admins', label: 'State Administrators', icon: Users },
+        { key: 'super-admin/labs', label: 'Laboratory Partners', icon: Building2 },
+        { key: 'agents', label: 'Collection Agents', icon: Truck },
+        {
+          key: 'super/approvals',
+          label: 'Partner Onboarding',
+          icon: UserCheck,
+          badge: counts?.approvals && counts.approvals > 0 ? counts.approvals : undefined,
+        },
+      ],
+    },
+    {
+      label: 'FINANCE & REVENUE',
+      items: [
+        {
+          key: 'super/finance',
+          label: 'Settlements & Coupons',
+          icon: CreditCard,
+          badge: counts?.settlements && counts.settlements > 0 ? counts.settlements : undefined,
+        },
+        { key: 'finance', label: 'Transactions', icon: CreditCard },
+        { key: 'super/payouts', label: 'Agent Payouts', icon: Wallet },
+        { key: 'super-admin/reconciliation', label: 'Reconciliation & Refunds', icon: Calculator },
+        { key: 'pricing-slabs', label: 'Commission Slabs', icon: Calculator },
+        { key: 'super/pricing-simulator', label: 'Pricing Simulator', icon: Calculator },
+      ],
+    },
+    {
+      label: 'PRODUCTS & SERVICES',
+      items: [
+        { key: 'tests', label: 'Diagnostic Test Catalogue', icon: FlaskConical },
+        { key: 'packages', label: 'Health Packages', icon: Package },
+        { key: 'super/catalog-governance', label: 'Catalog Governance', icon: ShieldAlert },
+      ],
+    },
+    {
+      label: 'PATIENT EXPERIENCE',
+      items: [
+        {
+          key: 'super-admin/grievances',
+          label: 'Grievances & Reviews',
+          icon: HelpCircle,
+          badge: counts?.grievances && counts.grievances > 0 ? counts.grievances : undefined,
+        },
+        { key: 'rewards', label: 'Promotions & Rewards', icon: BookOpen },
+      ],
+    },
+    {
+      label: 'GROWTH & REPORTING',
+      items: [
+        { key: 'super-admin/reports-center', label: 'Reporting & Export Center', icon: FileText },
+      ],
+    },
+    {
+      label: 'SECURITY & ADMINISTRATION',
+      items: [
+        { key: 'super-admin/security', label: 'Security Center', icon: Lock },
+        { key: 'super/audit-logs', label: 'Audit Logs', icon: ShieldAlert },
+        { key: 'super-admin/system-health', label: 'System Health', icon: Server },
+        { key: 'super/feature-flags', label: 'Feature Flags', icon: Flag },
+        { key: 'troubleshooting', label: 'Troubleshooting Guide', icon: BookOpen },
+      ],
+    },
+  ];
+}
 
 function UnifiedAdminShellLayout() {
   const navigate = useNavigate();
@@ -248,6 +289,26 @@ function UnifiedAdminShellLayout() {
     queryKey: ['super-admin', 'states-nav'],
     queryFn: () => superAdminApi.getStates(),
     enabled: Boolean(accessToken && isSuperAdmin),
+  });
+
+  const { data: saSummaryBadges } = useQuery({
+    queryKey: ['super-admin', 'sidebar-badges'],
+    queryFn: async () => {
+      const [dash, tower, grievances] = await Promise.all([
+        superAdminApi.getDashboard().catch(() => null),
+        superAdminApi.getControlTower().catch(() => null),
+        superAdminApi.getGrievances().catch(() => null),
+      ]);
+      return {
+        escalations: tower?.openEscalations.length ?? 0,
+        approvals:
+          (dash?.kpis.pendingLabApprovals ?? 0) + (dash?.kpis.pendingAgentApprovals ?? 0),
+        grievances: grievances?.summary.openTickets ?? 0,
+        settlements: 0,
+      };
+    },
+    enabled: Boolean(accessToken && isSuperAdmin),
+    refetchInterval: 45_000,
   });
 
   useEffect(() => {
@@ -285,7 +346,9 @@ function UnifiedAdminShellLayout() {
     return <Navigate to="/login" replace />;
   }
 
-  const navGroups = isSuperAdmin ? SUPER_ADMIN_NAV_GROUPS : ADMIN_NAV_GROUPS;
+  const navGroups = isSuperAdmin
+    ? buildSuperAdminNavGroups(saSummaryBadges)
+    : ADMIN_NAV_GROUPS;
   const adminBasePath = `/admin/${user.id}`;
   const adminRelativePath = !isSuperAdmin && location.pathname.startsWith('/admin/')
     ? location.pathname.replace(/^\/admin\/[^/]+\/?/, '')
@@ -536,6 +599,46 @@ function UnifiedAdminShellLayout() {
                 <Navigate to={`${adminBasePath}/dashboard`} replace />
               )
             }
+          />
+          <Route
+            path="/super-admin/live"
+            element={isSuperAdmin ? <SuperAdminLiveCommandPage /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super-admin/bi"
+            element={isSuperAdmin ? <SuperAdminBiAnalyticsPage /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super-admin/bookings"
+            element={isSuperAdmin ? <SuperAdminBookingsWorkspacePage /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super-admin/reconciliation"
+            element={isSuperAdmin ? <SuperAdminReconciliationPage /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super-admin/refunds"
+            element={isSuperAdmin ? <SuperAdminReconciliationPage /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super-admin/grievances"
+            element={isSuperAdmin ? <SuperAdminGrievancesPage /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super-admin/labs"
+            element={isSuperAdmin ? <SuperAdminGovernanceDirectoryPage mode="labs" /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super-admin/security"
+            element={isSuperAdmin ? <SuperAdminGovernanceDirectoryPage mode="security" /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super-admin/system-health"
+            element={isSuperAdmin ? <SuperAdminGovernanceDirectoryPage mode="health" /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super-admin/reports-center"
+            element={isSuperAdmin ? <SuperAdminGovernanceDirectoryPage mode="reports" /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
           />
           <Route
             path="/super/analytics"

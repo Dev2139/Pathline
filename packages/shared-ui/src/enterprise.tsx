@@ -66,7 +66,28 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
     }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('pathline_theme_mode') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleDarkMode = () => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem('pathline_theme_mode', next ? 'dark' : 'light');
+        } catch {
+          // ignore
+        }
+      }
+      return next;
+    });
+  };
   const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
 
   const toggleCollapsed = () => {
@@ -284,7 +305,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
             {headerRight}
             <button
               type="button"
-              onClick={() => setDarkMode((v) => !v)}
+              onClick={toggleDarkMode}
               aria-label="Toggle theme"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E4E7EC] hover:border-[#FFCC00]"
             >
@@ -326,27 +347,103 @@ export const KpiCard: React.FC<{
   value: string | number;
   hint?: string;
   icon: React.ComponentType<{ className?: string }>;
-  tone?: 'yellow' | 'success' | 'info' | 'warning';
-}> = ({ label, value, hint, icon: Icon, tone = 'yellow' }) => {
+  tone?: 'yellow' | 'success' | 'info' | 'warning' | 'purple' | 'error';
+  deltaText?: string | null;
+  deltaDirection?: 'up' | 'down' | 'flat';
+  sparkline?: number[];
+  tooltip?: string;
+  onClick?: () => void;
+}> = ({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  tone = 'yellow',
+  deltaText,
+  deltaDirection = 'flat',
+  sparkline,
+  tooltip,
+  onClick,
+}) => {
   const toneClasses = {
     yellow: 'bg-[#FFF4C2] text-[#A16207]',
     success: 'bg-[#DCFCE7] text-[#15803D]',
     info: 'bg-[#DBEAFE] text-[#2563EB]',
     warning: 'bg-[#FEF3C7] text-[#D97706]',
+    purple: 'bg-[#F3E8FF] text-[#7F56D9]',
+    error: 'bg-[#FEE2E2] text-[#DC2626]',
   };
+  const sparkStroke =
+    tone === 'success'
+      ? '#12B76A'
+      : tone === 'info'
+        ? '#2E90FA'
+        : tone === 'purple'
+          ? '#7F56D9'
+          : tone === 'error'
+            ? '#F04438'
+            : '#FFC107';
+
+  const sparkPoints = (() => {
+    if (!sparkline || sparkline.length < 2) return null;
+    const min = Math.min(...sparkline);
+    const max = Math.max(...sparkline);
+    const range = max - min || 1;
+    return sparkline
+      .map((val, idx) => {
+        const x = (idx / (sparkline.length - 1)) * 64;
+        const y = 20 - ((val - min) / range) * 16;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+  })();
+
+  const Wrapper = onClick ? 'button' : 'div';
+
   return (
-    <div className="rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#667085]">{label}</p>
-        <span className={cn('flex h-9 w-9 items-center justify-center rounded-lg', toneClasses[tone])}>
+    <Wrapper
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      title={tooltip}
+      className={cn(
+        'w-full rounded-2xl border border-[#E4E7EC] bg-white p-5 text-left shadow-sm transition-all',
+        onClick && 'cursor-pointer hover:-translate-y-0.5 hover:border-[#FFC107] hover:shadow-md',
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">{label}</p>
+        <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', toneClasses[tone])}>
           <Icon className="h-4 w-4" />
         </span>
       </div>
-      <p className="mt-3 font-heading text-2xl font-extrabold tabular-nums text-[#101828] sm:text-3xl">
-        {value}
-      </p>
-      {hint ? <p className="mt-1 text-xs text-[#667085]">{hint}</p> : null}
-    </div>
+      <div className="mt-3 flex items-end justify-between gap-2">
+        <div>
+          <p className="font-heading text-2xl font-extrabold tabular-nums text-[#101828]">
+            {value}
+          </p>
+          {deltaText ? (
+            <p
+              className={cn(
+                'mt-1 text-[11px] font-bold',
+                deltaDirection === 'up'
+                  ? 'text-[#12B76A]'
+                  : deltaDirection === 'down'
+                    ? 'text-[#F04438]'
+                    : 'text-[#667085]',
+              )}
+            >
+              {deltaText}
+            </p>
+          ) : null}
+        </div>
+        {sparkPoints ? (
+          <svg width="64" height="22" viewBox="0 0 64 22" className="shrink-0 overflow-visible" aria-hidden="true">
+            <polyline fill="none" stroke={sparkStroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" points={sparkPoints} />
+          </svg>
+        ) : null}
+      </div>
+      {hint ? <p className="mt-1.5 text-xs text-[#667085]">{hint}</p> : null}
+    </Wrapper>
   );
 };
 
