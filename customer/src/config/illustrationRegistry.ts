@@ -1,6 +1,9 @@
 import heroHomeImg from '../assets/images/hero-home-collection.jpg';
 import wellnessPhotoImg from '../assets/images/health-package-wellness.jpg';
 import partnerLabPhotoImg from '../assets/images/partner-lab-modern.jpg';
+import journeyStepTrackImg from '../assets/images/journey-step-track.jpg';
+import journeyStepHandoverImg from '../assets/images/journey-step-handover.jpg';
+import journeyStepReportImg from '../assets/images/journey-step-report.jpg';
 import packageShieldImg from '../assets/illustrations/packages/package-shield.jpg';
 import organHeartImg from '../assets/illustrations/organs/organ-heart.jpg';
 import organLiverImg from '../assets/illustrations/organs/organ-liver.jpg';
@@ -63,11 +66,11 @@ export const quickServiceImages = {
 
 export const bookingJourneyImages = {
   stepBookTest: wellnessPhotoImg,
-  stepTrackCollection: concernFeverImg,
+  stepTrackCollection: journeyStepTrackImg,
   stepSampleCollection: heroHomeImg,
-  stepLabDelivery: packageShieldImg,
+  stepLabDelivery: journeyStepHandoverImg,
   stepLabTesting: partnerLabPhotoImg,
-  stepDigitalReport: concernDiabetesImg,
+  stepDigitalReport: journeyStepReportImg,
 } as const;
 
 export const partnerImages = {
