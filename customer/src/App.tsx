@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import { Toaster } from 'sonner';
@@ -71,6 +71,9 @@ const TrackBookingPage = lazy(() =>
 );
 const PrescriptionUploadPage = lazy(() =>
   import('./pages/PrescriptionUploadPage').then((m) => ({ default: m.PrescriptionUploadPage })),
+);
+const RoleWorkspacePortal = lazy(() =>
+  import('./pages/RoleWorkspacePortal').then((m) => ({ default: m.RoleWorkspacePortal })),
 );
 const AccountOverviewPage = lazy(() =>
   import('./pages/AccountPages').then((m) => ({ default: m.AccountOverviewPage })),
@@ -153,8 +156,11 @@ export function App() {
       .then(({ user: unifiedUser }) => {
         if (!active) return;
         setSession({
-          id: unifiedUser.customerAccountId ?? unifiedUser.id,
-          name: unifiedUser.fullName || 'Customer',
+          id:
+            unifiedUser.portalScope === 'customer'
+              ? (unifiedUser.customerAccountId ?? unifiedUser.id)
+              : unifiedUser.id,
+          name: unifiedUser.fullName || 'User',
           phone: unifiedUser.phone ?? '',
           email: unifiedUser.email || undefined,
           role: unifiedUser.role,
@@ -163,6 +169,10 @@ export function App() {
           portalScopes: unifiedUser.portalScopes,
           permissions: unifiedUser.permissions,
           customerAccountId: unifiedUser.customerAccountId,
+          laboratoryId: unifiedUser.laboratoryId,
+          collectionAgentId: unifiedUser.collectionAgentId,
+          assignedStates: unifiedUser.assignedStates,
+          dashboardPath: unifiedUser.dashboardPath,
         });
       })
       .catch(async (error: unknown) => {
@@ -262,7 +272,26 @@ export function App() {
               <Route path="/prescription/upload" element={<PrescriptionUploadPage />} />
 
               <Route path="/account" element={<AccountOverviewPage />} />
-              <Route path="/account/dashboard" element={<AccountOverviewPage />} />
+              <Route path="/account/dashboard" element={<Navigate to="/account" replace />} />
+              <Route
+                path="/super-admin/*"
+                element={<RoleWorkspacePortal expectedScope="super-admin" />}
+              />
+              <Route path="/admin/:id/*" element={<RoleWorkspacePortal expectedScope="admin" />} />
+              <Route path="/admin/*" element={<RoleWorkspacePortal expectedScope="admin" />} />
+              <Route
+                path="/collection/:id/*"
+                element={<RoleWorkspacePortal expectedScope="agent" />}
+              />
+              <Route path="/collection/*" element={<RoleWorkspacePortal expectedScope="agent" />} />
+              <Route
+                path="/laboratory/:id/*"
+                element={<RoleWorkspacePortal expectedScope="laboratory" />}
+              />
+              <Route
+                path="/laboratory/*"
+                element={<RoleWorkspacePortal expectedScope="laboratory" />}
+              />
               <Route
                 path="/account/profile"
                 element={

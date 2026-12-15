@@ -154,7 +154,7 @@ const SUPER_ADMIN_NAV_GROUPS: NavGroup[] = [
   {
     label: 'OVERVIEW',
     items: [
-      { key: 'super/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard },
+      { key: 'super-admin/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard },
       { key: 'super/analytics', label: 'Analytics & Reports', icon: BarChart3 },
       { key: 'super/control-tower', label: 'Live SLA Control Tower', icon: Radar },
     ],
@@ -286,16 +286,30 @@ function UnifiedAdminShellLayout() {
   }
 
   const navGroups = isSuperAdmin ? SUPER_ADMIN_NAV_GROUPS : ADMIN_NAV_GROUPS;
-  const activeKey =
-    location.pathname === '/super-admin/dashboard'
-      ? 'super/dashboard'
-      : location.pathname === '/admin/dashboard'
-        ? 'dashboard'
-        : location.pathname.startsWith('/super/states/')
-          ? 'super/states'
-          : location.pathname.startsWith('/labs/')
-            ? 'labs'
-            : location.pathname.replace(/^\//, '') || (isSuperAdmin ? 'super/dashboard' : 'dashboard');
+  const adminBasePath = `/admin/${user.id}`;
+  const adminRelativePath = !isSuperAdmin && location.pathname.startsWith('/admin/')
+    ? location.pathname.replace(/^\/admin\/[^/]+\/?/, '')
+    : location.pathname.replace(/^\//, '');
+  const activeKey = isSuperAdmin
+    ? location.pathname === '/super-admin/dashboard' || location.pathname === '/super/dashboard'
+      ? 'super-admin/dashboard'
+      : location.pathname.startsWith('/super/states/')
+        ? 'super/states'
+        : location.pathname.startsWith('/labs/')
+          ? 'labs'
+          : location.pathname.replace(/^\//, '') || 'super-admin/dashboard'
+    : adminRelativePath.startsWith('labs/')
+      ? 'labs'
+      : adminRelativePath || 'dashboard';
+
+  const navigateByKey = (key: string) => {
+    if (isSuperAdmin) {
+      navigate(`/${key.replace(/^\//, '')}`);
+      return;
+    }
+    const cleanKey = key.replace(/^\//, '');
+    navigate(`${adminBasePath}/${cleanKey}`);
+  };
 
   const assignedPrimaryState = user.assignedStates[0] ?? 'Unassigned State';
   const regionBadge = isSuperAdmin
@@ -305,7 +319,7 @@ function UnifiedAdminShellLayout() {
   const breadcrumbs: BreadcrumbItem[] = [
     {
       label: isSuperAdmin ? 'Super Admin' : `State Admin (${assignedPrimaryState})`,
-      onClick: () => navigate(isSuperAdmin ? '/super/dashboard' : '/dashboard'),
+      onClick: () => navigate(isSuperAdmin ? '/super-admin/dashboard' : `${adminBasePath}/dashboard`),
     },
     {
       label: activeKey
@@ -334,7 +348,7 @@ function UnifiedAdminShellLayout() {
         userRole={regionBadge}
         navGroups={navGroups}
         activeKey={activeKey}
-        onSelectNav={(key) => navigate(`/${key}`)}
+        onSelectNav={navigateByKey}
         breadcrumbs={breadcrumbs}
         storageKey={isSuperAdmin ? 'pathline_sa_sidebar' : 'pathline_state_sidebar'}
         onLogout={() => {
@@ -374,7 +388,7 @@ function UnifiedAdminShellLayout() {
                         navigate(
                           res.user.portalScope === 'super-admin'
                             ? '/super-admin/dashboard'
-                            : '/admin/dashboard',
+                            : `/admin/${res.user.id}/dashboard`,
                         );
                       } else {
                         window.location.href = `${getAuthPortalOrigin()}/login`;
@@ -408,7 +422,7 @@ function UnifiedAdminShellLayout() {
             )}
             <button
               type="button"
-              onClick={() => navigate('/book-order')}
+              onClick={() => navigateByKey('book-order')}
               className="hidden rounded-xl bg-[#FFCC00] px-3 py-1.5 text-xs font-bold text-[#101828] hover:bg-[#F5B800] md:inline-block"
             >
               + Book Order
@@ -417,13 +431,60 @@ function UnifiedAdminShellLayout() {
         }
       >
         <Routes>
+          {/* Parameterized State Admin Routes: /admin/:adminId/* */}
+          <Route
+            path="/admin/:adminId/dashboard"
+            element={<AdminDashboardPage onNavigate={navigateByKey} />}
+          />
+          <Route path="/admin/:adminId/analytics" element={<StateAnalyticsPage />} />
+          <Route path="/admin/:adminId/control-tower" element={<StateControlTowerPage />} />
+          <Route path="/admin/:adminId/territories" element={<StateTerritoriesPage />} />
+          <Route path="/admin/:adminId/labs" element={<StateLabsListView />} />
+          <Route path="/admin/:adminId/labs/:id" element={<StateLaboratoryDetailPage />} />
+          <Route path="/admin/:adminId/agents" element={<StateAgentsManagementView />} />
+          <Route path="/admin/:adminId/bookings" element={<AdminBookingsView />} />
+          <Route path="/admin/:adminId/bookings-directory" element={<PaginatedBookingsDirectoryView />} />
+          <Route path="/admin/:adminId/book-order" element={<ManualBookingView />} />
+          <Route path="/admin/:adminId/collection-applications" element={<CollectionApplicationsPage />} />
+          <Route path="/admin/:adminId/area-requests" element={<PhleboAreaRequestsView />} />
+          <Route path="/admin/:adminId/samples" element={<AdminGenericListView section="samples" />} />
+          <Route path="/admin/:adminId/tests" element={<AdminCatalogueTestsView />} />
+          <Route path="/admin/:adminId/packages" element={<PackageManagementPage />} />
+          <Route path="/admin/:adminId/pricing-slabs" element={<PricingSlabsView />} />
+          <Route path="/admin/:adminId/reports" element={<AdminReportsMetadataView />} />
+          <Route path="/admin/:adminId/settlements" element={<StateSettlementsPage />} />
+          <Route path="/admin/:adminId/finance" element={<AdminGenericListView section="finance" />} />
+          <Route path="/admin/:adminId/support" element={<StateSupportTicketsView />} />
+          <Route path="/admin/:adminId/activity-logs" element={<StateActivityLogsPage />} />
+          <Route
+            path="/admin/:adminId/escalations"
+            element={<EscalationsAndExtrasView mode="escalations" />}
+          />
+          <Route
+            path="/admin/:adminId/troubleshooting"
+            element={<EscalationsAndExtrasView mode="troubleshooting" />}
+          />
+          <Route path="/admin/:adminId/rewards" element={<EscalationsAndExtrasView mode="rewards" />} />
+
           <Route
             path="/dashboard"
-            element={<AdminDashboardPage onNavigate={(k) => navigate(`/${k}`)} />}
+            element={
+              isSuperAdmin ? (
+                <Navigate to="/super-admin/dashboard" replace />
+              ) : (
+                <Navigate to={`${adminBasePath}/dashboard`} replace />
+              )
+            }
           />
           <Route
             path="/admin/dashboard"
-            element={<AdminDashboardPage onNavigate={(k) => navigate(`/${k}`)} />}
+            element={
+              isSuperAdmin ? (
+                <AdminDashboardPage onNavigate={navigateByKey} />
+              ) : (
+                <Navigate to={`${adminBasePath}/dashboard`} replace />
+              )
+            }
           />
           <Route path="/analytics" element={<StateAnalyticsPage />} />
           <Route path="/control-tower" element={<StateControlTowerPage />} />
@@ -460,9 +521,9 @@ function UnifiedAdminShellLayout() {
             path="/super/dashboard"
             element={
               isSuperAdmin ? (
-                <SuperAdminDashboardPage onNavigate={(k) => navigate(`/${k}`)} />
+                <Navigate to="/super-admin/dashboard" replace />
               ) : (
-                <Navigate to="/admin/dashboard" replace />
+                <Navigate to={`${adminBasePath}/dashboard`} replace />
               )
             }
           />
@@ -470,9 +531,9 @@ function UnifiedAdminShellLayout() {
             path="/super-admin/dashboard"
             element={
               isSuperAdmin ? (
-                <SuperAdminDashboardPage onNavigate={(k) => navigate(`/${k}`)} />
+                <SuperAdminDashboardPage onNavigate={navigateByKey} />
               ) : (
-                <Navigate to="/admin/dashboard" replace />
+                <Navigate to={`${adminBasePath}/dashboard`} replace />
               )
             }
           />
@@ -573,7 +634,12 @@ function UnifiedAdminShellLayout() {
 
           <Route
             path="*"
-            element={<Navigate to={isSuperAdmin ? '/super-admin/dashboard' : '/admin/dashboard'} replace />}
+            element={
+              <Navigate
+                to={isSuperAdmin ? '/super-admin/dashboard' : `${adminBasePath}/dashboard`}
+                replace
+              />
+            }
           />
         </Routes>
       </EnterpriseShell>

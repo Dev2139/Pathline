@@ -21,16 +21,20 @@ describe('Unified IAM, Hierarchy RBAC & Security Controls', () => {
     expect(resolveDashboardPath('SUPER_ADMIN', 'super-admin')).toBe('/super-admin/dashboard');
 
     expect(resolveCanonicalRole('REGIONAL_ADMIN', 'admin')).toBe('ADMIN');
-    expect(resolveDashboardPath('ADMIN', 'admin')).toBe('/admin/dashboard');
+    expect(resolveDashboardPath('ADMIN', 'admin', { userId: 'adm-101' })).toBe('/admin/adm-101/dashboard');
 
     expect(resolveCanonicalRole('LAB_SIGNATORY', 'laboratory')).toBe('LAB_PARTNER');
-    expect(resolveDashboardPath('LAB_OWNER', 'laboratory')).toBe('/laboratory/dashboard');
+    expect(resolveDashboardPath('LAB_OWNER', 'laboratory', { laboratoryId: 'lab-202' })).toBe(
+      '/laboratory/lab-202/dashboard',
+    );
 
     expect(resolveCanonicalRole('COLLECTION_AGENT', 'agent')).toBe('COLLECTION_PARTNER');
-    expect(resolveDashboardPath('COLLECTION_PARTNER', 'agent')).toBe('/collection/dashboard');
+    expect(resolveDashboardPath('COLLECTION_PARTNER', 'agent', { collectionAgentId: 'ag-303' })).toBe(
+      '/collection/ag-303/dashboard',
+    );
 
     expect(resolveCanonicalRole('PATIENT', 'customer')).toBe('PATIENT');
-    expect(resolveDashboardPath('CUSTOMER', 'customer')).toBe('/account/dashboard');
+    expect(resolveDashboardPath('CUSTOMER', 'customer')).toBe('/account');
   });
 
   it('enforces single active SUPER_ADMIN invariant at the MongoDB schema index level', () => {

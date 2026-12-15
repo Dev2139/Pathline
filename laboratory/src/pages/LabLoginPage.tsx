@@ -30,6 +30,7 @@ async function launchCentralizedPkceRedirect(options?: { silent?: boolean; nextP
 function mapUserToLabStaff(user: AuthUserSummary) {
   return {
     id: user.id,
+    laboratoryId: user.laboratoryId ?? user.id,
     fullName: user.fullName,
     email: user.email,
     role: user.role,
@@ -71,7 +72,7 @@ export const LabSsoBootstrapPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const setSession = useLabAuthStore((s) => s.setSession);
-  const nextPath = validateSafeRedirectPath(searchParams.get('next'), '/laboratory/dashboard');
+  const nextPath = validateSafeRedirectPath(searchParams.get('next'), '');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -85,11 +86,15 @@ export const LabSsoBootstrapPage: React.FC = () => {
           return;
         }
         setSession(res.accessToken, mapUserToLabStaff(res.user));
-        navigate(nextPath, { replace: true });
+        const dest =
+          nextPath ||
+          res.user.dashboardPath ||
+          `/laboratory/${res.user.laboratoryId ?? res.user.id}/dashboard`;
+        navigate(dest, { replace: true });
       })
       .catch(() => {
         if (!active) return;
-        void launchCentralizedPkceRedirect({ silent: true, nextPath });
+        void launchCentralizedPkceRedirect({ silent: true, nextPath: nextPath || undefined });
       });
     return () => {
       active = false;
@@ -125,7 +130,7 @@ export const LabAuthCallbackPage: React.FC = () => {
 
   useEffect(() => {
     const code = searchParams.get('code');
-    const nextPath = validateSafeRedirectPath(searchParams.get('next'), '/laboratory/dashboard');
+    const nextPath = validateSafeRedirectPath(searchParams.get('next'), '');
     const verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY);
     sessionStorage.removeItem(PKCE_VERIFIER_KEY);
 
@@ -149,7 +154,11 @@ export const LabAuthCallbackPage: React.FC = () => {
           return;
         }
         setSession(res.accessToken, mapUserToLabStaff(res.user));
-        navigate(nextPath, { replace: true });
+        const dest =
+          nextPath ||
+          res.user.dashboardPath ||
+          `/laboratory/${res.user.laboratoryId ?? res.user.id}/dashboard`;
+        navigate(dest, { replace: true });
       })
       .catch((err) => {
         if (active) {

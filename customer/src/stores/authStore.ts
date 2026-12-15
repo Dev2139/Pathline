@@ -12,6 +12,10 @@ export interface CustomerUser {
   portalScopes?: PortalAudience[];
   permissions?: string[];
   customerAccountId?: string;
+  laboratoryId?: string;
+  collectionAgentId?: string;
+  assignedStates?: string[];
+  dashboardPath?: string;
 }
 
 interface AuthState {

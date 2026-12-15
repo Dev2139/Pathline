@@ -15,7 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { WorkspaceSwitcher } from '@pathline/shared-ui';
-import type { PortalAudience } from '@pathline/shared-types';
+import { resolveDashboardPath, type PortalAudience } from '@pathline/shared-types';
 import { MainLayout } from './MainLayout';
 import { useAuthStore } from '../stores/authStore';
 import { marketplaceService } from '../services/marketplaceService';
@@ -23,7 +23,7 @@ import { getPortalOrigin } from '../config/portals';
 import { toast } from 'sonner';
 
 const ACCOUNT_NAV = [
-  { to: '/account/dashboard', label: 'Dashboard Overview', icon: LayoutDashboard },
+  { to: '/account', label: 'Dashboard Overview', icon: LayoutDashboard },
   { to: '/account/bookings', label: 'My Bookings', icon: CalendarCheck },
   { to: '/account/reports', label: 'My Reports', icon: FileText },
   { to: '/account/patients', label: 'Family Members', icon: Users },
@@ -53,6 +53,23 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; title: string;
       />
     );
   }
+  if (user.portalScope && user.portalScope !== 'customer') {
+    const targetPath =
+      user.dashboardPath ||
+      resolveDashboardPath(user.role, user.portalScope, {
+        userId: user.id,
+        laboratoryId: user.laboratoryId,
+        collectionAgentId: user.collectionAgentId,
+      });
+    const targetOrigin = getPortalOrigin(user.portalScope);
+    if (typeof window !== 'undefined' && targetOrigin !== window.location.origin) {
+      const ssoUrl = new URL('/auth/sso', targetOrigin);
+      ssoUrl.searchParams.set('next', targetPath);
+      window.location.replace(ssoUrl.toString());
+      return null;
+    }
+    return <Navigate to={targetPath} replace />;
+  }
   const handleLogout = async () => {
     try {
       await marketplaceService.logoutCustomer();
@@ -68,7 +85,7 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; title: string;
       const res = await marketplaceService.switchWorkspace(nextScope);
       const targetOrigin = getPortalOrigin(res.user.portalScope);
       if (res.user.portalScope === 'customer') {
-        navigate('/account/dashboard');
+        navigate('/account');
         return;
       }
       if (targetOrigin === window.location.origin) {

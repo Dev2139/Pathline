@@ -450,7 +450,7 @@ export const StateLaboratoryDetailPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Button size="sm" variant="outline" onClick={() => navigate('/labs')}>
+            <Button size="sm" variant="outline" onClick={() => navigate('../labs')}>
             <ArrowLeft className="mr-1 h-3.5 w-3.5" />
             All Laboratories
           </Button>
@@ -622,6 +622,9 @@ export const StateLaboratoryDetailPage: React.FC = () => {
 
 export const StateLabsListView: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAdminAuthStore();
+  const labDetailBase =
+    user?.portalScope === 'super-admin' ? '/labs' : `/admin/${user?.id ?? 'me'}/labs`;
   const [q, setQ] = useState('');
   const { data: labs = [], isLoading } = useQuery({ queryKey: ['admin', 'labs'], queryFn: adminApi.getLabs });
 
@@ -677,7 +680,7 @@ export const StateLabsListView: React.FC = () => {
                   </td>
                   <td className="p-3.5">{l.reportTurnaroundHours} hrs</td>
                   <td className="p-3.5">
-                    <Button size="sm" variant="outline" onClick={() => navigate(`/labs/${l._id}`)}>
+                    <Button size="sm" variant="outline" onClick={() => navigate(`${labDetailBase}/${l._id}`)}>
                       View 9-Tab Detail
                     </Button>
                   </td>

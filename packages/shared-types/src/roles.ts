@@ -53,7 +53,7 @@ export const DASHBOARD_ROUTES: Record<CanonicalRole, string> = {
   ADMIN: '/admin/dashboard',
   LAB_PARTNER: '/laboratory/dashboard',
   COLLECTION_PARTNER: '/collection/dashboard',
-  PATIENT: '/account/dashboard',
+  PATIENT: '/account',
 } as const;
 
 export function resolveCanonicalRole(
@@ -108,11 +108,34 @@ export function resolvePortalAudienceForRole(
   }
 }
 
+export interface DashboardPathContext {
+  userId?: string | null;
+  laboratoryId?: string | null;
+  collectionAgentId?: string | null;
+}
+
 export function resolveDashboardPath(
   role?: string | null,
   portalScope?: string | null,
+  context?: DashboardPathContext,
 ): string {
-  return DASHBOARD_ROUTES[resolveCanonicalRole(role, portalScope)];
+  const canonical = resolveCanonicalRole(role, portalScope);
+  switch (canonical) {
+    case CANONICAL_ROLES.PATIENT:
+      return '/account';
+    case CANONICAL_ROLES.SUPER_ADMIN:
+      return '/super-admin/dashboard';
+    case CANONICAL_ROLES.ADMIN:
+      return context?.userId ? `/admin/${context.userId}/dashboard` : '/admin/dashboard';
+    case CANONICAL_ROLES.LAB_PARTNER: {
+      const labId = context?.laboratoryId || context?.userId;
+      return labId ? `/laboratory/${labId}/dashboard` : '/laboratory/dashboard';
+    }
+    case CANONICAL_ROLES.COLLECTION_PARTNER: {
+      const agentId = context?.collectionAgentId || context?.userId;
+      return agentId ? `/collection/${agentId}/dashboard` : '/collection/dashboard';
+    }
+  }
 }
 
 export const PERMISSIONS = {

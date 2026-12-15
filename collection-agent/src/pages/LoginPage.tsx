@@ -74,7 +74,7 @@ export const AgentSsoBootstrapPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const setSession = useAgentAuthStore((s) => s.setSession);
-  const nextPath = validateSafeRedirectPath(searchParams.get('next'), '/collection/dashboard');
+  const nextPath = validateSafeRedirectPath(searchParams.get('next'), '');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -88,11 +88,15 @@ export const AgentSsoBootstrapPage: React.FC = () => {
           return;
         }
         setSession(res.accessToken, mapUserToAgentProfile(res.user));
-        navigate(nextPath, { replace: true });
+        const dest =
+          nextPath ||
+          res.user.dashboardPath ||
+          `/collection/${res.user.collectionAgentId ?? res.user.id}/dashboard`;
+        navigate(dest, { replace: true });
       })
       .catch(() => {
         if (!active) return;
-        void launchCentralizedPkceRedirect({ silent: true, nextPath });
+        void launchCentralizedPkceRedirect({ silent: true, nextPath: nextPath || undefined });
       });
     return () => {
       active = false;
@@ -128,7 +132,7 @@ export const AgentAuthCallbackPage: React.FC = () => {
 
   useEffect(() => {
     const code = searchParams.get('code');
-    const nextPath = validateSafeRedirectPath(searchParams.get('next'), '/collection/dashboard');
+    const nextPath = validateSafeRedirectPath(searchParams.get('next'), '');
     const verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY);
     sessionStorage.removeItem(PKCE_VERIFIER_KEY);
 
@@ -152,7 +156,11 @@ export const AgentAuthCallbackPage: React.FC = () => {
           return;
         }
         setSession(res.accessToken, mapUserToAgentProfile(res.user));
-        navigate(nextPath, { replace: true });
+        const dest =
+          nextPath ||
+          res.user.dashboardPath ||
+          `/collection/${res.user.collectionAgentId ?? res.user.id}/dashboard`;
+        navigate(dest, { replace: true });
       })
       .catch((err) => {
         if (active) {

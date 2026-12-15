@@ -28,16 +28,6 @@ const TAB_TITLES: Record<AgentNavTab, string> = {
   profile: 'Partner Profile',
 };
 
-const TAB_PATHS: Record<AgentNavTab, string> = {
-  overview: '/collection/dashboard',
-  assignments: '/collection/assignments',
-  'service-area': '/collection/service-area',
-  samples: '/collection/samples',
-  earnings: '/collection/earnings',
-  notifications: '/collection/notifications',
-  profile: '/collection/profile',
-};
-
 function pathToTab(pathname: string): AgentNavTab {
   if (pathname.includes('/assignments')) return 'assignments';
   if (pathname.includes('/service-area')) return 'service-area';
@@ -108,9 +98,18 @@ const AgentRouterContent: React.FC = () => {
     );
   }
 
+  const tabPaths: Record<AgentNavTab, string> = {
+    overview: `/collection/${agent.id}/dashboard`,
+    assignments: `/collection/${agent.id}/assignments`,
+    'service-area': `/collection/${agent.id}/service-area`,
+    samples: `/collection/${agent.id}/samples`,
+    earnings: `/collection/${agent.id}/earnings`,
+    notifications: `/collection/${agent.id}/notifications`,
+    profile: `/collection/${agent.id}/profile`,
+  };
   const activeTab = pathToTab(routerLocation.pathname);
   const handleTabChange = (tab: AgentNavTab) => {
-    navigate(TAB_PATHS[tab]);
+    navigate(tabPaths[tab]);
   };
 
   const overviewElement = (
@@ -134,18 +133,23 @@ const AgentRouterContent: React.FC = () => {
       notificationCount={notificationCount}
     >
       <Routes>
-        <Route path="/" element={<Navigate to="/collection/dashboard" replace />} />
-        <Route path="/login" element={<Navigate to="/collection/dashboard" replace />} />
-        <Route path="/auth/sso" element={<Navigate to="/collection/dashboard" replace />} />
-        <Route path="/auth/callback" element={<Navigate to="/collection/dashboard" replace />} />
-        <Route path="/dashboard" element={overviewElement} />
-        <Route path="/collection/dashboard" element={overviewElement} />
+        <Route path="/" element={<Navigate to={tabPaths.overview} replace />} />
+        <Route path="/login" element={<Navigate to={tabPaths.overview} replace />} />
+        <Route path="/auth/sso" element={<Navigate to={tabPaths.overview} replace />} />
+        <Route path="/auth/callback" element={<Navigate to={tabPaths.overview} replace />} />
+        <Route path="/dashboard" element={<Navigate to={tabPaths.overview} replace />} />
+        <Route path="/collection/dashboard" element={<Navigate to={tabPaths.overview} replace />} />
+        <Route path="/collection/:agentId/dashboard" element={overviewElement} />
         <Route
           path="/assignments"
           element={<AssignmentsPage assignments={assignments} loading={loading} onRefresh={loadData} />}
         />
         <Route
           path="/collection/assignments"
+          element={<AssignmentsPage assignments={assignments} loading={loading} onRefresh={loadData} />}
+        />
+        <Route
+          path="/collection/:agentId/assignments"
           element={<AssignmentsPage assignments={assignments} loading={loading} onRefresh={loadData} />}
         />
         <Route
@@ -156,15 +160,23 @@ const AgentRouterContent: React.FC = () => {
           path="/collection/service-area"
           element={<ServiceAreaPage location={gpsLocation} onDetectLocation={detectLocation} />}
         />
+        <Route
+          path="/collection/:agentId/service-area"
+          element={<ServiceAreaPage location={gpsLocation} onDetectLocation={detectLocation} />}
+        />
         <Route path="/samples" element={<SamplesPage />} />
         <Route path="/collection/samples" element={<SamplesPage />} />
+        <Route path="/collection/:agentId/samples" element={<SamplesPage />} />
         <Route path="/earnings" element={<EarningsPage />} />
         <Route path="/collection/earnings" element={<EarningsPage />} />
+        <Route path="/collection/:agentId/earnings" element={<EarningsPage />} />
         <Route path="/notifications" element={<NotificationsPage onNavigate={handleTabChange} />} />
         <Route path="/collection/notifications" element={<NotificationsPage onNavigate={handleTabChange} />} />
+        <Route path="/collection/:agentId/notifications" element={<NotificationsPage onNavigate={handleTabChange} />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/collection/profile" element={<ProfilePage />} />
-        <Route path="*" element={<Navigate to="/collection/dashboard" replace />} />
+        <Route path="/collection/:agentId/profile" element={<ProfilePage />} />
+        <Route path="*" element={<Navigate to={tabPaths.overview} replace />} />
       </Routes>
     </AgentShell>
   );

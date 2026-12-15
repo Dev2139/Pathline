@@ -14,7 +14,9 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { resolveDashboardPath } from '@pathline/shared-types';
 import { BrandMark } from '../common/BrandMark';
+import { getPortalOrigin } from '../../config/portals';
 import { SearchAutocomplete } from './SearchAutocomplete';
 import { LocationModal } from '../location/LocationModal';
 import { LocationSelector } from '../location/LocationSelector';
@@ -38,6 +40,30 @@ export const Header: React.FC = () => {
   const navRef = useRef<HTMLElement>(null);
 
   const { user, isAuthenticated, logout } = useAuthStore();
+  const isNonCustomerWorkspace = Boolean(user?.portalScope && user.portalScope !== 'customer');
+  const workspaceTargetPath = user
+    ? user.dashboardPath ||
+      resolveDashboardPath(user.role, user.portalScope, {
+        userId: user.id,
+        laboratoryId: user.laboratoryId,
+        collectionAgentId: user.collectionAgentId,
+      })
+    : '/account';
+
+  const handleProfileOrWorkspaceClick = () => {
+    if (!user || !isNonCustomerWorkspace || !user.portalScope) {
+      navigate('/account');
+      return;
+    }
+    const targetOrigin = getPortalOrigin(user.portalScope);
+    if (typeof window !== 'undefined' && targetOrigin !== window.location.origin) {
+      const ssoUrl = new URL('/auth/sso', targetOrigin);
+      ssoUrl.searchParams.set('next', workspaceTargetPath);
+      window.location.href = ssoUrl.toString();
+      return;
+    }
+    navigate(workspaceTargetPath);
+  };
   const { data: tests = [], isLoading: testsLoading } = useTests();
   const { data: packages = [], isLoading: packagesLoading } = usePackages();
 
@@ -135,13 +161,16 @@ export const Header: React.FC = () => {
 
           {isAuthenticated && user ? (
             <div className="ml-auto flex items-center gap-2 lg:ml-0">
-              <Link
-                to="/account"
+              <button
+                type="button"
+                onClick={handleProfileOrWorkspaceClick}
                 className="flex h-10 items-center gap-2 rounded-xl border border-[#E8E3D7] px-3 text-xs font-semibold text-[#101828] hover:border-[#FFC700] hover:bg-[#FFFCF3]"
               >
                 <User className="h-4 w-4 text-[#946200]" />
-                <span className="hidden sm:inline">{user.name}</span>
-              </Link>
+                <span className="hidden sm:inline">
+                  {isNonCustomerWorkspace ? `${user.name} · Workspace` : user.name}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => void handleLogout()}
@@ -506,11 +535,11 @@ export const Header: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  navigate('/account');
+                  handleProfileOrWorkspaceClick();
                 }}
                 className="h-12 w-full rounded-xl bg-[#FFC700] text-sm font-bold text-[#101828] shadow-sm"
               >
-                My Account ({user.name})
+                {isNonCustomerWorkspace ? `Open Workspace (${user.name})` : `My Account (${user.name})`}
               </button>
             ) : (
               <button

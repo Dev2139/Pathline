@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 
 export interface LabStaff {
   id: string;
+  laboratoryId?: string;
   fullName: string;
   email: string;
   role: string;

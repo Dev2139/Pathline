@@ -73,7 +73,9 @@ export const AdminSsoBootstrapPage: React.FC = () => {
         setSession(res.accessToken, res.user);
         const dest =
           nextPath ||
-          (res.user.portalScope === 'super-admin' ? '/super-admin/dashboard' : '/admin/dashboard');
+          (res.user.portalScope === 'super-admin'
+            ? '/super-admin/dashboard'
+            : `/admin/${res.user.id}/dashboard`);
         navigate(dest, { replace: true });
       })
       .catch(() => {
@@ -140,7 +142,9 @@ export const AdminAuthCallbackPage: React.FC = () => {
         setSession(res.accessToken, res.user);
         const dest =
           nextPath ||
-          (res.user.portalScope === 'super-admin' ? '/super-admin/dashboard' : '/admin/dashboard');
+          (res.user.portalScope === 'super-admin'
+            ? '/super-admin/dashboard'
+            : `/admin/${res.user.id}/dashboard`);
         navigate(dest, { replace: true });
       })
       .catch((err) => {

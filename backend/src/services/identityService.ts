@@ -110,7 +110,13 @@ export function toAuthUserSummary(
     agentAvailability: extras?.agentAvailability,
     permissions: getEffectivePermissions(user),
     mfaEnabled: Boolean(user.mfaEnabled),
-    dashboardPath: resolveDashboardPath(matchingRole, activeScope),
+    dashboardPath: resolveDashboardPath(matchingRole, activeScope, {
+      userId: String(user._id),
+      laboratoryId: extras?.laboratoryId ?? (user.laboratoryId ? String(user.laboratoryId) : undefined),
+      collectionAgentId:
+        extras?.collectionAgentId ??
+        (user.collectionAgentId ? String(user.collectionAgentId) : undefined),
+    }),
   };
 }
 

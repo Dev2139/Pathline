@@ -22,7 +22,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   const accessToken = useAuthStore((s) => s.accessToken);
 
   const rawRedirect = searchParams.get('redirect');
-  const safeRedirect = validateSafeRedirectPath(rawRedirect, '/account/dashboard');
+  const safeRedirect = validateSafeRedirectPath(rawRedirect, '/account');
   const redirectQuery = rawRedirect ? `?redirect=${encodeURIComponent(safeRedirect)}` : '';
 
   const pkceRedirectUri = searchParams.get('redirect_uri');
@@ -80,7 +80,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
     // Persist session locally if user holds customer access or initiated from unified portal
     setSession(
       {
-        id: user.customerAccountId ?? user.id,
+        id: user.portalScope === 'customer' ? (user.customerAccountId ?? user.id) : user.id,
         name: user.fullName || 'User',
         phone: user.phone ?? '',
         email: user.email || undefined,
@@ -90,13 +90,17 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
         portalScopes: user.portalScopes,
         permissions: user.permissions,
         customerAccountId: user.customerAccountId,
+        laboratoryId: user.laboratoryId,
+        collectionAgentId: user.collectionAgentId,
+        assignedStates: user.assignedStates,
+        dashboardPath: user.dashboardPath,
       },
       issuedAccessToken,
     );
 
     if (user.portalScope === 'customer') {
       toast.success('Signed in securely.');
-      navigate(rawRedirect ? safeRedirect : user.dashboardPath, { replace: true });
+      navigate(rawRedirect ? safeRedirect : '/account', { replace: true });
       return;
     }
 
@@ -168,15 +172,28 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
     return () => clearTimeout(t);
   }, [resendSeconds]);
 
-  // Redirect already authenticated customer users unless completing a PKCE cross-portal redirect
-  if (
-    isAuthenticated &&
-    storedUser &&
-    mode === 'login' &&
-    !pkceRedirectUri &&
-    (!storedUser.portalScope || storedUser.portalScope === 'customer')
-  ) {
-    return <Navigate to={safeRedirect} replace />;
+  // Redirect already authenticated users unless completing a PKCE cross-portal redirect
+  if (isAuthenticated && storedUser && mode === 'login' && !pkceRedirectUri) {
+    if (!storedUser.portalScope || storedUser.portalScope === 'customer') {
+      return <Navigate to={safeRedirect} replace />;
+    }
+    const targetPath =
+      storedUser.dashboardPath ||
+      (storedUser.portalScope === 'super-admin'
+        ? '/super-admin/dashboard'
+        : storedUser.portalScope === 'admin'
+          ? `/admin/${storedUser.id}/dashboard`
+          : storedUser.portalScope === 'laboratory'
+            ? `/laboratory/${storedUser.laboratoryId ?? storedUser.id}/dashboard`
+            : `/collection/${storedUser.collectionAgentId ?? storedUser.id}/dashboard`);
+    const targetOrigin = getPortalOrigin(storedUser.portalScope);
+    if (typeof window !== 'undefined' && targetOrigin !== window.location.origin) {
+      const ssoUrl = new URL('/auth/sso', targetOrigin);
+      ssoUrl.searchParams.set('next', targetPath);
+      window.location.replace(ssoUrl.toString());
+      return null;
+    }
+    return <Navigate to={targetPath} replace />;
   }
 
   const handleUnifiedLogin = async (payload: {
