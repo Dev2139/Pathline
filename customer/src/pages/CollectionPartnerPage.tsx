@@ -204,7 +204,7 @@ export function CollectionPartnerPage() {
 
   return (
     <MainLayout>
-      <div className="min-h-screen bg-[#FFFCF2] pb-12">
+      <div className="min-h-screen bg-white pb-12">
         {confirmation ? (
           <ApplicationSuccessState
             confirmation={confirmation}

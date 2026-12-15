@@ -35,7 +35,7 @@ function ReviewCard({
   return (
     <article
       aria-hidden={isDuplicate || undefined}
-      className="flex h-[248px] w-[290px] shrink-0 flex-col justify-between rounded-[22px] border border-[#E5E7EB] bg-white p-5 shadow-[0_2px_10px_rgba(17,24,39,0.04)] sm:h-[260px] sm:w-[390px] sm:p-6 lg:w-[420px]"
+      className="flex h-[248px] w-[290px] shrink-0 flex-col justify-between rounded-[22px] border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_2px_10px_rgba(17,24,39,0.04)] transition-all hover:border-[#FACC15] sm:h-[260px] sm:w-[390px] sm:p-6 lg:w-[420px]"
     >
       <div>
         <div className="flex items-center justify-between gap-2">
@@ -135,7 +135,7 @@ export function CustomerReviewsSection() {
     <section
       ref={sectionRef}
       aria-label="Customer Reviews"
-      className="overflow-hidden border-y border-[#EFE6C9] bg-[#FFFCF2] py-7 sm:py-8"
+      className="overflow-hidden border-y border-[#F3DC9A]/60 bg-white py-7 sm:py-8"
     >
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

@@ -304,7 +304,7 @@ export function HeroSearchBanner() {
   return isMobileLayout ? (
     <section
       {...commonProps}
-      className="overflow-hidden border-b border-[#EFE6C9] bg-[#FFFCF2] py-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
+      className="overflow-hidden border-b border-[#F3DC9A]/60 bg-white py-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
       style={{ touchAction: 'pan-y' }}
     >
       <div className="overflow-hidden">
@@ -356,7 +356,7 @@ export function HeroSearchBanner() {
   ) : (
     <section
       {...commonProps}
-      className="relative overflow-hidden border-b border-[#EFE6C9] bg-[#FFFCF2] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
+      className="relative overflow-hidden border-b border-[#F3DC9A]/60 bg-white outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
     >
       <div className="relative mx-auto min-h-[640px] max-w-[1440px] overflow-hidden sm:min-h-[610px] lg:h-[520px] lg:min-h-0 xl:h-[540px]">
         <div

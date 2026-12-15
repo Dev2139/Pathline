@@ -29,7 +29,7 @@ export const TestCard: React.FC<{ test: DiagnosticTest }> = ({ test }) => {
   };
 
   return (
-    <article className="flex h-full flex-col justify-between rounded-2xl border border-[#E4E7EC] bg-white p-5 transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FFCC00] hover:shadow-md">
+    <article className="flex h-full flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-5 transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FACC15]">
       <div>
         <div className="flex items-start justify-between gap-2">
           <StatusBadge tone="yellow">

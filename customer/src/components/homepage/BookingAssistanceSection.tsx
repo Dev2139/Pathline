@@ -69,7 +69,7 @@ export function BookingAssistanceSection() {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Left Card: Callback Support Visual */}
-      <div className="flex items-center justify-center overflow-hidden rounded-[16px] border border-[#E5E7EB] bg-[#FFFDF7] shadow-[0_1px_4px_rgba(17,24,39,0.04)] lg:col-span-6">
+      <div className="flex items-center justify-center overflow-hidden rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_1px_4px_rgba(17,24,39,0.04)] transition-all hover:border-[#FACC15] lg:col-span-6">
         <img
           src={CALLBACK_BANNER_IMAGE}
           alt="Need Help Booking? Request a Callback — Our health experts are just a call away"
@@ -79,7 +79,7 @@ export function BookingAssistanceSection() {
       </div>
 
       {/* Right Card: Request a Callback */}
-      <div className="flex flex-col justify-center rounded-[16px] border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_4px_rgba(17,24,39,0.04)] sm:p-8 lg:col-span-6">
+      <div className="flex flex-col justify-center rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] p-6 shadow-[0_1px_4px_rgba(17,24,39,0.04)] sm:p-8 lg:col-span-6">
         <div>
           <h2 className="font-heading text-2xl font-bold text-[#111827]">
             Request a Callback

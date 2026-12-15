@@ -88,7 +88,7 @@ export function PackageDiscoveryTabs({
   };
 
   return (
-    <div className="bg-[#FFFCF2]">
+    <div className="bg-white">
       {/* Header + Location & View All */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="max-w-3xl">

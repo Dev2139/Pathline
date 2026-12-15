@@ -22,7 +22,7 @@
 
   body {
     font-family: 'Inter', system-ui, sans-serif;
-    background-color: #fffcf2;
+    background-color: #ffffff;
     color: #344054;
     overflow-x: hidden;
   }
@@ -44,6 +44,24 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Glowy golden-yellow hover aura for yellow-accented interactive boxes, buttons, and links */
+@media (hover: hover) {
+  [class*='hover:bg-[#FACC15]']:hover,
+  [class*='hover:bg-[#EAB308]']:hover,
+  [class*='hover:bg-[#FFC700]']:hover,
+  [class*='hover:bg-[#FFD000]']:hover,
+  [class*='hover:bg-[#FFCC00]']:hover,
+  [class*='hover:bg-[#F5B800]']:hover,
+  [class*='hover:bg-[#FFF9E5]']:hover,
+  [class*='hover:bg-[#FFFBEB]']:hover,
+  [class*='hover:bg-[#FFF4C2]']:hover,
+  [class*='hover:border-[#FACC15]']:hover,
+  [class*='hover:border-[#FFC700]']:hover,
+  [class*='hover:border-[#FFCC00]']:hover {
+    box-shadow: 0 8px 26px rgba(250, 204, 21, 0.36), 0 0 0 1px rgba(250, 204, 21, 0.42);
+  }
 }
 
 @keyframes pathline-marquee-rtl {

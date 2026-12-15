@@ -35,7 +35,7 @@ export function QuickServiceCard({ title, href, icon }: QuickServiceCardProps) {
   return (
     <Link
       to={href}
-      className="group flex h-[82px] items-center justify-between gap-3 rounded-[16px] border border-[#E5E7EB] bg-white px-4 shadow-[0_1px_2px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15] hover:bg-[#FFFBEB]"
+      className="group flex h-[82px] items-center justify-between gap-3 rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] px-4 shadow-[0_1px_2px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15] hover:bg-[#FFF9E5]"
     >
       <div className="flex items-center gap-3.5">
         <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#FFFBEB] ring-1 ring-[#FEF3C7]">
@@ -60,7 +60,7 @@ export function CompactPackageCategoryCard({ category }: { category: HealthCateg
   return (
     <Link
       to={`/packages?category=${encodeURIComponent(category.slug)}`}
-      className="group flex h-[84px] w-[196px] shrink-0 items-center gap-3 rounded-[16px] border border-[#E5E7EB] bg-white px-3.5 shadow-[0_1px_2px_rgba(17,24,39,0.03)] transition-all hover:border-[#FACC15] hover:bg-[#FFFBEB]"
+      className="group flex h-[84px] w-[196px] shrink-0 items-center gap-3 rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] px-3.5 shadow-[0_1px_2px_rgba(17,24,39,0.03)] transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
     >
       <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#FFFBEB] ring-1 ring-[#FEF3C7]">
         <img
@@ -99,7 +99,7 @@ export function CommercialPackageCard({ pkg }: { pkg: HealthPackage }) {
   };
 
   return (
-    <article className="flex h-full flex-col justify-between rounded-[16px] border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:border-[#FACC15] hover:shadow-[0_8px_20px_rgba(17,24,39,0.06)]">
+    <article className="flex h-full flex-col justify-between rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:border-[#FACC15]">
       <div>
         <div className="flex items-start justify-between gap-2">
           <p className="text-xs font-semibold text-[#A16207]">{pkg.labName}</p>
@@ -192,7 +192,7 @@ export function LifeStageBannerCard({
   const illustration = resolveIllustration(category.illustrationKey ?? category.slug);
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-[#E5E7EB] bg-white shadow-[0_2px_10px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15] hover:shadow-[0_10px_24px_rgba(17,24,39,0.07)]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_2px_10px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15]">
       {/* Top pale-yellow illustration area with subtle dotted studio backdrop */}
       <div className="relative flex h-[176px] items-end justify-center overflow-hidden bg-[#FEF3C7]/75 px-4 pt-3">
         <div
@@ -266,7 +266,7 @@ export function HealthConcernCard({ category }: { category: HealthCategory }) {
   const illustration = resolveIllustration(category.illustrationKey ?? category.slug);
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-[#E5E7EB] bg-white shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15] hover:shadow-[0_8px_20px_rgba(17,24,39,0.06)]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15]">
       <div className="flex h-[136px] items-center justify-center overflow-hidden bg-[#F8FAFC] p-3">
         <img
           src={illustration}
@@ -307,7 +307,7 @@ export function OrganCategoryCard({
   const topTests = relatedTests.slice(0, 2);
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-[#E5E7EB] bg-white shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15] hover:shadow-[0_8px_20px_rgba(17,24,39,0.06)]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15]">
       <div className="relative flex h-[164px] items-center justify-center overflow-hidden bg-[#FFFBEB] p-3">
         <div
           aria-hidden="true"
@@ -357,7 +357,7 @@ export function OrganCategoryCard({
 
 export function LabTestCard({ test }: { test: DiagnosticTest }) {
   return (
-    <article className="flex h-full flex-col justify-between rounded-[16px] border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15] hover:shadow-[0_8px_20px_rgba(17,24,39,0.06)]">
+    <article className="flex h-full flex-col justify-between rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15]">
       <div>
         <div className="flex items-start justify-between gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#A16207]">
@@ -423,7 +423,7 @@ export function PartnerOpportunityCard({
   const thumb = type === 'lab' ? partnerImages.laboratoryPartner : partnerImages.collectionPartner;
 
   return (
-    <div className="flex flex-col justify-between rounded-[16px] border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_4px_rgba(17,24,39,0.04)] sm:flex-row sm:items-center sm:gap-6">
+    <div className="flex flex-col justify-between rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] p-6 shadow-[0_1px_4px_rgba(17,24,39,0.04)] transition-all hover:border-[#FACC15] sm:flex-row sm:items-center sm:gap-6">
       <div className="flex items-start gap-4">
         <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#FFFBEB] ring-1 ring-[#FEF3C7]">
           <img src={thumb} alt={title} loading="lazy" className="h-full w-full object-cover" />

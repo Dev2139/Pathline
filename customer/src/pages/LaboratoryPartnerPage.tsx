@@ -420,7 +420,7 @@ export function LaboratoryPartnerPage() {
     <MainLayout>
       <div className="bg-white">
         {/* 2. Partnership Hero Banner */}
-        <section className="border-b border-[#EFE6C9] bg-[#FFFCF2] py-7 lg:py-7">
+        <section className="border-b border-[#F3DC9A]/60 bg-white py-7 lg:py-7">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
               <div className="lg:col-span-7">
@@ -487,7 +487,7 @@ export function LaboratoryPartnerPage() {
         </section>
 
         {/* 3. Partnership Value Highlights */}
-        <section className="border-b border-[#EFE6C9] bg-[#FFFCF2] py-8">
+        <section className="border-b border-[#F3DC9A]/60 bg-white py-8">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {VALUE_HIGHLIGHTS.map(({ title, description, Icon }) => (
@@ -566,7 +566,7 @@ export function LaboratoryPartnerPage() {
         </section>
 
         {/* 5. Why Partner with Pathline? */}
-        <section className="border-y border-[#EFE6C9] bg-[#FFFCF2] py-7 sm:py-8">
+        <section className="border-y border-[#F3DC9A]/60 bg-white py-7 sm:py-8">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="max-w-2xl">
               <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#101828] sm:text-[32px]">
@@ -645,7 +645,7 @@ export function LaboratoryPartnerPage() {
         </section>
 
         {/* 7. Responsibilities of Pathline and the Laboratory */}
-        <section className="border-y border-[#EFE6C9] bg-[#FFFCF2] py-7 sm:py-8">
+        <section className="border-y border-[#F3DC9A]/60 bg-white py-7 sm:py-8">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="max-w-2xl">
               <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#101828] sm:text-[32px]">
@@ -776,7 +776,7 @@ export function LaboratoryPartnerPage() {
         </section>
 
         {/* 9. Who Can Become a Partner? + Eligibility */}
-        <section className="border-y border-[#EFE6C9] bg-[#FFFCF2] py-7 sm:py-8">
+        <section className="border-y border-[#F3DC9A]/60 bg-white py-7 sm:py-8">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="max-w-2xl">
               <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#101828] sm:text-[32px]">
@@ -870,7 +870,7 @@ export function LaboratoryPartnerPage() {
         </section>
 
         {/* 11. Laboratory Onboarding Process */}
-        <section className="border-y border-[#EFE6C9] bg-[#FFFCF2] py-7 sm:py-8">
+        <section className="border-y border-[#F3DC9A]/60 bg-white py-7 sm:py-8">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="max-w-2xl">
               <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#101828] sm:text-[32px]">
@@ -947,7 +947,7 @@ export function LaboratoryPartnerPage() {
         <LaboratoryApplicationSection />
 
         {/* 14. Frequently Asked Questions */}
-        <section className="border-t border-[#EFE6C9] bg-[#FFFCF2] py-7 sm:py-8">
+        <section className="border-t border-[#F3DC9A]/60 bg-white py-7 sm:py-8">
           <div className="mx-auto max-w-[960px] px-4 sm:px-6 lg:px-10">
             <h2 className="text-center font-heading text-[26px] font-bold tracking-tight text-[#101828] sm:text-[32px]">
               Everything You Need to Know About Partnering with Pathline

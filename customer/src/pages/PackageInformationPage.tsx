@@ -13,7 +13,7 @@ export const PackageInformationPage: React.FC = () => {
 
   return (
     <MainLayout>
-      <section className="bg-[#FFFCF2] py-10">
+      <section className="bg-white py-10">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           <h1 className="text-2xl font-extrabold text-[#101828] sm:text-3xl">
             Know What&apos;s Included in Your Health Checkup.
@@ -24,7 +24,7 @@ export const PackageInformationPage: React.FC = () => {
         </div>
       </section>
 
-      <section className="bg-[#FFFCF2] py-8">
+      <section className="bg-white py-8">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           {isLoading ? (
             <p className="text-sm text-[#667085]">Loading package information...</p>

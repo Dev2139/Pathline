@@ -11,7 +11,7 @@ export function HowPathlineWorks() {
   return (
     <section
       aria-labelledby="how-pathline-works-heading"
-      className="relative overflow-hidden border-y border-[#ECE3CB] bg-[#FFFCF2] py-10 sm:py-12 lg:py-14"
+      className="relative overflow-hidden border-y border-[#F3DC9A]/60 bg-white py-10 sm:py-12 lg:py-14"
     >
       {/* Subtle warm radial glow accents — clipped cleanly with overflow-hidden */}
       <div

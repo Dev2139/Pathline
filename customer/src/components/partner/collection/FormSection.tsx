@@ -23,7 +23,7 @@ export function FormSection({
     <section
       id={`onboarding-step-${step}`}
       aria-labelledby={`onboarding-step-${step}-heading`}
-      className="scroll-mt-24 rounded-[18px] border border-[#E5E7EB] bg-white p-5 shadow-[0_2px_10px_rgba(16,24,40,0.03)] sm:p-7"
+      className="scroll-mt-24 rounded-[18px] border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_2px_10px_rgba(16,24,40,0.03)] sm:p-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3.5">

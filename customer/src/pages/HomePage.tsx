@@ -68,17 +68,17 @@ export function HomePage() {
 
   return (
     <MainLayout>
-      <div className="bg-[#FFFCF2]">
+      <div className="bg-white">
         {/* 2. Search-Focused Hero */}
         <HeroSearchBanner />
 
         {/* 3. Quick Services */}
-        <section className="bg-[#FFFCF2] py-6">
+        <section className="bg-white py-6">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               <Link
                 to="/account/reports"
-                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
               >
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
@@ -91,7 +91,7 @@ export function HomePage() {
 
               <a
                 href="tel:+9118000002400"
-                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
               >
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
@@ -106,7 +106,7 @@ export function HomePage() {
                 href="https://wa.me/9118000002400?text=Hello%20Pathline%20Diagnostics%2C%20I%20would%20like%20assistance%20with%20booking%20a%20lab%20test%20or%20health%20checkup%20package."
                 target="_blank"
                 rel="noreferrer"
-                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
               >
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
@@ -119,7 +119,7 @@ export function HomePage() {
 
               <Link
                 to="/labs"
-                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
               >
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
@@ -136,7 +136,7 @@ export function HomePage() {
         <ExplorePackagesSection />
 
         {/* 4. Popular Health Checkup Packages */}
-        <section className="bg-[#FFFCF2] py-7">
+        <section className="bg-white py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <PackageDiscoveryTabs
               packages={safePackages}
@@ -148,7 +148,7 @@ export function HomePage() {
 
         {/* 6. Packages for Every Life Stage */}
         {lifeStageLoading || safeLifeStages.length > 0 ? (
-          <section className="bg-[#FFFCF2] py-7">
+          <section className="bg-white py-7">
             <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
               {lifeStageLoading ? (
                 <CarouselSkeletonRow />
@@ -186,14 +186,14 @@ export function HomePage() {
         <WhyBookWithPathline />
 
         {/* 14. Booking Assistance & Prescription Upload */}
-        <section className="bg-[#FFFCF2] py-7">
+        <section className="bg-white py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <BookingAssistanceSection />
           </div>
         </section>
 
         {/* 15. Partner With Pathline */}
-        <section className="bg-[#FFFCF2] py-7">
+        <section className="bg-white py-7">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <div className="mb-6 flex items-center gap-2">
               <FileCheck2 className="h-5 w-5 text-[#A16207]" />
@@ -222,13 +222,13 @@ export function HomePage() {
         </section>
 
         {/* 16. Frequently Asked Questions */}
-        <section className="border-t border-[#EFE6C9] bg-[#FFFCF2] py-7">
+        <section className="border-t border-[#F3DC9A]/60 bg-white py-7">
           <div className="mx-auto max-w-[920px] px-4 sm:px-6 lg:px-10">
             <h2 className="text-center font-heading text-[24px] font-bold tracking-tight text-[#111827] sm:text-[28px]">
               Frequently Asked Questions
             </h2>
 
-            <div className="mt-7 divide-y divide-[#E5E7EB] rounded-[16px] border border-[#E5E7EB] bg-white">
+            <div className="mt-7 divide-y divide-[#F3DC9A]/60 rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2]">
               {HOMEPAGE_FAQS.map((item, idx) => {
                 const isOpen = openFaqIdx === idx;
                 return (

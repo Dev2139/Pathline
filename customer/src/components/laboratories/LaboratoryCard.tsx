@@ -7,7 +7,7 @@ import { StatusBadge } from '../ui/Primitives';
 
 export const LaboratoryCard: React.FC<{ lab: PartnerLab }> = ({ lab }) => {
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FFCC00] hover:shadow-md">
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FACC15]">
       <div className="relative h-40 w-full overflow-hidden bg-[#FFF9E5]">
         {lab.coverImageUrl ? (
           <img

@@ -4,7 +4,7 @@ import { Footer } from '../components/navigation/Footer';
 
 export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
-    <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-[#FFFCF2]">
+    <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-white">
       <Header />
       <main className="flex-1 pb-20 lg:pb-0">{children}</main>
       <Footer />

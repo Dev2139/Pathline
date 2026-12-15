@@ -21,7 +21,7 @@ const HIGHLIGHTS = [
 
 export function RegistrationPageHeader({ onOpenTrackModal }: RegistrationPageHeaderProps) {
   return (
-    <header className="border-b border-[#EFE6C9] bg-gradient-to-b from-[#FFF9E6] to-[#FFFCF2] py-7 sm:py-9">
+    <header className="border-b border-[#F3DC9A]/60 bg-white py-7 sm:py-9">
       <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">

@@ -78,7 +78,7 @@ export const ExplorePackagesSection: React.FC = () => {
   };
 
   return (
-    <section className="bg-[#FFFCF2] py-6 lg:py-10">
+    <section className="bg-white py-6 lg:py-10">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
         {/* ==================== MOBILE & TABLET LAYOUT (< lg) ==================== */}
         <div className="lg:hidden">
@@ -121,7 +121,7 @@ export const ExplorePackagesSection: React.FC = () => {
           {/* 2. Fixed Full Body Checkups Featured Card */}
           <Link
             to="/packages?category=full-body-checkup"
-            className="group mt-3.5 block rounded-[12px] border border-[#E7E5DF] bg-white p-4 shadow-[0_1px_3px_rgba(16,24,40,0.04)] transition hover:border-[#FFC700] active:scale-[0.995] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+            className="group mt-3.5 block rounded-[12px] border border-[#F3DC9A] bg-[#FFFCF2] p-4 shadow-[0_1px_3px_rgba(16,24,40,0.04)] transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5] active:scale-[0.995] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
           >
             <span className="inline-block rounded-[6px] bg-[#FFC700] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#101828]">
               MOST POPULAR
@@ -183,7 +183,7 @@ export const ExplorePackagesSection: React.FC = () => {
                       <Link
                         key={cat.id}
                         to={`/health-categories/${cat.slug}`}
-                        className="group flex min-h-[104px] flex-col items-start justify-start rounded-[10px] border border-[#E7E5DF] bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition duration-200 hover:border-[#FFC700] hover:bg-[#FFFDF5] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+                        className="group flex min-h-[104px] flex-col items-start justify-start rounded-[10px] border border-[#F3DC9A] bg-[#FFFCF2] p-3 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-all duration-200 hover:border-[#FACC15] hover:bg-[#FFF9E5] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
                       >
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FFF1C2] text-[#C99612] transition group-hover:bg-[#FFC700] group-hover:text-[#101828]">
                           <Icon className="h-[21px] w-[21px]" />
@@ -261,7 +261,7 @@ export const ExplorePackagesSection: React.FC = () => {
             </div>
             <Link
               to="/packages"
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#E7E5DC] bg-white px-3.5 py-2 text-xs font-bold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#F3DC9A] bg-[#FFFCF2] px-3.5 py-2 text-xs font-bold text-[#101828] transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
             >
               View All <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -271,7 +271,7 @@ export const ExplorePackagesSection: React.FC = () => {
             {/* Left Side — Fixed Featured Full Body Checkups Card */}
             <Link
               to="/packages?category=full-body-checkup"
-              className="group flex flex-col justify-between rounded-2xl border border-[#FFC700] bg-gradient-to-br from-[#FFFBEB] via-[#FFF9DC] to-[#FFF4C2]/80 p-6 transition hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#FFC700] lg:col-span-4"
+              className="group flex flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-6 transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5] focus:outline-none focus:ring-2 focus:ring-[#FFC700] lg:col-span-4"
             >
               <div>
                 {hasFeaturedMerchandising ? (
@@ -358,7 +358,7 @@ export const ExplorePackagesSection: React.FC = () => {
                       <Link
                         key={cat.id}
                         to={`/health-categories/${cat.slug}`}
-                        className="group flex min-h-[112px] flex-col justify-between rounded-2xl border border-[#E7E5DC] bg-white p-4 transition hover:-translate-y-0.5 hover:border-[#FFC700] hover:bg-[#FFFBEB]/60 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+                        className="group flex min-h-[112px] flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 transition-all hover:-translate-y-0.5 hover:border-[#FACC15] hover:bg-[#FFF9E5] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
                       >
                         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207] transition group-hover:bg-[#FFC700] group-hover:text-[#101828]">
                           <Icon className="h-5 w-5" />

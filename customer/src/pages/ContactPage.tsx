@@ -164,7 +164,7 @@ export const ContactPage: React.FC = () => {
   return (
     <MainLayout>
       {/* Hero */}
-      <section className="bg-[#FFFCF2] py-12 sm:py-14">
+      <section className="bg-white py-12 sm:py-14">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           <p className="text-xs font-bold uppercase tracking-widest text-[#A16207]">WE ARE HERE TO HELP</p>
           <h1 className="mt-2 max-w-2xl text-3xl font-extrabold tracking-tight text-[#101828] sm:text-4xl">
@@ -192,7 +192,7 @@ export const ContactPage: React.FC = () => {
       </section>
 
       {/* Quick Contact Cards */}
-      <section className="bg-[#FFFCF2] py-8">
+      <section className="bg-white py-8">
         <div className="mx-auto grid max-w-[1320px] gap-4 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-10">
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
             <Phone className="h-5 w-5 text-[#A16207]" />
@@ -230,7 +230,7 @@ export const ContactPage: React.FC = () => {
       </section>
 
       {/* Interactive Location Finder */}
-      <section id="locations" className="bg-[#FFFCF2] py-10">
+      <section id="locations" className="bg-white py-10">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -360,7 +360,7 @@ export const ContactPage: React.FC = () => {
       </section>
 
       {/* Our Offices */}
-      <section className="bg-[#FFFCF2] py-10">
+      <section className="bg-white py-10">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           <h2 className="text-2xl font-bold text-[#101828]">Our Offices. Always Connected.</h2>
           <div className="mt-5 grid gap-5 md:grid-cols-2">
@@ -394,7 +394,7 @@ export const ContactPage: React.FC = () => {
       </section>
 
       {/* Department Support */}
-      <section className="bg-[#FFFCF2] py-10">
+      <section className="bg-white py-10">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           <h2 className="text-2xl font-bold text-[#101828]">The Right Support for Every Need.</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -423,7 +423,7 @@ export const ContactPage: React.FC = () => {
       </section>
 
       {/* Contact Form */}
-      <section id="contact-form" className="bg-[#FFFCF2] py-12">
+      <section id="contact-form" className="bg-white py-12">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 sm:p-8">
             <h2 className="text-2xl font-bold text-[#101828]">Let&apos;s Start a Conversation.</h2>
@@ -538,7 +538,7 @@ export const ContactPage: React.FC = () => {
       </section>
 
       {/* FAQ */}
-      <section className="bg-[#FFFCF2] py-10">
+      <section className="bg-white py-10">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <h2 className="text-xl font-bold text-[#101828]">Frequently Asked Questions</h2>
           <div className="mt-4 space-y-3">

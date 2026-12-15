@@ -9,7 +9,7 @@ export function RegistrationProgress({ progress }: RegistrationProgressProps) {
   return (
     <div
       aria-label="Form completion progress"
-      className="rounded-[16px] border border-[#E7DCC1] bg-white p-4 shadow-[0_2px_8px_rgba(16,24,40,0.03)] sm:px-6 sm:py-4"
+      className="rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] p-4 shadow-[0_2px_8px_rgba(16,24,40,0.03)] sm:px-6 sm:py-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">

@@ -72,7 +72,7 @@ export function RegistrationFormActions({
         </div>
       ) : null}
 
-      <div className="flex flex-col-reverse gap-3 rounded-[18px] border border-[#E5E7EB] bg-white p-4 shadow-[0_2px_10px_rgba(16,24,40,0.03)] sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
+      <div className="flex flex-col-reverse gap-3 rounded-[18px] border border-[#F3DC9A] bg-[#FFFCF2] p-4 shadow-[0_2px_10px_rgba(16,24,40,0.03)] sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
         <button
           type="button"
           onClick={handleCancelClick}

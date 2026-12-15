@@ -34,7 +34,7 @@ export const DiseaseCategoryPage: React.FC = () => {
   if (isLoading) {
     return (
       <MainLayout>
-        <div className="bg-[#FFFCF2] py-8">
+        <div className="bg-white py-8">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="h-32 animate-pulse rounded-2xl border border-[#E7E5DC] bg-white" />
             <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -54,7 +54,7 @@ export const DiseaseCategoryPage: React.FC = () => {
   if (isError) {
     return (
       <MainLayout>
-        <div className="bg-[#FFFCF2] py-10">
+        <div className="bg-white py-10">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="rounded-2xl border border-[#E7E5DC] bg-white p-8 text-center">
               <h1 className="text-xl font-bold text-[#101828]">Unable to load disease category</h1>
@@ -74,7 +74,7 @@ export const DiseaseCategoryPage: React.FC = () => {
   if (!data?.category) {
     return (
       <MainLayout>
-        <div className="bg-[#FFFCF2] py-10">
+        <div className="bg-white py-10">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <EmptyState
               title="Disease category not found"
@@ -92,7 +92,7 @@ export const DiseaseCategoryPage: React.FC = () => {
 
   return (
     <MainLayout>
-      <div className="bg-[#FFFCF2] py-6 sm:py-8">
+      <div className="bg-white py-6 sm:py-8">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
           {/* Breadcrumb */}
           <nav aria-label="Breadcrumb" className="text-xs text-[#475467]">

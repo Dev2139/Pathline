@@ -54,7 +54,7 @@ export const WhyBookWithPathline: React.FC = () => {
   }, []);
 
   return (
-    <section className="bg-[#FFFCF2] py-10 sm:py-12">
+    <section className="bg-white py-10 sm:py-12">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
         <div className="grid items-center gap-8 lg:grid-cols-12">
           {/* Left: Heading + 2x2 Feature Cards */}
@@ -68,7 +68,7 @@ export const WhyBookWithPathline: React.FC = () => {
                 return (
                   <div
                     key={f.title}
-                    className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-xs"
+                    className="rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-xs transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
                   >
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
                       <Icon className="h-5 w-5" />

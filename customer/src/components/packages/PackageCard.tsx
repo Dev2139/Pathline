@@ -165,7 +165,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
   return (
     <article
       data-package-card
-      className={`flex h-full min-h-[430px] flex-col rounded-[14px] border border-[#E7E5DF] bg-white shadow-[0_2px_10px_rgba(16,24,40,0.05)] transition duration-200 hover:border-[#FFC700] hover:shadow-[0_6px_18px_rgba(255,199,0,0.12)] ${widthClasses}`}
+      className={`flex h-full min-h-[430px] flex-col rounded-[14px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_2px_10px_rgba(16,24,40,0.05)] transition-all duration-200 hover:border-[#FACC15] ${widthClasses}`}
     >
       {/* Top Body */}
       <div className="flex flex-1 flex-col p-5">

@@ -29,7 +29,7 @@ export function ApplicationSuccessState({
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <div className="rounded-[22px] border border-[#E7DCC1] bg-white p-6 shadow-[0_8px_28px_rgba(16,24,40,0.06)] sm:p-10">
+      <div className="rounded-[22px] border border-[#F3DC9A] bg-[#FFFCF2] p-6 shadow-[0_8px_28px_rgba(16,24,40,0.06)] sm:p-10">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F0FDF4] text-[#15803D] ring-8 ring-[#F0FDF4]/60">
           <CheckCircle2 className="h-9 w-9" aria-hidden="true" />
         </div>
