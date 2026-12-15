@@ -1,8 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { AppError } from './errorHandler.js';
 import { AuditLogModel } from '../models/Governance.js';
+import { UserModel } from '../models/User.js';
 
 export interface AuthPrincipal {
   userId: string;
@@ -14,8 +16,11 @@ export interface AuthPrincipal {
   assignedStates: string[];
   assignedCities: string[];
   assignedPincodes: string[];
+  assignedLaboratoryIds: string[];
+  assignedAgentIds: string[];
   permissions: string[];
   assignedRegions: string[];
+  tokenVersion?: number;
 }
 
 declare global {
@@ -27,35 +32,98 @@ declare global {
   }
 }
 
+export function extractBearerOrCookieToken(req: Request): string | null {
+  const authHeader = req.header('Authorization');
+  if (authHeader?.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    if (token) return token;
+  }
+  const cookieToken = req.cookies?.pathline_session as string | undefined;
+  return cookieToken ?? null;
+}
+
 export function authenticatePortal(allowedPortals: Array<'admin' | 'super-admin'>) {
   return (req: Request, _res: Response, next: NextFunction): void => {
-    const authHeader = req.header('Authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+    const token = extractBearerOrCookieToken(req);
     if (!token) {
       next(new AppError('Authentication required', 401, 'UNAUTHORIZED'));
       return;
     }
 
     try {
-      const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as AuthPrincipal & { aud?: string };
-      if (!decoded.portalScope || !allowedPortals.includes(decoded.portalScope)) {
+      const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as AuthPrincipal & {
+        aud?: string;
+        tokenVersion?: number;
+      };
+      const effectivePortal = decoded.portalScope ?? (decoded.aud as AuthPrincipal['portalScope']);
+      if (!effectivePortal || !allowedPortals.includes(effectivePortal)) {
         next(new AppError('Token audience not valid for this portal', 403, 'FORBIDDEN_PORTAL'));
         return;
       }
-      req.principal = {
-        userId: decoded.userId,
-        email: decoded.email,
-        fullName: decoded.fullName,
-        role: decoded.role,
-        portalScope: decoded.portalScope,
-        scopeType: decoded.scopeType ?? (decoded.portalScope === 'super-admin' ? 'GLOBAL' : 'REGIONAL'),
-        assignedStates: decoded.assignedStates ?? [],
-        assignedCities: decoded.assignedCities ?? [],
-        assignedPincodes: decoded.assignedPincodes ?? [],
-        permissions: decoded.permissions ?? [],
-        assignedRegions: decoded.assignedRegions ?? [],
+
+      const verifyLiveAccount = async () => {
+        if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(decoded.userId)) {
+          const liveUser = await UserModel.findById(decoded.userId)
+            .select(
+              'status tokenVersion permissions scopeType assignedStates assignedCities assignedPincodes assignedLaboratoryIds assignedAgentIds assignedRegions portalScope portalScopes',
+            )
+            .lean();
+          if (!liveUser || liveUser.status !== 'ACTIVE') {
+            throw new AppError('Account is suspended or inactive.', 403, 'ACCOUNT_INACTIVE');
+          }
+          if (
+            typeof decoded.tokenVersion === 'number' &&
+            typeof liveUser.tokenVersion === 'number' &&
+            liveUser.tokenVersion !== decoded.tokenVersion
+          ) {
+            throw new AppError('Session has been revoked. Sign in again.', 401, 'SESSION_REVOKED');
+          }
+          req.principal = {
+            userId: decoded.userId,
+            email: decoded.email,
+            fullName: decoded.fullName,
+            role: decoded.role,
+            portalScope: effectivePortal,
+            scopeType:
+              liveUser.scopeType ??
+              decoded.scopeType ??
+              (effectivePortal === 'super-admin' ? 'GLOBAL' : 'REGIONAL'),
+            assignedStates: liveUser.assignedStates ?? decoded.assignedStates ?? [],
+            assignedCities: liveUser.assignedCities ?? decoded.assignedCities ?? [],
+            assignedPincodes: liveUser.assignedPincodes ?? decoded.assignedPincodes ?? [],
+            assignedLaboratoryIds: (liveUser.assignedLaboratoryIds ?? []).map(String),
+            assignedAgentIds: (liveUser.assignedAgentIds ?? []).map(String),
+            permissions:
+              liveUser.permissions && liveUser.permissions.length > 0
+                ? liveUser.permissions
+                : decoded.permissions ?? [],
+            assignedRegions: liveUser.assignedRegions ?? decoded.assignedRegions ?? [],
+            tokenVersion: liveUser.tokenVersion ?? decoded.tokenVersion,
+          };
+          return;
+        }
+
+        req.principal = {
+          userId: decoded.userId,
+          email: decoded.email,
+          fullName: decoded.fullName,
+          role: decoded.role,
+          portalScope: effectivePortal,
+          scopeType: decoded.scopeType ?? (effectivePortal === 'super-admin' ? 'GLOBAL' : 'REGIONAL'),
+          assignedStates: decoded.assignedStates ?? [],
+          assignedCities: decoded.assignedCities ?? [],
+          assignedPincodes: decoded.assignedPincodes ?? [],
+          assignedLaboratoryIds: decoded.assignedLaboratoryIds ?? [],
+          assignedAgentIds: decoded.assignedAgentIds ?? [],
+          permissions: decoded.permissions ?? [],
+          assignedRegions: decoded.assignedRegions ?? [],
+          tokenVersion: decoded.tokenVersion,
+        };
       };
-      next();
+
+      void verifyLiveAccount()
+        .then(() => next())
+        .catch(next);
     } catch {
       next(new AppError('Invalid or expired session token', 401, 'INVALID_TOKEN'));
     }
@@ -87,6 +155,7 @@ export function requirePermission(permission: string) {
 export function buildRegionQuery(
   principal: AuthPrincipal | undefined,
   requested?: { state?: string; city?: string; pincode?: string },
+  options?: { entityKind?: 'BOOKING' | 'LAB' | 'AGENT' },
 ): Record<string, unknown> {
   if (!principal) {
     return { _id: null };
@@ -112,6 +181,47 @@ export function buildRegionQuery(
     orClauses.push({ pincode: { $in: principal.assignedPincodes } });
   }
 
+  // Explicit entity ownership hierarchy clauses
+  if (mongoose.Types.ObjectId.isValid(principal.userId)) {
+    const adminObjId = new mongoose.Types.ObjectId(principal.userId);
+    if (options?.entityKind === 'LAB') {
+      orClauses.push({ managingAdminId: adminObjId });
+      orClauses.push({ authorizedAdminIds: adminObjId });
+      if (principal.assignedLaboratoryIds.length > 0) {
+        orClauses.push({
+          _id: {
+            $in: principal.assignedLaboratoryIds
+              .filter((id) => mongoose.Types.ObjectId.isValid(id))
+              .map((id) => new mongoose.Types.ObjectId(id)),
+          },
+        });
+      }
+    } else if (options?.entityKind === 'AGENT') {
+      orClauses.push({ managingAdminId: adminObjId });
+      orClauses.push({ authorizedAdminIds: adminObjId });
+      if (principal.assignedAgentIds.length > 0) {
+        orClauses.push({
+          _id: {
+            $in: principal.assignedAgentIds
+              .filter((id) => mongoose.Types.ObjectId.isValid(id))
+              .map((id) => new mongoose.Types.ObjectId(id)),
+          },
+        });
+      }
+    } else if (options?.entityKind === 'BOOKING') {
+      orClauses.push({ managingAdminId: adminObjId });
+      if (principal.assignedLaboratoryIds.length > 0) {
+        orClauses.push({
+          laboratoryId: {
+            $in: principal.assignedLaboratoryIds
+              .filter((id) => mongoose.Types.ObjectId.isValid(id))
+              .map((id) => new mongoose.Types.ObjectId(id)),
+          },
+        });
+      }
+    }
+  }
+
   // Empty regional assignments NEVER grant global access
   if (orClauses.length === 0) {
     return { _id: null };
@@ -126,10 +236,31 @@ export function buildRegionQuery(
 
 export function isResourceInRegion(
   principal: AuthPrincipal | undefined,
-  resource: { state?: string; city?: string; pincode?: string },
+  resource: {
+    state?: string;
+    city?: string;
+    pincode?: string;
+    _id?: unknown;
+    laboratoryId?: unknown;
+    managingAdminId?: unknown;
+    authorizedAdminIds?: unknown[];
+  },
 ): boolean {
   if (!principal) return false;
   if (principal.scopeType === 'GLOBAL' || principal.portalScope === 'super-admin') {
+    return true;
+  }
+  if (resource.managingAdminId && String(resource.managingAdminId) === principal.userId) return true;
+  if (
+    Array.isArray(resource.authorizedAdminIds) &&
+    resource.authorizedAdminIds.some((id) => String(id) === principal.userId)
+  ) {
+    return true;
+  }
+  if (resource._id && (principal.assignedLaboratoryIds.includes(String(resource._id)) || principal.assignedAgentIds.includes(String(resource._id)))) {
+    return true;
+  }
+  if (resource.laboratoryId && principal.assignedLaboratoryIds.includes(String(resource.laboratoryId))) {
     return true;
   }
   if (resource.state && principal.assignedStates.includes(resource.state)) return true;

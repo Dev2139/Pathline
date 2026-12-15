@@ -1,5 +1,9 @@
 import { createApiClient } from '@pathline/api-client';
-import { PORTAL_AUDIENCES } from '@pathline/shared-types';
+import {
+  PORTAL_AUDIENCES,
+  type AuthUserSummary,
+  type PortalAudience,
+} from '@pathline/shared-types';
 import type {
   CallbackRequestPayload,
   CallbackRequestResponse,
@@ -933,7 +937,93 @@ export const marketplaceService = {
   },
 
   async logoutCustomer(): Promise<void> {
-    await customerApiClient.post('/auth/customer/logout');
+    await customerApiClient.post('/auth/logout').catch(() => customerApiClient.post('/auth/customer/logout'));
+  },
+
+  async unifiedLogin(payload: {
+    identifier: string;
+    password: string;
+    rememberMe: boolean;
+  }): Promise<{
+    mfaRequired?: boolean;
+    mfaToken?: string;
+    maskedHint?: string;
+    accessToken?: string;
+    user?: AuthUserSummary;
+  }> {
+    return customerApiClient.post('/auth/login', payload);
+  },
+
+  async verifyUnifiedMfa(payload: {
+    mfaToken: string;
+    code: string;
+    rememberMe: boolean;
+  }): Promise<{ accessToken: string; user: AuthUserSummary }> {
+    return customerApiClient.post('/auth/verify-mfa', payload);
+  },
+
+  async registerPatientAccount(payload: {
+    fullName: string;
+    email: string;
+    phone: string;
+    password: string;
+    dateOfBirth?: string;
+    gender?: 'Male' | 'Female' | 'Other';
+  }): Promise<{ accessToken: string; user: AuthUserSummary }> {
+    return customerApiClient.post('/auth/register', payload);
+  },
+
+  async forgotPassword(identifier: string): Promise<{ submitted: boolean; message: string }> {
+    return customerApiClient.post('/auth/forgot-password', { identifier });
+  },
+
+  async resetPassword(payload: {
+    token: string;
+    newPassword: string;
+  }): Promise<{ reset: boolean; message: string }> {
+    return customerApiClient.post('/auth/reset-password', payload);
+  },
+
+  async acceptInvitation(payload: {
+    token: string;
+    fullName?: string;
+    phone?: string;
+    password: string;
+  }): Promise<{ accessToken: string; user: AuthUserSummary }> {
+    return customerApiClient.post('/auth/accept-invitation', payload);
+  },
+
+  async getUnifiedMe(): Promise<{ user: AuthUserSummary }> {
+    return customerApiClient.get('/auth/me');
+  },
+
+  async switchWorkspace(
+    portalScope: PortalAudience,
+  ): Promise<{ accessToken: string; user: AuthUserSummary }> {
+    return customerApiClient.post('/auth/switch-workspace', { portalScope });
+  },
+
+  async issuePkceCode(
+    payload: { codeChallenge: string; redirectUri: string },
+    bearerToken?: string | null,
+  ): Promise<{ code: string; expiresInSeconds: number }> {
+    return customerApiClient.post(
+      '/auth/pkce/authorize',
+      { ...payload, codeChallengeMethod: 'S256' },
+      bearerToken ? { headers: { Authorization: `Bearer ${bearerToken}` } } : undefined,
+    );
+  },
+
+  async downloadAuthorizedReport(reportId: string): Promise<Blob> {
+    const token = useAuthStore.getState().accessToken;
+    const res = await fetch(`${API_BASE_URL}/customer/reports/${encodeURIComponent(reportId)}/download`, {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) {
+      throw new Error('Unable to download diagnostic report.');
+    }
+    return res.blob();
   },
 
   async getBookingPatients(): Promise<BookingPatientRecord[]> {

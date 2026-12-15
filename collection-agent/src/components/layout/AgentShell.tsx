@@ -16,6 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import { useAgentAuthStore } from '../../stores/agentAuthStore';
+import { agentClient } from '../../services/agentApi';
+import { getAuthPortalOrigin } from '../../config/portals';
 import type { AgentLocationState } from '../../hooks/useAgentLocation';
 
 export type AgentNavTab =
@@ -94,6 +96,11 @@ export const AgentShell: React.FC<AgentShellProps> = ({
   children,
 }) => {
   const { agent, logout } = useAgentAuthStore();
+  const handleCentralLogout = () => {
+    void agentClient.post('/auth/logout').catch(() => null);
+    logout();
+    window.location.href = `${getAuthPortalOrigin()}/login`;
+  };
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
@@ -243,7 +250,7 @@ export const AgentShell: React.FC<AgentShellProps> = ({
           <div className="group relative">
             <button
               type="button"
-              onClick={logout}
+              onClick={handleCentralLogout}
               aria-label="Logout"
               className={`flex h-11 w-full items-center rounded-xl text-sm font-semibold text-[#DC2626] transition hover:bg-red-50 ${
                 collapsed ? 'justify-center px-0' : 'gap-3 px-3'
@@ -405,7 +412,7 @@ export const AgentShell: React.FC<AgentShellProps> = ({
             </div>
             <button
               type="button"
-              onClick={logout}
+              onClick={handleCentralLogout}
               className="flex h-11 w-full items-center gap-3 rounded-xl border-t border-[#E4E7EC] px-3 pt-3 text-sm font-semibold text-[#DC2626]"
             >
               <LogOut className="h-5 w-5" />

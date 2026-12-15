@@ -5,7 +5,11 @@ import { agentApi, type AgentAssignment } from './services/agentApi';
 import { useAgentAuthStore } from './stores/agentAuthStore';
 import { useAgentLocation } from './hooks/useAgentLocation';
 import { AgentShell, type AgentNavTab } from './components/layout/AgentShell';
-import { LoginPage } from './pages/LoginPage';
+import {
+  AgentAuthCallbackPage,
+  AgentSsoBootstrapPage,
+  LoginPage,
+} from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { AssignmentsPage } from './pages/AssignmentsPage';
 import { ServiceAreaPage } from './pages/ServiceAreaPage';
@@ -25,22 +29,22 @@ const TAB_TITLES: Record<AgentNavTab, string> = {
 };
 
 const TAB_PATHS: Record<AgentNavTab, string> = {
-  overview: '/dashboard',
-  assignments: '/assignments',
-  'service-area': '/service-area',
-  samples: '/samples',
-  earnings: '/earnings',
-  notifications: '/notifications',
-  profile: '/profile',
+  overview: '/collection/dashboard',
+  assignments: '/collection/assignments',
+  'service-area': '/collection/service-area',
+  samples: '/collection/samples',
+  earnings: '/collection/earnings',
+  notifications: '/collection/notifications',
+  profile: '/collection/profile',
 };
 
 function pathToTab(pathname: string): AgentNavTab {
-  if (pathname.startsWith('/assignments')) return 'assignments';
-  if (pathname.startsWith('/service-area')) return 'service-area';
-  if (pathname.startsWith('/samples')) return 'samples';
-  if (pathname.startsWith('/earnings')) return 'earnings';
-  if (pathname.startsWith('/notifications')) return 'notifications';
-  if (pathname.startsWith('/profile')) return 'profile';
+  if (pathname.includes('/assignments')) return 'assignments';
+  if (pathname.includes('/service-area')) return 'service-area';
+  if (pathname.includes('/samples')) return 'samples';
+  if (pathname.includes('/earnings')) return 'earnings';
+  if (pathname.includes('/notifications')) return 'notifications';
+  if (pathname.includes('/profile')) return 'profile';
   return 'overview';
 }
 
@@ -97,6 +101,8 @@ const AgentRouterContent: React.FC = () => {
     return (
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/auth/sso" element={<AgentSsoBootstrapPage />} />
+        <Route path="/auth/callback" element={<AgentAuthCallbackPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -107,6 +113,18 @@ const AgentRouterContent: React.FC = () => {
     navigate(TAB_PATHS[tab]);
   };
 
+  const overviewElement = (
+    <OverviewPage
+      assignments={assignments}
+      todayEarningsPaise={todayEarningsPaise}
+      loading={loading}
+      location={gpsLocation}
+      onDetectLocation={detectLocation}
+      onNavigate={handleTabChange}
+      onRefresh={loadData}
+    />
+  );
+
   return (
     <AgentShell
       activeTab={activeTab}
@@ -116,35 +134,37 @@ const AgentRouterContent: React.FC = () => {
       notificationCount={notificationCount}
     >
       <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/login" element={<Navigate to="/dashboard" replace />} />
-        <Route
-          path="/dashboard"
-          element={
-            <OverviewPage
-              assignments={assignments}
-              todayEarningsPaise={todayEarningsPaise}
-              loading={loading}
-              location={gpsLocation}
-              onDetectLocation={detectLocation}
-              onNavigate={handleTabChange}
-              onRefresh={loadData}
-            />
-          }
-        />
+        <Route path="/" element={<Navigate to="/collection/dashboard" replace />} />
+        <Route path="/login" element={<Navigate to="/collection/dashboard" replace />} />
+        <Route path="/auth/sso" element={<Navigate to="/collection/dashboard" replace />} />
+        <Route path="/auth/callback" element={<Navigate to="/collection/dashboard" replace />} />
+        <Route path="/dashboard" element={overviewElement} />
+        <Route path="/collection/dashboard" element={overviewElement} />
         <Route
           path="/assignments"
+          element={<AssignmentsPage assignments={assignments} loading={loading} onRefresh={loadData} />}
+        />
+        <Route
+          path="/collection/assignments"
           element={<AssignmentsPage assignments={assignments} loading={loading} onRefresh={loadData} />}
         />
         <Route
           path="/service-area"
           element={<ServiceAreaPage location={gpsLocation} onDetectLocation={detectLocation} />}
         />
+        <Route
+          path="/collection/service-area"
+          element={<ServiceAreaPage location={gpsLocation} onDetectLocation={detectLocation} />}
+        />
         <Route path="/samples" element={<SamplesPage />} />
+        <Route path="/collection/samples" element={<SamplesPage />} />
         <Route path="/earnings" element={<EarningsPage />} />
+        <Route path="/collection/earnings" element={<EarningsPage />} />
         <Route path="/notifications" element={<NotificationsPage onNavigate={handleTabChange} />} />
+        <Route path="/collection/notifications" element={<NotificationsPage onNavigate={handleTabChange} />} />
         <Route path="/profile" element={<ProfilePage />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/collection/profile" element={<ProfilePage />} />
+        <Route path="*" element={<Navigate to="/collection/dashboard" replace />} />
       </Routes>
     </AgentShell>
   );

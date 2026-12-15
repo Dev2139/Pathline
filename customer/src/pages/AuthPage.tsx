@@ -1,42 +1,152 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Phone, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Lock, Mail, Phone, ShieldCheck, User } from 'lucide-react';
 import { toast } from 'sonner';
+import { UnifiedLoginForm } from '@pathline/shared-ui';
+import { validateSafeRedirectPath } from '@pathline/api-client';
+import type { AuthUserSummary } from '@pathline/shared-types';
 import { BrandMark } from '../components/common/BrandMark';
 import { useAuthStore } from '../stores/authStore';
 import { marketplaceService } from '../services/marketplaceService';
+import { getPortalOrigin, isTrustedPortalRedirectUri } from '../config/portals';
 import authIllustrationImg from '../assets/illustrations/auth-portal-hero.jpg';
 
-export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password' }> = ({
-  mode,
-}) => {
+type AuthMode = 'login' | 'register' | 'forgot-password' | 'reset-password' | 'accept-invitation';
+
+export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const storedUser = useAuthStore((s) => s.user);
+  const accessToken = useAuthStore((s) => s.accessToken);
 
   const rawRedirect = searchParams.get('redirect');
-  const safeRedirect =
-    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
-      ? rawRedirect
-      : '/account';
+  const safeRedirect = validateSafeRedirectPath(rawRedirect, '/account/dashboard');
   const redirectQuery = rawRedirect ? `?redirect=${encodeURIComponent(safeRedirect)}` : '';
 
+  const pkceRedirectUri = searchParams.get('redirect_uri');
+  const pkceChallenge = searchParams.get('code_challenge');
+  const pkceNext = searchParams.get('next');
+  const silentPrompt = searchParams.get('prompt') === 'none';
+
+  // Pending MFA challenge token
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+
+  // Patient OTP fallback toggle (preserved for existing mobile-OTP convenience)
+  const [useMobileOtp, setUseMobileOtp] = useState(false);
   const [phone, setPhone] = useState('');
   const [demoPhone, setDemoPhone] = useState<string | null>(null);
-  const [fullName, setFullName] = useState('');
-  const [dateOfBirth, setDateOfBirth] = useState('');
-  const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>('Other');
   const [otpSent, setOtpSent] = useState(false);
   const [demoOtp, setDemoOtp] = useState(false);
   const [otp, setOtp] = useState(Array<string>(6).fill(''));
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [resendSeconds, setResendSeconds] = useState(0);
+
+  // Registration & Recovery state
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>('Female');
+  const [recoveryIdentifier, setRecoveryIdentifier] = useState('');
+  const [recoverySent, setRecoverySent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
 
+  const completeAuthenticatedRouting = async (
+    user: AuthUserSummary,
+    issuedAccessToken?: string | null,
+  ) => {
+    // Handle OIDC PKCE cross-portal authorization code redirect if initiated from another Pathline app
+    if (pkceRedirectUri && pkceChallenge && isTrustedPortalRedirectUri(pkceRedirectUri)) {
+      try {
+        const pkce = await marketplaceService.issuePkceCode(
+          { codeChallenge: pkceChallenge, redirectUri: pkceRedirectUri },
+          issuedAccessToken,
+        );
+        const dest = new URL(pkceRedirectUri);
+        dest.searchParams.set('code', pkce.code);
+        dest.searchParams.set('next', pkceNext || user.dashboardPath);
+        window.location.replace(dest.toString());
+        return;
+      } catch {
+        // Fallback to standard workspace routing below
+      }
+    }
+
+    // Persist session locally if user holds customer access or initiated from unified portal
+    setSession(
+      {
+        id: user.customerAccountId ?? user.id,
+        name: user.fullName || 'User',
+        phone: user.phone ?? '',
+        email: user.email || undefined,
+        role: user.role,
+        canonicalRole: user.canonicalRole,
+        portalScope: user.portalScope,
+        portalScopes: user.portalScopes,
+        permissions: user.permissions,
+        customerAccountId: user.customerAccountId,
+      },
+      issuedAccessToken,
+    );
+
+    if (user.portalScope === 'customer') {
+      toast.success('Signed in securely.');
+      navigate(rawRedirect ? safeRedirect : user.dashboardPath, { replace: true });
+      return;
+    }
+
+    // Cross-portal SSO bounce into the authorized workspace application
+    const targetOrigin = getPortalOrigin(user.portalScope);
+    if (targetOrigin === window.location.origin) {
+      navigate(user.dashboardPath, { replace: true });
+      return;
+    }
+
+    const ssoUrl = new URL('/auth/sso', targetOrigin);
+    ssoUrl.searchParams.set('next', user.dashboardPath);
+    window.location.replace(ssoUrl.toString());
+  };
+
+  // Handle silent PKCE handoff when user already has an active unified session
   useEffect(() => {
+    if (
+      mode === 'login' &&
+      pkceRedirectUri &&
+      pkceChallenge &&
+      isTrustedPortalRedirectUri(pkceRedirectUri) &&
+      (silentPrompt || (isAuthenticated && accessToken))
+    ) {
+      let active = true;
+      void marketplaceService
+        .getUnifiedMe()
+        .then(async ({ user }) => {
+          if (!active) return;
+          const pkce = await marketplaceService.issuePkceCode(
+            { codeChallenge: pkceChallenge, redirectUri: pkceRedirectUri },
+            accessToken,
+          );
+          const dest = new URL(pkceRedirectUri);
+          dest.searchParams.set('code', pkce.code);
+          dest.searchParams.set('next', pkceNext || user.dashboardPath);
+          window.location.replace(dest.toString());
+        })
+        .catch(() => {
+          // User not signed in silently — stay on /login form
+        });
+      return () => {
+        active = false;
+      };
+    }
+    return undefined;
+  }, [accessToken, isAuthenticated, mode, pkceChallenge, pkceNext, pkceRedirectUri, silentPrompt]);
+
+  useEffect(() => {
+    if (!useMobileOtp) return undefined;
     let active = true;
     void marketplaceService
       .getCustomerOtpMode()
@@ -46,19 +156,11 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
           setPhone(config.demoPhone);
         }
       })
-      .catch((configError: unknown) => {
-        if (active) {
-          setError(
-            configError instanceof Error
-              ? `Unable to load sign-in configuration: ${configError.message}`
-              : 'Unable to load sign-in configuration.',
-          );
-        }
-      });
+      .catch(() => null);
     return () => {
       active = false;
     };
-  }, []);
+  }, [useMobileOtp]);
 
   useEffect(() => {
     if (resendSeconds <= 0) return;
@@ -66,24 +168,143 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
     return () => clearTimeout(t);
   }, [resendSeconds]);
 
-  // Keep already-authenticated returning users signed in automatically
-  if (isAuthenticated && storedUser) {
+  // Redirect already authenticated customer users unless completing a PKCE cross-portal redirect
+  if (
+    isAuthenticated &&
+    storedUser &&
+    mode === 'login' &&
+    !pkceRedirectUri &&
+    (!storedUser.portalScope || storedUser.portalScope === 'customer')
+  ) {
     return <Navigate to={safeRedirect} replace />;
   }
+
+  const handleUnifiedLogin = async (payload: {
+    identifier: string;
+    password: string;
+    rememberMe: boolean;
+  }) => {
+    const result = await marketplaceService.unifiedLogin(payload);
+    if (result.mfaRequired && result.mfaToken) {
+      setMfaToken(result.mfaToken);
+      return { mfaRequired: true, maskedHint: result.maskedHint };
+    }
+    if (result.user && result.accessToken) {
+      await completeAuthenticatedRouting(result.user, result.accessToken);
+    }
+    return { mfaRequired: false };
+  };
+
+  const handleVerifyMfa = async (code: string, rememberMe: boolean) => {
+    if (!mfaToken) throw new Error('MFA challenge expired. Sign in again.');
+    const result = await marketplaceService.verifyUnifiedMfa({ mfaToken, code, rememberMe });
+    await completeAuthenticatedRouting(result.user, result.accessToken);
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (fullName.trim().length < 2) {
+      setError('Enter your full name.');
+      return;
+    }
+    if (!email.includes('@')) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    if (!/^[6-9]\d{9}$/.test(phone.trim())) {
+      setError('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      setError('Password must be at least 8 characters and include a letter and number.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    setWorking(true);
+    try {
+      const result = await marketplaceService.registerPatientAccount({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        password,
+        dateOfBirth: dateOfBirth || undefined,
+        gender,
+      });
+      await completeAuthenticatedRouting(result.user, result.accessToken);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to register patient account.');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!recoveryIdentifier.trim()) {
+      setError('Enter your registered email address or mobile number.');
+      return;
+    }
+    setWorking(true);
+    try {
+      await marketplaceService.forgotPassword(recoveryIdentifier.trim());
+      setRecoverySent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to process recovery request.');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const handleResetOrInviteSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const token = searchParams.get('token') ?? '';
+    if (!token) {
+      setError('Verification token is missing from the URL.');
+      return;
+    }
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      setError('Password must be at least 8 characters with letters and numbers.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setWorking(true);
+    try {
+      if (mode === 'reset-password') {
+        await marketplaceService.resetPassword({ token, newPassword: password });
+        toast.success('Password updated cleanly. Sign in with your new password.');
+        navigate('/login', { replace: true });
+      } else {
+        const res = await marketplaceService.acceptInvitation({
+          token,
+          fullName: fullName.trim() || undefined,
+          password,
+        });
+        await completeAuthenticatedRouting(res.user, res.accessToken);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to complete request.');
+    } finally {
+      setWorking(false);
+    }
+  };
 
   const handleRequestOtp = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setError(null);
     if (demoPhone ? phone !== demoPhone : !/^[6-9]\d{9}$/.test(phone.trim())) {
       setError(
-        demoPhone
-          ? 'Use the reserved demo account number.'
-          : 'Enter a valid 10-digit Indian mobile number.',
+        demoPhone ? 'Use the reserved demo account number.' : 'Enter a valid 10-digit Indian mobile number.',
       );
-      return;
-    }
-    if (mode === 'register' && (fullName.trim().length < 2 || !dateOfBirth)) {
-      setError('Enter your full name and date of birth.');
       return;
     }
     setWorking(true);
@@ -95,11 +316,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
       setOtp(Array<string>(6).fill(''));
       window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
     } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : 'Unable to send a verification code.',
-      );
+      setError(requestError instanceof Error ? requestError.message : 'Unable to send OTP.');
     } finally {
       setWorking(false);
     }
@@ -116,37 +333,21 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
     setWorking(true);
     try {
       const authResult = await marketplaceService.verifyCustomerOtp(phone.trim(), code);
-      let customer = authResult.customer;
-      if (mode === 'register' && !customer.demoAccount) {
-        try {
-          customer = await marketplaceService.updateCustomerProfile({
-            fullName: fullName.trim(),
-            dateOfBirth,
-            gender,
-          });
-        } catch (profileError) {
-          toast.error(
-            profileError instanceof Error
-              ? `Signed in, but profile details were not saved: ${profileError.message}`
-              : 'Signed in, but profile details were not saved.',
-          );
-        }
-      }
       setSession(
         {
-          id: customer.id,
-          name: customer.fullName || 'Customer',
-          phone: customer.phone,
-          email: customer.email || undefined,
+          id: authResult.customer.id,
+          name: authResult.customer.fullName || 'Customer',
+          phone: authResult.customer.phone,
+          email: authResult.customer.email || undefined,
+          portalScope: 'customer',
+          canonicalRole: 'PATIENT',
         },
         authResult.accessToken,
       );
-      if (mode !== 'register' || customer.demoAccount || customer.fullName === fullName.trim()) {
-        toast.success('Signed in securely. Your login is saved on this browser.');
-      }
+      toast.success('Signed in securely.');
       navigate(safeRedirect, { replace: true });
     } catch (verifyError) {
-      setError(verifyError instanceof Error ? verifyError.message : 'Unable to verify the code.');
+      setError(verifyError instanceof Error ? verifyError.message : 'Unable to verify OTP.');
     } finally {
       setWorking(false);
     }
@@ -158,19 +359,6 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
     if (digit && index < 5) otpRefs.current[index + 1]?.focus();
   };
 
-  const handleOtpPaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
-    const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-    if (!pasted) return;
-    event.preventDefault();
-    setOtp(Array.from({ length: 6 }, (_, index) => pasted[index] ?? ''));
-    otpRefs.current[Math.min(pasted.length, 5)]?.focus();
-  };
-
-  const headingMain =
-    mode === 'register' ? 'Sign Up' : mode === 'forgot-password' ? 'Recover' : 'Sign In';
-  const headingAccent =
-    mode === 'register' ? 'as Patient' : mode === 'forgot-password' ? 'Account' : 'to Pathline';
-
   const destinationLabel =
     safeRedirect.includes('/reports')
       ? 'My Reports'
@@ -180,8 +368,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
 
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-gradient-to-br from-[#FACC15] via-[#FDE047] to-[#FFE885] px-4 py-6 sm:px-6 sm:py-10">
-      <div className="w-full max-w-[1040px] rounded-[24px] bg-white p-6 shadow-[0_24px_60px_rgba(16,24,40,0.14)] sm:p-10 lg:px-14 lg:py-10">
-        {/* Card Header: Logo + Home Back Link */}
+      <div className="w-full max-w-[1060px] rounded-[24px] bg-white p-6 shadow-[0_24px_60px_rgba(16,24,40,0.14)] sm:p-10 lg:px-14 lg:py-10">
         <div className="flex items-center justify-between gap-4">
           <BrandMark darkText />
           <Link
@@ -193,246 +380,366 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
           </Link>
         </div>
 
-        {/* Main Two-Column Content */}
         <div className="mt-7 grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
-          {/* Left Column: Form */}
           <div className="lg:col-span-5">
-            <div className="flex flex-wrap items-baseline gap-2.5">
-              <h1 className="font-heading text-3xl font-extrabold tracking-tight text-[#101828]">
-                {headingMain}
-              </h1>
-              <span className="font-heading text-sm font-bold text-[#CA8A04]">
-                {headingAccent}
-              </span>
-            </div>
-
-            <p className="mt-2.5 text-xs leading-relaxed text-[#667085] sm:text-sm">
-              {mode === 'forgot-password'
-                ? 'Verify your registered mobile number with a one-time code to access your Pathline account.'
-                : 'Sign in with your 10-digit mobile number to book diagnostic tests, view bookings, and download verified reports.'}
-            </p>
-
-            {destinationLabel ? (
-              <div className="mt-3.5 inline-flex items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#92400E]">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#CA8A04]" />
-                <span>Sign in first to open {destinationLabel}. Your session stays saved.</span>
-              </div>
+            {mode === 'login' && !useMobileOtp ? (
+              <>
+                <UnifiedLoginForm
+                  onLogin={handleUnifiedLogin}
+                  onVerifyMfa={handleVerifyMfa}
+                  onForgotPasswordClick={() => navigate(`/forgot-password${redirectQuery}`)}
+                  onRegisterClick={() => navigate(`/register${redirectQuery}`)}
+                  destinationHint={destinationLabel}
+                />
+                <div className="mt-4 border-t border-[#F2F4F7] pt-3 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setUseMobileOtp(true)}
+                    className="text-xs font-semibold text-[#667085] hover:text-[#101828] hover:underline"
+                  >
+                    Patient quick sign-in with Mobile OTP instead
+                  </button>
+                </div>
+              </>
             ) : null}
 
-            {error ? (
-              <div
-                role="alert"
-                className="mt-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#DC2626]"
-              >
-                {error}
-              </div>
-            ) : null}
-
-            {!otpSent ? (
-              <form onSubmit={handleRequestOtp} className="mt-5 space-y-3.5">
-                {mode === 'register' ? (
-                  <div>
-                    <label
-                      htmlFor="full-name"
-                      className="block text-xs font-semibold text-[#344054]"
-                    >
-                      Full Name
-                    </label>
-                    <input
-                      id="full-name"
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Enter your full name"
-                      className="mt-1.5 h-11 w-full rounded-[10px] border border-transparent bg-[#F3F4F6] px-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] transition-colors focus:border-[#FACC15] focus:bg-white focus:outline-none"
-                    />
+            {mode === 'login' && useMobileOtp ? (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-2xl font-extrabold text-[#101828]">Patient OTP Sign-In</h1>
+                  <p className="mt-1 text-xs text-[#667085]">
+                    Verify your 10-digit mobile number with a one-time SMS code.
+                  </p>
+                </div>
+                {error ? (
+                  <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#DC2626]">
+                    {error}
                   </div>
                 ) : null}
+                {!otpSent ? (
+                  <form onSubmit={handleRequestOtp} className="space-y-3.5">
+                    <div>
+                      <label htmlFor="otp-mobile" className="block text-xs font-semibold text-[#344054]">
+                        Mobile Number
+                      </label>
+                      <div className="relative mt-1.5">
+                        <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                        <input
+                          id="otp-mobile"
+                          type="tel"
+                          maxLength={10}
+                          value={phone}
+                          readOnly={Boolean(demoPhone)}
+                          onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                          placeholder="10-digit Indian mobile number"
+                          className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-10 pr-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={working}
+                      className="h-11 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] hover:bg-[#EAB308] disabled:opacity-60"
+                    >
+                      {working ? 'Sending OTP...' : 'Send OTP'}
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleVerifyOtp} className="space-y-4">
+                    <div className="flex justify-between gap-1.5">
+                      {otp.map((digit, index) => (
+                        <input
+                          key={index}
+                          ref={(el) => {
+                            otpRefs.current[index] = el;
+                          }}
+                          value={digit}
+                          onChange={(e) => handleOtpInput(index, e.target.value)}
+                          maxLength={1}
+                          inputMode="numeric"
+                          className="h-11 w-10 rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] text-center text-base font-bold text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                        />
+                      ))}
+                    </div>
+                    {demoOtp ? <p className="text-xs font-semibold text-[#A16207]">Demo OTP: 123456</p> : null}
+                    <button
+                      type="submit"
+                      disabled={working}
+                      className="h-11 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
+                    >
+                      {working ? 'Verifying...' : 'Verify & Sign In'}
+                    </button>
+                  </form>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseMobileOtp(false);
+                    setError(null);
+                  }}
+                  className="text-xs font-bold text-[#A16207] hover:underline"
+                >
+                  Back to Password Login
+                </button>
+              </div>
+            ) : null}
 
+            {mode === 'register' ? (
+              <div className="space-y-4">
                 <div>
-                  <label
-                    htmlFor="mobile-number"
-                    className="block text-xs font-semibold text-[#344054]"
-                  >
-                    Mobile Number
-                  </label>
-                  <div className="relative mt-1.5">
-                    <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
-                    <input
-                      id="mobile-number"
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={phone}
-                      readOnly={Boolean(demoPhone)}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                      placeholder="10-digit Indian mobile number"
-                      className="h-11 w-full rounded-[10px] border border-transparent bg-[#F3F4F6] pl-10 pr-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] transition-colors focus:border-[#FACC15] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                  {demoPhone ? (
-                    <p className="mt-1.5 text-xs font-semibold text-[#A16207]">
-                      Demo account active · Enter demo OTP 123456 on next step.
-                    </p>
-                  ) : (
-                    <p className="mt-1.5 text-[11px] text-[#667085]">
-                      A 6-digit one-time verification code will be sent via SMS.
-                    </p>
-                  )}
+                  <h1 className="text-2xl font-extrabold text-[#101828] sm:text-3xl">
+                    Create Patient Account
+                  </h1>
+                  <p className="mt-1 text-xs text-[#667085]">
+                    Register to book diagnostic tests, compare labs, and access verified reports.
+                  </p>
                 </div>
-
-                {mode === 'register' ? (
+                {error ? (
+                  <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#DC2626]">
+                    {error}
+                  </div>
+                ) : null}
+                <form onSubmit={handleRegister} className="space-y-3">
+                  <div>
+                    <label htmlFor="reg-name" className="block text-xs font-semibold text-[#344054]">
+                      Full Name
+                    </label>
+                    <div className="relative mt-1">
+                      <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                      <input
+                        id="reg-name"
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Enter your full name"
+                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label
-                        htmlFor="date-of-birth"
-                        className="block text-xs font-semibold text-[#344054]"
-                      >
+                      <label htmlFor="reg-email" className="block text-xs font-semibold text-[#344054]">
+                        Email Address
+                      </label>
+                      <div className="relative mt-1">
+                        <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                        <input
+                          id="reg-email"
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="name@example.com"
+                          className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="reg-phone" className="block text-xs font-semibold text-[#344054]">
+                        Mobile Number
+                      </label>
+                      <div className="relative mt-1">
+                        <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                        <input
+                          id="reg-phone"
+                          type="tel"
+                          maxLength={10}
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                          placeholder="10-digit mobile"
+                          className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="reg-dob" className="block text-xs font-semibold text-[#344054]">
                         Date of Birth
                       </label>
                       <input
-                        id="date-of-birth"
+                        id="reg-dob"
                         type="date"
                         max={new Date().toISOString().slice(0, 10)}
                         value={dateOfBirth}
                         onChange={(e) => setDateOfBirth(e.target.value)}
-                        required
-                        className="mt-1.5 h-11 w-full rounded-[10px] border border-transparent bg-[#F3F4F6] px-3 text-sm text-[#101828] transition-colors focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label htmlFor="gender" className="block text-xs font-semibold text-[#344054]">
+                      <label htmlFor="reg-gender" className="block text-xs font-semibold text-[#344054]">
                         Gender
                       </label>
                       <select
-                        id="gender"
+                        id="reg-gender"
                         value={gender}
                         onChange={(e) => setGender(e.target.value as 'Male' | 'Female' | 'Other')}
-                        className="mt-1.5 h-11 w-full rounded-[10px] border border-transparent bg-[#F3F4F6] px-3 text-sm text-[#101828] transition-colors focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
                       >
-                        <option>Female</option>
-                        <option>Male</option>
-                        <option>Other</option>
+                        <option value="Female">Female</option>
+                        <option value="Male">Male</option>
+                        <option value="Other">Other</option>
                       </select>
                     </div>
                   </div>
-                ) : null}
-
-                {/* Bottom Action Row Matching Reference Layout */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                  <div className="text-xs text-[#667085]">
-                    {mode === 'login' ? (
-                      <>
-                        New here?{' '}
-                        <Link
-                          to={`/register${redirectQuery}`}
-                          className="font-bold text-[#CA8A04] hover:underline"
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="reg-pass" className="block text-xs font-semibold text-[#344054]">
+                        Password
+                      </label>
+                      <div className="relative mt-1">
+                        <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                        <input
+                          id="reg-pass"
+                          type={showPassword ? 'text' : 'password'}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Min 8 chars + number"
+                          className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-8 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#667085]"
                         >
-                          Sign Up
-                        </Link>
-                      </>
-                    ) : (
-                      <>
-                        Have an account?{' '}
-                        <Link
-                          to={`/login${redirectQuery}`}
-                          className="font-bold text-[#CA8A04] hover:underline"
-                        >
-                          Sign In
-                        </Link>
-                      </>
-                    )}
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="reg-confirm" className="block text-xs font-semibold text-[#344054]">
+                        Confirm Password
+                      </label>
+                      <input
+                        id="reg-confirm"
+                        type={showPassword ? 'text' : 'password'}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Repeat password"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                      />
+                    </div>
                   </div>
-
                   <button
                     type="submit"
                     disabled={working}
-                    className="inline-flex h-11 min-w-[136px] items-center justify-center rounded-[10px] bg-[#FACC15] px-6 text-sm font-bold text-[#101828] shadow-[0_6px_16px_rgba(250,204,21,0.32)] transition-colors hover:bg-[#EAB308] disabled:opacity-60"
+                    className="h-11 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] shadow-sm hover:bg-[#EAB308] disabled:opacity-60"
                   >
-                    {working ? 'Sending…' : mode === 'register' ? 'Register' : 'Send OTP'}
+                    {working ? 'Creating Account...' : 'Create Patient Account'}
                   </button>
-                </div>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
-                <div className="flex items-center justify-between text-xs text-[#667085]">
-                  <span>OTP sent to +91 {phone}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpSent(false);
-                      setOtp(Array<string>(6).fill(''));
-                    }}
-                    className="font-bold text-[#CA8A04] hover:underline"
-                  >
-                    Change number
-                  </button>
-                </div>
-
-                {demoOtp ? (
-                  <p className="text-xs font-semibold text-[#A16207]">
-                    Demo mode: enter 123456.
+                  <p className="text-center text-xs text-[#667085]">
+                    Already registered?{' '}
+                    <Link to={`/login${redirectQuery}`} className="font-bold text-[#101828] underline">
+                      Back to Login
+                    </Link>
                   </p>
-                ) : null}
+                </form>
+              </div>
+            ) : null}
 
+            {mode === 'forgot-password' ? (
+              <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#344054]">6-Digit OTP</label>
-                  <div
-                    className="mt-2 flex justify-between gap-1.5 sm:gap-2"
-                    aria-label="Six-digit verification code"
-                  >
-                    {otp.map((digit, index) => (
-                      <input
-                        key={index}
-                        ref={(element) => {
-                          otpRefs.current[index] = element;
-                        }}
-                        value={digit}
-                        onChange={(event) => handleOtpInput(index, event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Backspace' && !otp[index] && index > 0)
-                            otpRefs.current[index - 1]?.focus();
-                        }}
-                        onPaste={handleOtpPaste}
-                        aria-label={`Verification digit ${index + 1}`}
-                        inputMode="numeric"
-                        autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                        maxLength={1}
-                        className="h-11 w-10 rounded-[10px] border border-transparent bg-[#F3F4F6] text-center text-base font-bold text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:w-11"
-                      />
-                    ))}
-                  </div>
+                  <h1 className="text-2xl font-extrabold text-[#101828]">Forgot Password</h1>
+                  <p className="mt-1 text-xs text-[#667085]">
+                    Enter your registered email address or mobile number to receive recovery
+                    instructions.
+                  </p>
                 </div>
+                {error ? (
+                  <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#DC2626]">
+                    {error}
+                  </div>
+                ) : null}
+                {recoverySent ? (
+                  <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-4 text-xs text-[#166534]">
+                    If an active account matches your email or mobile number, password reset
+                    instructions have been dispatched.
+                  </div>
+                ) : (
+                  <form onSubmit={handleForgotSubmit} className="space-y-3.5">
+                    <input
+                      type="text"
+                      value={recoveryIdentifier}
+                      onChange={(e) => setRecoveryIdentifier(e.target.value)}
+                      placeholder="Email address or 10-digit mobile number"
+                      className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3.5 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={working}
+                      className="h-11 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
+                    >
+                      {working ? 'Sending...' : 'Send Reset Link'}
+                    </button>
+                  </form>
+                )}
+                <Link to="/login" className="block text-center text-xs font-bold text-[#A16207] hover:underline">
+                  Return to Login
+                </Link>
+              </div>
+            ) : null}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <button
-                    type="button"
-                    disabled={working || resendSeconds > 0}
-                    onClick={() => void handleRequestOtp()}
-                    className="text-xs font-bold text-[#CA8A04] hover:underline disabled:text-[#667085]"
-                  >
-                    {resendSeconds > 0
-                      ? `Resend OTP in ${resendSeconds}s`
-                      : working
-                        ? 'Sending…'
-                        : 'Resend OTP'}
-                  </button>
-
+            {mode === 'reset-password' || mode === 'accept-invitation' ? (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-2xl font-extrabold text-[#101828]">
+                    {mode === 'accept-invitation' ? 'Activate Your Account' : 'Set New Password'}
+                  </h1>
+                  <p className="mt-1 text-xs text-[#667085]">
+                    {mode === 'accept-invitation'
+                      ? 'Set your private password to activate your Pathline workspace access.'
+                      : 'Choose a strong password containing at least 8 characters and a number.'}
+                  </p>
+                </div>
+                {error ? (
+                  <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#DC2626]">
+                    {error}
+                  </div>
+                ) : null}
+                <form onSubmit={handleResetOrInviteSubmit} className="space-y-3">
+                  {mode === 'accept-invitation' ? (
+                    <input
+                      type="text"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Full Name (optional update)"
+                      className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-sm text-[#101828]"
+                    />
+                  ) : null}
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="New Password"
+                    className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-sm text-[#101828]"
+                  />
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm Password"
+                    className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-sm text-[#101828]"
+                  />
                   <button
                     type="submit"
-                    disabled={working || otp.join('').length !== 6}
-                    className="inline-flex h-11 min-w-[148px] items-center justify-center rounded-[10px] bg-[#FACC15] px-6 text-sm font-bold text-[#101828] shadow-[0_6px_16px_rgba(250,204,21,0.32)] transition-colors hover:bg-[#EAB308] disabled:opacity-60"
+                    disabled={working}
+                    className="h-11 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
                   >
-                    {working ? 'Verifying…' : 'Verify & Sign In'}
+                    {working
+                      ? 'Saving...'
+                      : mode === 'accept-invitation'
+                        ? 'Activate & Enter Portal'
+                        : 'Update Password'}
                   </button>
-                </div>
-              </form>
-            )}
+                </form>
+              </div>
+            ) : null}
 
             <p className="mt-5 flex items-center gap-1.5 text-[11px] text-[#667085]">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
               <span>
-                Login stays saved on this browser for faster access. Agree to our{' '}
+                Single Pathline identity security. Agree to{' '}
                 <Link to="/terms" className="underline hover:text-[#101828]">
                   Terms
                 </Link>{' '}
@@ -445,31 +752,24 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'forgot-password'
             </p>
           </div>
 
-          {/* Right Column: Editorial Flat Illustration Matching Reference Layout */}
           <div className="hidden items-center justify-center lg:col-span-7 lg:flex">
             <img
               src={authIllustrationImg}
-              alt="Pathline customer booking diagnostic tests and viewing digital lab reports"
+              alt="Pathline Diagnostics unified healthcare platform"
               className="w-full max-w-[520px] rounded-2xl object-contain"
             />
           </div>
         </div>
 
-        {/* Bottom Subtle Footer Row Inside White Card */}
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#F2F4F7] pt-4 text-[11px] text-[#667085]">
           <span>&copy; {new Date().getFullYear()} Pathline Diagnostics</span>
           <div className="flex flex-wrap items-center gap-4">
-            {mode === 'login' ? (
-              <Link to={`/forgot-password${redirectQuery}`} className="hover:text-[#101828] hover:underline">
-                Account recovery
-              </Link>
-            ) : null}
-            <span>
-              Partner Portal?{' '}
-              <Link to="/partner/collection" className="font-bold text-[#CA8A04] hover:underline">
-                Join Collection Network
-              </Link>
-            </span>
+            <Link to="/partner/laboratory" className="font-semibold text-[#344054] hover:underline">
+              Laboratory Partnership
+            </Link>
+            <Link to="/partner/collection" className="font-bold text-[#CA8A04] hover:underline">
+              Become a Collection Partner
+            </Link>
           </div>
         </div>
       </div>

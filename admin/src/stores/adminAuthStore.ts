@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { PortalAudience } from '@pathline/shared-types';
 
 export interface AdminUser {
   id: string;
@@ -6,6 +7,7 @@ export interface AdminUser {
   fullName: string;
   role: string;
   portalScope: 'admin' | 'super-admin';
+  portalScopes?: PortalAudience[];
   scopeType: 'GLOBAL' | 'REGIONAL';
   assignedStates: string[];
   assignedCities: string[];

@@ -26,9 +26,14 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import { EnterpriseShell, SideDrawer, type NavGroup } from '@pathline/shared-ui';
-import { useAdminAuthStore } from './stores/adminAuthStore';
-import { AdminLoginPage } from './pages/AdminLoginPage';
+import { EnterpriseShell, SideDrawer, WorkspaceSwitcher, type NavGroup } from '@pathline/shared-ui';
+import type { PortalAudience } from '@pathline/shared-types';
+import { useAdminAuthStore, type AdminUser } from './stores/adminAuthStore';
+import {
+  AdminAuthCallbackPage,
+  AdminLoginPage,
+  AdminSsoBootstrapPage,
+} from './pages/AdminLoginPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import {
   AdminBookingsView,
@@ -52,7 +57,8 @@ import {
 import { PackageManagementPage } from './pages/PackageManagementPage';
 import { SuperAdminCatalogGovernancePage } from './pages/SuperAdminCatalogGovernancePage';
 import { CollectionApplicationsPage } from './pages/CollectionApplicationsPage';
-import { adminApi } from './services/adminApi';
+import { adminApi, adminClient } from './services/adminApi';
+import { getAuthPortalOrigin } from './config/portals';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
 
@@ -154,7 +160,8 @@ function UnifiedAdminShellLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const qc = useQueryClient();
-  const { user, accessToken, selectedStateFilter, setRegionFilter, logout } = useAdminAuthStore();
+  const { user, accessToken, selectedStateFilter, setSession, setRegionFilter, logout } = useAdminAuthStore();
+  const [restoringSession, setRestoringSession] = useState(!accessToken);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
   const [cmdResults, setCmdResults] = useState<{
@@ -163,6 +170,37 @@ function UnifiedAdminShellLayout() {
     tests: Array<{ _id: string; code: string; name: string }>;
   } | null>(null);
 
+  useEffect(() => {
+    if (accessToken && user) {
+      setRestoringSession(false);
+      return;
+    }
+    let active = true;
+    void adminClient
+      .post<{ accessToken: string; user: AdminUser }>('/auth/refresh')
+      .then((res) => {
+        if (!active) return;
+        if (['admin', 'super-admin'].includes(res.user.portalScope)) {
+          setSession(res.accessToken, res.user);
+        }
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (active) setRestoringSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, setSession, user]);
+
+  if (restoringSession) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FFFCF2] text-xs font-semibold text-[#667085]">
+        Restoring Pathline administrative session...
+      </div>
+    );
+  }
+
   if (!accessToken || !user) {
     return <Navigate to="/login" replace />;
   }
@@ -170,7 +208,11 @@ function UnifiedAdminShellLayout() {
   const isSuperAdmin = user.portalScope === 'super-admin';
   const navGroups = isSuperAdmin ? SUPER_ADMIN_NAV_GROUPS : ADMIN_NAV_GROUPS;
   const activeKey =
-    location.pathname.replace(/^\//, '') || (isSuperAdmin ? 'super/dashboard' : 'dashboard');
+    location.pathname === '/super-admin/dashboard'
+      ? 'super/dashboard'
+      : location.pathname === '/admin/dashboard'
+        ? 'dashboard'
+        : location.pathname.replace(/^\//, '') || (isSuperAdmin ? 'super/dashboard' : 'dashboard');
 
   const regionBadge = isSuperAdmin
     ? 'Global Control Tower'
@@ -197,12 +239,37 @@ function UnifiedAdminShellLayout() {
         activeKey={activeKey}
         onSelectNav={(key) => navigate(`/${key}`)}
         onLogout={() => {
+          void adminClient.post('/auth/logout').catch(() => null);
           logout();
-          navigate('/login');
+          window.location.href = `${getAuthPortalOrigin()}/login`;
         }}
         onOpenCommandPalette={() => setCmdOpen(true)}
         headerRight={
           <div className="flex items-center gap-2">
+            {user.portalScopes && user.portalScopes.length > 1 ? (
+              <WorkspaceSwitcher
+                activeScope={user.portalScope}
+                availableScopes={user.portalScopes}
+                onSwitch={(scope: PortalAudience) => {
+                  void adminClient
+                    .post<{ accessToken: string; user: AdminUser }>('/auth/switch-workspace', {
+                      portalScope: scope,
+                    })
+                    .then((res) => {
+                      if (['admin', 'super-admin'].includes(res.user.portalScope)) {
+                        setSession(res.accessToken, res.user);
+                        navigate(
+                          res.user.portalScope === 'super-admin'
+                            ? '/super-admin/dashboard'
+                            : '/admin/dashboard',
+                        );
+                      } else {
+                        window.location.href = `${getAuthPortalOrigin()}/login`;
+                      }
+                    });
+                }}
+              />
+            ) : null}
             {isSuperAdmin ? (
               <select
                 value={selectedStateFilter}
@@ -239,6 +306,10 @@ function UnifiedAdminShellLayout() {
             path="/dashboard"
             element={<AdminDashboardPage onNavigate={(k) => navigate(`/${k}`)} />}
           />
+          <Route
+            path="/admin/dashboard"
+            element={<AdminDashboardPage onNavigate={(k) => navigate(`/${k}`)} />}
+          />
           <Route path="/bookings" element={<AdminBookingsView />} />
           <Route path="/book-order" element={<ManualBookingView />} />
           <Route path="/collection-applications" element={<CollectionApplicationsPage />} />
@@ -269,7 +340,17 @@ function UnifiedAdminShellLayout() {
               isSuperAdmin ? (
                 <SuperAdminDashboardPage onNavigate={(k) => navigate(`/${k}`)} />
               ) : (
-                <Navigate to="/dashboard" replace />
+                <Navigate to="/admin/dashboard" replace />
+              )
+            }
+          />
+          <Route
+            path="/super-admin/dashboard"
+            element={
+              isSuperAdmin ? (
+                <SuperAdminDashboardPage onNavigate={(k) => navigate(`/${k}`)} />
+              ) : (
+                <Navigate to="/admin/dashboard" replace />
               )
             }
           />
@@ -346,7 +427,7 @@ function UnifiedAdminShellLayout() {
 
           <Route
             path="*"
-            element={<Navigate to={isSuperAdmin ? '/super/dashboard' : '/dashboard'} replace />}
+            element={<Navigate to={isSuperAdmin ? '/super-admin/dashboard' : '/admin/dashboard'} replace />}
           />
         </Routes>
       </EnterpriseShell>
@@ -437,6 +518,8 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<AdminLoginPage />} />
+          <Route path="/auth/sso" element={<AdminSsoBootstrapPage />} />
+          <Route path="/auth/callback" element={<AdminAuthCallbackPage />} />
           <Route path="/*" element={<UnifiedAdminShellLayout />} />
         </Routes>
       </BrowserRouter>

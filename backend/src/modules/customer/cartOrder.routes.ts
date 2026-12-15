@@ -19,6 +19,8 @@ import {
 } from '../../models/CustomerBooking.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { getAuthenticatedCustomer } from '../../middleware/customerAuth.js';
+import { UserModel } from '../../models/User.js';
+import { dispatchNotification } from '../../services/notificationService.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { resolvePackageOffering } from '../../utils/catalogHelpers.js';
@@ -998,6 +1000,26 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     const createdBookings = [];
     for (const item of evaluated.items) {
       const bookingNumber = `PL-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+      const resolvedLabId = item.laboratoryId ? new mongoose.Types.ObjectId(item.laboratoryId) : slot.laboratoryId;
+      const labRecord = resolvedLabId
+        ? await LaboratoryModel.findById(resolvedLabId).select('managingAdminId').lean()
+        : null;
+      let managingAdminId = labRecord?.managingAdminId;
+      if (!managingAdminId) {
+        const regionalAdmin = await UserModel.findOne({
+          portalScope: 'admin',
+          status: 'ACTIVE',
+          $or: [
+            { assignedPincodes: address.pincode },
+            { assignedCities: address.city },
+            { assignedStates: resolvedState },
+          ],
+        })
+          .select('_id')
+          .lean();
+        managingAdminId = regionalAdmin?._id as mongoose.Types.ObjectId | undefined;
+      }
+
       const bk = await BookingModel.create({
         bookingNumber,
         customerId: customer._id,
@@ -1009,12 +1031,13 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         city: address.city,
         pincode: address.pincode,
         addressSummary,
-        laboratoryId: item.laboratoryId ? new mongoose.Types.ObjectId(item.laboratoryId) : slot.laboratoryId,
+        laboratoryId: resolvedLabId,
         laboratoryName: item.laboratoryName,
+        managingAdminId,
         testsSummary: item.includedTestNames.length > 0 ? item.includedTestNames : [item.name],
         appointmentDate: slot.date,
         appointmentSlot: `${slot.startTime} – ${slot.endTime}`,
-        status: 'CONFIRMED',
+        status: 'AGENT_ASSIGNMENT_PENDING',
         paymentStatus: 'PENDING',
         totalPaise: item.lineTotalPaise,
         packageId: item.itemType === 'PACKAGE' ? item.itemId : undefined,
@@ -1022,9 +1045,9 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         statusHistory: [
           {
             from: 'DRAFT',
-            to: 'CONFIRMED',
+            to: 'AGENT_ASSIGNMENT_PENDING',
             actorId: String(customer._id),
-            actorRole: 'CUSTOMER',
+            actorRole: 'PATIENT',
             timestamp: new Date(),
           },
         ],
@@ -1062,6 +1085,29 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       { customerId: customer._id },
       { $set: { items: [], couponCode: undefined } },
     );
+
+    if (createdBookings.length > 0) {
+      const firstBk = createdBookings[0]!;
+      await dispatchNotification({
+        recipientUserId: customer.userId,
+        recipientPortalScope: 'customer',
+        type: 'BOOKING_CONFIRMED',
+        title: `Order ${orderDoc.orderNumber} Confirmed`,
+        message: `${createdBookings.length} booking(s) confirmed for ${slot.date} (${slot.startTime}–${slot.endTime}).`,
+        entityType: 'CustomerOrder',
+        entityId: String(orderDoc._id),
+        channels: ['IN_APP', 'EMAIL', 'SMS'],
+      });
+      await dispatchNotification({
+        recipientUserId: firstBk.managingAdminId,
+        recipientPortalScope: 'admin',
+        type: 'NEW_BOOKING_DISPATCH',
+        title: `New Booking ${firstBk.bookingNumber} Ready for Dispatch`,
+        message: `${firstBk.city} (${firstBk.pincode}) • ${firstBk.laboratoryName}`,
+        entityType: 'Booking',
+        entityId: String(firstBk._id),
+      });
+    }
 
     emitSyncEvent('booking:updated', { type: 'multi_order', orderNumber });
     sendSuccess(

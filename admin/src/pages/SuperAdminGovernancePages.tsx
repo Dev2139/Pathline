@@ -17,19 +17,43 @@ export const SuperAdminAdminsView: React.FC = () => {
   const qc = useQueryClient();
   const { data: admins = [] } = useQuery({ queryKey: ['sa', 'admins'], queryFn: superAdminApi.getAdmins });
   const { data: roles = [] } = useQuery({ queryKey: ['sa', 'roles'], queryFn: superAdminApi.getRoles });
+  const { data: labs = [] } = useQuery({ queryKey: ['sa', 'labs'], queryFn: superAdminApi.getLabs });
+  const { data: agents = [] } = useQuery({ queryKey: ['sa', 'agents'], queryFn: superAdminApi.getAgents });
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [assignLabId, setAssignLabId] = useState('');
+  const [assignAdminId, setAssignAdminId] = useState('');
+  const [assignAgentId, setAssignAgentId] = useState('');
   const [form, setForm] = useState({
     email: '',
     fullName: '',
-    role: 'OPERATIONS_ADMIN',
+    role: 'REGIONAL_ADMIN',
     portalScope: 'admin' as 'admin' | 'super-admin',
+    assignedStatesText: '',
+    assignedCitiesText: '',
     password: '',
+    sendInvite: false,
   });
 
   const createMutation = useMutation({
-    mutationFn: () => superAdminApi.createAdmin(form),
+    mutationFn: () =>
+      superAdminApi.createAdmin({
+        email: form.email,
+        fullName: form.fullName,
+        role: form.role,
+        portalScope: 'admin',
+        assignedStates: form.assignedStatesText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        assignedCities: form.assignedCitiesText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        password: form.sendInvite || !form.password ? undefined : form.password,
+        sendInvite: form.sendInvite,
+      }),
     onSuccess: () => {
-      toast.success('Administrator account created');
+      toast.success(form.sendInvite ? 'Administrator invitation issued' : 'Administrator account created');
       setDrawerOpen(false);
       void qc.invalidateQueries({ queryKey: ['sa', 'admins'] });
     },
@@ -44,6 +68,42 @@ export const SuperAdminAdminsView: React.FC = () => {
       void qc.invalidateQueries({ queryKey: ['sa', 'admins'] });
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Update failed'),
+  });
+
+  const revokeMutation = useMutation({
+    mutationFn: (id: string) => superAdminApi.revokeAdminSessions(id),
+    onSuccess: () => toast.success('All active sessions revoked for user'),
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Unable to revoke sessions'),
+  });
+
+  const assignLabMutation = useMutation({
+    mutationFn: () =>
+      superAdminApi.assignLaboratoryToAdmin({
+        laboratoryId: assignLabId,
+        adminId: assignAdminId,
+        isPrimary: true,
+      }),
+    onSuccess: () => {
+      toast.success('Laboratory assigned to administrator');
+      setAssignLabId('');
+      void qc.invalidateQueries({ queryKey: ['sa', 'labs'] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Assignment failed'),
+  });
+
+  const assignAgentMutation = useMutation({
+    mutationFn: () =>
+      superAdminApi.assignAgentToAdmin({
+        agentId: assignAgentId,
+        adminId: assignAdminId,
+        isPrimary: true,
+      }),
+    onSuccess: () => {
+      toast.success('Collection partner assigned to administrator');
+      setAssignAgentId('');
+      void qc.invalidateQueries({ queryKey: ['sa', 'agents'] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Assignment failed'),
   });
 
   return (
@@ -96,7 +156,14 @@ export const SuperAdminAdminsView: React.FC = () => {
                     {a.status}
                   </EnterpriseBadge>
                 </td>
-                <td className="p-3.5 text-right">
+                <td className="p-3.5 text-right space-x-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => revokeMutation.mutate(a._id)}
+                  >
+                    Revoke Sessions
+                  </Button>
                   <Button
                     size="sm"
                     variant="outline"
@@ -116,6 +183,81 @@ export const SuperAdminAdminsView: React.FC = () => {
         </table>
       </div>
 
+      <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#E4E7EC] bg-white p-5 lg:grid-cols-2">
+        <div className="space-y-3">
+          <h2 className="font-heading text-base font-bold text-[#101828]">
+            Assign Laboratory to Admin
+          </h2>
+          <select
+            value={assignAdminId}
+            onChange={(e) => setAssignAdminId(e.target.value)}
+            className="h-10 w-full rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs"
+          >
+            <option value="">Select Managing Admin...</option>
+            {admins
+              .filter((a) => a.portalScope === 'admin' && a.status === 'ACTIVE')
+              .map((a) => (
+                <option key={a._id} value={a._id}>
+                  {a.fullName} ({a.email})
+                </option>
+              ))}
+          </select>
+          <div className="flex gap-2">
+            <select
+              value={assignLabId}
+              onChange={(e) => setAssignLabId(e.target.value)}
+              className="h-10 flex-1 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs"
+            >
+              <option value="">Select Laboratory...</option>
+              {labs.map((l) => (
+                <option key={l._id} value={l._id}>
+                  {l.name} ({l.city})
+                </option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              disabled={!assignAdminId || !assignLabId || assignLabMutation.isPending}
+              className="bg-[#FFCC00] text-[#101828]"
+              onClick={() => assignLabMutation.mutate()}
+            >
+              Assign Lab
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <h2 className="font-heading text-base font-bold text-[#101828]">
+            Assign Collection Partner to Admin
+          </h2>
+          <div className="flex gap-2">
+            <select
+              value={assignAgentId}
+              onChange={(e) => setAssignAgentId(e.target.value)}
+              className="h-10 flex-1 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs"
+            >
+              <option value="">Select Collection Partner...</option>
+              {agents.map((ag) => (
+                <option key={ag._id} value={ag._id}>
+                  {ag.fullName} ({ag.city})
+                </option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              disabled={!assignAdminId || !assignAgentId || assignAgentMutation.isPending}
+              className="bg-[#FFCC00] text-[#101828]"
+              onClick={() => assignAgentMutation.mutate()}
+            >
+              Assign Agent
+            </Button>
+          </div>
+          <p className="text-[11px] text-[#667085]">
+            Reassignments automatically preserve historical entity ownership records in the audit ledger.
+          </p>
+        </div>
+      </div>
+
       <div className="rounded-xl border border-[#E4E7EC] bg-white p-5">
         <h2 className="font-heading text-base font-bold text-[#101828]">Role Permission Matrix</h2>
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -131,7 +273,7 @@ export const SuperAdminAdminsView: React.FC = () => {
         </div>
       </div>
 
-      <SideDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Create Administrator">
+      <SideDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Provision Regional Administrator">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -155,26 +297,38 @@ export const SuperAdminAdminsView: React.FC = () => {
             className="h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
           />
           <input
-            required
-            type="password"
-            minLength={8}
-            placeholder="Temporary Password (min 8 chars)"
-            value={form.password}
-            onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+            placeholder="Assigned States (comma separated, e.g. Gujarat, Uttarakhand)"
+            value={form.assignedStatesText}
+            onChange={(e) => setForm((f) => ({ ...f, assignedStatesText: e.target.value }))}
             className="h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
           />
-          <select
-            value={form.portalScope}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, portalScope: e.target.value as 'admin' | 'super-admin' }))
-            }
-            className="h-10 w-full rounded-xl border border-[#E4E7EC] bg-white px-3"
-          >
-            <option value="admin">Operations Admin</option>
-            <option value="super-admin">Super Admin</option>
-          </select>
+          <input
+            placeholder="Assigned Cities (comma separated, e.g. Ahmedabad, Haldwani)"
+            value={form.assignedCitiesText}
+            onChange={(e) => setForm((f) => ({ ...f, assignedCitiesText: e.target.value }))}
+            className="h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+          />
+          <label className="flex items-center gap-2 font-semibold text-[#344054]">
+            <input
+              type="checkbox"
+              checked={form.sendInvite}
+              onChange={(e) => setForm((f) => ({ ...f, sendInvite: e.target.checked }))}
+            />
+            Send secure activation invite (Admin sets own password)
+          </label>
+          {!form.sendInvite ? (
+            <input
+              required
+              type="password"
+              minLength={8}
+              placeholder="Initial Password (min 8 chars)"
+              value={form.password}
+              onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+              className="h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+            />
+          ) : null}
           <Button type="submit" className="w-full bg-[#FFCC00] hover:bg-[#F5B800] text-[#101828]">
-            Create Account
+            {form.sendInvite ? 'Send Invitation' : 'Create Admin Account'}
           </Button>
         </form>
       </SideDrawer>

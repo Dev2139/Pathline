@@ -4,7 +4,11 @@ import { Toaster } from 'sonner';
 import { labApi } from './services/labApi';
 import { useLabAuthStore } from './stores/labAuthStore';
 import { LabShell, type LabNavTab } from './components/layout/LabShell';
-import { LabLoginPage } from './pages/LabLoginPage';
+import {
+  LabAuthCallbackPage,
+  LabLoginPage,
+  LabSsoBootstrapPage,
+} from './pages/LabLoginPage';
 import { LabDashboardPage } from './pages/LabDashboardPage';
 import { LabBookingsPage } from './pages/LabBookingsPage';
 import { LabSamplesPage } from './pages/LabSamplesPage';
@@ -23,22 +27,22 @@ const TAB_TITLES: Record<LabNavTab, string> = {
 };
 
 const TAB_PATHS: Record<LabNavTab, string> = {
-  dashboard: '/dashboard',
-  bookings: '/bookings',
-  samples: '/samples',
-  reports: '/reports',
-  catalogue: '/catalogue',
-  settlements: '/settlements',
-  profile: '/profile',
+  dashboard: '/laboratory/dashboard',
+  bookings: '/laboratory/bookings',
+  samples: '/laboratory/samples',
+  reports: '/laboratory/reports',
+  catalogue: '/laboratory/catalogue',
+  settlements: '/laboratory/settlements',
+  profile: '/laboratory/profile',
 };
 
 function pathToTab(pathname: string): LabNavTab {
-  if (pathname.startsWith('/bookings')) return 'bookings';
-  if (pathname.startsWith('/samples')) return 'samples';
-  if (pathname.startsWith('/reports')) return 'reports';
-  if (pathname.startsWith('/catalogue')) return 'catalogue';
-  if (pathname.startsWith('/settlements')) return 'settlements';
-  if (pathname.startsWith('/profile')) return 'profile';
+  if (pathname.includes('/bookings')) return 'bookings';
+  if (pathname.includes('/samples')) return 'samples';
+  if (pathname.includes('/reports')) return 'reports';
+  if (pathname.includes('/catalogue')) return 'catalogue';
+  if (pathname.includes('/settlements')) return 'settlements';
+  if (pathname.includes('/profile')) return 'profile';
   return 'dashboard';
 }
 
@@ -97,6 +101,8 @@ const LabRouterContent: React.FC = () => {
     return (
       <Routes>
         <Route path="/login" element={<LabLoginPage />} />
+        <Route path="/auth/sso" element={<LabSsoBootstrapPage />} />
+        <Route path="/auth/callback" element={<LabAuthCallbackPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -108,10 +114,16 @@ const LabRouterContent: React.FC = () => {
   return (
     <LabShell activeTab={activeTab} onTabChange={handleTabChange} title={TAB_TITLES[activeTab]}>
       <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/" element={<Navigate to="/laboratory/dashboard" replace />} />
+        <Route path="/login" element={<Navigate to="/laboratory/dashboard" replace />} />
+        <Route path="/auth/sso" element={<Navigate to="/laboratory/dashboard" replace />} />
+        <Route path="/auth/callback" element={<Navigate to="/laboratory/dashboard" replace />} />
         <Route
           path="/dashboard"
+          element={<LabDashboardPage kpis={kpis} loading={loading} onNavigate={handleTabChange} />}
+        />
+        <Route
+          path="/laboratory/dashboard"
           element={<LabDashboardPage kpis={kpis} loading={loading} onNavigate={handleTabChange} />}
         />
         <Route
@@ -119,11 +131,23 @@ const LabRouterContent: React.FC = () => {
           element={<LabBookingsPage bookings={bookings} loading={loading} onRefresh={loadData} />}
         />
         <Route
+          path="/laboratory/bookings"
+          element={<LabBookingsPage bookings={bookings} loading={loading} onRefresh={loadData} />}
+        />
+        <Route
           path="/samples"
           element={<LabSamplesPage samples={samples} loading={loading} onRefresh={loadData} />}
         />
         <Route
+          path="/laboratory/samples"
+          element={<LabSamplesPage samples={samples} loading={loading} onRefresh={loadData} />}
+        />
+        <Route
           path="/reports"
+          element={<LabReportsPage reports={reports} loading={loading} onRefresh={loadData} />}
+        />
+        <Route
+          path="/laboratory/reports"
           element={<LabReportsPage reports={reports} loading={loading} onRefresh={loadData} />}
         />
         <Route
@@ -140,14 +164,35 @@ const LabRouterContent: React.FC = () => {
           }
         />
         <Route
+          path="/laboratory/catalogue"
+          element={
+            <LabCataloguePage
+              tests={catalogue.tests}
+              packages={catalogue.packages}
+              masterTests={catalogue.masterTests ?? []}
+              diseaseCategories={catalogue.diseaseCategories ?? []}
+              loading={loading}
+              onRefresh={loadData}
+            />
+          }
+        />
+        <Route
           path="/settlements"
+          element={<LabManagementPage mode="settlements" catalogue={catalogue} settlements={settlements} />}
+        />
+        <Route
+          path="/laboratory/settlements"
           element={<LabManagementPage mode="settlements" catalogue={catalogue} settlements={settlements} />}
         />
         <Route
           path="/profile"
           element={<LabManagementPage mode="profile" catalogue={catalogue} settlements={settlements} />}
         />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route
+          path="/laboratory/profile"
+          element={<LabManagementPage mode="profile" catalogue={catalogue} settlements={settlements} />}
+        />
+        <Route path="*" element={<Navigate to="/laboratory/dashboard" replace />} />
       </Routes>
     </LabShell>
   );

@@ -1,5 +1,17 @@
 import mongoose, { Schema, type Document } from 'mongoose';
 
+export interface ILabBranch {
+  branchCode: string;
+  name: string;
+  address: string;
+  city: string;
+  state: string;
+  pincode: string;
+  phone?: string;
+  operatingHours?: string;
+  isActive: boolean;
+}
+
 export interface ILaboratory extends Document {
   name: string;
   slug: string;
@@ -15,7 +27,30 @@ export interface ILaboratory extends Document {
   reportTurnaroundHours: number;
   commissionBps: number;
   businessModel: 'COLLABORATION' | 'FRANCHISE';
+  managingAdminId?: mongoose.Types.ObjectId;
+  authorizedAdminIds: mongoose.Types.ObjectId[];
+  contactEmail?: string;
+  contactPhone?: string;
+  registrationNumber?: string;
+  operatingHours?: string;
+  branches: ILabBranch[];
+  suspensionReason?: string;
 }
+
+const labBranchSchema = new Schema<ILabBranch>(
+  {
+    branchCode: { type: String, required: true },
+    name: { type: String, required: true },
+    address: { type: String, required: true },
+    city: { type: String, required: true },
+    state: { type: String, required: true },
+    pincode: { type: String, required: true },
+    phone: { type: String },
+    operatingHours: { type: String, default: '07:00 AM - 08:00 PM' },
+    isActive: { type: Boolean, default: true },
+  },
+  { _id: true },
+);
 
 const laboratorySchema = new Schema<ILaboratory>(
   {
@@ -43,6 +78,17 @@ const laboratorySchema = new Schema<ILaboratory>(
       default: 'COLLABORATION',
       index: true,
     },
+    managingAdminId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    authorizedAdminIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+      default: [],
+    },
+    contactEmail: { type: String, lowercase: true, trim: true },
+    contactPhone: { type: String, trim: true },
+    registrationNumber: { type: String, trim: true },
+    operatingHours: { type: String, default: '07:00 AM - 08:00 PM' },
+    branches: { type: [labBranchSchema], default: [] },
+    suspensionReason: { type: String },
   },
   { timestamps: true },
 );
@@ -50,6 +96,7 @@ const laboratorySchema = new Schema<ILaboratory>(
 export const LaboratoryModel = mongoose.model<ILaboratory>('Laboratory', laboratorySchema);
 
 export interface ICollectionAgent extends Document {
+  userId?: mongoose.Types.ObjectId;
   fullName: string;
   phone: string;
   agentType: 'PHLEBOTOMIST' | 'COURIER';
@@ -62,10 +109,23 @@ export interface ICollectionAgent extends Document {
   availability: 'ONLINE' | 'BUSY' | 'OFFLINE';
   activeAssignments: number;
   completedCollections: number;
+  managingAdminId?: mongoose.Types.ObjectId;
+  authorizedAdminIds: mongoose.Types.ObjectId[];
+  authorizedLaboratoryIds: mongoose.Types.ObjectId[];
+  lastLocation?: {
+    lat: number;
+    lng: number;
+    accuracyMeters?: number;
+    bookingNumber?: string;
+    updatedAt: Date;
+  };
+  kycVerified: boolean;
+  suspensionReason?: string;
 }
 
 const agentSchema = new Schema<ICollectionAgent>(
   {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
     fullName: { type: String, required: true, trim: true },
     phone: { type: String, required: true, unique: true },
     agentType: { type: String, enum: ['PHLEBOTOMIST', 'COURIER'], default: 'PHLEBOTOMIST' },
@@ -83,6 +143,28 @@ const agentSchema = new Schema<ICollectionAgent>(
     availability: { type: String, enum: ['ONLINE', 'BUSY', 'OFFLINE'], default: 'ONLINE' },
     activeAssignments: { type: Number, default: 0 },
     completedCollections: { type: Number, default: 0 },
+    managingAdminId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    authorizedAdminIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+      default: [],
+    },
+    authorizedLaboratoryIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'Laboratory' }],
+      default: [],
+    },
+    lastLocation: {
+      type: {
+        lat: Number,
+        lng: Number,
+        accuracyMeters: Number,
+        bookingNumber: String,
+        updatedAt: Date,
+      },
+      required: false,
+      _id: false,
+    },
+    kycVerified: { type: Boolean, default: false },
+    suspensionReason: { type: String },
   },
   { timestamps: true },
 );

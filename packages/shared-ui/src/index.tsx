@@ -83,3 +83,5 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 };
 
 export * from './enterprise.js';
+export * from './components.js';
+export * from './auth.js';

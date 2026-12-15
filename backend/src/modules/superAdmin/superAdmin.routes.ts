@@ -1,16 +1,31 @@
 import { Router, type RequestHandler, type Router as RouterType } from 'express';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import argon2 from 'argon2';
+import { DEFAULT_ROLE_PERMISSIONS } from '@pathline/shared-types';
 import { authenticatePortal, recordAuditLog, requirePermission } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { UserModel } from '../../models/User.js';
 import { RoleModel } from '../../models/Role.js';
 import { LaboratoryModel, CollectionAgentModel } from '../../models/Partner.js';
-import { BookingModel } from '../../models/Operations.js';
+import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
+import { CustomerAccountModel } from '../../models/CustomerBooking.js';
+import { CollectionPartnerApplicationModel } from '../../models/CollectionOnboarding.js';
+import { PartnerApplicationModel } from '../../models/ControlTower.js';
 import { CityModel, ServiceAreaModel } from '../../models/Location.js';
 import { CouponModel, SettlementModel, TransactionModel } from '../../models/Finance.js';
 import { AuditLogModel, FeatureFlagModel, PlatformSettingModel } from '../../models/Governance.js';
+import {
+  AccountInvitationModel,
+  EntityAssignmentHistoryModel,
+} from '../../models/Identity.js';
+import {
+  generateOpaqueToken,
+  revokeAllUserSessions,
+  sha256Hex,
+} from '../../services/identityService.js';
+import { dispatchNotification } from '../../services/notificationService.js';
 import {
   computeRealPackageAnalytics,
   getPackageRankingConfig,
@@ -22,30 +37,81 @@ superAdminRouter.use(authenticatePortal(['super-admin']));
 
 superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (req, res, next) => {
   try {
+    const fromStr = req.query.from ? String(req.query.from) : undefined;
+    const toStr = req.query.to ? String(req.query.to) : undefined;
+    const dateFilter: Record<string, unknown> = {};
+    if (fromStr || toStr) {
+      dateFilter.createdAt = {
+        ...(fromStr ? { $gte: new Date(fromStr) } : {}),
+        ...(toStr ? { $lte: new Date(`${toStr}T23:59:59.999Z`) } : {}),
+      };
+    }
+
+    const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+      new Date(),
+    );
+
     const [
-      totalBookings,
-      completedBookings,
+      totalAdmins,
+      activeAdmins,
+      totalLaboratories,
       activeLabs,
       pendingLabApprovals,
+      totalCollectionPartners,
       activeAgents,
+      availableCollectionPartners,
       pendingAgentApprovals,
+      registeredPatients,
+      totalBookings,
+      todayBookings,
+      pendingCollections,
+      samplesInTransit,
+      reportsPending,
+      completedBookings,
+      pendingCollectionApps,
+      pendingLegacyApps,
       serviceableCities,
       serviceablePincodes,
       txAgg,
+      refundAgg,
+      settlementAgg,
       cityAgg,
       topLabs,
       recentAudit,
     ] = await Promise.all([
-      BookingModel.countDocuments(),
-      BookingModel.countDocuments({ status: { $in: ['COMPLETED', 'REPORT_PUBLISHED'] } }),
+      UserModel.countDocuments({ portalScope: 'admin' }),
+      UserModel.countDocuments({ portalScope: 'admin', status: 'ACTIVE' }),
+      LaboratoryModel.countDocuments(),
       LaboratoryModel.countDocuments({ verificationStatus: 'APPROVED', isActive: true }),
       LaboratoryModel.countDocuments({ verificationStatus: 'PENDING' }),
+      CollectionAgentModel.countDocuments(),
       CollectionAgentModel.countDocuments({ approvalStatus: 'APPROVED' }),
+      CollectionAgentModel.countDocuments({ approvalStatus: 'APPROVED', availability: 'ONLINE' }),
       CollectionAgentModel.countDocuments({ approvalStatus: 'PENDING' }),
+      CustomerAccountModel.countDocuments({ status: 'ACTIVE' }),
+      BookingModel.countDocuments(dateFilter),
+      BookingModel.countDocuments({ appointmentDate: todayIst }),
+      BookingModel.countDocuments({
+        ...dateFilter,
+        status: { $in: ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING', 'AGENT_ASSIGNED'] },
+      }),
+      BookingModel.countDocuments({ ...dateFilter, status: 'SAMPLE_IN_TRANSIT' }),
+      MedicalReportModel.countDocuments({
+        ...dateFilter,
+        status: { $in: ['AWAITING_SAMPLE', 'PROCESSING', 'AWAITING_CLINICAL_REVIEW', 'DELAYED'] },
+      }),
+      BookingModel.countDocuments({
+        ...dateFilter,
+        status: { $in: ['COMPLETED', 'REPORT_PUBLISHED'] },
+      }),
+      CollectionPartnerApplicationModel.countDocuments({
+        status: { $in: ['PENDING_VERIFICATION', 'UNDER_REVIEW', 'CORRECTION_REQUIRED'] },
+      }),
+      PartnerApplicationModel.countDocuments({ status: { $in: ['SUBMITTED', 'UNDER_REVIEW'] } }),
       CityModel.countDocuments({ isActive: true }),
       ServiceAreaModel.countDocuments({ isActive: true, homeCollectionAvailable: true }),
       TransactionModel.aggregate([
-        { $match: { status: 'SUCCESS' } },
+        { $match: { status: 'SUCCESS', ...dateFilter } },
         {
           $group: {
             _id: null,
@@ -54,7 +120,22 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
           },
         },
       ]),
+      TransactionModel.aggregate([
+        { $match: { status: 'REFUNDED', ...dateFilter } },
+        { $group: { _id: null, refundedPaise: { $sum: '$amountPaise' } } },
+      ]),
+      SettlementModel.aggregate([
+        { $match: { status: { $in: ['PENDING', 'UNDER_REVIEW', 'APPROVED'] } } },
+        {
+          $group: {
+            _id: null,
+            count: { $sum: 1 },
+            pendingPaise: { $sum: '$netPayablePaise' },
+          },
+        },
+      ]),
       BookingModel.aggregate([
+        { $match: dateFilter },
         {
           $group: {
             _id: '$city',
@@ -68,16 +149,36 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
       AuditLogModel.find().sort({ createdAt: -1 }).limit(8).lean(),
     ]);
 
+    const grossBookingValuePaise = txAgg[0]?.grossPaise ?? 0;
+    const netPlatformRevenuePaise = txAgg[0]?.commissionPaise ?? 0;
+    const refundsPaise = refundAgg[0]?.refundedPaise ?? 0;
+    const pendingSettlementsPaise = settlementAgg[0]?.pendingPaise ?? 0;
+
     sendSuccess(req, res, {
       kpis: {
-        totalBookings,
-        completedBookings,
-        grossBookingValuePaise: txAgg[0]?.grossPaise ?? 0,
-        netPlatformRevenuePaise: txAgg[0]?.commissionPaise ?? 0,
+        totalAdmins,
+        activeAdmins,
+        totalLaboratories,
         activeLabs,
         pendingLabApprovals,
+        totalCollectionPartners,
         activeAgents,
+        availableCollectionPartners,
         pendingAgentApprovals,
+        registeredPatients,
+        totalBookings,
+        todayBookings,
+        pendingCollections,
+        samplesInTransit,
+        reportsPending,
+        completedBookings,
+        pendingPartnerApplications: pendingCollectionApps + pendingLegacyApps,
+        grossBookingValuePaise,
+        collectedPaymentsPaise: grossBookingValuePaise,
+        refundsPaise,
+        netPlatformRevenuePaise,
+        pendingSettlementsCount: settlementAgg[0]?.count ?? 0,
+        pendingSettlementsPaise,
         serviceableCities,
         serviceablePincodes,
       },
@@ -96,11 +197,67 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
 
 superAdminRouter.get('/admins', requirePermission('admins.manage'), async (req, res, next) => {
   try {
-    const admins = await UserModel.find({ portalScope: { $in: ['admin', 'super-admin'] } })
+    const q = String(req.query.q ?? '').trim();
+    const status = String(req.query.status ?? '').trim();
+    const filter: Record<string, unknown> = { portalScope: { $in: ['admin', 'super-admin'] } };
+    if (status && status !== 'ALL') filter.status = status;
+    if (q) {
+      const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ fullName: regex }, { email: regex }, { phone: regex }];
+    }
+
+    const admins = await UserModel.find(filter)
       .select('-passwordHash -mfaSecret')
       .sort({ createdAt: -1 })
       .lean();
     sendSuccess(req, res, admins);
+  } catch (err) {
+    next(err);
+  }
+});
+
+superAdminRouter.get('/admins/:id', requirePermission('admins.manage'), async (req, res, next) => {
+  try {
+    const admin = await UserModel.findById(req.params.id).select('-passwordHash -mfaSecret').lean();
+    if (!admin || !['admin', 'super-admin'].includes(admin.portalScope)) {
+      throw new AppError('Administrator not found', 404, 'NOT_FOUND');
+    }
+
+    const [labs, agents, bookingsCount, recentAudit] = await Promise.all([
+      LaboratoryModel.find({
+        $or: [
+          { managingAdminId: admin._id },
+          { authorizedAdminIds: admin._id },
+          ...(admin.assignedLaboratoryIds?.length ? [{ _id: { $in: admin.assignedLaboratoryIds } }] : []),
+        ],
+      }).lean(),
+      CollectionAgentModel.find({
+        $or: [
+          { managingAdminId: admin._id },
+          { authorizedAdminIds: admin._id },
+          ...(admin.assignedAgentIds?.length ? [{ _id: { $in: admin.assignedAgentIds } }] : []),
+        ],
+      }).lean(),
+      BookingModel.countDocuments({
+        $or: [
+          { managingAdminId: admin._id },
+          ...(admin.assignedStates?.length ? [{ state: { $in: admin.assignedStates } }] : []),
+          ...(admin.assignedCities?.length ? [{ city: { $in: admin.assignedCities } }] : []),
+        ],
+      }),
+      AuditLogModel.find({ actorId: String(admin._id) })
+        .sort({ createdAt: -1 })
+        .limit(15)
+        .lean(),
+    ]);
+
+    sendSuccess(req, res, {
+      admin,
+      assignedLaboratories: labs,
+      assignedAgents: agents,
+      bookingsCount,
+      recentAudit,
+    });
   } catch (err) {
     next(err);
   }
@@ -111,47 +268,127 @@ superAdminRouter.post('/admins', requirePermission('admins.manage'), async (req,
     const body = z
       .object({
         email: z.string().email(),
+        phone: z.string().regex(/^[6-9]\d{9}$/).optional().or(z.literal('')),
         fullName: z.string().min(2),
-        role: z.string().min(2),
-        portalScope: z.enum(['admin', 'super-admin']),
+        role: z.string().min(2).default('ADMIN'),
+        portalScope: z.enum(['admin', 'super-admin']).default('admin'),
         scopeType: z.enum(['GLOBAL', 'REGIONAL']).default('REGIONAL'),
         assignedStates: z.array(z.string()).default([]),
         assignedCities: z.array(z.string()).default([]),
         assignedPincodes: z.array(z.string()).default([]),
         assignedRegions: z.array(z.string()).default([]),
-        permissions: z.array(z.string()).default(['bookings.read', 'analytics.read']),
-        password: z.string().min(8),
+        assignedLaboratoryIds: z.array(z.string()).default([]),
+        assignedAgentIds: z.array(z.string()).default([]),
+        permissions: z.array(z.string()).default([...(DEFAULT_ROLE_PERMISSIONS.ADMIN ?? [])]),
+        password: z.string().min(8).optional(),
+        sendInvite: z.boolean().default(false),
       })
       .parse(req.body);
 
-    const passwordHash = await argon2.hash(body.password);
+    const upperRole = body.role.toUpperCase();
+    if (body.portalScope === 'super-admin' || upperRole === 'SUPER_ADMIN') {
+      const existingSuper = await UserModel.findOne({
+        $or: [{ role: 'SUPER_ADMIN' }, { portalScope: 'super-admin' }],
+        status: 'ACTIVE',
+      }).lean();
+      if (existingSuper) {
+        throw new AppError(
+          'Only one active Super Admin account is permitted. Use ownership transfer instead.',
+          409,
+          'SINGLE_SUPER_ADMIN_REQUIRED',
+        );
+      }
+    }
+
+    const useInviteFlow = body.sendInvite || !body.password;
+    const passwordHash = body.password ? await argon2.hash(body.password) : undefined;
+    const labObjectIds = body.assignedLaboratoryIds
+      .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      .map((id) => new mongoose.Types.ObjectId(id));
+    const agentObjectIds = body.assignedAgentIds
+      .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      .map((id) => new mongoose.Types.ObjectId(id));
+
     const created = await UserModel.create({
       email: body.email.toLowerCase(),
+      phone: body.phone || undefined,
       fullName: body.fullName,
       passwordHash,
-      role: body.role,
+      role: upperRole,
+      roles: [upperRole],
       portalScope: body.portalScope,
+      portalScopes: [body.portalScope],
       scopeType: body.portalScope === 'super-admin' ? 'GLOBAL' : body.scopeType,
       assignedStates: body.assignedStates,
       assignedCities: body.assignedCities,
       assignedPincodes: body.assignedPincodes,
       assignedRegions: body.assignedRegions,
+      assignedLaboratoryIds: labObjectIds,
+      assignedAgentIds: agentObjectIds,
       permissions: body.permissions,
-      mfaEnabled: true,
-      status: 'ACTIVE',
+      mfaEnabled: false,
+      status: useInviteFlow ? 'INVITED' : 'ACTIVE',
     });
 
+    if (labObjectIds.length > 0) {
+      await LaboratoryModel.updateMany(
+        { _id: { $in: labObjectIds } },
+        { $addToSet: { authorizedAdminIds: created._id } },
+      );
+    }
+    if (agentObjectIds.length > 0) {
+      await CollectionAgentModel.updateMany(
+        { _id: { $in: agentObjectIds } },
+        { $addToSet: { authorizedAdminIds: created._id } },
+      );
+    }
+
+    let invitationExpiresAt: string | undefined;
+    if (useInviteFlow) {
+      const rawInvite = generateOpaqueToken(32);
+      const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+      invitationExpiresAt = expiresAt.toISOString();
+      await AccountInvitationModel.create({
+        tokenHash: sha256Hex(rawInvite),
+        userId: created._id,
+        email: created.email!,
+        invitedRole: upperRole,
+        invitedPortalScope: body.portalScope,
+        invitedBy: req.principal?.userId,
+        expiresAt,
+      });
+
+      await dispatchNotification({
+        recipientUserId: created._id,
+        recipientPortalScope: body.portalScope,
+        type: 'ACCOUNT_INVITATION',
+        title: 'Admin Invitation Issued',
+        message: `You have been invited to join Pathline Diagnostics as ${upperRole}. Complete activation before expiration.`,
+        entityType: 'User',
+        entityId: String(created._id),
+        channels: ['IN_APP', 'EMAIL'],
+      });
+    }
+
     await recordAuditLog(req, {
-      action: 'CREATE_ADMIN',
+      action: useInviteFlow ? 'INVITE_ADMIN' : 'CREATE_ADMIN',
       resourceType: 'User',
       resourceId: String(created._id),
-      summary: `Created ${body.portalScope} account ${created.email} (${body.role})`,
+      summary: `${useInviteFlow ? 'Invited' : 'Created'} ${body.portalScope} account ${created.email} (${upperRole})`,
     });
 
     sendSuccess(
       req,
       res,
-      { id: String(created._id), email: created.email, fullName: created.fullName, role: created.role },
+      {
+        id: String(created._id),
+        email: created.email,
+        fullName: created.fullName,
+        role: created.role,
+        status: created.status,
+        invitationIssued: useInviteFlow,
+        invitationExpiresAt,
+      },
       201,
     );
   } catch (err) {
@@ -159,28 +396,381 @@ superAdminRouter.post('/admins', requirePermission('admins.manage'), async (req,
   }
 });
 
-superAdminRouter.patch('/admins/:id/status', requirePermission('admins.manage'), async (req, res, next) => {
+superAdminRouter.patch('/admins/:id', requirePermission('admins.manage'), async (req, res, next) => {
   try {
-    const { status } = z.object({ status: z.enum(['ACTIVE', 'SUSPENDED']) }).parse(req.body);
-    if (String(req.params.id) === req.principal?.userId && status === 'SUSPENDED') {
-      throw new AppError('Cannot suspend your own active Super Admin account', 400, 'SELF_SUSPEND_BLOCKED');
+    const body = z
+      .object({
+        fullName: z.string().min(2).optional(),
+        role: z.string().min(2).optional(),
+        scopeType: z.enum(['GLOBAL', 'REGIONAL']).optional(),
+        assignedStates: z.array(z.string()).optional(),
+        assignedCities: z.array(z.string()).optional(),
+        assignedPincodes: z.array(z.string()).optional(),
+        assignedRegions: z.array(z.string()).optional(),
+        permissions: z.array(z.string()).optional(),
+      })
+      .parse(req.body);
+
+    if (body.role?.toUpperCase() === 'SUPER_ADMIN') {
+      throw new AppError(
+        'Cannot assign SUPER_ADMIN directly. Use transfer-ownership.',
+        400,
+        'SINGLE_SUPER_ADMIN_REQUIRED',
+      );
     }
-    const updated = await UserModel.findByIdAndUpdate(req.params.id, { status }, { new: true })
+
+    const updated = await UserModel.findByIdAndUpdate(req.params.id, body, { new: true })
       .select('-passwordHash -mfaSecret')
       .lean();
     if (!updated) throw new AppError('Administrator not found', 404, 'NOT_FOUND');
 
     await recordAuditLog(req, {
+      action: 'UPDATE_ADMIN_PROFILE',
+      resourceType: 'User',
+      resourceId: String(updated._id),
+      summary: `Updated admin profile/permissions for ${updated.email}`,
+    });
+
+    sendSuccess(req, res, updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+superAdminRouter.patch('/admins/:id/status', requirePermission('admins.manage'), async (req, res, next) => {
+  try {
+    const { status, reason } = z
+      .object({
+        status: z.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+        reason: z.string().max(400).optional(),
+      })
+      .parse(req.body);
+    if (String(req.params.id) === req.principal?.userId && status !== 'ACTIVE') {
+      throw new AppError('Cannot suspend your own active Super Admin account', 400, 'SELF_SUSPEND_BLOCKED');
+    }
+
+    const updated = await UserModel.findByIdAndUpdate(
+      req.params.id,
+      { status, ...(reason ? { suspendedReason: reason } : {}) },
+      { new: true },
+    )
+      .select('-passwordHash -mfaSecret')
+      .lean();
+    if (!updated) throw new AppError('Administrator not found', 404, 'NOT_FOUND');
+
+    if (status !== 'ACTIVE') {
+      await revokeAllUserSessions(String(updated._id));
+      await dispatchNotification({
+        recipientUserId: updated._id,
+        recipientPortalScope: updated.portalScope,
+        type: 'ACCOUNT_SUSPENDED',
+        title: 'Account Access Suspended',
+        message: `Your Pathline administrative access was marked ${status}.${reason ? ` Reason: ${reason}` : ''}`,
+        entityType: 'User',
+        entityId: String(updated._id),
+        channels: ['IN_APP', 'EMAIL'],
+      });
+    }
+
+    await recordAuditLog(req, {
       action: 'UPDATE_ADMIN_STATUS',
       resourceType: 'User',
       resourceId: String(req.params.id),
-      summary: `Set ${updated.email} status to ${status}`,
+      summary: `Set ${updated.email} status to ${status}${reason ? ` (${reason})` : ''}`,
     });
     sendSuccess(req, res, updated);
   } catch (err) {
     next(err);
   }
 });
+
+superAdminRouter.post(
+  '/admins/:id/revoke-sessions',
+  requirePermission('admins.manage'),
+  async (req, res, next) => {
+    try {
+      const adminId = String(req.params.id);
+      const target = await UserModel.findById(adminId).select('email').lean();
+      if (!target) throw new AppError('Administrator not found', 404, 'NOT_FOUND');
+      await revokeAllUserSessions(adminId);
+      await recordAuditLog(req, {
+        action: 'REVOKE_ADMIN_SESSIONS',
+        resourceType: 'User',
+        resourceId: adminId,
+        summary: `Revoked all active sessions for ${target.email}`,
+      });
+      sendSuccess(req, res, { revoked: true });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+superAdminRouter.post(
+  '/transfer-ownership',
+  requirePermission('admins.manage'),
+  async (req, res, next) => {
+    try {
+      const { targetAdminId, confirmationPhrase } = z
+        .object({
+          targetAdminId: z.string().regex(/^[0-9a-fA-F]{24}$/),
+          confirmationPhrase: z.literal('TRANSFER SUPER ADMIN'),
+        })
+        .parse(req.body);
+      void confirmationPhrase;
+
+      const currentSuperId = req.principal?.userId;
+      if (!currentSuperId || targetAdminId === currentSuperId) {
+        throw new AppError('Select a different active Admin to transfer ownership.', 400, 'INVALID_TARGET');
+      }
+
+      const target = await UserModel.findById(targetAdminId);
+      if (!target || target.status !== 'ACTIVE' || target.portalScope !== 'admin') {
+        throw new AppError('Target must be an active Admin account.', 400, 'ELIGIBLE_ADMIN_REQUIRED');
+      }
+
+      // First demote current Super Admin so the single active SUPER_ADMIN unique partial index is preserved!
+      await UserModel.findByIdAndUpdate(currentSuperId, {
+        role: 'ADMIN',
+        roles: ['ADMIN'],
+        portalScope: 'admin',
+        portalScopes: ['admin'],
+        scopeType: 'REGIONAL',
+        permissions: [...(DEFAULT_ROLE_PERMISSIONS.ADMIN ?? [])],
+        $inc: { tokenVersion: 1 },
+      });
+
+      target.role = 'SUPER_ADMIN';
+      target.roles = ['SUPER_ADMIN'];
+      target.portalScope = 'super-admin';
+      target.portalScopes = ['super-admin'];
+      target.scopeType = 'GLOBAL';
+      target.permissions = ['*'];
+      target.assignedRegions = ['*'];
+      target.tokenVersion = (target.tokenVersion ?? 0) + 1;
+      await target.save();
+
+      await revokeAllUserSessions(currentSuperId);
+      await revokeAllUserSessions(targetAdminId);
+
+      await recordAuditLog(req, {
+        action: 'SUPER_ADMIN_OWNERSHIP_TRANSFER',
+        resourceType: 'User',
+        resourceId: targetAdminId,
+        summary: `Transferred sole Super Admin ownership to ${target.email}`,
+      });
+
+      sendSuccess(req, res, {
+        transferredTo: { id: String(target._id), email: target.email, fullName: target.fullName },
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// =========================================================================
+// DYNAMIC ENTITY HIERARCHY ASSIGNMENTS (ADMIN <-> LABS, AGENTS <-> LABS)
+// =========================================================================
+
+superAdminRouter.post(
+  '/assign-laboratory',
+  requirePermission('laboratories.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          laboratoryId: z.string().regex(/^[0-9a-fA-F]{24}$/),
+          adminId: z.string().regex(/^[0-9a-fA-F]{24}$/),
+          isPrimary: z.boolean().default(true),
+          reason: z.string().max(400).optional(),
+        })
+        .parse(req.body);
+
+      const [lab, admin] = await Promise.all([
+        LaboratoryModel.findById(body.laboratoryId),
+        UserModel.findOne({ _id: body.adminId, portalScope: 'admin', status: 'ACTIVE' }),
+      ]);
+      if (!lab) throw new AppError('Laboratory not found', 404, 'LAB_NOT_FOUND');
+      if (!admin) throw new AppError('Active Admin not found', 404, 'ADMIN_NOT_FOUND');
+
+      const prevAdminId = lab.managingAdminId;
+      if (body.isPrimary) {
+        if (prevAdminId && String(prevAdminId) !== body.adminId) {
+          await UserModel.findByIdAndUpdate(prevAdminId, {
+            $pull: { assignedLaboratoryIds: lab._id },
+          });
+        }
+        lab.managingAdminId = admin._id;
+      }
+      if (!lab.authorizedAdminIds.some((id) => String(id) === body.adminId)) {
+        lab.authorizedAdminIds.push(admin._id);
+      }
+      await lab.save();
+
+      await UserModel.findByIdAndUpdate(admin._id, {
+        $addToSet: { assignedLaboratoryIds: lab._id },
+      });
+
+      await EntityAssignmentHistoryModel.create({
+        entityType: 'LABORATORY',
+        entityId: lab._id,
+        entityName: lab.name,
+        fromAdminId: prevAdminId,
+        toAdminId: admin._id,
+        assignedBy: req.principal?.email ?? 'super-admin',
+        reason: body.reason,
+        isPrimary: body.isPrimary,
+      });
+
+      await recordAuditLog(req, {
+        action: 'ASSIGN_LABORATORY_TO_ADMIN',
+        resourceType: 'Laboratory',
+        resourceId: String(lab._id),
+        summary: `Assigned ${lab.name} (${body.isPrimary ? 'primary' : 'secondary'}) to ${admin.email}`,
+      });
+
+      await dispatchNotification({
+        recipientUserId: admin._id,
+        recipientPortalScope: 'admin',
+        type: 'LAB_ASSIGNED',
+        title: 'Laboratory Assigned',
+        message: `${lab.name} (${lab.city}) has been assigned to your administrative scope.`,
+        entityType: 'Laboratory',
+        entityId: String(lab._id),
+      });
+
+      sendSuccess(req, res, lab);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+superAdminRouter.post(
+  '/assign-agent',
+  requirePermission('collection_partners.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          agentId: z.string().regex(/^[0-9a-fA-F]{24}$/),
+          adminId: z.string().regex(/^[0-9a-fA-F]{24}$/),
+          isPrimary: z.boolean().default(true),
+          reason: z.string().max(400).optional(),
+        })
+        .parse(req.body);
+
+      const [agent, admin] = await Promise.all([
+        CollectionAgentModel.findById(body.agentId),
+        UserModel.findOne({ _id: body.adminId, portalScope: 'admin', status: 'ACTIVE' }),
+      ]);
+      if (!agent) throw new AppError('Collection partner not found', 404, 'AGENT_NOT_FOUND');
+      if (!admin) throw new AppError('Active Admin not found', 404, 'ADMIN_NOT_FOUND');
+
+      const prevAdminId = agent.managingAdminId;
+      if (body.isPrimary) {
+        if (prevAdminId && String(prevAdminId) !== body.adminId) {
+          await UserModel.findByIdAndUpdate(prevAdminId, {
+            $pull: { assignedAgentIds: agent._id },
+          });
+        }
+        agent.managingAdminId = admin._id;
+      }
+      if (!agent.authorizedAdminIds.some((id) => String(id) === body.adminId)) {
+        agent.authorizedAdminIds.push(admin._id);
+      }
+      await agent.save();
+
+      await UserModel.findByIdAndUpdate(admin._id, {
+        $addToSet: { assignedAgentIds: agent._id },
+      });
+
+      await EntityAssignmentHistoryModel.create({
+        entityType: 'COLLECTION_PARTNER',
+        entityId: agent._id,
+        entityName: agent.fullName,
+        fromAdminId: prevAdminId,
+        toAdminId: admin._id,
+        assignedBy: req.principal?.email ?? 'super-admin',
+        reason: body.reason,
+        isPrimary: body.isPrimary,
+      });
+
+      await recordAuditLog(req, {
+        action: 'ASSIGN_AGENT_TO_ADMIN',
+        resourceType: 'CollectionAgent',
+        resourceId: String(agent._id),
+        summary: `Assigned collection partner ${agent.fullName} to ${admin.email}`,
+      });
+
+      sendSuccess(req, res, agent);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+superAdminRouter.post(
+  '/assign-agent-labs',
+  requirePermission('collection_partners.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          agentId: z.string().regex(/^[0-9a-fA-F]{24}$/),
+          laboratoryIds: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/)).min(1),
+          reason: z.string().max(400).optional(),
+        })
+        .parse(req.body);
+
+      const agent = await CollectionAgentModel.findById(body.agentId);
+      if (!agent) throw new AppError('Collection partner not found', 404, 'AGENT_NOT_FOUND');
+
+      agent.authorizedLaboratoryIds = body.laboratoryIds.map(
+        (id) => new mongoose.Types.ObjectId(id),
+      );
+      await agent.save();
+
+      await EntityAssignmentHistoryModel.create({
+        entityType: 'LAB_AGENT_LINK',
+        entityId: agent._id,
+        entityName: agent.fullName,
+        relatedLabId: agent.authorizedLaboratoryIds[0],
+        assignedBy: req.principal?.email ?? 'super-admin',
+        reason: body.reason ?? `Linked ${body.laboratoryIds.length} authorized laboratories`,
+        isPrimary: true,
+      });
+
+      await recordAuditLog(req, {
+        action: 'LINK_AGENT_TO_LABORATORIES',
+        resourceType: 'CollectionAgent',
+        resourceId: String(agent._id),
+        summary: `Authorized ${agent.fullName} for ${body.laboratoryIds.length} laboratories`,
+      });
+
+      sendSuccess(req, res, agent);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+superAdminRouter.get(
+  '/assignment-history',
+  requirePermission('audit.read'),
+  async (req, res, next) => {
+    try {
+      const history = await EntityAssignmentHistoryModel.find()
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean();
+      sendSuccess(req, res, history);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 superAdminRouter.get('/roles', requirePermission('roles.manage'), async (req, res, next) => {
   try {
@@ -213,13 +803,46 @@ superAdminRouter.post(
   requirePermission('laboratories.approve'),
   async (req, res, next) => {
     try {
-      const { decision } = z.object({ decision: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']) }).parse(req.body);
+      const { decision, reason } = z
+        .object({
+          decision: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']),
+          reason: z.string().max(400).optional(),
+        })
+        .parse(req.body);
       const lab = await LaboratoryModel.findByIdAndUpdate(
         req.params.id,
-        { verificationStatus: decision, isActive: decision === 'APPROVED' },
+        {
+          verificationStatus: decision,
+          isActive: decision === 'APPROVED',
+          ...(reason ? { suspensionReason: reason } : {}),
+        },
         { new: true },
       ).lean();
       if (!lab) throw new AppError('Laboratory not found', 404, 'NOT_FOUND');
+
+      const nextUserStatus = decision === 'APPROVED' ? 'ACTIVE' : 'SUSPENDED';
+      const labUsers = await UserModel.find({
+        $or: [{ laboratoryId: lab._id }, { laboratoryName: lab.name }],
+        portalScope: 'laboratory',
+      });
+      for (const u of labUsers) {
+        u.status = nextUserStatus;
+        if (!u.laboratoryId) u.laboratoryId = lab._id;
+        await u.save();
+        if (nextUserStatus !== 'ACTIVE') {
+          await revokeAllUserSessions(String(u._id));
+        }
+        await dispatchNotification({
+          recipientUserId: u._id,
+          recipientPortalScope: 'laboratory',
+          type: 'LABORATORY_STATUS_CHANGED',
+          title: `Laboratory Account ${decision}`,
+          message: `${lab.name} status updated to ${decision}.${reason ? ` Note: ${reason}` : ''}`,
+          entityType: 'Laboratory',
+          entityId: String(lab._id),
+        });
+      }
+
       await recordAuditLog(req, {
         action: 'LABORATORY_APPROVAL',
         resourceType: 'Laboratory',
@@ -238,13 +861,59 @@ superAdminRouter.post(
   requirePermission('agents.approve'),
   async (req, res, next) => {
     try {
-      const { decision } = z.object({ decision: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']) }).parse(req.body);
+      const { decision, reason } = z
+        .object({
+          decision: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']),
+          reason: z.string().max(400).optional(),
+        })
+        .parse(req.body);
       const agent = await CollectionAgentModel.findByIdAndUpdate(
         req.params.id,
-        { approvalStatus: decision },
+        {
+          approvalStatus: decision,
+          ...(reason ? { suspensionReason: reason } : {}),
+        },
         { new: true },
       ).lean();
       if (!agent) throw new AppError('Collection professional not found', 404, 'NOT_FOUND');
+
+      const nextUserStatus = decision === 'APPROVED' ? 'ACTIVE' : 'SUSPENDED';
+      const user = await UserModel.findOne({
+        $or: [{ _id: agent.userId }, { collectionAgentId: agent._id }, { phone: agent.phone }],
+      });
+      if (user) {
+        user.status = nextUserStatus;
+        if (!user.collectionAgentId) user.collectionAgentId = agent._id;
+        await user.save();
+        if (nextUserStatus !== 'ACTIVE') {
+          await revokeAllUserSessions(String(user._id));
+        }
+        await dispatchNotification({
+          recipientUserId: user._id,
+          recipientPortalScope: 'agent',
+          type: 'COLLECTION_PARTNER_STATUS_CHANGED',
+          title: `Collection Partner ${decision}`,
+          message: `Your collection partner profile was marked ${decision}.${reason ? ` Note: ${reason}` : ''}`,
+          entityType: 'CollectionAgent',
+          entityId: String(agent._id),
+        });
+      }
+
+      await CollectionPartnerApplicationModel.updateMany(
+        { linkedAgentId: agent._id },
+        {
+          $set: {
+            status:
+              decision === 'APPROVED'
+                ? 'APPROVED'
+                : decision === 'REJECTED'
+                  ? 'REJECTED'
+                  : 'UNDER_REVIEW',
+            ...(reason ? { reviewRemarks: reason } : {}),
+          },
+        },
+      );
+
       await recordAuditLog(req, {
         action: 'AGENT_APPROVAL',
         resourceType: 'CollectionAgent',
@@ -258,6 +927,75 @@ superAdminRouter.post(
   },
 );
 
+superAdminRouter.get('/patients', requirePermission('customers.read'), async (req, res, next) => {
+  try {
+    const q = String(req.query.q ?? '').trim();
+    const filter: Record<string, unknown> = {};
+    if (q) {
+      const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ fullName: regex }, { phone: regex }, { email: regex }];
+    }
+    const patients = await CustomerAccountModel.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+    sendSuccess(req, res, patients);
+  } catch (err) {
+    next(err);
+  }
+});
+
+superAdminRouter.get('/bookings', requirePermission('bookings.read'), async (req, res, next) => {
+  try {
+    const status = String(req.query.status ?? '').trim();
+    const city = String(req.query.city ?? '').trim();
+    const filter: Record<string, unknown> = {};
+    if (status && status !== 'ALL') filter.status = status;
+    if (city && city !== 'ALL') filter.city = city;
+    const bookings = await BookingModel.find(filter).sort({ createdAt: -1 }).limit(150).lean();
+    sendSuccess(req, res, bookings);
+  } catch (err) {
+    next(err);
+  }
+});
+
+superAdminRouter.get('/finance/summary', requirePermission('settlements.manage'), async (req, res, next) => {
+  try {
+    const [txs, settlements, bookings] = await Promise.all([
+      TransactionModel.find().lean(),
+      SettlementModel.find().lean(),
+      BookingModel.find({ paymentStatus: 'PAID' }).select('totalPaise status').lean(),
+    ]);
+    const grossBookingValuePaise = bookings.reduce((sum, b) => sum + (b.totalPaise ?? 0), 0);
+    const collectedPaymentsPaise = txs
+      .filter((t) => t.status === 'SUCCESS')
+      .reduce((sum, t) => sum + (t.amountPaise ?? 0), 0);
+    const refundsPaise = txs
+      .filter((t) => t.status === 'REFUNDED')
+      .reduce((sum, t) => sum + (t.amountPaise ?? 0), 0);
+    const platformCommissionPaise = txs
+      .filter((t) => t.status === 'SUCCESS')
+      .reduce((sum, t) => sum + (t.commissionPaise ?? 0), 0);
+    const labLiabilitiesPaise = settlements
+      .filter((s) => s.status !== 'PAID')
+      .reduce((sum, s) => sum + (s.netPayablePaise ?? 0), 0);
+    const completedPayoutsPaise = settlements
+      .filter((s) => s.status === 'PAID')
+      .reduce((sum, s) => sum + (s.netPayablePaise ?? 0), 0);
+
+    sendSuccess(req, res, {
+      grossBookingValuePaise,
+      collectedPaymentsPaise,
+      refundsPaise,
+      platformCommissionPaise,
+      labLiabilitiesPaise,
+      completedPayoutsPaise,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 superAdminRouter.get('/settlements', requirePermission('settlements.manage'), async (req, res, next) => {
   try {
     const settlements = await SettlementModel.find().sort({ createdAt: -1 }).lean();
@@ -266,6 +1004,43 @@ superAdminRouter.get('/settlements', requirePermission('settlements.manage'), as
     next(err);
   }
 });
+
+superAdminRouter.post(
+  '/settlements',
+  requirePermission('settlements.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          laboratoryName: z.string().min(2),
+          periodLabel: z.string().min(2),
+          grossPaise: z.coerce.number().int().min(0),
+          commissionBps: z.coerce.number().int().min(0).max(5000).default(1500),
+        })
+        .parse(req.body);
+      const commissionPaise = Math.round((body.grossPaise * body.commissionBps) / 10000);
+      const netPayablePaise = Math.max(0, body.grossPaise - commissionPaise);
+      const created = await SettlementModel.create({
+        settlementRef: `STL-${Date.now().toString().slice(-6)}`,
+        laboratoryName: body.laboratoryName,
+        periodLabel: body.periodLabel,
+        grossPaise: body.grossPaise,
+        commissionPaise,
+        netPayablePaise,
+        status: 'PENDING',
+      });
+      await recordAuditLog(req, {
+        action: 'CREATE_SETTLEMENT',
+        resourceType: 'Settlement',
+        resourceId: String(created._id),
+        summary: `Created settlement ${created.settlementRef} for ${body.laboratoryName}`,
+      });
+      sendSuccess(req, res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 superAdminRouter.post(
   '/settlements/:id/approve',
@@ -283,6 +1058,41 @@ superAdminRouter.post(
         resourceType: 'Settlement',
         resourceId: String(settlement._id),
         summary: `Approved settlement ${settlement.settlementRef}`,
+      });
+      sendSuccess(req, res, settlement);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+superAdminRouter.post(
+  '/settlements/:id/mark-paid',
+  requirePermission('settlements.manage'),
+  async (req, res, next) => {
+    try {
+      const { payoutReference } = z.object({ payoutReference: z.string().min(3) }).parse(req.body);
+      const settlement = await SettlementModel.findByIdAndUpdate(
+        req.params.id,
+        { status: 'PAID' },
+        { new: true },
+      ).lean();
+      if (!settlement) throw new AppError('Settlement not found', 404, 'NOT_FOUND');
+
+      await dispatchNotification({
+        recipientPortalScope: 'laboratory',
+        type: 'SETTLEMENT_PAID',
+        title: `Settlement ${settlement.settlementRef} Paid`,
+        message: `Payout of ₹${(settlement.netPayablePaise / 100).toFixed(2)} processed (Ref: ${payoutReference}).`,
+        entityType: 'Settlement',
+        entityId: String(settlement._id),
+      });
+
+      await recordAuditLog(req, {
+        action: 'MARK_SETTLEMENT_PAID',
+        resourceType: 'Settlement',
+        resourceId: String(settlement._id),
+        summary: `Marked settlement ${settlement.settlementRef} PAID (Ref: ${payoutReference})`,
       });
       sendSuccess(req, res, settlement);
     } catch (err) {

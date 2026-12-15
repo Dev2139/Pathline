@@ -318,27 +318,55 @@ collectionApplicationsAdminRouter.patch(
               assignedCities: [app.city],
               assignedPincodes: approvedPins,
               assignedRegions: [app.state],
-              permissions: ['agent.assignments.read', 'agent.custody.write'],
+              ...(app.linkedAgentId ? { collectionAgentId: app.linkedAgentId } : {}),
+            },
+            $addToSet: {
+              roles: 'COLLECTION_AGENT',
+              portalScopes: 'agent',
+              permissions: {
+                $each: [
+                  'agent:assignment:read:own',
+                  'agent:assignment:act',
+                  'specimen:collect',
+                  'specimen:handover',
+                  'collections.update',
+                ],
+              },
             },
           });
         }
 
         if (app.linkedAgentId) {
+          const reviewerUserId =
+            req.principal?.userId && /^[0-9a-fA-F]{24}$/.test(req.principal.userId)
+              ? req.principal.userId
+              : undefined;
           await CollectionAgentModel.findByIdAndUpdate(app.linkedAgentId, {
             $set: {
               approvalStatus: 'APPROVED',
               pincodes: approvedPins,
               zone: approvedPins.join(', '),
               qualification: app.educationalQualification,
+              kycVerified: true,
               agentType: effectiveRoleLabel.toLowerCase().includes('courier')
                 ? 'COURIER'
                 : 'PHLEBOTOMIST',
+              ...(reviewerUserId ? { managingAdminId: reviewerUserId } : {}),
             },
+            ...(reviewerUserId ? { $addToSet: { authorizedAdminIds: reviewerUserId } } : {}),
           });
+          if (reviewerUserId) {
+            await UserModel.findByIdAndUpdate(reviewerUserId, {
+              $addToSet: { assignedAgentIds: app.linkedAgentId },
+            });
+          }
         }
       } else if (body.status === 'REJECTED') {
         if (app.linkedUserId) {
-          await UserModel.findByIdAndUpdate(app.linkedUserId, { status: 'SUSPENDED' });
+          const linked = await UserModel.findById(app.linkedUserId).select('portalScope').lean();
+          if (linked?.portalScope === 'agent') {
+            await UserModel.findByIdAndUpdate(app.linkedUserId, { status: 'SUSPENDED' });
+          }
         }
         if (app.linkedAgentId) {
           await CollectionAgentModel.findByIdAndUpdate(app.linkedAgentId, {
@@ -349,7 +377,10 @@ collectionApplicationsAdminRouter.patch(
       } else {
         // Pending / Under Review / Correction Required -> keep portal access blocked
         if (app.linkedUserId) {
-          await UserModel.findByIdAndUpdate(app.linkedUserId, { status: 'INVITED' });
+          const linked = await UserModel.findById(app.linkedUserId).select('portalScope').lean();
+          if (linked?.portalScope === 'agent') {
+            await UserModel.findByIdAndUpdate(app.linkedUserId, { status: 'INVITED' });
+          }
         }
         if (app.linkedAgentId) {
           await CollectionAgentModel.findByIdAndUpdate(app.linkedAgentId, {

@@ -1,6 +1,7 @@
 import mongoose, { Schema, type Document, type Model } from 'mongoose';
 
 export interface ICustomerAccount extends Document {
+  userId?: mongoose.Types.ObjectId;
   phone: string;
   phoneVerifiedAt?: Date;
   fullName?: string;
@@ -13,6 +14,7 @@ export interface ICustomerAccount extends Document {
 
 const customerAccountSchema = new Schema<ICustomerAccount>(
   {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
     phone: { type: String, required: true, unique: true, trim: true, index: true },
     phoneVerifiedAt: { type: Date },
     fullName: { type: String, trim: true },

@@ -11,6 +11,7 @@ import { correlationIdMiddleware } from './middleware/correlationId.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { sendSuccess } from './utils/response.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { locationsRouter } from './modules/locations/locations.routes.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
 import { superAdminRouter } from './modules/superAdmin/superAdmin.routes.js';
@@ -103,6 +104,7 @@ export function createApp(): Express {
   });
 
   apiV1.use('/auth', authRouter);
+  apiV1.use('/notifications', notificationsRouter);
   apiV1.use('/locations', locationsRouter);
   apiV1.use('/catalog', catalogRouter);
   apiV1.use('/customer', customerRouter);

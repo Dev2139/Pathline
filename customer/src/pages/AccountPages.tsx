@@ -290,9 +290,17 @@ export const AccountReportsPage: React.FC = () => {
                 </YellowButton>
                 <YellowButton
                   size="sm"
-                  onClick={() =>
-                    toast.info('Connect GET /api/v1/reports/:id/download for signed private PDF.')
-                  }
+                  onClick={() => {
+                    void marketplaceService
+                      .downloadAuthorizedReport(rep.id)
+                      .then((blob) => {
+                        const url = URL.createObjectURL(blob);
+                        window.open(url, '_blank', 'noopener,noreferrer');
+                      })
+                      .catch((err) =>
+                        toast.error(err instanceof Error ? err.message : 'PDF copy not uploaded yet.'),
+                      );
+                  }}
                 >
                   <Download className="h-4 w-4" /> PDF
                 </YellowButton>
@@ -330,12 +338,28 @@ export const AccountReportViewerPage: React.FC = () => {
           <div className="rounded-xl border border-dashed border-[#E4E7EC] bg-[#F8FAFC] p-8 text-center text-sm text-[#344054]">
             <ShieldCheck className="mx-auto h-8 w-8 text-[#15803D]" />
             <p className="mt-2 font-semibold text-[#101828]">
-              Authenticated Private PDF Stream Placeholder (Dev Mode)
+              Authenticated Private PDF Access
             </p>
             <p className="mt-1 text-xs text-[#667085]">
-              Medical report PDFs are streamed via short-lived signed URLs from private object
-              storage and never stored in public frontend directories.
+              Reports are encrypted at rest and accessible strictly to your authorized patient account.
             </p>
+            <YellowButton
+              size="sm"
+              className="mt-4"
+              onClick={() => {
+                void marketplaceService
+                  .downloadAuthorizedReport(report.id)
+                  .then((blob) => {
+                    const url = URL.createObjectURL(blob);
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                  })
+                  .catch((err) =>
+                    toast.error(err instanceof Error ? err.message : 'Digital PDF is not attached yet.'),
+                  );
+              }}
+            >
+              <Download className="h-4 w-4" /> Download Verified Report PDF
+            </YellowButton>
           </div>
         </div>
       )}

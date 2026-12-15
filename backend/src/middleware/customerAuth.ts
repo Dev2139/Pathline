@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { CustomerAccountModel, type ICustomerAccount } from '../models/CustomerBooking.js';
+import { UserModel } from '../models/User.js';
 import { AppError } from './errorHandler.js';
 
 export const CUSTOMER_SESSION_COOKIE = 'pathline_customer_session';
@@ -36,16 +37,17 @@ export async function getAuthenticatedCustomer(req: Request): Promise<ICustomerA
   const bearer = req.header('Authorization');
   const token =
     req.cookies?.[CUSTOMER_SESSION_COOKIE] ??
+    req.cookies?.pathline_session ??
     (bearer?.startsWith('Bearer ') ? bearer.slice(7).trim() : undefined);
   if (!token) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
 
-  let decoded: JwtPayload;
+  let decoded: JwtPayload & { customerAccountId?: string; userId?: string; tokenVersion?: number };
   try {
     const verified = jwt.verify(token, env.JWT_ACCESS_SECRET, { audience: 'customer' });
     if (typeof verified === 'string') {
       throw new AppError('Invalid customer session', 401, 'INVALID_TOKEN');
     }
-    decoded = verified;
+    decoded = verified as typeof decoded;
   } catch {
     throw new AppError('Invalid or expired customer session', 401, 'INVALID_TOKEN');
   }
@@ -54,10 +56,31 @@ export async function getAuthenticatedCustomer(req: Request): Promise<ICustomerA
     throw new AppError('Customer session is not valid for this portal', 403, 'FORBIDDEN_PORTAL');
   }
 
-  const customer = await CustomerAccountModel.findById(decoded.sub);
+  const lookupCustomerId = decoded.customerAccountId ?? decoded.sub;
+  let customer = await CustomerAccountModel.findById(lookupCustomerId);
+  if (!customer && decoded.userId) {
+    customer = await CustomerAccountModel.findOne({ userId: decoded.userId });
+  }
   if (!customer || customer.status !== 'ACTIVE') {
     throw new AppError('Customer account is unavailable', 401, 'UNAUTHORIZED');
   }
+
+  if (customer.userId) {
+    const user = await UserModel.findById(customer.userId).select('status tokenVersion').lean();
+    if (user) {
+      if (user.status !== 'ACTIVE') {
+        throw new AppError('Customer account is suspended or inactive', 403, 'ACCOUNT_INACTIVE');
+      }
+      if (
+        typeof decoded.tokenVersion === 'number' &&
+        typeof user.tokenVersion === 'number' &&
+        decoded.tokenVersion !== user.tokenVersion
+      ) {
+        throw new AppError('Session revoked. Sign in again.', 401, 'SESSION_REVOKED');
+      }
+    }
+  }
+
   return customer;
 }
 

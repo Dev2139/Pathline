@@ -189,6 +189,25 @@ export const labApi = {
       }>
     >('/laboratory/reports'),
   publishReport: (id: string) => labClient.post(`/laboratory/reports/${id}/publish`),
+  uploadReportFile: (
+    id: string,
+    payload: {
+      fileName: string;
+      mimeType: 'application/pdf' | 'text/plain';
+      contentBase64: string;
+      notes?: string;
+      isCorrection?: boolean;
+    },
+  ) => labClient.post(`/laboratory/reports/${id}/upload`, payload),
+  downloadReportBlob: async (id: string): Promise<Blob> => {
+    const token = useLabAuthStore.getState().token;
+    const res = await fetch(`${BASE_URL}/laboratory/reports/${encodeURIComponent(id)}/download`, {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) throw new Error('Report PDF not available yet.');
+    return res.blob();
+  },
   getCatalogue: () =>
     labClient.get<{
       tests: LabTestRecord[];

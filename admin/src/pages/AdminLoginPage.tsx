@@ -1,156 +1,182 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Lock, ShieldCheck } from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '@pathline/shared-ui';
-import { adminApi } from '../services/adminApi';
-import { useAdminAuthStore } from '../stores/adminAuthStore';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { derivePkceChallenge, generatePkceVerifier, validateSafeRedirectPath } from '@pathline/api-client';
+import { Loader2, ShieldAlert } from 'lucide-react';
+import { adminClient } from '../services/adminApi';
+import { useAdminAuthStore, type AdminUser } from '../stores/adminAuthStore';
+import { getAuthPortalOrigin } from '../config/portals';
+
+const PKCE_VERIFIER_KEY = 'pathline_admin_pkce_verifier';
+
+async function launchCentralizedPkceRedirect(options?: { silent?: boolean; nextPath?: string }) {
+  const authOrigin = getAuthPortalOrigin();
+  const verifier = generatePkceVerifier();
+  sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+  const challenge = await derivePkceChallenge(verifier);
+  const callbackUri = `${window.location.origin}/auth/callback`;
+  const url = new URL('/login', authOrigin);
+  url.searchParams.set('redirect_uri', callbackUri);
+  url.searchParams.set('code_challenge', challenge);
+  url.searchParams.set('code_challenge_method', 'S256');
+  if (options?.nextPath) url.searchParams.set('next', options.nextPath);
+  if (options?.silent) url.searchParams.set('prompt', 'none');
+  window.location.replace(url.toString());
+}
 
 export const AdminLoginPage: React.FC = () => {
-  const navigate = useNavigate();
-  const setSession = useAdminAuthStore((s) => s.setSession);
+  const [searchParams] = useSearchParams();
+  const nextPath = validateSafeRedirectPath(searchParams.get('next'), '');
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [mfaToken, setMfaToken] = useState<string | null>(null);
-  const [mfaCode, setMfaCode] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await adminApi.login(email, password);
-      if (res.mfaRequired && res.mfaToken) {
-        setMfaToken(res.mfaToken);
-        toast.info('MFA verification required');
-      } else if (res.accessToken && res.user) {
-        setSession(res.accessToken, res.user);
-        navigate(res.user.portalScope === 'super-admin' ? '/super/dashboard' : '/dashboard');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to sign in');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerifyMfa = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!mfaToken) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await adminApi.verifyMfa(mfaToken, mfaCode);
-      setSession(res.accessToken, res.user);
-      toast.success(`Authenticated as ${res.user.role}`);
-      navigate(res.user.portalScope === 'super-admin' ? '/super/dashboard' : '/dashboard');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invalid MFA code');
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    void launchCentralizedPkceRedirect({ nextPath: nextPath || undefined });
+  }, [nextPath]);
 
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-[#F8FAFC] lg:grid-cols-12">
-      <div className="hidden flex-col justify-between bg-[#111827] p-12 text-white lg:col-span-5 lg:flex">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFCC00] font-extrabold text-[#101828]">
-            +
-          </span>
-          <div>
-            <p className="font-bold text-white">Pathline Diagnostics</p>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FFCC00]">
-              Operations Control Centre
-            </p>
-          </div>
-        </div>
-        <div className="space-y-4">
-          <h1 className="text-3xl font-extrabold leading-tight text-white">
-            Real-time diagnostic dispatch, specimen custody & SLA monitoring.
-          </h1>
-          <p className="text-sm text-[#98A2B3]">
-            Protected by portal-isolated JWT audiences, MFA enforcement, and immutable audit logs.
-          </p>
-        </div>
-        <p className="flex items-center gap-2 text-xs text-[#98A2B3]">
-          <ShieldCheck className="h-4 w-4 text-[#FFCC00]" />
-          Authorized regional administrators only
+    <div className="flex min-h-screen items-center justify-center bg-[#FFFCF2] p-6">
+      <div className="w-full max-w-md rounded-2xl border border-[#F3DC9A] bg-white p-8 text-center shadow-sm">
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#CA8A04]" />
+        <h1 className="mt-4 text-lg font-extrabold text-[#101828]">
+          Redirecting to Pathline Unified Sign-In
+        </h1>
+        <p className="mt-1.5 text-xs text-[#667085]">
+          All Pathline roles authenticate through one centralized identity portal.
         </p>
+        <button
+          type="button"
+          onClick={() => void launchCentralizedPkceRedirect({ nextPath: nextPath || undefined })}
+          className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-[#FACC15] px-5 text-xs font-bold text-[#101828] hover:bg-[#EAB308]"
+        >
+          Continue to Pathline Login
+        </button>
       </div>
+    </div>
+  );
+};
 
-      <div className="flex items-center justify-center p-6 lg:col-span-7">
-        <div className="w-full max-w-md rounded-2xl border border-[#E4E7EC] bg-white p-8 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#A16207]">
-            <Lock className="h-4 w-4" />
-            Admin Portal Sign In
-          </div>
-          <h2 className="mt-2 text-2xl font-extrabold text-[#101828]">
-            {mfaToken ? 'Two-Factor Verification' : 'Sign in to Operations'}
-          </h2>
+export const AdminSsoBootstrapPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const setSession = useAdminAuthStore((s) => s.setSession);
+  const nextPath = validateSafeRedirectPath(searchParams.get('next'), '');
+  const [error, setError] = useState<string | null>(null);
 
-          {error ? (
-            <div className="mt-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs font-medium text-[#DC2626]">
-              {error}
-            </div>
-          ) : null}
+  useEffect(() => {
+    let active = true;
+    void adminClient
+      .post<{ accessToken: string; user: AdminUser }>('/auth/refresh')
+      .then((res) => {
+        if (!active) return;
+        if (!['admin', 'super-admin'].includes(res.user.portalScope)) {
+          setError('Your account does not hold administrative access for this workspace.');
+          return;
+        }
+        setSession(res.accessToken, res.user);
+        const dest =
+          nextPath ||
+          (res.user.portalScope === 'super-admin' ? '/super-admin/dashboard' : '/admin/dashboard');
+        navigate(dest, { replace: true });
+      })
+      .catch(() => {
+        if (!active) return;
+        void launchCentralizedPkceRedirect({ silent: true, nextPath: nextPath || undefined });
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigate, nextPath, setSession]);
 
-          {!mfaToken ? (
-            <form onSubmit={handleLogin} className="mt-6 space-y-4">
-              <div>
-                <label htmlFor="admin-email" className="block text-xs font-semibold text-[#344054]">
-                  Work Email
-                </label>
-                <input
-                  id="admin-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@pathlinehealth.in"
-                  className="mt-1.5 h-11 w-full rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFCC00] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="admin-password" className="block text-xs font-semibold text-[#344054]">
-                  Password
-                </label>
-                <input
-                  id="admin-password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1.5 h-11 w-full rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFCC00] focus:outline-none"
-                />
-              </div>
-              <Button type="submit" disabled={loading} className="w-full bg-[#FFCC00] hover:bg-[#F5B800] text-[#101828]">
-                {loading ? 'Verifying...' : 'Continue'}
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyMfa} className="mt-6 space-y-4">
-              <p className="text-xs text-[#667085]">
-                Enter the 6-digit authenticator code to complete your Admin session.
-              </p>
-              <input
-                type="text"
-                maxLength={6}
-                required
-                value={mfaCode}
-                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="000000"
-                className="h-12 w-full rounded-xl border border-[#E4E7EC] text-center text-lg font-bold tracking-[0.4em] focus:border-[#FFCC00] focus:outline-none"
-              />
-              <Button type="submit" disabled={loading} className="w-full bg-[#FFCC00] hover:bg-[#F5B800] text-[#101828]">
-                {loading ? 'Verifying MFA...' : 'Verify & Enter Dashboard'}
-              </Button>
-            </form>
-          )}
+  if (error) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FFFCF2] p-6">
+        <div className="max-w-md rounded-2xl border border-[#FECACA] bg-white p-6 text-center">
+          <ShieldAlert className="mx-auto h-8 w-8 text-[#DC2626]" />
+          <p className="mt-3 text-sm font-bold text-[#101828]">{error}</p>
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#FFFCF2] p-6">
+      <div className="text-center">
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#CA8A04]" />
+        <p className="mt-3 text-xs font-semibold text-[#667085]">Establishing secure session...</p>
+      </div>
+    </div>
+  );
+};
+
+export const AdminAuthCallbackPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const setSession = useAdminAuthStore((s) => s.setSession);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const code = searchParams.get('code');
+    const nextPath = validateSafeRedirectPath(searchParams.get('next'), '');
+    const verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY);
+    sessionStorage.removeItem(PKCE_VERIFIER_KEY);
+
+    if (!code || !verifier) {
+      setError('Authorization session expired or invalid. Redirecting to login...');
+      const timer = setTimeout(() => navigate('/login', { replace: true }), 1500);
+      return () => clearTimeout(timer);
+    }
+
+    let active = true;
+    void adminClient
+      .post<{ accessToken: string; user: AdminUser }>('/auth/pkce/token', {
+        code,
+        codeVerifier: verifier,
+        redirectUri: `${window.location.origin}/auth/callback`,
+      })
+      .then((res) => {
+        if (!active) return;
+        if (!['admin', 'super-admin'].includes(res.user.portalScope)) {
+          setError('Unauthorized role for Administrative Portal.');
+          return;
+        }
+        setSession(res.accessToken, res.user);
+        const dest =
+          nextPath ||
+          (res.user.portalScope === 'super-admin' ? '/super-admin/dashboard' : '/admin/dashboard');
+        navigate(dest, { replace: true });
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Authentication handoff failed.');
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [navigate, searchParams, setSession]);
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#FFFCF2] p-6">
+      <div className="max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center shadow-sm">
+        {error ? (
+          <>
+            <ShieldAlert className="mx-auto h-8 w-8 text-[#DC2626]" />
+            <p className="mt-3 text-sm font-bold text-[#101828]">{error}</p>
+            <button
+              type="button"
+              onClick={() => navigate('/login', { replace: true })}
+              className="mt-4 rounded-xl bg-[#FACC15] px-4 py-2 text-xs font-bold text-[#101828]"
+            >
+              Return to Login
+            </button>
+          </>
+        ) : (
+          <>
+            <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#CA8A04]" />
+            <p className="mt-3 text-xs font-semibold text-[#667085]">
+              Verifying Pathline credentials...
+            </p>
+          </>
+        )}
       </div>
     </div>
   );

@@ -36,6 +36,7 @@ export interface IBooking extends Document {
   };
   memberCount: 1 | 2 | 3 | 4;
   createdByAdminId?: string;
+  managingAdminId?: mongoose.Types.ObjectId;
   statusHistory: Array<{
     from: string;
     to: string;
@@ -90,6 +91,7 @@ const bookingSchema = new Schema<IBooking>(
     },
     memberCount: { type: Number, enum: [1, 2, 3, 4], default: 1 },
     createdByAdminId: { type: String },
+    managingAdminId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
     statusHistory: {
       type: [
         {
@@ -114,9 +116,12 @@ export interface ISample extends Document {
   bookingId: mongoose.Types.ObjectId;
   bookingNumber: string;
   sampleType: string;
+  laboratoryId?: mongoose.Types.ObjectId;
   laboratoryName: string;
+  collectedByAgentId?: mongoose.Types.ObjectId;
   currentCustodyHolder: string;
   status: 'LABEL_GENERATED' | 'COLLECTED' | 'IN_TRANSIT' | 'RECEIVED' | 'ACCEPTED' | 'REJECTED';
+  rejectionReason?: string;
   custodyEvents: Array<{
     eventType: string;
     actorName: string;
@@ -132,7 +137,9 @@ const sampleSchema = new Schema<ISample>(
     bookingId: { type: Schema.Types.ObjectId, ref: 'Booking', required: true, index: true },
     bookingNumber: { type: String, required: true },
     sampleType: { type: String, required: true },
+    laboratoryId: { type: Schema.Types.ObjectId, ref: 'Laboratory', index: true },
     laboratoryName: { type: String, required: true },
+    collectedByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent', index: true },
     currentCustodyHolder: { type: String, required: true },
     status: {
       type: String,
@@ -140,6 +147,7 @@ const sampleSchema = new Schema<ISample>(
       default: 'LABEL_GENERATED',
       index: true,
     },
+    rejectionReason: { type: String },
     custodyEvents: {
       type: [
         {
@@ -160,7 +168,10 @@ export const SampleModel = mongoose.model<ISample>('Sample', sampleSchema);
 
 export interface IMedicalReport extends Document {
   reportNumber: string;
+  bookingId?: mongoose.Types.ObjectId;
   bookingNumber: string;
+  customerId?: mongoose.Types.ObjectId;
+  laboratoryId?: mongoose.Types.ObjectId;
   laboratoryName: string;
   testName: string;
   patientReference: string;
@@ -170,16 +181,39 @@ export interface IMedicalReport extends Document {
     | 'AWAITING_CLINICAL_REVIEW'
     | 'APPROVED'
     | 'PUBLISHED'
+    | 'CORRECTED'
+    | 'WITHDRAWN'
     | 'DELAYED';
   version: number;
   storageKey: string;
+  encryptedPayload?: string;
+  originalFileName?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  sha256?: string;
+  uploadedByUserId?: mongoose.Types.ObjectId;
+  verifiedByUserId?: mongoose.Types.ObjectId;
+  verifiedAt?: Date;
+  publishedByUserId?: mongoose.Types.ObjectId;
   publishedAt?: Date;
+  versions: Array<{
+    version: number;
+    status: string;
+    originalFileName?: string;
+    notes?: string;
+    actorId: string;
+    actorName: string;
+    timestamp: Date;
+  }>;
 }
 
 const reportSchema = new Schema<IMedicalReport>(
   {
     reportNumber: { type: String, required: true, unique: true },
+    bookingId: { type: Schema.Types.ObjectId, ref: 'Booking', index: true },
     bookingNumber: { type: String, required: true, index: true },
+    customerId: { type: Schema.Types.ObjectId, ref: 'CustomerAccount', index: true },
+    laboratoryId: { type: Schema.Types.ObjectId, ref: 'Laboratory', index: true },
     laboratoryName: { type: String, required: true },
     testName: { type: String, required: true },
     patientReference: { type: String, required: true },
@@ -191,6 +225,8 @@ const reportSchema = new Schema<IMedicalReport>(
         'AWAITING_CLINICAL_REVIEW',
         'APPROVED',
         'PUBLISHED',
+        'CORRECTED',
+        'WITHDRAWN',
         'DELAYED',
       ],
       default: 'PROCESSING',
@@ -198,7 +234,30 @@ const reportSchema = new Schema<IMedicalReport>(
     },
     version: { type: Number, default: 1 },
     storageKey: { type: String, required: true, select: false },
+    encryptedPayload: { type: String, select: false },
+    originalFileName: { type: String },
+    mimeType: { type: String },
+    sizeBytes: { type: Number },
+    sha256: { type: String },
+    uploadedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+    verifiedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+    verifiedAt: { type: Date },
+    publishedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
     publishedAt: { type: Date },
+    versions: {
+      type: [
+        {
+          version: Number,
+          status: String,
+          originalFileName: String,
+          notes: String,
+          actorId: String,
+          actorName: String,
+          timestamp: Date,
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true },
 );

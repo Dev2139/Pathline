@@ -31,4 +31,5 @@ export const verifyOtpSchema = z.object({
 export type RequestOtpInput = z.infer<typeof requestOtpSchema>;
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 
+export * from './auth.js';
 export * from './collectionOnboarding.js';

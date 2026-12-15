@@ -1,10 +1,17 @@
 import { create } from 'zustand';
+import type { CanonicalRole, PortalAudience } from '@pathline/shared-types';
 
 export interface CustomerUser {
   id: string;
   name: string;
   phone: string;
   email?: string;
+  role?: string;
+  canonicalRole?: CanonicalRole;
+  portalScope?: PortalAudience;
+  portalScopes?: PortalAudience[];
+  permissions?: string[];
+  customerAccountId?: string;
 }
 
 interface AuthState {

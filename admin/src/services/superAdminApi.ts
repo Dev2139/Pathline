@@ -112,10 +112,51 @@ export const superAdminApi = {
     fullName: string;
     role: string;
     portalScope: 'admin' | 'super-admin';
-    password: string;
+    assignedStates?: string[];
+    assignedCities?: string[];
+    password?: string;
+    sendInvite?: boolean;
   }) => adminClient.post('/super-admin/admins', payload),
   updateAdminStatus: (id: string, status: 'ACTIVE' | 'SUSPENDED') =>
     adminClient.patch(`/super-admin/admins/${id}/status`, { status }),
+  revokeAdminSessions: (id: string) =>
+    adminClient.post(`/super-admin/admins/${id}/revoke-sessions`),
+  assignLaboratoryToAdmin: (payload: {
+    laboratoryId: string;
+    adminId: string;
+    isPrimary?: boolean;
+    reason?: string;
+  }) => adminClient.post('/super-admin/assign-laboratory', payload),
+  assignAgentToAdmin: (payload: {
+    agentId: string;
+    adminId: string;
+    isPrimary?: boolean;
+    reason?: string;
+  }) => adminClient.post('/super-admin/assign-agent', payload),
+  assignAgentLabs: (payload: { agentId: string; laboratoryIds: string[]; reason?: string }) =>
+    adminClient.post('/super-admin/assign-agent-labs', payload),
+  getAssignmentHistory: () =>
+    adminClient.get<
+      Array<{
+        _id: string;
+        entityType: string;
+        entityName: string;
+        assignedBy: string;
+        reason?: string;
+        createdAt: string;
+      }>
+    >('/super-admin/assignment-history'),
+  getFinanceSummary: () =>
+    adminClient.get<{
+      grossBookingValuePaise: number;
+      collectedPaymentsPaise: number;
+      refundsPaise: number;
+      platformCommissionPaise: number;
+      labLiabilitiesPaise: number;
+      completedPayoutsPaise: number;
+    }>('/super-admin/finance/summary'),
+  markSettlementPaid: (id: string, payoutReference: string) =>
+    adminClient.post(`/super-admin/settlements/${id}/mark-paid`, { payoutReference }),
   getRoles: () =>
     adminClient.get<
       Array<{ _id: string; code: string; name: string; portal: string; permissions: string[] }>

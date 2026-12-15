@@ -14,13 +14,16 @@ import {
   User,
   Users,
 } from 'lucide-react';
+import { WorkspaceSwitcher } from '@pathline/shared-ui';
+import type { PortalAudience } from '@pathline/shared-types';
 import { MainLayout } from './MainLayout';
 import { useAuthStore } from '../stores/authStore';
 import { marketplaceService } from '../services/marketplaceService';
+import { getPortalOrigin } from '../config/portals';
 import { toast } from 'sonner';
 
 const ACCOUNT_NAV = [
-  { to: '/account', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/account/dashboard', label: 'Dashboard Overview', icon: LayoutDashboard },
   { to: '/account/bookings', label: 'My Bookings', icon: CalendarCheck },
   { to: '/account/reports', label: 'My Reports', icon: FileText },
   { to: '/account/patients', label: 'Family Members', icon: Users },
@@ -60,6 +63,26 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; title: string;
     }
   };
 
+  const handleSwitchWorkspace = async (nextScope: PortalAudience) => {
+    try {
+      const res = await marketplaceService.switchWorkspace(nextScope);
+      const targetOrigin = getPortalOrigin(res.user.portalScope);
+      if (res.user.portalScope === 'customer') {
+        navigate('/account/dashboard');
+        return;
+      }
+      if (targetOrigin === window.location.origin) {
+        navigate(res.user.dashboardPath);
+        return;
+      }
+      const ssoUrl = new URL('/auth/sso', targetOrigin);
+      ssoUrl.searchParams.set('next', res.user.dashboardPath);
+      window.location.href = ssoUrl.toString();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to switch workspace.');
+    }
+  };
+
   return (
     <MainLayout>
       <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 lg:px-16">
@@ -72,7 +95,6 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; title: string;
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    end={item.end}
                     className={({ isActive }) =>
                       `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                         isActive
@@ -98,9 +120,18 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; title: string;
           </aside>
 
           <section className="min-w-0 space-y-6">
-            <div className="border-b border-[#E4E7EC] pb-4">
-              <h1 className="text-2xl font-bold text-[#101828] sm:text-3xl">{title}</h1>
-              {subtitle ? <p className="mt-1 text-sm text-[#667085]">{subtitle}</p> : null}
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E7EC] pb-4">
+              <div>
+                <h1 className="text-2xl font-bold text-[#101828] sm:text-3xl">{title}</h1>
+                {subtitle ? <p className="mt-1 text-sm text-[#667085]">{subtitle}</p> : null}
+              </div>
+              {user.portalScopes && user.portalScopes.length > 1 ? (
+                <WorkspaceSwitcher
+                  activeScope={user.portalScope ?? 'customer'}
+                  availableScopes={user.portalScopes}
+                  onSwitch={(scope) => void handleSwitchWorkspace(scope)}
+                />
+              ) : null}
             </div>
             {children}
           </section>

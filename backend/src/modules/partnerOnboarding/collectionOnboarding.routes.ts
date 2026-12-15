@@ -203,9 +203,8 @@ collectionOnboardingRouter.post('/applications', applicationSubmitLimiter, async
     const parsed = collectionPartnerOnboardingSchema.parse(req.body);
 
     // 1. Prevent duplicate registrations on email or mobile without leaking internal data
-    const [existingEmailUser, existingPhoneUser, existingApp, existingAgent] = await Promise.all([
-      UserModel.findOne({ email: parsed.email, portalScope: 'agent' }).lean(),
-      UserModel.findOne({ phone: parsed.phone, portalScope: 'agent' }).lean(),
+    const [existingIdentityUser, existingApp, existingAgent] = await Promise.all([
+      UserModel.findOne({ $or: [{ email: parsed.email }, { phone: parsed.phone }] }),
       CollectionPartnerApplicationModel.findOne({
         $or: [{ email: parsed.email }, { phone: parsed.phone }],
         status: { $in: ['PENDING_VERIFICATION', 'UNDER_REVIEW', 'CORRECTION_REQUIRED', 'APPROVED'] },
@@ -218,13 +217,18 @@ collectionOnboardingRouter.post('/applications', applicationSubmitLimiter, async
 
     if (existingApp) {
       throw new AppError(
-        `An application (${existingApp.applicationReference}) already exists with this email or mobile number. Use Track Application or Technician Portal Sign In.`,
+        `An application (${existingApp.applicationReference}) already exists with this email or mobile number. Use Track Application or Unified Sign In.`,
         409,
         'DUPLICATE_APPLICATION',
       );
     }
 
-    if (existingEmailUser || existingPhoneUser || existingAgent) {
+    const alreadyAgent =
+      existingIdentityUser &&
+      (existingIdentityUser.portalScope === 'agent' ||
+        (existingIdentityUser.portalScopes ?? []).includes('agent'));
+
+    if (alreadyAgent || existingAgent) {
       throw new AppError(
         'An account with this email or mobile number already exists in the Collection Partner network. Please sign in or contact support.',
         409,
@@ -310,29 +314,38 @@ collectionOnboardingRouter.post('/applications', applicationSubmitLimiter, async
 
     // 4. Provision pending portal account + pending agent profile + onboarding application atomically
     let createdUserId: string | null = null;
+    let reusedExistingUser = false;
     let createdAgentId: string | null = null;
     let createdAppId: string | null = null;
 
     try {
-      const user = await UserModel.create({
-        email: parsed.email,
-        phone: parsed.phone,
-        fullName: parsed.fullName,
-        passwordHash,
-        role: 'COLLECTION_AGENT',
-        portalScope: 'agent',
-        scopeType: 'REGIONAL',
-        assignedStates: [parsed.state],
-        assignedCities: [parsed.city],
-        assignedPincodes: [],
-        permissions: [],
-        assignedRegions: [parsed.state],
-        mfaEnabled: false,
-        status: 'INVITED',
-      });
-      createdUserId = String(user._id);
+      if (existingIdentityUser) {
+        reusedExistingUser = true;
+        createdUserId = String(existingIdentityUser._id);
+      } else {
+        const user = await UserModel.create({
+          email: parsed.email,
+          phone: parsed.phone,
+          fullName: parsed.fullName,
+          passwordHash,
+          role: 'COLLECTION_AGENT',
+          roles: ['COLLECTION_AGENT'],
+          portalScope: 'agent',
+          portalScopes: ['agent'],
+          scopeType: 'REGIONAL',
+          assignedStates: [parsed.state],
+          assignedCities: [parsed.city],
+          assignedPincodes: [],
+          permissions: [],
+          assignedRegions: [parsed.state],
+          mfaEnabled: false,
+          status: 'INVITED',
+        });
+        createdUserId = String(user._id);
+      }
 
       const agent = await CollectionAgentModel.create({
+        userId: createdUserId,
         fullName: parsed.fullName,
         phone: parsed.phone,
         agentType: effectiveRoleLabel.toLowerCase().includes('courier')
@@ -389,7 +402,7 @@ collectionOnboardingRouter.post('/applications', applicationSubmitLimiter, async
         documents: docRefs,
         status: 'PENDING_VERIFICATION',
         submittedAt,
-        linkedUserId: user._id,
+        linkedUserId: createdUserId,
         linkedAgentId: agent._id,
         reviewHistory: [
           {
@@ -441,7 +454,9 @@ collectionOnboardingRouter.post('/applications', applicationSubmitLimiter, async
       await Promise.allSettled([
         createdAppId ? CollectionPartnerApplicationModel.deleteOne({ _id: createdAppId }) : Promise.resolve(),
         createdAgentId ? CollectionAgentModel.deleteOne({ _id: createdAgentId }) : Promise.resolve(),
-        createdUserId ? UserModel.deleteOne({ _id: createdUserId }) : Promise.resolve(),
+        createdUserId && !reusedExistingUser
+          ? UserModel.deleteOne({ _id: createdUserId })
+          : Promise.resolve(),
       ]);
       throw innerErr;
     }

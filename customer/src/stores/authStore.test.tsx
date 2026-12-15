@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { AuthPage } from '../pages/AuthPage';
 import { useAuthStore } from './authStore';
 
-describe('Customer Auth Persistence & AuthPage UI', () => {
-  it('stores and clears customer login session cleanly in auth store', () => {
+describe('Unified Auth Persistence & AuthPage UI', () => {
+  it('stores and clears login session cleanly in auth store', () => {
     useAuthStore.getState().logout();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
 
     useAuthStore.getState().setSession(
-      { id: 'cust-1', name: 'Ramesh Kumar', phone: '9876543210' },
+      { id: 'cust-1', name: 'Ramesh Kumar', phone: '9876543210', portalScope: 'customer' },
       'jwt-token-sample',
     );
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
@@ -22,7 +22,7 @@ describe('Customer Auth Persistence & AuthPage UI', () => {
     expect(useAuthStore.getState().accessToken).toBeNull();
   });
 
-  it('renders redesigned Sign In and Sign Up card views with Pathline branding', () => {
+  it('renders single unified /login and patient-only /register views with Pathline branding', () => {
     useAuthStore.getState().logout();
 
     const loginHtml = renderToStaticMarkup(
@@ -30,18 +30,21 @@ describe('Customer Auth Persistence & AuthPage UI', () => {
         <AuthPage mode="login" />
       </MemoryRouter>,
     );
-    expect(loginHtml).toContain('Sign In');
-    expect(loginHtml).toContain('to Pathline');
+    expect(loginHtml).toContain('Welcome Back');
+    expect(loginHtml).toContain('Email Address or Mobile Number');
+    expect(loginHtml).toContain('Password');
     expect(loginHtml).toContain('My Reports');
-    expect(loginHtml).toContain('Send OTP');
+    expect(loginHtml).toContain('Login');
+    expect(loginHtml).toContain('Create Patient Account');
+    expect(loginHtml).not.toContain('Admin Login');
+    expect(loginHtml).not.toContain('Laboratory Login');
 
     const registerHtml = renderToStaticMarkup(
       <MemoryRouter initialEntries={['/register']}>
         <AuthPage mode="register" />
       </MemoryRouter>,
     );
-    expect(registerHtml).toContain('Sign Up');
-    expect(registerHtml).toContain('as Patient');
-    expect(registerHtml).toContain('Register');
+    expect(registerHtml).toContain('Create Patient Account');
+    expect(registerHtml).not.toContain('SUPER_ADMIN');
   });
 });

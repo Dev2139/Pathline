@@ -145,28 +145,46 @@ export function App() {
   const storedUser = useAuthStore((state) => state.user);
 
   useEffect(() => {
-    // Skip unauthenticated /customer/me ping when no saved session exists to avoid 401 console errors
+    // Skip unauthenticated profile ping when no saved session exists to avoid 401 console errors
     if (!accessToken && !storedUser) return undefined;
     let active = true;
     void marketplaceService
-      .getCustomerProfile()
-      .then((profile) => {
-        if (active) {
-          setSession({
-            id: profile.id,
-            name: profile.fullName || 'Customer',
-            phone: profile.phone,
-            email: profile.email || undefined,
-          });
-        }
-      })
-      .catch((error: unknown) => {
+      .getUnifiedMe()
+      .then(({ user: unifiedUser }) => {
         if (!active) return;
-        if (error instanceof ApiClientError && (error.status === 401 || error.status === 403)) {
-          logout();
+        setSession({
+          id: unifiedUser.customerAccountId ?? unifiedUser.id,
+          name: unifiedUser.fullName || 'Customer',
+          phone: unifiedUser.phone ?? '',
+          email: unifiedUser.email || undefined,
+          role: unifiedUser.role,
+          canonicalRole: unifiedUser.canonicalRole,
+          portalScope: unifiedUser.portalScope,
+          portalScopes: unifiedUser.portalScopes,
+          permissions: unifiedUser.permissions,
+          customerAccountId: unifiedUser.customerAccountId,
+        });
+      })
+      .catch(async (error: unknown) => {
+        if (!active) return;
+        try {
+          const profile = await marketplaceService.getCustomerProfile();
+          if (active) {
+            setSession({
+              id: profile.id,
+              name: profile.fullName || 'Customer',
+              phone: profile.phone,
+              email: profile.email || undefined,
+              portalScope: 'customer',
+              canonicalRole: 'PATIENT',
+            });
+          }
           return;
+        } catch {
+          if (error instanceof ApiClientError && (error.status === 401 || error.status === 403)) {
+            logout();
+          }
         }
-        console.error('Unable to restore the customer session.', error);
       });
     return () => {
       active = false;
@@ -218,6 +236,8 @@ export function App() {
               <Route path="/login" element={<AuthPage mode="login" />} />
               <Route path="/register" element={<AuthPage mode="register" />} />
               <Route path="/forgot-password" element={<AuthPage mode="forgot-password" />} />
+              <Route path="/reset-password" element={<AuthPage mode="reset-password" />} />
+              <Route path="/accept-invitation" element={<AuthPage mode="accept-invitation" />} />
 
               <Route path="/tests" element={<TestsPage />} />
               <Route path="/tests/:slug" element={<TestDetailsPage />} />
@@ -242,6 +262,7 @@ export function App() {
               <Route path="/prescription/upload" element={<PrescriptionUploadPage />} />
 
               <Route path="/account" element={<AccountOverviewPage />} />
+              <Route path="/account/dashboard" element={<AccountOverviewPage />} />
               <Route
                 path="/account/profile"
                 element={

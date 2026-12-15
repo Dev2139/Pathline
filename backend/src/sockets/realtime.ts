@@ -1,15 +1,70 @@
-import type { Server as SocketIOServer } from 'socket.io';
+import jwt from 'jsonwebtoken';
+import type { Server as SocketIOServer, Socket } from 'socket.io';
+import { env } from '../config/env.js';
 
 let ioInstance: SocketIOServer | null = null;
 
 export function setSocketServer(io: SocketIOServer): void {
   ioInstance = io;
+  io.on('connection', (socket: Socket) => {
+    const rawAuth =
+      (socket.handshake.auth?.token as string | undefined) ||
+      socket.handshake.headers.authorization?.replace(/^Bearer\s+/i, '');
+
+    if (rawAuth) {
+      try {
+        const decoded = jwt.verify(rawAuth, env.JWT_ACCESS_SECRET) as {
+          userId?: string;
+          portalScope?: string;
+          laboratoryId?: string;
+          agentId?: string;
+        };
+        if (decoded.portalScope) {
+          void socket.join(`portal:${decoded.portalScope}`);
+        }
+        if (decoded.userId) {
+          void socket.join(`user:${decoded.userId}`);
+        }
+        if (decoded.laboratoryId) {
+          void socket.join(`lab:${decoded.laboratoryId}`);
+        }
+        if (decoded.agentId) {
+          void socket.join(`agent:${decoded.agentId}`);
+        }
+      } catch {
+        // Unauthenticated sockets only receive public catalog/location updates
+      }
+    }
+  });
 }
 
 export function emitSyncEvent(
-  event: 'catalog:updated' | 'booking:updated' | 'location:updated',
+  event: 'catalog:updated' | 'booking:updated' | 'location:updated' | 'notification:new',
   payload: Record<string, unknown>,
+  scope?: {
+    portalScope?: string;
+    userId?: string;
+    laboratoryId?: string;
+    agentId?: string;
+  },
 ): void {
   if (!ioInstance) return;
-  ioInstance.emit(event, { ...payload, timestamp: new Date().toISOString() });
+  const enriched = { ...payload, timestamp: new Date().toISOString() };
+
+  // Public events broadcast normally; notification:new or scoped operational updates stay targeted when scope is given
+  if (scope?.userId) {
+    ioInstance.to(`user:${scope.userId}`).emit(event, enriched);
+    return;
+  }
+  if (scope?.portalScope) {
+    ioInstance.to(`portal:${scope.portalScope}`).emit(event, enriched);
+    return;
+  }
+  if (scope?.laboratoryId || scope?.agentId) {
+    if (scope.laboratoryId) ioInstance.to(`lab:${scope.laboratoryId}`).emit(event, enriched);
+    if (scope.agentId) ioInstance.to(`agent:${scope.agentId}`).emit(event, enriched);
+    return;
+  }
+
+  ioInstance.emit(event, enriched);
 }

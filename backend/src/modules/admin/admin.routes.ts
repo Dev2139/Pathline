@@ -50,10 +50,20 @@ const collectionSlotSchema = z.object({
 
 adminRouter.get('/collection-slots', requirePermission('bookings.read'), async (req, res, next) => {
   try {
-    const filter: Record<string, unknown> = {};
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query), { entityKind: 'LAB' });
+    const authorizedLabs = await LaboratoryModel.find(rFilter).select('_id').lean();
+    const filter: Record<string, unknown> = {
+      laboratoryId: { $in: authorizedLabs.map((l) => l._id) },
+    };
     if (req.query.date) filter.date = String(req.query.date);
     if (req.query.pincode) filter.pincode = String(req.query.pincode);
-    if (req.query.laboratoryId) filter.laboratoryId = String(req.query.laboratoryId);
+    if (req.query.laboratoryId) {
+      const requestedLabId = String(req.query.laboratoryId);
+      if (!authorizedLabs.some((l) => String(l._id) === requestedLabId)) {
+        throw new AppError('Laboratory is outside your assigned scope.', 403, 'FORBIDDEN_REGION');
+      }
+      filter.laboratoryId = requestedLabId;
+    }
     const slots = await CollectionSlotModel.find(filter)
       .sort({ date: 1, startTime: 1 })
       .limit(200)
@@ -102,6 +112,13 @@ adminRouter.post(
           'LAB_PINCODE_NOT_SERVICEABLE',
         );
       }
+      if (!isResourceInRegion(req.principal, { ...laboratory, pincode: body.pincode })) {
+        throw new AppError(
+          'Cannot configure collection slots outside your assigned scope.',
+          403,
+          'FORBIDDEN_REGION',
+        );
+      }
       const overlap = await CollectionSlotModel.exists({
         laboratoryId: body.laboratoryId,
         pincode: body.pincode,
@@ -145,6 +162,10 @@ adminRouter.patch(
         .parse(req.body);
       const slot = await CollectionSlotModel.findById(req.params.id);
       if (!slot) throw new AppError('Collection slot not found.', 404, 'SLOT_NOT_FOUND');
+      const lab = await LaboratoryModel.findById(slot.laboratoryId).lean();
+      if (lab && !isResourceInRegion(req.principal, { ...lab, pincode: slot.pincode })) {
+        throw new AppError('Slot is outside your assigned regional scope.', 403, 'FORBIDDEN_REGION');
+      }
       if (body.capacity !== undefined) {
         if (body.capacity < slot.reservedCount + slot.bookedCount) {
           throw new AppError(
@@ -180,8 +201,12 @@ function getRequestedRegion(query: Record<string, unknown>) {
 
 adminRouter.get('/dashboard', requirePermission('analytics.read'), async (req, res, next) => {
   try {
-    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const reqRegion = getRequestedRegion(req.query);
+    const bookingFilter = buildRegionQuery(req.principal, reqRegion, { entityKind: 'BOOKING' });
+    const labFilter = buildRegionQuery(req.principal, reqRegion, { entityKind: 'LAB' });
+    const agentFilter = buildRegionQuery(req.principal, reqRegion, { entityKind: 'AGENT' });
     const slaCutoff = new Date(Date.now() - DEFAULT_SLA_MINUTES * 60_000);
+    const scopedBookingNumbers = await BookingModel.find(bookingFilter).distinct('bookingNumber');
 
     const [
       totalBookings,
@@ -196,47 +221,48 @@ adminRouter.get('/dashboard', requirePermission('analytics.read'), async (req, r
       recentBookings,
       statusGroups,
     ] = await Promise.all([
-      BookingModel.countDocuments(rFilter),
+      BookingModel.countDocuments(bookingFilter),
       BookingModel.countDocuments({
-        ...rFilter,
+        ...bookingFilter,
         status: { $in: ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'] },
       }),
       BookingModel.countDocuments({
-        ...rFilter,
+        ...bookingFilter,
         status: { $in: ['AGENT_ASSIGNED', 'AGENT_EN_ROUTE', 'AGENT_ARRIVED'] },
       }),
-      BookingModel.countDocuments({ ...rFilter, status: 'SAMPLE_IN_TRANSIT' }),
+      BookingModel.countDocuments({ ...bookingFilter, status: 'SAMPLE_IN_TRANSIT' }),
       BookingModel.countDocuments({
-        ...rFilter,
+        ...bookingFilter,
         status: { $in: ['COMPLETED', 'REPORT_PUBLISHED'] },
       }),
       MedicalReportModel.countDocuments({
+        bookingNumber: { $in: scopedBookingNumbers },
         status: { $in: ['PROCESSING', 'AWAITING_CLINICAL_REVIEW', 'DELAYED'] },
       }),
       LaboratoryModel.countDocuments({
-        ...rFilter,
+        ...labFilter,
         verificationStatus: 'APPROVED',
         isActive: true,
       }),
       CollectionAgentModel.countDocuments({
-        ...rFilter,
+        ...agentFilter,
         approvalStatus: 'APPROVED',
         availability: 'ONLINE',
       }),
       BookingModel.countDocuments({
-        ...rFilter,
+        ...bookingFilter,
         status: { $in: ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'] },
         dispatchEligibleAt: { $lte: slaCutoff },
       }),
-      BookingModel.find(rFilter).sort({ createdAt: -1 }).limit(8).lean(),
+      BookingModel.find(bookingFilter).sort({ createdAt: -1 }).limit(8).lean(),
       BookingModel.aggregate([
-        { $match: rFilter },
+        { $match: bookingFilter },
         { $group: { _id: '$status', count: { $sum: 1 } } },
       ]),
     ]);
 
     const revenueAgg = await BookingModel.aggregate([
-      { $match: { ...rFilter, paymentStatus: 'PAID' } },
+      { $match: { ...bookingFilter, paymentStatus: 'PAID' } },
       { $group: { _id: null, totalPaise: { $sum: '$totalPaise' } } },
     ]);
 
@@ -405,7 +431,7 @@ adminRouter.get(
 
 adminRouter.get('/bookings', requirePermission('bookings.read'), async (req, res, next) => {
   try {
-    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query), { entityKind: 'BOOKING' });
     const status = req.query.status ? String(req.query.status) : undefined;
     const q = req.query.q ? String(req.query.q).trim() : undefined;
     const clauses: Record<string, unknown>[] = [rFilter];
@@ -633,7 +659,7 @@ adminRouter.post(
 
 adminRouter.get('/laboratories', requirePermission('laboratories.read'), async (req, res, next) => {
   try {
-    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query), { entityKind: 'LAB' });
     const labs = await LaboratoryModel.find(rFilter).sort({ createdAt: -1 }).lean();
     sendSuccess(req, res, labs);
   } catch (err) {
@@ -641,15 +667,190 @@ adminRouter.get('/laboratories', requirePermission('laboratories.read'), async (
   }
 });
 
+adminRouter.post(
+  '/laboratories',
+  requirePermission('laboratories.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          name: z.string().min(2),
+          state: z.string().min(2),
+          city: z.string().min(2),
+          branchArea: z.string().min(2),
+          pincodes: z.array(z.string().regex(/^[1-9]\d{5}$/)).default([]),
+          accreditations: z.array(z.string()).default([]),
+          contactEmail: z.string().email().optional(),
+          contactPhone: z.string().regex(/^[6-9]\d{9}$/).optional(),
+          commissionBps: z.coerce.number().int().min(0).max(5000).default(1500),
+        })
+        .parse(req.body);
+
+      if (!isResourceInRegion(req.principal, body)) {
+        throw new AppError(
+          'Cannot onboard laboratory outside your assigned regional scope.',
+          403,
+          'FORBIDDEN_REGION',
+        );
+      }
+
+      const slugBase = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const slug = (await LaboratoryModel.exists({ slug: slugBase }))
+        ? `${slugBase}-${Date.now().toString().slice(-4)}`
+        : slugBase;
+
+      const created = await LaboratoryModel.create({
+        ...body,
+        slug,
+        managingAdminId: mongoose.Types.ObjectId.isValid(req.principal!.userId)
+          ? new mongoose.Types.ObjectId(req.principal!.userId)
+          : undefined,
+        authorizedAdminIds: mongoose.Types.ObjectId.isValid(req.principal!.userId)
+          ? [new mongoose.Types.ObjectId(req.principal!.userId)]
+          : [],
+        verificationStatus: 'PENDING',
+        isActive: false,
+      });
+
+      await recordAuditLog(req, {
+        action: 'ADMIN_CREATE_LABORATORY',
+        resourceType: 'Laboratory',
+        resourceId: String(created._id),
+        summary: `Registered laboratory ${created.name} in ${created.city}`,
+      });
+      sendSuccess(req, res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.patch(
+  '/laboratories/:id/status',
+  requirePermission('laboratories.manage'),
+  async (req, res, next) => {
+    try {
+      const { decision, reason } = z
+        .object({
+          decision: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']),
+          reason: z.string().max(400).optional(),
+        })
+        .parse(req.body);
+      const lab = await LaboratoryModel.findById(req.params.id);
+      if (!lab) throw new AppError('Laboratory not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, lab)) {
+        throw new AppError(
+          'Laboratory is outside your assigned administrative scope',
+          403,
+          'FORBIDDEN_REGION',
+        );
+      }
+      lab.verificationStatus = decision;
+      lab.isActive = decision === 'APPROVED';
+      if (reason) lab.suspensionReason = reason;
+      await lab.save();
+
+      await recordAuditLog(req, {
+        action: 'ADMIN_LABORATORY_STATUS',
+        resourceType: 'Laboratory',
+        resourceId: String(lab._id),
+        summary: `Updated ${lab.name} status to ${decision}`,
+      });
+      sendSuccess(req, res, lab);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 adminRouter.get('/agents', requirePermission('agents.read'), async (req, res, next) => {
   try {
-    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query), { entityKind: 'AGENT' });
     const agents = await CollectionAgentModel.find(rFilter).sort({ createdAt: -1 }).lean();
     sendSuccess(req, res, agents);
   } catch (err) {
     next(err);
   }
 });
+
+adminRouter.post(
+  '/bookings/:id/auto-assign',
+  requirePermission('bookings.assign'),
+  async (req, res, next) => {
+    try {
+      const booking = await BookingModel.findById(req.params.id);
+      if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, booking)) {
+        throw new AppError('Booking is outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
+      }
+      if (booking.assignedAgentId) {
+        throw new AppError('Booking already has an assigned phlebotomist', 409, 'ALREADY_ASSIGNED');
+      }
+
+      const candidates = await CollectionAgentModel.find({
+        approvalStatus: 'APPROVED',
+        availability: 'ONLINE',
+        agentType: 'PHLEBOTOMIST',
+        $or: [{ pincodes: booking.pincode }, { city: booking.city }],
+      })
+        .sort({ activeAssignments: 1, completedCollections: -1 })
+        .limit(5);
+
+      const best =
+        candidates.find((c) => c.pincodes.includes(booking.pincode)) ?? candidates[0] ?? null;
+
+      if (!best) {
+        throw new AppError(
+          'No eligible online collection partner found for this PIN code and slot.',
+          409,
+          'NO_ELIGIBLE_AGENT',
+        );
+      }
+
+      const updated = await BookingModel.findOneAndUpdate(
+        { _id: booking._id, assignedAgentId: null },
+        {
+          $set: {
+            assignedAgentId: best._id,
+            assignedAgentName: best.fullName,
+            status: 'AGENT_ASSIGNED',
+          },
+          $push: {
+            statusHistory: {
+              from: booking.status,
+              to: 'AGENT_ASSIGNED',
+              actorId: req.principal!.userId,
+              actorRole: req.principal!.role,
+              reason: `Intelligent auto-assign matched ${best.fullName}`,
+              timestamp: new Date(),
+            },
+          },
+        },
+        { new: true },
+      );
+
+      if (!updated) {
+        throw new AppError('Booking was already assigned concurrently.', 409, 'ALREADY_ASSIGNED');
+      }
+
+      await CollectionAgentModel.findByIdAndUpdate(best._id, { $inc: { activeAssignments: 1 } });
+
+      await recordAuditLog(req, {
+        action: 'AUTO_ASSIGN_AGENT',
+        resourceType: 'Booking',
+        resourceId: String(booking._id),
+        summary: `Auto-assigned ${best.fullName} to ${booking.bookingNumber}`,
+      });
+      emitSyncEvent('booking:updated', {
+        bookingNumber: updated.bookingNumber,
+        status: updated.status,
+      });
+      sendSuccess(req, res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 adminRouter.get('/area-requests', requirePermission('agents.read'), async (req, res, next) => {
   try {
@@ -663,7 +864,7 @@ adminRouter.get('/area-requests', requirePermission('agents.read'), async (req, 
 
 adminRouter.post(
   '/area-requests/:id/review',
-  requirePermission('agents.read'),
+  requirePermission('bookings.manage'),
   async (req, res, next) => {
     try {
       const { decision, note } = z
@@ -709,7 +910,7 @@ adminRouter.get('/escalations', requirePermission('bookings.read'), async (req, 
   }
 });
 
-adminRouter.post('/escalations', requirePermission('bookings.read'), async (req, res, next) => {
+adminRouter.post('/escalations', requirePermission('bookings.manage'), async (req, res, next) => {
   try {
     const body = z
       .object({
@@ -775,17 +976,31 @@ adminRouter.get('/rewards', requirePermission('payments.read'), async (req, res,
 
 adminRouter.get('/samples', requirePermission('samples.read'), async (req, res, next) => {
   try {
-    const samples = await SampleModel.find().sort({ createdAt: -1 }).limit(100).lean();
+    const bookingFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query), {
+      entityKind: 'BOOKING',
+    });
+    const scopedBookingNumbers = await BookingModel.find(bookingFilter).distinct('bookingNumber');
+    const samples = await SampleModel.find({ bookingNumber: { $in: scopedBookingNumbers } })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
     sendSuccess(req, res, samples);
   } catch (err) {
     next(err);
   }
 });
 
-// Operational report metadata ONLY (storageKey excluded by schema select:false)
+// Operational report metadata ONLY (storageKey and encryptedPayload excluded by schema select:false)
 adminRouter.get('/reports', requirePermission('reports.metadata.read'), async (req, res, next) => {
   try {
-    const reports = await MedicalReportModel.find().sort({ createdAt: -1 }).limit(100).lean();
+    const bookingFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query), {
+      entityKind: 'BOOKING',
+    });
+    const scopedBookingNumbers = await BookingModel.find(bookingFilter).distinct('bookingNumber');
+    const reports = await MedicalReportModel.find({ bookingNumber: { $in: scopedBookingNumbers } })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
     sendSuccess(req, res, reports);
   } catch (err) {
     next(err);
@@ -1713,7 +1928,14 @@ adminRouter.get(
   requirePermission('payments.read'),
   async (req, res, next) => {
     try {
-      const txs = await TransactionModel.find().sort({ createdAt: -1 }).limit(100).lean();
+      const bookingFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query), {
+        entityKind: 'BOOKING',
+      });
+      const scopedBookingNumbers = await BookingModel.find(bookingFilter).distinct('bookingNumber');
+      const txs = await TransactionModel.find({ bookingNumber: { $in: scopedBookingNumbers } })
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean();
       sendSuccess(req, res, txs);
     } catch (err) {
       next(err);
@@ -1723,7 +1945,21 @@ adminRouter.get(
 
 adminRouter.get('/support/tickets', requirePermission('bookings.read'), async (req, res, next) => {
   try {
-    const tickets = await SupportTicketModel.find().sort({ createdAt: -1 }).limit(100).lean();
+    const bookingFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query), {
+      entityKind: 'BOOKING',
+    });
+    const scopedBookingNumbers = await BookingModel.find(bookingFilter).distinct('bookingNumber');
+    const tickets = await SupportTicketModel.find({
+      $or: [
+        { bookingNumber: { $in: scopedBookingNumbers } },
+        ...(req.principal?.scopeType === 'GLOBAL' || req.principal?.portalScope === 'super-admin'
+          ? [{}]
+          : []),
+      ],
+    })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
     sendSuccess(req, res, tickets);
   } catch (err) {
     next(err);

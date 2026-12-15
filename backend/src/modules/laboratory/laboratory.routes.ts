@@ -18,6 +18,12 @@ import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/catalogHelpers.js';
 
+import { extractBearerOrCookieToken, recordAuditLog } from '../../middleware/auth.js';
+import { createAuthenticatedSession, normalizePhoneInput } from '../../services/identityService.js';
+import { dispatchNotification } from '../../services/notificationService.js';
+import { decryptDocumentBuffer, encryptDocumentBuffer } from '../../utils/documentSecurity.js';
+import { LaboratoryModel } from '../../models/Partner.js';
+
 export const laboratoryRouter: RouterType = Router();
 
 interface LabTokenPayload {
@@ -26,12 +32,13 @@ interface LabTokenPayload {
   fullName: string;
   role: string;
   portalScope: 'laboratory';
+  laboratoryId?: string;
   laboratoryName: string;
+  tokenVersion?: number;
 }
 
 function authenticateLab(req: Request, _res: Response, next: NextFunction): void {
-  const authHeader = req.header('Authorization');
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+  const token = extractBearerOrCookieToken(req);
   if (!token) {
     next(new AppError('Laboratory authentication required', 401, 'UNAUTHORIZED'));
     return;
@@ -40,8 +47,38 @@ function authenticateLab(req: Request, _res: Response, next: NextFunction): void
     const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
       audience: 'laboratory',
     }) as LabTokenPayload;
-    (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal = decoded;
-    next();
+
+    void (async () => {
+      const user = await UserModel.findById(decoded.userId)
+        .select('status tokenVersion laboratoryId laboratoryName role')
+        .lean();
+      if (
+        !user ||
+        user.status !== 'ACTIVE' ||
+        (typeof decoded.tokenVersion === 'number' &&
+          typeof user.tokenVersion === 'number' &&
+          decoded.tokenVersion !== user.tokenVersion)
+      ) {
+        next(new AppError('Laboratory account is inactive or session revoked.', 403, 'ACCOUNT_INACTIVE'));
+        return;
+      }
+
+      const lab = user.laboratoryId
+        ? await LaboratoryModel.findById(user.laboratoryId).select('verificationStatus isActive name').lean()
+        : null;
+      if (lab && (lab.verificationStatus !== 'APPROVED' || !lab.isActive)) {
+        next(new AppError('Laboratory organization is suspended or pending approval.', 403, 'LAB_NOT_APPROVED'));
+        return;
+      }
+
+      (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal = {
+        ...decoded,
+        role: user.role ?? decoded.role,
+        laboratoryId: lab ? String(lab._id) : decoded.laboratoryId,
+        laboratoryName: lab?.name ?? decoded.laboratoryName,
+      };
+      next();
+    })().catch(next);
   } catch {
     next(new AppError('Invalid or expired laboratory session', 401, 'INVALID_TOKEN'));
   }
@@ -50,11 +87,15 @@ function authenticateLab(req: Request, _res: Response, next: NextFunction): void
 laboratoryRouter.post('/auth/login', async (req, res, next) => {
   try {
     const { email, password } = z
-      .object({ email: z.string().email(), password: z.string().min(6) })
+      .object({ email: z.string().min(3), password: z.string().min(6) })
       .parse(req.body);
 
-    const user = await UserModel.findOne({ email: email.toLowerCase(), portalScope: 'laboratory' });
-    if (!user || user.status !== 'ACTIVE') {
+    const normalizedPhone = normalizePhoneInput(email);
+    const user = await UserModel.findOne({
+      ...(email.includes('@') ? { email: email.toLowerCase() } : normalizedPhone ? { phone: normalizedPhone } : { email: email.toLowerCase() }),
+      $or: [{ portalScope: 'laboratory' }, { portalScopes: 'laboratory' }],
+    });
+    if (!user || !user.passwordHash || user.status !== 'ACTIVE') {
       throw new AppError('Invalid laboratory credentials', 401, 'INVALID_CREDENTIALS');
     }
     const ok = await argon2.verify(user.passwordHash, password);
@@ -62,29 +103,25 @@ laboratoryRouter.post('/auth/login', async (req, res, next) => {
       throw new AppError('Invalid laboratory credentials', 401, 'INVALID_CREDENTIALS');
     }
 
-    const laboratoryName = user.laboratoryName ?? 'Kaveri Pathology Lab (Demo)';
-    const accessToken = jwt.sign(
-      {
-        userId: String(user._id),
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-        portalScope: 'laboratory',
-        laboratoryName,
-      },
-      env.JWT_ACCESS_SECRET,
-      { expiresIn: '12h', audience: 'laboratory' },
-    );
+    const sessionResult = await createAuthenticatedSession({
+      req,
+      res,
+      user,
+      activePortalScope: 'laboratory',
+      rememberMe: true,
+    });
 
     sendSuccess(req, res, {
-      accessToken,
+      accessToken: sessionResult.accessToken,
       staff: {
-        id: String(user._id),
+        id: sessionResult.user.id,
         fullName: user.fullName,
         email: user.email,
-        role: user.role,
-        laboratoryName,
+        role: sessionResult.user.role,
+        laboratoryId: sessionResult.user.laboratoryId,
+        laboratoryName: sessionResult.user.laboratoryName ?? 'Kaveri Pathology Lab (Demo)',
       },
+      user: sessionResult.user,
     });
   } catch (err) {
     next(err);
@@ -92,6 +129,77 @@ laboratoryRouter.post('/auth/login', async (req, res, next) => {
 });
 
 laboratoryRouter.use(authenticateLab as never);
+
+laboratoryRouter.get('/profile', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const lab = principal.laboratoryId
+      ? await LaboratoryModel.findById(principal.laboratoryId).lean()
+      : await LaboratoryModel.findOne({ name: principal.laboratoryName }).lean();
+    sendSuccess(req, res, { lab, staffRole: principal.role });
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.patch('/profile', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    if (!['LAB_OWNER', 'LAB_MANAGER', 'LAB_PARTNER'].includes(principal.role)) {
+      throw new AppError('Only laboratory owners or managers can edit organization profile.', 403, 'FORBIDDEN');
+    }
+    const body = z
+      .object({
+        contactEmail: z.string().email().optional(),
+        contactPhone: z.string().regex(/^[6-9]\d{9}$/).optional(),
+        operatingHours: z.string().max(120).optional(),
+        reportTurnaroundHours: z.coerce.number().int().min(1).max(240).optional(),
+      })
+      .parse(req.body);
+    const lab = principal.laboratoryId
+      ? await LaboratoryModel.findByIdAndUpdate(principal.laboratoryId, body, { new: true }).lean()
+      : await LaboratoryModel.findOneAndUpdate({ name: principal.laboratoryName }, body, { new: true }).lean();
+    if (!lab) throw new AppError('Laboratory profile not found', 404, 'NOT_FOUND');
+    sendSuccess(req, res, lab);
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.post('/branches', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    if (!['LAB_OWNER', 'LAB_MANAGER', 'LAB_PARTNER'].includes(principal.role)) {
+      throw new AppError('Only laboratory owners or managers can add branches.', 403, 'FORBIDDEN');
+    }
+    const branch = z
+      .object({
+        branchCode: z.string().min(2).max(20),
+        name: z.string().min(2).max(120),
+        address: z.string().min(4),
+        city: z.string().min(2),
+        state: z.string().min(2),
+        pincode: z.string().regex(/^[1-9]\d{5}$/),
+        phone: z.string().regex(/^[6-9]\d{9}$/).optional(),
+        operatingHours: z.string().optional(),
+      })
+      .parse(req.body);
+
+    const lab = principal.laboratoryId
+      ? await LaboratoryModel.findById(principal.laboratoryId)
+      : await LaboratoryModel.findOne({ name: principal.laboratoryName });
+    if (!lab) throw new AppError('Laboratory organization not found', 404, 'NOT_FOUND');
+
+    lab.branches.push({ ...branch, isActive: true });
+    if (!lab.pincodes.includes(branch.pincode)) {
+      lab.pincodes.push(branch.pincode);
+    }
+    await lab.save();
+    sendSuccess(req, res, lab, 201);
+  } catch (err) {
+    next(err);
+  }
+});
 
 laboratoryRouter.get('/dashboard', async (req, res, next) => {
   try {
@@ -233,20 +341,152 @@ laboratoryRouter.post('/reports/:id/publish', async (req, res, next) => {
       );
     }
 
-    const report = await MedicalReportModel.findOneAndUpdate(
-      { _id: req.params.id, laboratoryName: principal.laboratoryName },
-      { status: 'PUBLISHED', publishedAt: new Date() },
-      { new: true },
-    ).lean();
+    const report = await MedicalReportModel.findOne({
+      _id: req.params.id,
+      laboratoryName: principal.laboratoryName,
+    });
     if (!report) throw new AppError('Report not found for this laboratory', 404, 'NOT_FOUND');
 
-    await BookingModel.findOneAndUpdate(
+    report.status = 'PUBLISHED';
+    report.verifiedByUserId = new mongoose.Types.ObjectId(principal.userId);
+    report.verifiedAt = report.verifiedAt ?? new Date();
+    report.publishedByUserId = new mongoose.Types.ObjectId(principal.userId);
+    report.publishedAt = new Date();
+    report.versions.push({
+      version: report.version ?? 1,
+      status: 'PUBLISHED',
+      originalFileName: report.originalFileName,
+      notes: 'Clinically verified and released by authorized signatory',
+      actorId: principal.userId,
+      actorName: principal.fullName,
+      timestamp: new Date(),
+    });
+    await report.save();
+
+    const updatedBooking = await BookingModel.findOneAndUpdate(
       { bookingNumber: report.bookingNumber },
       { status: 'REPORT_PUBLISHED' },
-    );
+      { new: true },
+    ).lean();
+
+    if (updatedBooking?.customerId) {
+      const custUser = await UserModel.findOne({ customerAccountId: updatedBooking.customerId })
+        .select('_id')
+        .lean();
+      await dispatchNotification({
+        recipientUserId: custUser?._id,
+        recipientPortalScope: 'customer',
+        type: 'REPORT_PUBLISHED',
+        title: `Diagnostic Report Ready (${report.reportNumber})`,
+        message: `Your verified report for booking ${report.bookingNumber} has been published and is ready in My Reports.`,
+        entityType: 'MedicalReport',
+        entityId: String(report._id),
+        channels: ['IN_APP', 'EMAIL', 'SMS'],
+      });
+    }
+
+    await recordAuditLog(req, {
+      action: 'PUBLISH_MEDICAL_REPORT',
+      resourceType: 'MedicalReport',
+      resourceId: String(report._id),
+      summary: `Published report ${report.reportNumber} v${report.version} by ${principal.fullName}`,
+    });
 
     emitSyncEvent('booking:updated', { bookingNumber: report.bookingNumber, status: 'REPORT_PUBLISHED' });
     sendSuccess(req, res, report);
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.post('/reports/:id/upload', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const body = z
+      .object({
+        fileName: z.string().min(3).max(180),
+        mimeType: z.enum(['application/pdf', 'text/plain']).default('application/pdf'),
+        contentBase64: z.string().min(4),
+        notes: z.string().max(400).optional(),
+        isCorrection: z.boolean().default(false),
+      })
+      .parse(req.body);
+
+    const report = await MedicalReportModel.findOne({
+      _id: req.params.id,
+      laboratoryName: principal.laboratoryName,
+    });
+    if (!report) throw new AppError('Report not found for this laboratory', 404, 'NOT_FOUND');
+
+    const rawBuf = Buffer.from(body.contentBase64, 'base64');
+    if (rawBuf.length === 0 || rawBuf.length > 10 * 1024 * 1024) {
+      throw new AppError('Report file must be between 1 byte and 10 MB.', 400, 'INVALID_FILE_SIZE');
+    }
+
+    const encrypted = encryptDocumentBuffer(rawBuf);
+    const { createHash } = await import('node:crypto');
+    const sha256 = createHash('sha256').update(rawBuf).digest('hex');
+
+    if (report.status === 'PUBLISHED' || body.isCorrection) {
+      report.version = (report.version ?? 1) + 1;
+    }
+    report.encryptedPayload = encrypted;
+    report.originalFileName = body.fileName;
+    report.mimeType = body.mimeType;
+    report.sizeBytes = rawBuf.length;
+    report.sha256 = sha256;
+    report.uploadedByUserId = new mongoose.Types.ObjectId(principal.userId);
+    report.status = report.status === 'PUBLISHED' && body.isCorrection ? 'CORRECTED' : 'AWAITING_CLINICAL_REVIEW';
+    report.versions.push({
+      version: report.version ?? 1,
+      status: report.status,
+      originalFileName: body.fileName,
+      notes: body.notes ?? 'Report uploaded for clinical signatory review',
+      actorId: principal.userId,
+      actorName: principal.fullName,
+      timestamp: new Date(),
+    });
+    await report.save();
+
+    await recordAuditLog(req, {
+      action: 'UPLOAD_MEDICAL_REPORT',
+      resourceType: 'MedicalReport',
+      resourceId: String(report._id),
+      summary: `Uploaded ${body.fileName} (v${report.version}) awaiting clinical verification`,
+    });
+    sendSuccess(req, res, {
+      _id: report._id,
+      reportNumber: report.reportNumber,
+      version: report.version,
+      status: report.status,
+      originalFileName: report.originalFileName,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.get('/reports/:id/download', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const report = await MedicalReportModel.findOne({
+      _id: req.params.id,
+      laboratoryName: principal.laboratoryName,
+    })
+      .select('+encryptedPayload')
+      .lean();
+    if (!report || !report.encryptedPayload) {
+      throw new AppError('Report PDF has not been uploaded yet.', 404, 'REPORT_FILE_NOT_FOUND');
+    }
+    const buf = decryptDocumentBuffer(report.encryptedPayload);
+    res.setHeader('Content-Type', report.mimeType || 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${(report.originalFileName || `${report.reportNumber}.pdf`).replace(/"/g, '')}"`,
+    );
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(buf);
   } catch (err) {
     next(err);
   }
@@ -697,8 +937,8 @@ laboratoryRouter.post('/catalogue/packages', async (req, res, next) => {
         faqId: f.faqId || `faq-${idx + 1}`,
         reviewStatus: 'PUBLISHED',
       })),
-      publicationStatus: 'PUBLISHED',
-      medicalReviewStatus: 'APPROVED',
+      publicationStatus: 'PENDING_REVIEW',
+      medicalReviewStatus: 'PENDING',
       laboratoryName,
       isActive: body.isActive,
     });

@@ -24,6 +24,8 @@ import {
 } from '../../models/ControlTower.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { getAuthenticatedCustomer } from '../../middleware/customerAuth.js';
+import { recordAuditLog } from '../../middleware/auth.js';
+import { decryptDocumentBuffer } from '../../utils/documentSecurity.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { cartOrderRouter } from './cartOrder.routes.js';
@@ -1330,9 +1332,70 @@ customerRouter.get('/reports/:id', async (req, res, next) => {
   }
 });
 
+customerRouter.get('/reports/:id/download', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const report = await MedicalReportModel.findOne({
+      $or: [
+        { reportNumber: req.params.id },
+        { _id: req.params.id.match(/^[0-9a-fA-F]{24}$/) ? req.params.id : null },
+      ],
+    })
+      .select('+encryptedPayload')
+      .lean();
+    if (!report) throw new AppError('Report not found', 404, 'NOT_FOUND');
+
+    const ownsBooking = await BookingModel.exists({
+      bookingNumber: report.bookingNumber,
+      customerId: customer._id,
+    });
+    if (!ownsBooking) throw new AppError('Report not found', 404, 'NOT_FOUND');
+
+    if (!['PUBLISHED', 'CORRECTED'].includes(report.status)) {
+      throw new AppError(
+        'Report is awaiting clinical verification and cannot be downloaded yet.',
+        403,
+        'REPORT_NOT_PUBLISHED',
+      );
+    }
+    if (!report.encryptedPayload) {
+      throw new AppError('Digital PDF copy is not attached yet.', 404, 'REPORT_FILE_NOT_FOUND');
+    }
+
+    const buf = decryptDocumentBuffer(report.encryptedPayload);
+    await recordAuditLog(req, {
+      action: 'CUSTOMER_DOWNLOAD_REPORT',
+      resourceType: 'MedicalReport',
+      resourceId: String(report._id),
+      summary: `Authorized download of report ${report.reportNumber} by customer ${String(customer._id)}`,
+    });
+
+    res.setHeader('Content-Type', report.mimeType || 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${(report.originalFileName || `${report.reportNumber}.pdf`).replace(/"/g, '')}"`,
+    );
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(buf);
+  } catch (err) {
+    next(err);
+  }
+});
+
 customerRouter.get('/tickets', async (req, res, next) => {
   try {
-    const tickets = await SupportTicketModel.find().sort({ createdAt: -1 }).limit(20).lean();
+    const customer = await getAuthenticatedCustomer(req);
+    const bookingNumbers = await BookingModel.find({ customerId: customer._id }).distinct('bookingNumber');
+    const tickets = await SupportTicketModel.find({
+      $or: [
+        ...(bookingNumbers.length > 0 ? [{ bookingNumber: { $in: bookingNumbers } }] : []),
+        ...(customer.fullName ? [{ customerName: customer.fullName }] : []),
+      ],
+    })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
     sendSuccess(req, res, tickets);
   } catch (err) {
     next(err);
@@ -1341,15 +1404,19 @@ customerRouter.get('/tickets', async (req, res, next) => {
 
 customerRouter.post('/tickets', async (req, res, next) => {
   try {
+    const customer = await getAuthenticatedCustomer(req);
     const body = z
       .object({
-        customerName: z.string().min(2).default('Customer'),
+        bookingNumber: z.string().optional(),
         category: z.string().min(2),
         subject: z.string().min(3),
       })
       .parse(req.body);
     const created = await SupportTicketModel.create({
-      ...body,
+      customerName: customer.fullName || customer.phone,
+      bookingNumber: body.bookingNumber,
+      category: body.category,
+      subject: body.subject,
       ticketNumber: `SUP-${Date.now().toString().slice(-6)}`,
       priority: 'MEDIUM',
       status: 'OPEN',

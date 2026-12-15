@@ -13,6 +13,10 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 
+import { extractBearerOrCookieToken, recordAuditLog } from '../../middleware/auth.js';
+import { createAuthenticatedSession, normalizePhoneInput } from '../../services/identityService.js';
+import { dispatchNotification } from '../../services/notificationService.js';
+
 export const agentRouter: RouterType = Router();
 
 interface AgentTokenPayload {
@@ -22,11 +26,11 @@ interface AgentTokenPayload {
   portalScope: 'agent';
   agentId: string;
   city: string;
+  tokenVersion?: number;
 }
 
 function authenticateAgent(req: Request, _res: Response, next: NextFunction): void {
-  const authHeader = req.header('Authorization');
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+  const token = extractBearerOrCookieToken(req);
   if (!token) {
     next(new AppError('Agent authentication required', 401, 'UNAUTHORIZED'));
     return;
@@ -37,10 +41,17 @@ function authenticateAgent(req: Request, _res: Response, next: NextFunction): vo
     }) as AgentTokenPayload;
     void (async () => {
       const [user, agent] = await Promise.all([
-        UserModel.findById(decoded.userId).select('status').lean(),
+        UserModel.findById(decoded.userId).select('status tokenVersion').lean(),
         CollectionAgentModel.findById(decoded.agentId).select('approvalStatus').lean(),
       ]);
-      if (!user || user.status !== 'ACTIVE' || (agent && agent.approvalStatus !== 'APPROVED')) {
+      if (
+        !user ||
+        user.status !== 'ACTIVE' ||
+        (typeof decoded.tokenVersion === 'number' &&
+          typeof user.tokenVersion === 'number' &&
+          decoded.tokenVersion !== user.tokenVersion) ||
+        (agent && agent.approvalStatus !== 'APPROVED')
+      ) {
         next(
           new AppError(
             'Technician Portal access requires an approved active account.',
@@ -61,11 +72,15 @@ function authenticateAgent(req: Request, _res: Response, next: NextFunction): vo
 agentRouter.post('/auth/login', async (req, res, next) => {
   try {
     const { email, password } = z
-      .object({ email: z.string().email(), password: z.string().min(6) })
+      .object({ email: z.string().min(3), password: z.string().min(6) })
       .parse(req.body);
 
-    const user = await UserModel.findOne({ email: email.toLowerCase(), portalScope: 'agent' });
-    if (!user) {
+    const normalizedPhone = normalizePhoneInput(email);
+    const user = await UserModel.findOne({
+      ...(email.includes('@') ? { email: email.toLowerCase() } : normalizedPhone ? { phone: normalizedPhone } : { email: email.toLowerCase() }),
+      $or: [{ portalScope: 'agent' }, { portalScopes: 'agent' }],
+    });
+    if (!user || !user.passwordHash) {
       throw new AppError('Invalid collection partner credentials', 401, 'INVALID_CREDENTIALS');
     }
     const ok = await argon2.verify(user.passwordHash, password);
@@ -99,40 +114,30 @@ agentRouter.post('/auth/login', async (req, res, next) => {
       );
     }
 
-    const agent = await CollectionAgentModel.findOne({ phone: user.phone ?? '9876500002' });
-    if (agent && agent.approvalStatus !== 'APPROVED') {
-      throw new AppError(
-        'Your collection partner profile is not approved for active operations.',
-        403,
-        'ACCOUNT_NOT_APPROVED',
-      );
-    }
-
-    const accessToken = jwt.sign(
-      {
-        userId: String(user._id),
-        email: user.email,
-        fullName: user.fullName,
-        portalScope: 'agent',
-        agentId: agent ? String(agent._id) : String(user._id),
-        city: agent?.city ?? 'Ahmedabad',
-      },
-      env.JWT_ACCESS_SECRET,
-      { expiresIn: '12h', audience: 'agent' },
-    );
+    const sessionResult = await createAuthenticatedSession({
+      req,
+      res,
+      user,
+      activePortalScope: 'agent',
+      rememberMe: true,
+    });
+    const agentDoc = await CollectionAgentModel.findOne({
+      $or: [{ _id: sessionResult.user.collectionAgentId }, { phone: user.phone ?? '9876500002' }],
+    }).lean();
 
     sendSuccess(req, res, {
-      accessToken,
+      accessToken: sessionResult.accessToken,
       agent: {
-        id: agent ? String(agent._id) : String(user._id),
+        id: agentDoc ? String(agentDoc._id) : sessionResult.user.id,
         fullName: user.fullName,
         email: user.email,
-        city: agent?.city ?? 'Ahmedabad',
-        zone: agent?.zone ?? 'Satellite-Vastrapur',
-        agentType: agent?.agentType ?? 'PHLEBOTOMIST',
-        qualification: agent?.qualification ?? 'Certified Phlebotomist',
-        availability: agent?.availability ?? 'ONLINE',
+        city: agentDoc?.city ?? 'Ahmedabad',
+        zone: agentDoc?.zone ?? 'Satellite-Vastrapur',
+        agentType: agentDoc?.agentType ?? 'PHLEBOTOMIST',
+        qualification: agentDoc?.qualification ?? 'Certified Phlebotomist',
+        availability: agentDoc?.availability ?? 'ONLINE',
       },
+      user: sessionResult.user,
     });
   } catch (err) {
     next(err);
@@ -140,6 +145,19 @@ agentRouter.post('/auth/login', async (req, res, next) => {
 });
 
 agentRouter.use(authenticateAgent as never);
+
+agentRouter.get('/profile', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const [user, agent] = await Promise.all([
+      UserModel.findById(principal.userId).select('-passwordHash -mfaSecret').lean(),
+      CollectionAgentModel.findById(principal.agentId).lean(),
+    ]);
+    sendSuccess(req, res, { user, agent });
+  } catch (err) {
+    next(err);
+  }
+});
 
 agentRouter.get('/assignments', async (req, res, next) => {
   try {
@@ -194,6 +212,28 @@ agentRouter.get('/assignments', async (req, res, next) => {
 agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const agent = await CollectionAgentModel.findById(principal.agentId)
+      .select('pincodes city availability')
+      .lean();
+    if (agent && agent.availability === 'OFFLINE') {
+      throw new AppError('Switch your availability to ONLINE to accept tasks.', 409, 'AGENT_OFFLINE');
+    }
+
+    const pendingBooking = await BookingModel.findById(req.params.id).lean();
+    if (!pendingBooking) throw new AppError('Assignment not found', 404, 'NOT_FOUND');
+    if (agent) {
+      const pincodeAllowed =
+        agent.pincodes.length === 0 || agent.pincodes.includes(pendingBooking.pincode);
+      const cityAllowed = agent.city.toLowerCase() === pendingBooking.city.toLowerCase();
+      if (!pincodeAllowed && !cityAllowed) {
+        throw new AppError(
+          'This assignment is outside your approved service PIN codes.',
+          403,
+          'OUTSIDE_SERVICE_AREA',
+        );
+      }
+    }
+
     const updated = await BookingModel.findOneAndUpdate(
       { _id: req.params.id, status: 'AGENT_ASSIGNMENT_PENDING' },
       {
@@ -208,7 +248,7 @@ agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
             to: 'AGENT_ASSIGNED',
             actorId: principal.userId,
             actorRole: 'COLLECTION_AGENT',
-            reason: 'Accepted by phlebotomist',
+            reason: 'Accepted by collection partner',
             timestamp: new Date(),
           },
         },
@@ -218,6 +258,13 @@ agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
     if (!updated) {
       throw new AppError('Assignment already claimed or unavailable', 409, 'ALREADY_ASSIGNED');
     }
+    await CollectionAgentModel.findByIdAndUpdate(principal.agentId, { $inc: { activeAssignments: 1 } });
+    await recordAuditLog(req, {
+      action: 'AGENT_ACCEPT_ASSIGNMENT',
+      resourceType: 'Booking',
+      resourceId: String(updated._id),
+      summary: `${principal.fullName} accepted ${updated.bookingNumber}`,
+    });
     emitSyncEvent('booking:updated', { bookingNumber: updated.bookingNumber, status: updated.status });
     sendSuccess(req, res, updated);
   } catch (err) {
@@ -238,6 +285,17 @@ agentRouter.post('/assignments/:id/status', async (req, res, next) => {
 
     const booking = await BookingModel.findById(req.params.id);
     if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
+
+    const isOwner =
+      (booking.assignedAgentId && String(booking.assignedAgentId) === principal.agentId) ||
+      booking.assignedAgentName === principal.fullName;
+    if (!isOwner) {
+      throw new AppError(
+        'You are not authorized to update an assignment belonging to another partner.',
+        403,
+        'NOT_ASSIGNED_TO_AGENT',
+      );
+    }
 
     if (!canTransitionBookingState(booking.status, nextStatus as BookingState)) {
       throw new AppError(
@@ -301,6 +359,34 @@ agentRouter.post('/assignments/:id/status', async (req, res, next) => {
           },
         },
       );
+    }
+
+    if (['AGENT_EN_ROUTE', 'SAMPLE_COLLECTED', 'SAMPLE_RECEIVED', 'COLLECTION_FAILED'].includes(nextStatus)) {
+      if (booking.customerId) {
+        const custUser = await UserModel.findOne({ customerAccountId: booking.customerId })
+          .select('_id')
+          .lean();
+        await dispatchNotification({
+          recipientUserId: custUser?._id,
+          recipientPortalScope: 'customer',
+          type: `COLLECTION_${nextStatus}`,
+          title: `Booking #${booking.bookingNumber} Update`,
+          message: `Collection status updated to ${nextStatus.replace(/_/g, ' ')}.`,
+          entityType: 'Booking',
+          entityId: String(booking._id),
+          channels: ['IN_APP', 'SMS'],
+        });
+      }
+      if (nextStatus === 'SAMPLE_RECEIVED') {
+        await dispatchNotification({
+          recipientPortalScope: 'laboratory',
+          type: 'SAMPLE_DELIVERED_TO_LAB',
+          title: `Sample Delivered (#${booking.bookingNumber})`,
+          message: `Collected specimen handed over to ${booking.laboratoryName} by ${principal.fullName}.`,
+          entityType: 'Booking',
+          entityId: String(booking._id),
+        });
+      }
     }
 
     emitSyncEvent('booking:updated', { bookingNumber: booking.bookingNumber, status: booking.status });
@@ -531,19 +617,29 @@ agentRouter.post('/location', async (req, res, next) => {
     const updatedAt = new Date().toISOString();
     await CollectionAgentModel.findByIdAndUpdate(principal.agentId, {
       $set: {
-        lastLocation: { lat, lng, accuracyMeters: accuracyMeters ?? null, updatedAt },
+        lastLocation: {
+          lat,
+          lng,
+          accuracyMeters: accuracyMeters ?? undefined,
+          bookingNumber: bookingNumber ?? undefined,
+          updatedAt: new Date(updatedAt),
+        },
       },
     }).catch(() => null);
 
-    emitSyncEvent('location:updated', {
-      agentId: principal.agentId,
-      agentName: principal.fullName,
-      bookingNumber: bookingNumber ?? null,
-      lat,
-      lng,
-      accuracyMeters: accuracyMeters ?? null,
-      updatedAt,
-    });
+    emitSyncEvent(
+      'location:updated',
+      {
+        agentId: principal.agentId,
+        agentName: principal.fullName,
+        bookingNumber: bookingNumber ?? null,
+        lat,
+        lng,
+        accuracyMeters: accuracyMeters ?? null,
+        updatedAt,
+      },
+      { portalScope: 'admin' },
+    );
 
     sendSuccess(req, res, { lat, lng, updatedAt });
   } catch (err) {

@@ -55,5 +55,67 @@ export const VALID_BOOKING_TRANSITIONS: Record<BookingState, readonly BookingSta
 };
 
 export function canTransitionBookingState(from: BookingState, to: BookingState): boolean {
-  return VALID_BOOKING_TRANSITIONS[from].includes(to);
+  return VALID_BOOKING_TRANSITIONS[from]?.includes(to) ?? false;
 }
+
+export const PAYMENT_STATUSES = [
+  'PENDING',
+  'AUTHORIZED',
+  'PAID',
+  'FAILED',
+  'PARTIALLY_REFUNDED',
+  'REFUNDED',
+] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const COLLECTION_TASK_STATUSES = [
+  'UNASSIGNED',
+  'ASSIGNED',
+  'ACCEPTED',
+  'EN_ROUTE',
+  'ARRIVED',
+  'COLLECTED',
+  'IN_TRANSIT',
+  'HANDED_OVER',
+  'COMPLETED',
+  'FAILED',
+  'CANCELLED',
+] as const;
+export type CollectionTaskStatus = (typeof COLLECTION_TASK_STATUSES)[number];
+
+export const SAMPLE_STATUSES = [
+  'LABEL_GENERATED',
+  'EXPECTED',
+  'COLLECTED',
+  'IN_TRANSIT',
+  'RECEIVED',
+  'ACCEPTED',
+  'REJECTED',
+  'RECOLLECTION_REQUIRED',
+  'PROCESSED',
+] as const;
+export type SampleStatus = (typeof SAMPLE_STATUSES)[number];
+
+export const REPORT_STATUSES = [
+  'DRAFT',
+  'AWAITING_SAMPLE',
+  'PROCESSING',
+  'AWAITING_CLINICAL_REVIEW',
+  'AWAITING_VERIFICATION',
+  'APPROVED',
+  'VERIFIED',
+  'PUBLISHED',
+  'CORRECTED',
+  'WITHDRAWN',
+  'DELAYED',
+] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
+
+export const PARTNER_APPLICATION_STATES = [
+  'PENDING_VERIFICATION',
+  'UNDER_REVIEW',
+  'CORRECTION_REQUIRED',
+  'APPROVED',
+  'REJECTED',
+] as const;
+export type PartnerApplicationState = (typeof PARTNER_APPLICATION_STATES)[number];
