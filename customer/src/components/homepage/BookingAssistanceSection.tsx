@@ -1,9 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
   CheckCircle2,
-  FileText,
   Loader2,
   MapPin,
 } from 'lucide-react';
@@ -71,30 +68,14 @@ export function BookingAssistanceSection() {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left Card: Callback Support Visual + Quick Prescription Upload Bar */}
-      <div className="flex flex-col justify-between overflow-hidden rounded-[16px] border border-[#E5E7EB] bg-[#FFFDF7] shadow-[0_1px_4px_rgba(17,24,39,0.04)] lg:col-span-6">
-        <div className="flex flex-1 items-center justify-center bg-[#FFFDF7]">
-          <img
-            src={CALLBACK_BANNER_IMAGE}
-            alt="Need Help Booking? Request a Callback — Our health experts are just a call away"
-            loading="lazy"
-            className="aspect-[16/9] w-full object-contain object-center"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F2ECE1] bg-[#FFFBEB] px-5 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#344054] sm:text-sm">
-            <FileText className="h-4 w-4 shrink-0 text-[#A16207]" aria-hidden="true" />
-            <span>Have a doctor prescription?</span>
-          </div>
-          <Link
-            to="/prescription/upload"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] bg-[#FACC15] px-4 text-xs font-bold text-[#111827] transition-colors hover:bg-[#EAB308] sm:text-sm"
-          >
-            <span>Upload Prescription</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </div>
+      {/* Left Card: Callback Support Visual */}
+      <div className="flex items-center justify-center overflow-hidden rounded-[16px] border border-[#E5E7EB] bg-[#FFFDF7] shadow-[0_1px_4px_rgba(17,24,39,0.04)] lg:col-span-6">
+        <img
+          src={CALLBACK_BANNER_IMAGE}
+          alt="Need Help Booking? Request a Callback — Our health experts are just a call away"
+          loading="lazy"
+          className="h-full w-full object-contain object-center sm:object-cover"
+        />
       </div>
 
       {/* Right Card: Request a Callback */}
