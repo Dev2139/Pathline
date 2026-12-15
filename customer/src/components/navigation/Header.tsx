@@ -472,33 +472,31 @@ export const Header: React.FC = () => {
               <ChevronRight className="h-4 w-4 text-[#667085]" />
             </Link>
 
-            {/* Authenticated Account Shortcuts */}
-            {isAuthenticated && user && (
-              <div className="space-y-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => handleProtectedNav('/account/bookings')}
-                  className="flex w-full items-center justify-between rounded-2xl border border-[#E8E3D7] bg-white px-4 py-3.5 text-sm font-bold text-[#101828]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <CalendarCheck className="h-4 w-4 text-[#946200]" />
-                    <span>My Bookings</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-[#667085]" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleProtectedNav('/account/reports')}
-                  className="flex w-full items-center justify-between rounded-2xl border border-[#E8E3D7] bg-white px-4 py-3.5 text-sm font-bold text-[#101828]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <FileText className="h-4 w-4 text-[#946200]" />
-                    <span>My Reports</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-[#667085]" />
-                </button>
-              </div>
-            )}
+            {/* Account & Report Shortcuts (redirects to login when signed out) */}
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={() => handleProtectedNav('/account/bookings')}
+                className="flex w-full items-center justify-between rounded-2xl border border-[#E8E3D7] bg-white px-4 py-3.5 text-sm font-bold text-[#101828]"
+              >
+                <span className="flex items-center gap-2.5">
+                  <CalendarCheck className="h-4 w-4 text-[#946200]" />
+                  <span>My Bookings</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#667085]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleProtectedNav('/account/reports')}
+                className="flex w-full items-center justify-between rounded-2xl border border-[#E8E3D7] bg-white px-4 py-3.5 text-sm font-bold text-[#101828]"
+              >
+                <span className="flex items-center gap-2.5">
+                  <FileText className="h-4 w-4 text-[#946200]" />
+                  <span>My Reports</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#667085]" />
+              </button>
+            </div>
           </div>
 
           {/* 5. Bottom Sticky Action */}
@@ -537,21 +535,27 @@ export const Header: React.FC = () => {
           className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[#E8E3D7] bg-white/95 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm lg:hidden"
         >
           {[
-            { to: '/', label: 'Home', icon: Home },
-            { to: '/tests', label: 'Tests', icon: FlaskConical },
-            { to: '/account/bookings', label: 'Bookings', icon: CalendarCheck },
-            { to: '/account/reports', label: 'Reports', icon: FileText },
-            { to: '/account', label: 'Profile', icon: User },
+            { to: '/', label: 'Home', icon: Home, protectedRoute: false },
+            { to: '/tests', label: 'Tests', icon: FlaskConical, protectedRoute: false },
+            { to: '/account/bookings', label: 'Bookings', icon: CalendarCheck, protectedRoute: true },
+            { to: '/account/reports', label: 'Reports', icon: FileText, protectedRoute: true },
+            { to: '/account', label: 'Profile', icon: User, protectedRoute: true },
           ].map((item) => {
             const Icon = item.icon;
+            const target =
+              item.protectedRoute && (!isAuthenticated || !user)
+                ? `/login?redirect=${encodeURIComponent(item.to)}`
+                : item.to;
             return (
               <NavLink
                 key={item.to}
-                to={item.to}
+                to={target}
                 end={item.to === '/'}
                 className={({ isActive }) =>
                   `flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-                    isActive ? 'font-bold text-[#946200]' : 'text-[#667085]'
+                    isActive && !target.startsWith('/login')
+                      ? 'font-bold text-[#946200]'
+                      : 'text-[#667085]'
                   }`
                 }
               >

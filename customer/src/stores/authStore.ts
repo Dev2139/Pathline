@@ -21,7 +21,9 @@ const USER_STORAGE_KEY = 'pathline_customer_user';
 function readStoredUser(): CustomerUser | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.sessionStorage.getItem(USER_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(USER_STORAGE_KEY) ??
+      window.sessionStorage.getItem(USER_STORAGE_KEY);
     return raw ? (JSON.parse(raw) as CustomerUser) : null;
   } catch {
     return null;
@@ -31,7 +33,10 @@ function readStoredUser(): CustomerUser | null {
 function readStoredToken(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    return (
+      window.localStorage.getItem(TOKEN_STORAGE_KEY) ??
+      window.sessionStorage.getItem(TOKEN_STORAGE_KEY)
+    );
   } catch {
     return null;
   }
@@ -43,27 +48,37 @@ const initialToken = readStoredToken();
 export const useAuthStore = create<AuthState>((set) => ({
   user: initialUser,
   accessToken: initialToken,
-  isAuthenticated: Boolean(initialUser || initialToken),
+  isAuthenticated: Boolean(initialUser && initialToken),
   setSession: (user, accessToken) => {
-    if (typeof window !== 'undefined') {
-      try {
-        window.sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-        if (accessToken) {
-          window.sessionStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
+    set((state) => {
+      const resolvedToken = accessToken !== undefined ? accessToken : state.accessToken;
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+          window.sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+          if (resolvedToken) {
+            window.localStorage.setItem(TOKEN_STORAGE_KEY, resolvedToken);
+            window.sessionStorage.setItem(TOKEN_STORAGE_KEY, resolvedToken);
+          } else {
+            window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+            window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+          }
+        } catch {
+          // Ignore private browsing storage restrictions cleanly
         }
-      } catch {
-        // Ignore private browsing storage restrictions cleanly
       }
-    }
-    set((state) => ({
-      user,
-      accessToken: accessToken !== undefined ? accessToken : state.accessToken,
-      isAuthenticated: true,
-    }));
+      return {
+        user,
+        accessToken: resolvedToken,
+        isAuthenticated: true,
+      };
+    });
   },
   logout: () => {
     if (typeof window !== 'undefined') {
       try {
+        window.localStorage.removeItem(USER_STORAGE_KEY);
+        window.localStorage.removeItem(TOKEN_STORAGE_KEY);
         window.sessionStorage.removeItem(USER_STORAGE_KEY);
         window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
       } catch {

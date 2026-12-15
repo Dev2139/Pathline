@@ -141,8 +141,12 @@ function ScrollManager() {
 export function App() {
   const setSession = useAuthStore((state) => state.setSession);
   const logout = useAuthStore((state) => state.logout);
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const storedUser = useAuthStore((state) => state.user);
 
   useEffect(() => {
+    // Skip unauthenticated /customer/me ping when no saved session exists to avoid 401 console errors
+    if (!accessToken && !storedUser) return undefined;
     let active = true;
     void marketplaceService
       .getCustomerProfile()
@@ -158,7 +162,7 @@ export function App() {
       })
       .catch((error: unknown) => {
         if (!active) return;
-        if (error instanceof ApiClientError && error.status === 401) {
+        if (error instanceof ApiClientError && (error.status === 401 || error.status === 403)) {
           logout();
           return;
         }
@@ -167,7 +171,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [logout, setSession]);
+  }, [accessToken, logout, setSession, storedUser]);
 
   useEffect(() => {
     const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1';
