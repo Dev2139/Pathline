@@ -21,7 +21,7 @@ import {
   PartnerKycDocumentModel,
 } from '../../models/CollectionOnboarding.js';
 import { ServiceAreaModel } from '../../models/Location.js';
-import { CollectionAgentModel } from '../../models/Partner.js';
+import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { UserModel } from '../../models/User.js';
 import {
   encryptDocumentBuffer,
@@ -232,23 +232,33 @@ collectionOnboardingRouter.post('/applications', applicationSubmitLimiter, async
       );
     }
 
-    // 2. Revalidate all preferred service PIN codes against active Pathline serviceability master
-    const activeAreas = await ServiceAreaModel.find({
-      pincode: { $in: parsed.preferredPincodes },
-      isActive: { $ne: false },
-      $or: [{ homeCollectionAvailable: true }, { isServiceable: true }],
-    })
-      .populate('cityId')
-      .lean();
+    // 2. Revalidate all preferred service PIN codes against active Pathline serviceability & partner labs
+    const [activeAreas, activeLabs] = await Promise.all([
+      ServiceAreaModel.find({
+        pincode: { $in: parsed.preferredPincodes },
+        isActive: { $ne: false },
+        $or: [{ homeCollectionAvailable: true }, { isServiceable: true }],
+      })
+        .populate('cityId')
+        .lean(),
+      LaboratoryModel.find({
+        isActive: true,
+        verificationStatus: 'APPROVED',
+        pincodes: { $in: parsed.preferredPincodes },
+      })
+        .select('pincodes')
+        .lean(),
+    ]);
 
-    const activePinSet = new Set(
-      activeAreas
+    const activePinSet = new Set([
+      ...activeAreas
         .filter((area) => {
           const cityDoc = area.cityId as { isActive?: boolean } | null | undefined;
           return cityDoc?.isActive !== false;
         })
         .map((area) => area.pincode),
-    );
+      ...activeLabs.flatMap((lab) => lab.pincodes ?? []),
+    ]);
 
     const invalidPins = parsed.preferredPincodes.filter((pin) => !activePinSet.has(pin));
     if (invalidPins.length > 0) {

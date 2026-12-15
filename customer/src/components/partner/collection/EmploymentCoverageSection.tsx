@@ -23,8 +23,8 @@ export function EmploymentCoverageSection({
   return (
     <FormSection
       step={3}
-      title="Employment & Preferred Coverage PINs (Max 3)"
-      description="Choose your working preference and select up to 3 target doorstep collection zones."
+      title="Employment & Preferred Coverage PINs"
+      description="Choose your working preference and select all target doorstep collection PIN codes."
       Icon={MapPinned}
       isComplete={isComplete}
     >

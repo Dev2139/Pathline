@@ -4,7 +4,6 @@ import {
   hasSatisfiedDocumentRequirement,
   isValidApplicantName,
   isValidIndianDrivingLicense,
-  MAX_PREFERRED_PINCODES,
   normalizeIndianPhone,
   requiresDrivingLicense,
   type CollectionApplicationStatus,
@@ -180,10 +179,7 @@ export function computeOnboardingProgress(
     expNum >= 0 &&
     values.educationalQualification.trim().length >= 2;
 
-  const sec3Done =
-    values.engagementType !== '' &&
-    values.preferredPincodes.length >= 1 &&
-    values.preferredPincodes.length <= MAX_PREFERRED_PINCODES;
+  const sec3Done = values.engagementType !== '' && values.preferredPincodes.length >= 1;
 
   const docs = flattenUploadedDocs(docsMap);
   const needsDl = requiresDrivingLicense(values.vehicleLicenseStatus);

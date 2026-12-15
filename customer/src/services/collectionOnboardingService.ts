@@ -56,7 +56,77 @@ export const collectionOnboardingService = {
     if (params?.q?.trim()) query.set('q', params.q.trim());
     if (params?.state && params.state !== 'ALL') query.set('state', params.state);
     const qs = query.toString();
-    return customerApiClient.get<ServicePinsResponse>(`/locations/service-pins${qs ? `?${qs}` : ''}`);
+
+    type LabCatalogRow = {
+      _id: string;
+      name: string;
+      city?: string;
+      state?: string;
+      branchArea?: string;
+      pincodes?: string[];
+      isActive?: boolean;
+      verificationStatus?: string;
+    };
+
+    const [pinsRes, labsRes] = await Promise.allSettled([
+      customerApiClient.get<ServicePinsResponse>(`/locations/service-pins${qs ? `?${qs}` : ''}`),
+      customerApiClient.get<LabCatalogRow[]>('/catalog/labs'),
+    ]);
+
+    const mergedByPin = new Map<string, ServicePinOption>();
+    const statesSet = new Set<string>();
+
+    if (pinsRes.status === 'fulfilled' && Array.isArray(pinsRes.value.items)) {
+      for (const item of pinsRes.value.items) {
+        if (!mergedByPin.has(item.pincode)) {
+          mergedByPin.set(item.pincode, item);
+          if (item.state) statesSet.add(item.state);
+        }
+      }
+    }
+
+    // Merge active laboratory service PINs (e.g., Uttarakhand franchise network, Mumbai, Surat)
+    if (labsRes.status === 'fulfilled' && Array.isArray(labsRes.value)) {
+      for (const lab of labsRes.value) {
+        if (lab.isActive === false) continue;
+        if (lab.verificationStatus && lab.verificationStatus !== 'APPROVED') continue;
+        const cityName = (lab.city || '').trim();
+        const state = (lab.state || '').trim();
+        const localityBase = (lab.branchArea || lab.name || cityName).split('(')[0]?.trim() || cityName;
+
+        for (const rawPin of lab.pincodes ?? []) {
+          const pincode = String(rawPin).trim();
+          if (!/^[1-9]\d{5}$/.test(pincode) || mergedByPin.has(pincode)) continue;
+          if (state) statesSet.add(state);
+          mergedByPin.set(pincode, {
+            id: `lab-${lab._id}-${pincode}`,
+            pincode,
+            locality: localityBase,
+            cityId: '',
+            cityName,
+            state,
+            isActive: true,
+            homeCollectionAvailable: true,
+          });
+        }
+      }
+    }
+
+    if (mergedByPin.size === 0 && pinsRes.status === 'rejected' && labsRes.status === 'rejected') {
+      throw pinsRes.reason instanceof Error
+        ? pinsRes.reason
+        : new Error('Unable to load available service PIN codes.');
+    }
+
+    const items = Array.from(mergedByPin.values()).sort(
+      (a, b) => a.state.localeCompare(b.state) || a.pincode.localeCompare(b.pincode),
+    );
+
+    return {
+      items,
+      states: Array.from(statesSet).sort((a, b) => a.localeCompare(b)),
+      totalActive: items.filter((i) => i.isActive).length,
+    };
   },
 
   async lookupPincode(pincode: string): Promise<{

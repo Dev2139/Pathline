@@ -431,17 +431,18 @@ export const CollectionApplicationsPage: React.FC = () => {
               <div className="flex items-center gap-1.5">
                 <MapPin className="h-4 w-4 text-[#A16207]" />
                 <h4 className="font-heading text-sm font-bold text-[#101828]">
-                  Service Coverage Approval (Max 3 PINs)
+                  Service Coverage Approval
                 </h4>
               </div>
               <p className="mt-1 text-[11px] text-[#667085]">
-                Requested PINs: <strong>{detail.preferredPincodes.join(', ')}</strong>
+                Requested PINs ({detail.preferredPincodes.length}):{' '}
+                <strong>{detail.preferredPincodes.join(', ')}</strong>
               </p>
               <label
                 htmlFor="admin-approved-pins"
                 className="mt-2.5 block text-[11px] font-semibold text-[#344054]"
               >
-                Approved Service PIN Codes (comma-separated, up to 3)
+                Approved Service PIN Codes (comma-separated)
               </label>
               <input
                 id="admin-approved-pins"
@@ -606,7 +607,7 @@ export const CollectionApplicationsPage: React.FC = () => {
                       note: reviewNote || 'Credentials verified and technician account activated.',
                       approvedPincodes:
                         parsedApprovedPins.length > 0
-                          ? parsedApprovedPins.slice(0, 3)
+                          ? parsedApprovedPins
                           : detail.preferredPincodes,
                     })
                   }

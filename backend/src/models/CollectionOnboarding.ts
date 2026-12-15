@@ -4,7 +4,6 @@ import {
   KYC_DOCUMENT_SIDES,
   KYC_DOCUMENT_TYPES,
   KYC_DOCUMENT_VERIFICATION_STATUSES,
-  MAX_PREFERRED_PINCODES,
   type CollectionApplicationStatus,
   type EngagementType,
   type KycDocumentSide,
@@ -189,9 +188,8 @@ const collectionPartnerAppSchema = new Schema<ICollectionPartnerApplication>(
       type: [String],
       required: true,
       validate: {
-        validator: (pins: string[]) =>
-          Array.isArray(pins) && pins.length >= 1 && pins.length <= MAX_PREFERRED_PINCODES,
-        message: `Select between 1 and ${MAX_PREFERRED_PINCODES} preferred service PIN codes.`,
+        validator: (pins: string[]) => Array.isArray(pins) && pins.length >= 1,
+        message: 'Select at least 1 preferred service PIN code.',
       },
       index: true,
     },

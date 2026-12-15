@@ -125,14 +125,22 @@ describe('Collection Partner Onboarding Validation & Sections', () => {
     expect(isValidIndianDrivingLicense('UK04 20180012345')).toBe(true);
   });
 
-  it('enforces max 3 preferred PIN codes and conditional driving license requirements', () => {
-    const tooManyPins = {
+  it('allows unlimited multi-PIN selection while requiring at least 1 PIN and conditional DL', () => {
+    const manyPins = {
       ...createValidValues(),
-      preferredPincodes: ['263139', '263145', '380015', '380054'],
+      preferredPincodes: ['263139', '263145', '380015', '380054', '400050'],
     };
-    const pinResult = validateAndBuildSubmissionPayload(tooManyPins, createValidDocsMap());
-    expect(pinResult.payload).toBeUndefined();
-    expect(pinResult.errors.preferredPincodes).toContain('at most 3');
+    const manyPinResult = validateAndBuildSubmissionPayload(manyPins, createValidDocsMap());
+    expect(manyPinResult.payload).toBeDefined();
+    expect(manyPinResult.payload?.preferredPincodes).toHaveLength(5);
+
+    const zeroPins = {
+      ...createValidValues(),
+      preferredPincodes: [],
+    };
+    const zeroPinResult = validateAndBuildSubmissionPayload(zeroPins, createValidDocsMap());
+    expect(zeroPinResult.payload).toBeUndefined();
+    expect(zeroPinResult.errors.preferredPincodes).toBeTruthy();
 
     const noDlAllowedWithoutLicense = {
       ...createValidValues(),
@@ -213,7 +221,7 @@ describe('Collection Partner Onboarding Validation & Sections', () => {
     expect(html).toContain('Become a Collection Partner');
     expect(html).toContain('1. Personal Details');
     expect(html).toContain('2. Professional &amp; Clinical Details');
-    expect(html).toContain('3. Employment &amp; Preferred Coverage PINs (Max 3)');
+    expect(html).toContain('3. Employment &amp; Preferred Coverage PINs');
     expect(html).toContain('4. KYC &amp; Credential Documents');
     expect(html).toContain('5. Additional Information &amp; Declaration');
     expect(html).toContain('STEP 1 OF 5');

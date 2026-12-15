@@ -90,7 +90,6 @@ export const KYC_DOCUMENT_VERIFICATION_STATUSES = ['PENDING', 'VERIFIED', 'REJEC
 export type KycDocumentVerificationStatus =
   (typeof KYC_DOCUMENT_VERIFICATION_STATUSES)[number];
 
-export const MAX_PREFERRED_PINCODES = 3;
 export const MAX_KYC_DOCUMENT_BYTES = 5 * 1024 * 1024;
 export const MINIMUM_COLLECTION_AGE_YEARS = 18;
 export const COLLECTION_TERMS_VERSION = '2026-12-draft-v1';
@@ -265,11 +264,7 @@ export const collectionPartnerOnboardingSchema = z
     preferredPincodes: z
       .array(pincodeSchema)
       .transform((pins) => Array.from(new Set(pins)))
-      .refine((pins) => pins.length >= 1, 'Select at least 1 preferred service PIN code.')
-      .refine(
-        (pins) => pins.length <= MAX_PREFERRED_PINCODES,
-        `Select at most ${MAX_PREFERRED_PINCODES} preferred service PIN codes.`,
-      ),
+      .refine((pins) => pins.length >= 1, 'Select at least 1 preferred service PIN code.'),
 
     // Section 4: KYC & Credential Documents
     documents: z.array(uploadedDocRefSchema),

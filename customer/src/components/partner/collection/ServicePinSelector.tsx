@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
+  CheckSquare,
   Info,
   Loader2,
   MapPin,
@@ -9,7 +9,6 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { MAX_PREFERRED_PINCODES } from '@pathline/validation';
 import { collectionOnboardingService } from '../../../services/collectionOnboardingService';
 import { ServicePinCard } from './ServicePinCard';
 import type { ServicePinOption } from './types';
@@ -31,7 +30,6 @@ export function ServicePinSelector({
   const [states, setStates] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [limitWarning, setLimitWarning] = useState(false);
 
   const loadPins = async () => {
     setLoading(true);
@@ -75,32 +73,32 @@ export function ServicePinSelector({
 
   const handleToggle = (pin: ServicePinOption) => {
     if (!pin.isActive || !pin.homeCollectionAvailable) return;
-    setLimitWarning(false);
-
     if (selectedPincodes.includes(pin.pincode)) {
       onChange(selectedPincodes.filter((code) => code !== pin.pincode));
       return;
     }
-
-    if (selectedPincodes.length >= MAX_PREFERRED_PINCODES) {
-      setLimitWarning(true);
-      return;
-    }
-
     onChange([...selectedPincodes, pin.pincode]);
   };
 
   const handleRemoveChip = (pincode: string) => {
-    setLimitWarning(false);
     onChange(selectedPincodes.filter((code) => code !== pincode));
+  };
+
+  const handleSelectAllFiltered = () => {
+    const eligibleFiltered = filteredPins
+      .filter((p) => p.isActive && p.homeCollectionAvailable)
+      .map((p) => p.pincode);
+    onChange(Array.from(new Set([...selectedPincodes, ...eligibleFiltered])));
+  };
+
+  const handleClearSelection = () => {
+    onChange([]);
   };
 
   const handleResetFilters = () => {
     setSearchQuery('');
     setStateFilter('ALL');
   };
-
-  const isMaxReached = selectedPincodes.length >= MAX_PREFERRED_PINCODES;
 
   return (
     <div
@@ -111,32 +109,56 @@ export function ServicePinSelector({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-heading text-sm font-bold text-[#101828] sm:text-base">
-            Select Preferred Service PIN Codes (Max {MAX_PREFERRED_PINCODES})
+            Select Preferred Service PIN Codes
           </h3>
           <p className="mt-0.5 text-xs text-[#667085]">
-            Choose up to {MAX_PREFERRED_PINCODES} initial PIN codes where you can pick up doorstep
-            patient samples.
+            Choose as many serviceable PIN codes as you can cover for doorstep sample collection.
           </p>
         </div>
 
-        <span
-          aria-live="polite"
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold tabular-nums ${
-            selectedPincodes.length > 0
-              ? 'border border-[#EAB308] bg-[#FFF4CC] text-[#9A6B12]'
-              : 'border border-[#E5E7EB] bg-white text-[#475467]'
-          }`}
-        >
-          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>
-            {selectedPincodes.length} / {MAX_PREFERRED_PINCODES} Selected
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            aria-live="polite"
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold tabular-nums ${
+              selectedPincodes.length > 0
+                ? 'border border-[#EAB308] bg-[#FFF4CC] text-[#9A6B12]'
+                : 'border border-[#E5E7EB] bg-white text-[#475467]'
+            }`}
+          >
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{selectedPincodes.length} Selected</span>
           </span>
-        </span>
+
+          {filteredPins.length > 0 ? (
+            <button
+              type="button"
+              onClick={handleSelectAllFiltered}
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E7DCC1] bg-white px-2.5 text-[11px] font-bold text-[#9A6B12] hover:bg-[#FFF4CC]"
+            >
+              <CheckSquare className="h-3 w-3" aria-hidden="true" />
+              <span>Select Visible ({filteredPins.length})</span>
+            </button>
+          ) : null}
+
+          {selectedPincodes.length > 0 ? (
+            <button
+              type="button"
+              onClick={handleClearSelection}
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-[#FCA5A5] bg-white px-2.5 text-[11px] font-bold text-[#DC2626] hover:bg-[#FEF2F2]"
+            >
+              <X className="h-3 w-3" aria-hidden="true" />
+              <span>Clear All</span>
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* Selected PIN Chips */}
       {selectedPincodes.length > 0 ? (
-        <div className="mt-3.5 flex flex-wrap gap-2" aria-label="Selected service PIN codes">
+        <div
+          className="mt-3.5 flex max-h-28 flex-wrap gap-2 overflow-y-auto"
+          aria-label="Selected service PIN codes"
+        >
           {selectedPincodes.map((pin) => {
             const meta = pinLookup.get(pin);
             return (
@@ -146,9 +168,7 @@ export function ServicePinSelector({
               >
                 <span>{pin}</span>
                 {meta ? (
-                  <span className="font-medium text-[#667085]">
-                    · {meta.locality}
-                  </span>
+                  <span className="font-medium text-[#667085]">· {meta.locality}</span>
                 ) : null}
                 <button
                   type="button"
@@ -173,7 +193,7 @@ export function ServicePinSelector({
           />
           <input
             type="search"
-            placeholder="Search PIN or locality..."
+            placeholder="Search PIN, locality, city, or district..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search PIN or locality"
@@ -187,7 +207,7 @@ export function ServicePinSelector({
           aria-label="Filter PIN codes by state"
           className="h-11 rounded-[10px] border border-[#E5E7EB] bg-white px-3.5 text-sm text-[#101828] focus:border-[#FACC15] focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25 md:w-56"
         >
-          <option value="ALL">All Available States / Regions</option>
+          <option value="ALL">All Available States ({allPins.length})</option>
           {states.map((st) => (
             <option key={st} value={st}>
               {st}
@@ -204,20 +224,6 @@ export function ServicePinSelector({
           <span>Reset Filter</span>
         </button>
       </div>
-
-      {/* Max 3 limit message */}
-      {limitWarning ? (
-        <div
-          role="status"
-          className="mt-3 flex items-center gap-2 rounded-[10px] border border-[#F59E0B]/40 bg-[#FEF3C7] px-3.5 py-2 text-xs font-semibold text-[#92400E]"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            Maximum {MAX_PREFERRED_PINCODES} initial service PIN codes reached. Deselect a PIN
-            above before choosing another.
-          </span>
-        </div>
-      ) : null}
 
       {/* PIN Grid States */}
       <div className="mt-4">
@@ -249,24 +255,27 @@ export function ServicePinSelector({
               No matching service PIN codes found
             </p>
             <p className="mt-1 text-xs text-[#667085]">
-              Service may not yet be active in the searched PIN/region, or try adjusting your
-              filter.
+              Try clearing your search or selecting another state above.
             </p>
           </div>
         ) : (
-          <div className="max-h-[340px] overflow-y-auto pr-1">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {filteredPins.map((pin) => (
-                <ServicePinCard
-                  key={pin.id}
-                  pin={pin}
-                  selected={selectedPincodes.includes(pin.pincode)}
-                  disabledByLimit={isMaxReached}
-                  onToggle={handleToggle}
-                />
-              ))}
+          <>
+            <p className="mb-2 text-[11px] font-medium text-[#667085]">
+              Showing {filteredPins.length} of {allPins.length} available service PIN codes
+            </p>
+            <div className="max-h-[380px] overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {filteredPins.map((pin) => (
+                  <ServicePinCard
+                    key={pin.id}
+                    pin={pin}
+                    selected={selectedPincodes.includes(pin.pincode)}
+                    onToggle={handleToggle}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          </>
         )}
       </div>
 

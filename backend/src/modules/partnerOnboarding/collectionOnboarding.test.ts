@@ -57,7 +57,7 @@ describe('Collection Onboarding Backend Security & Validation', () => {
     expect(maskIdentifier('UK0420180012345')).toBe('***********2345');
   });
 
-  it('enforces server-side max 3 PINs, declaration acceptance, and conditional driving license', () => {
+  it('allows multiple preferred service PINs (4+), while requiring >= 1 and declaration acceptance', () => {
     const baseDocs = [
       { uploadToken: 'KYC-11111111', documentType: 'PASSPORT_PHOTO', side: 'SINGLE' },
       { uploadToken: 'KYC-22222222', documentType: 'RESUME_CV', side: 'SINGLE' },
@@ -65,7 +65,7 @@ describe('Collection Onboarding Backend Security & Validation', () => {
       { uploadToken: 'KYC-44444444', documentType: 'EDUCATION_PROOF', side: 'SINGLE' },
     ];
 
-    const validNoLicense = collectionPartnerOnboardingSchema.safeParse({
+    const validFourPlusPins = collectionPartnerOnboardingSchema.safeParse({
       fullName: 'Anita Sharma',
       phone: '+91 9876543210',
       email: 'anita.mlt@example.com',
@@ -79,7 +79,7 @@ describe('Collection Onboarding Backend Security & Validation', () => {
       totalExperienceYears: 0,
       educationalQualification: 'B.Sc MLT',
       engagementType: 'PART_TIME',
-      preferredPincodes: ['263139', '263145', '263126'],
+      preferredPincodes: ['263139', '263145', '263126', '263153', '248001'],
       documents: baseDocs,
       languagesKnown: ['Hindi', 'Regional'],
       regionalLanguages: ['Kumaoni'],
@@ -87,9 +87,9 @@ describe('Collection Onboarding Backend Security & Validation', () => {
       declarationAccepted: true,
       termsAccepted: true,
     });
-    expect(validNoLicense.success).toBe(true);
+    expect(validFourPlusPins.success).toBe(true);
 
-    const rejectsFourPins = collectionPartnerOnboardingSchema.safeParse({
+    const rejectsEmptyPins = collectionPartnerOnboardingSchema.safeParse({
       fullName: 'Anita Sharma',
       phone: '9876543210',
       email: 'anita.mlt@example.com',
@@ -103,13 +103,13 @@ describe('Collection Onboarding Backend Security & Validation', () => {
       totalExperienceYears: 1,
       educationalQualification: 'B.Sc MLT',
       engagementType: 'PART_TIME',
-      preferredPincodes: ['263139', '263145', '263126', '263153'],
+      preferredPincodes: [],
       documents: baseDocs,
       languagesKnown: ['Hindi'],
       vehicleLicenseStatus: 'NO_VEHICLE_OR_LICENSE',
       declarationAccepted: true,
       termsAccepted: true,
     });
-    expect(rejectsFourPins.success).toBe(false);
+    expect(rejectsEmptyPins.success).toBe(false);
   });
 });

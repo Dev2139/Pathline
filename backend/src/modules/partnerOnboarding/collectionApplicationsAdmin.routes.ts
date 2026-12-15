@@ -3,7 +3,6 @@ import { z } from 'zod';
 import {
   COLLECTION_APPLICATION_STATUSES,
   KYC_DOCUMENT_VERIFICATION_STATUSES,
-  MAX_PREFERRED_PINCODES,
   pincodeSchema,
 } from '@pathline/validation';
 import {
@@ -236,10 +235,7 @@ collectionApplicationsAdminRouter.patch(
         .object({
           status: z.enum(COLLECTION_APPLICATION_STATUSES),
           note: z.string().trim().max(800).optional(),
-          approvedPincodes: z
-            .array(pincodeSchema)
-            .max(MAX_PREFERRED_PINCODES, `Approved PINs cannot exceed ${MAX_PREFERRED_PINCODES}.`)
-            .optional(),
+          approvedPincodes: z.array(pincodeSchema).optional(),
         })
         .parse(req.body);
 

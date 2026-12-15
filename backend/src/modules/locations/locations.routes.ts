@@ -1,6 +1,7 @@
 import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import { CityModel, ServiceAreaModel } from '../../models/Location.js';
+import { LaboratoryModel } from '../../models/Partner.js';
 import { authenticatePortal, recordAuditLog, requirePermission } from '../../middleware/auth.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
@@ -89,10 +90,13 @@ locationsRouter.get('/service-pins', async (req, res, next) => {
     const q = String(req.query.q ?? '').trim().toLowerCase();
     const stateFilter = String(req.query.state ?? '').trim();
 
-    const [activeCities, serviceAreas] = await Promise.all([
+    const [activeCities, serviceAreas, activeLabs] = await Promise.all([
       CityModel.find({ isActive: true }).sort({ displayOrder: 1, name: 1 }).lean(),
       ServiceAreaModel.find({ isActive: { $ne: false } })
         .sort({ pincode: 1, locality: 1, areaName: 1 })
+        .lean(),
+      LaboratoryModel.find({ isActive: true, verificationStatus: 'APPROVED' })
+        .select('name city state branchArea pincodes')
         .lean(),
     ]);
 
@@ -101,7 +105,7 @@ locationsRouter.get('/service-pins', async (req, res, next) => {
     const statesSet = new Set<string>();
     const seenPincodes = new Set<string>();
 
-    const allItems = serviceAreas
+    const areaItems = serviceAreas
       .map((area) => {
         if (seenPincodes.has(area.pincode)) return null;
         const cityDoc =
@@ -131,6 +135,34 @@ locationsRouter.get('/service-pins', async (req, res, next) => {
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
+
+    // Include any additional active laboratory coverage PINs not already present in ServiceAreaModel
+    const labItems: typeof areaItems = [];
+    for (const lab of activeLabs) {
+      if (!Array.isArray(lab.pincodes)) continue;
+      for (const rawPin of lab.pincodes) {
+        const pin = String(rawPin).trim();
+        if (!/^[1-9]\d{5}$/.test(pin) || seenPincodes.has(pin)) continue;
+        seenPincodes.add(pin);
+        const state = lab.state?.trim() || 'India';
+        const cityName = lab.city?.trim() || '';
+        statesSet.add(state);
+        labItems.push({
+          id: `lab-${String(lab._id)}-${pin}`,
+          pincode: pin,
+          locality: lab.branchArea?.split('(')[0]?.trim() || lab.name,
+          cityId: '',
+          cityName,
+          state,
+          isActive: true,
+          homeCollectionAvailable: true,
+        });
+      }
+    }
+
+    const allItems = [...areaItems, ...labItems].sort((a, b) =>
+      a.state.localeCompare(b.state) || a.pincode.localeCompare(b.pincode),
+    );
 
     const filtered = allItems.filter((item) => {
       if (stateFilter && stateFilter !== 'ALL' && item.state.toLowerCase() !== stateFilter.toLowerCase()) {

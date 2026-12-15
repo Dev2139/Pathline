@@ -4,14 +4,12 @@ import type { ServicePinOption } from './types';
 interface ServicePinCardProps {
   pin: ServicePinOption;
   selected: boolean;
-  disabledByLimit: boolean;
   onToggle: (pin: ServicePinOption) => void;
 }
 
 export function ServicePinCard({
   pin,
   selected,
-  disabledByLimit,
   onToggle,
 }: ServicePinCardProps) {
   const unavailable = !pin.isActive || !pin.homeCollectionAvailable;
@@ -29,9 +27,7 @@ export function ServicePinCard({
           ? 'border-[#EAB308] bg-[#FFF4CC]/60 shadow-[0_2px_8px_rgba(234,179,8,0.14)]'
           : isDisabled
             ? 'cursor-not-allowed border-[#E5E7EB] bg-[#F8FAFC] opacity-60'
-            : disabledByLimit
-              ? 'border-[#E5E7EB] bg-white opacity-85 hover:border-[#FACC15]/70'
-              : 'border-[#E5E7EB] bg-white hover:border-[#FACC15] hover:bg-[#FFFDF7]'
+            : 'border-[#E5E7EB] bg-white hover:border-[#FACC15] hover:bg-[#FFFDF7]'
       }`}
     >
       <span
