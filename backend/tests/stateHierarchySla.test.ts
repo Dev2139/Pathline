@@ -10,6 +10,7 @@ import {
   buildProductionBookingMatch,
   computeSafeDeltaPct,
   resolveCommandDateRange,
+  resolveIndianStateCode,
   SERVICEABLE_PIN_QUERY,
 } from '../src/services/superAdminMetricsService.js';
 
@@ -181,6 +182,12 @@ describe('State Hierarchy, Isolation, SLA Deduplication & CSV Security', () => {
     expect(withTestMatch.isInternalTest).toBeUndefined();
 
     expect(SERVICEABLE_PIN_QUERY).toEqual({ isActive: true, isServiceable: { $ne: false } });
+    expect(resolveIndianStateCode('Uttarakhand')).toBe('UK');
+    expect(resolveIndianStateCode('Gujarat')).toBe('GJ');
+    expect(resolveIndianStateCode('Delhi NCR')).toBe('DL');
+    expect(resolveIndianStateCode('Maharashtra')).toBe('MH');
+    expect(resolveCommandDateRange().label).toBe('All Time');
+    expect(resolveCommandDateRange().start).toBeUndefined();
   });
 
   it('forbids State Admin from Super Admin command overview, reconciliation, security, and refund endpoints', async () => {
@@ -204,6 +211,14 @@ describe('State Hierarchy, Isolation, SLA Deduplication & CSV Security', () => {
       request(app).get('/api/v1/super-admin/command-center/overview').set('Authorization', `Bearer ${stateAdminToken}`),
       request(app).get('/api/v1/super-admin/finance/reconciliation').set('Authorization', `Bearer ${stateAdminToken}`),
       request(app).get('/api/v1/super-admin/security-center').set('Authorization', `Bearer ${stateAdminToken}`),
+      request(app).get('/api/v1/super-admin/global-search?q=haldwani').set('Authorization', `Bearer ${stateAdminToken}`),
+      request(app).get('/api/v1/super-admin/reports-quality').set('Authorization', `Bearer ${stateAdminToken}`),
+      request(app).get('/api/v1/super-admin/agents/analytics').set('Authorization', `Bearer ${stateAdminToken}`),
+      request(app).get('/api/v1/super-admin/audit-logs/search').set('Authorization', `Bearer ${stateAdminToken}`),
+      request(app)
+        .patch('/api/v1/super-admin/escalations/507f1f77bcf86cd799439099/notes')
+        .set('Authorization', `Bearer ${stateAdminToken}`)
+        .send({ note: 'Unauthorized note' }),
       request(app)
         .post('/api/v1/super-admin/finance/refunds/507f1f77bcf86cd799439099/process')
         .set('Authorization', `Bearer ${stateAdminToken}`)

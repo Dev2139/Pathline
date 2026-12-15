@@ -14,21 +14,23 @@ import {
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button, EnterpriseBadge, KpiCard, SideDrawer } from '@pathline/shared-ui';
-import { superAdminApi } from '../services/superAdminApi';
-
-function formatInr(paise: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(Math.round(paise / 100));
-}
+import { toast } from 'sonner';
+import { superAdminApi, type StatePerformanceRow } from '../services/superAdminApi';
+import {
+  formatDurationMinutes,
+  formatInr,
+  formatIstDateTime,
+  formatLifecycleStatus,
+} from '../utils/formatters';
 
 export const SuperAdminStatesPage: React.FC = () => {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pauseTarget, setPauseTarget] = useState<StatePerformanceRow | null>(null);
+  const [pauseReason, setPauseReason] = useState('');
   const [form, setForm] = useState({
     name: '',
     code: '',
@@ -70,9 +72,18 @@ export const SuperAdminStatesPage: React.FC = () => {
   });
 
   const toggleStatusMut = useMutation({
-    mutationFn: (payload: { code: string; operationalStatus: 'ACTIVE' | 'PAUSED' }) =>
-      superAdminApi.updateState(payload.code, { operationalStatus: payload.operationalStatus }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['super-admin', 'states'] }),
+    mutationFn: (payload: { code: string; operationalStatus: 'ACTIVE' | 'PAUSED'; notes?: string }) =>
+      superAdminApi.updateState(payload.code, {
+        operationalStatus: payload.operationalStatus,
+        notes: payload.notes,
+      }),
+    onSuccess: (_res, vars) => {
+      toast.success(`Territory ${vars.code} marked ${vars.operationalStatus === 'ACTIVE' ? 'Active' : 'Paused'}.`);
+      setPauseTarget(null);
+      setPauseReason('');
+      void qc.invalidateQueries({ queryKey: ['super-admin', 'states'] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Unable to update state status'),
   });
 
   return (
@@ -86,7 +97,23 @@ export const SuperAdminStatesPage: React.FC = () => {
             Dynamically activate or pause operating states, configure SLA thresholds, and inspect state metrics.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-[#E4E7EC] bg-white p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`rounded-lg px-2.5 py-1 font-semibold ${viewMode === 'table' ? 'bg-[#101828] text-white' : 'text-[#667085]'}`}
+            >
+              Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`rounded-lg px-2.5 py-1 font-semibold ${viewMode === 'cards' ? 'bg-[#101828] text-white' : 'text-[#667085]'}`}
+            >
+              Cards
+            </button>
+          </div>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -105,6 +132,48 @@ export const SuperAdminStatesPage: React.FC = () => {
         </div>
       ) : null}
 
+      {viewMode === 'cards' ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {states.map((st) => (
+            <div key={st.code} className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h2 className="font-heading text-base font-bold text-[#101828]">
+                    {st.name} <span className="text-xs font-normal text-[#667085]">({st.code})</span>
+                  </h2>
+                  <p className="text-[11px] text-[#667085]">
+                    {st.activeCities} cities • {st.serviceablePincodes} PINs
+                  </p>
+                </div>
+                <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${formatLifecycleStatus(st.operationalStatus).badgeClass}`}>
+                  {formatLifecycleStatus(st.operationalStatus).label}
+                </span>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[#F8FAFC] p-3 text-center text-xs">
+                <div><p className="text-[10px] text-[#667085]">Bookings</p><strong>{st.totalBookings}</strong></div>
+                <div><p className="text-[10px] text-[#667085]">GBV</p><strong>{formatInr(st.revenuePaise)}</strong></div>
+                <div><p className="text-[10px] text-[#667085]">SLA</p><strong>{st.slaCompliancePct}%</strong></div>
+              </div>
+              <div className="mt-4 flex items-center justify-between gap-2">
+                <Button size="sm" variant="outline" onClick={() => navigate(`/super/states/${st.code}`)}>
+                  Inspect 9 Tabs
+                </Button>
+                <Button
+                  size="sm"
+                  variant={st.operationalStatus === 'ACTIVE' ? 'outline' : 'primary'}
+                  onClick={() =>
+                    st.operationalStatus === 'ACTIVE'
+                      ? setPauseTarget(st)
+                      : toggleStatusMut.mutate({ code: st.code, operationalStatus: 'ACTIVE' })
+                  }
+                >
+                  {st.operationalStatus === 'ACTIVE' ? 'Pause' : 'Activate'}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
       <div className="overflow-x-auto rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
         {isLoading ? (
           <p className="text-xs text-[#667085]">Loading state performance...</p>
@@ -135,9 +204,9 @@ export const SuperAdminStatesPage: React.FC = () => {
                     </button>
                   </td>
                   <td className="py-3 pr-3">
-                    <EnterpriseBadge tone={st.operationalStatus === 'ACTIVE' ? 'success' : 'warning'}>
-                      {st.operationalStatus}
-                    </EnterpriseBadge>
+                    <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${formatLifecycleStatus(st.operationalStatus).badgeClass}`}>
+                      {formatLifecycleStatus(st.operationalStatus).label}
+                    </span>
                   </td>
                   <td className="py-3 pr-3 text-[#475467]">
                     {st.assignedStateAdmins.length > 0
@@ -171,10 +240,12 @@ export const SuperAdminStatesPage: React.FC = () => {
                         size="sm"
                         variant={st.operationalStatus === 'ACTIVE' ? 'outline' : 'primary'}
                         onClick={() =>
-                          toggleStatusMut.mutate({
-                            code: st.code,
-                            operationalStatus: st.operationalStatus === 'ACTIVE' ? 'PAUSED' : 'ACTIVE',
-                          })
+                          st.operationalStatus === 'ACTIVE'
+                            ? setPauseTarget(st)
+                            : toggleStatusMut.mutate({
+                                code: st.code,
+                                operationalStatus: 'ACTIVE',
+                              })
                         }
                       >
                         {st.operationalStatus === 'ACTIVE' ? 'Pause' : 'Activate'}
@@ -187,6 +258,50 @@ export const SuperAdminStatesPage: React.FC = () => {
           </table>
         )}
       </div>
+      )}
+
+      <SideDrawer
+        open={Boolean(pauseTarget)}
+        onClose={() => {
+          setPauseTarget(null);
+          setPauseReason('');
+        }}
+        title={`Confirm Territory Pause — ${pauseTarget?.name ?? ''}`}
+      >
+        {pauseTarget ? (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 space-y-1 text-[#991B1B]">
+              <p className="font-bold">Operational Impact Summary</p>
+              <p>Active Labs: <strong>{pauseTarget.activeLabs}</strong> • Field Agents: <strong>{pauseTarget.activeAgents}</strong></p>
+              <p>Cities: <strong>{pauseTarget.activeCities}</strong> • PINs: <strong>{pauseTarget.serviceablePincodes}</strong></p>
+              <p>Total Historical Bookings: <strong>{pauseTarget.totalBookings}</strong></p>
+            </div>
+            <div>
+              <label className="font-semibold text-[#101828]">Mandatory Audit Reason (min 5 chars)</label>
+              <textarea
+                rows={3}
+                value={pauseReason}
+                onChange={(e) => setPauseReason(e.target.value)}
+                placeholder="Reason for temporarily pausing state bookings..."
+                className="mt-1 w-full rounded-xl border border-[#E4E7EC] p-3"
+              />
+            </div>
+            <Button
+              className="w-full"
+              disabled={toggleStatusMut.isPending || pauseReason.trim().length < 5}
+              onClick={() =>
+                toggleStatusMut.mutate({
+                  code: pauseTarget.code,
+                  operationalStatus: 'PAUSED',
+                  notes: pauseReason.trim(),
+                })
+              }
+            >
+              {toggleStatusMut.isPending ? 'Pausing State...' : 'Confirm Territory Pause'}
+            </Button>
+          </div>
+        ) : null}
+      </SideDrawer>
 
       <SideDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Activate / Configure State">
         <div className="space-y-4 text-xs">
@@ -268,6 +383,9 @@ export const SuperAdminStatesPage: React.FC = () => {
 export const SuperAdminStateDetailPage: React.FC = () => {
   const { code = '' } = useParams<{ code: string }>();
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'admins' | 'cities' | 'labs' | 'agents' | 'bookings' | 'settlements' | 'sla' | 'activity'
+  >('overview');
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['super-admin', 'state-detail', code],
@@ -284,8 +402,20 @@ export const SuperAdminStateDetailPage: React.FC = () => {
     );
   }
 
+  const STATE_TABS = [
+    ['overview', 'Overview'],
+    ['admins', `Admins (${data.admins.length})`],
+    ['cities', `Cities (${data.cities.length})`],
+    ['labs', `Labs (${data.labs.length})`],
+    ['agents', `Agents (${data.agents.length})`],
+    ['bookings', `Bookings (${data.bookings.length})`],
+    ['settlements', `Settlements (${data.settlements.length})`],
+    ['sla', 'SLA Policy'],
+    ['activity', 'Activity'],
+  ] as const;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button size="sm" variant="outline" onClick={() => navigate('/super/states')}>
@@ -297,100 +427,131 @@ export const SuperAdminStateDetailPage: React.FC = () => {
               {data.state.name} ({data.state.code})
             </h1>
             <p className="text-xs text-[#667085]">
-              State Admins, serviceable cities, partner labs, collection agents, and settlements.
+              9-module state governance workspace across admins, labs, agents, bookings & settlements.
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <EnterpriseBadge tone={data.state.operationalStatus === 'ACTIVE' ? 'success' : 'warning'}>
-            {data.state.operationalStatus}
-          </EnterpriseBadge>
+          <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${formatLifecycleStatus(data.state.operationalStatus).badgeClass}`}>
+            {formatLifecycleStatus(data.state.operationalStatus).label}
+          </span>
           <Button size="sm" onClick={() => void superAdminApi.exportCsv('bookings', data.state.name)}>
             <Download className="mr-1.5 h-3.5 w-3.5" />
-            Export State Bookings CSV
+            Export CSV
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard label="State Admins" value={data.admins.length} icon={Globe2} tone="yellow" />
-        <KpiCard label="Serviceable Cities" value={data.cities.length} icon={Globe2} tone="info" />
-        <KpiCard label="Laboratories" value={data.labs.length} icon={CheckCircle2} tone="success" />
-        <KpiCard label="Collection Partners" value={data.agents.length} icon={AlertTriangle} tone="warning" />
+      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[#E4E7EC] bg-white p-2 shadow-sm">
+        {STATE_TABS.map(([k, lbl]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setActiveTab(k)}
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+              activeTab === k ? 'bg-[#FFCC00] font-bold text-[#101828]' : 'text-[#667085] hover:bg-[#F8FAFC]'
+            }`}
+          >
+            {lbl}
+          </button>
+        ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
-          <h2 className="font-heading text-base font-bold text-[#101828]">Assigned State Admins</h2>
-          <div className="mt-3 space-y-2">
-            {data.admins.map((ad) => (
-              <div key={ad._id} className="flex items-center justify-between rounded-xl border border-[#E4E7EC] p-3 text-xs">
-                <div>
-                  <p className="font-bold text-[#101828]">{ad.fullName}</p>
-                  <p className="text-[#667085]">{ad.email}</p>
-                </div>
-                <EnterpriseBadge tone={ad.status === 'ACTIVE' ? 'success' : 'warning'}>
-                  {ad.status}
-                </EnterpriseBadge>
-              </div>
-            ))}
-            {data.admins.length === 0 ? (
-              <p className="text-xs text-[#667085]">No State Admin currently assigned.</p>
-            ) : null}
-          </div>
+      {activeTab === 'overview' ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiCard label="State Admins" value={data.admins.length} icon={Globe2} tone="yellow" />
+          <KpiCard label="Serviceable Cities" value={data.cities.length} icon={Globe2} tone="info" />
+          <KpiCard label="Laboratories" value={data.labs.length} icon={CheckCircle2} tone="success" />
+          <KpiCard label="Collection Partners" value={data.agents.length} icon={AlertTriangle} tone="warning" />
         </div>
+      ) : null}
 
-        <div className="rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
-          <h2 className="font-heading text-base font-bold text-[#101828]">
-            Partner Laboratories ({data.labs.length})
-          </h2>
-          <div className="mt-3 space-y-2 max-h-64 overflow-y-auto">
-            {data.labs.map((lab) => (
-              <div key={lab._id} className="flex items-center justify-between rounded-xl border border-[#E4E7EC] p-3 text-xs">
-                <div>
-                  <p className="font-bold text-[#101828]">{lab.name}</p>
-                  <p className="text-[#667085]">{lab.city} • {lab.reportTurnaroundHours}h TAT</p>
-                </div>
-                <EnterpriseBadge tone={lab.verificationStatus === 'APPROVED' ? 'success' : 'warning'}>
-                  {lab.verificationStatus}
-                </EnterpriseBadge>
-              </div>
-            ))}
-          </div>
+      {activeTab === 'admins' ? (
+        <div className="rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm space-y-2">
+          {data.admins.map((ad) => (
+            <div key={ad._id} className="flex items-center justify-between rounded-xl border border-[#E4E7EC] p-3 text-xs">
+              <div><p className="font-bold text-[#101828]">{ad.fullName}</p><p className="text-[#667085]">{ad.email}</p></div>
+              <EnterpriseBadge tone={ad.status === 'ACTIVE' ? 'success' : 'warning'}>{formatLifecycleStatus(ad.status).label}</EnterpriseBadge>
+            </div>
+          ))}
+          {data.admins.length === 0 ? <p className="text-xs text-[#667085]">No State Admin currently assigned.</p> : null}
         </div>
-      </div>
+      ) : null}
 
-      <div className="overflow-x-auto rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
-        <h2 className="font-heading text-base font-bold text-[#101828]">
-          Recent Bookings in {data.state.name} ({data.bookings.length})
-        </h2>
-        <table className="mt-3 w-full min-w-[680px] text-left text-xs">
-          <thead className="border-b border-[#E4E7EC] text-[11px] uppercase text-[#667085]">
-            <tr>
-              <th className="py-2 pr-3">Booking #</th>
-              <th className="py-2 pr-3">Patient</th>
-              <th className="py-2 pr-3">City / PIN</th>
-              <th className="py-2 pr-3">Laboratory</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2">Amount</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#F1F5F9]">
-            {data.bookings.slice(0, 12).map((b) => (
-              <tr key={b._id}>
-                <td className="py-2.5 pr-3 font-mono font-bold">{b.bookingNumber}</td>
-                <td className="py-2.5 pr-3">{b.patientName}</td>
-                <td className="py-2.5 pr-3">{b.city} ({b.pincode})</td>
-                <td className="py-2.5 pr-3">{b.laboratoryName}</td>
-                <td className="py-2.5 pr-3">
-                  <EnterpriseBadge tone="info">{b.status}</EnterpriseBadge>
-                </td>
-                <td className="py-2.5 font-semibold">{formatInr(b.totalPaise)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {activeTab === 'cities' ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {data.cities.map((c) => (
+            <div key={c._id} className="rounded-xl border border-[#E4E7EC] bg-white p-4 text-xs">
+              <p className="font-bold text-[#101828]">{c.name}</p>
+              <p className="text-[#667085]">{c.district || data.state.name}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {activeTab === 'labs' ? (
+        <div className="rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm space-y-2">
+          {data.labs.map((lab) => (
+            <div key={lab._id} className="flex items-center justify-between rounded-xl border border-[#E4E7EC] p-3 text-xs">
+              <div><p className="font-bold text-[#101828]">{lab.name}</p><p className="text-[#667085]">{lab.city} • {lab.reportTurnaroundHours}h TAT</p></div>
+              <EnterpriseBadge tone={lab.verificationStatus === 'APPROVED' ? 'success' : 'warning'}>{formatLifecycleStatus(lab.verificationStatus).label}</EnterpriseBadge>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {activeTab === 'agents' ? (
+        <div className="rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm space-y-2">
+          {data.agents.map((ag) => (
+            <div key={ag._id} className="flex items-center justify-between rounded-xl border border-[#E4E7EC] p-3 text-xs">
+              <div><p className="font-bold text-[#101828]">{ag.fullName}</p><p className="text-[#667085]">{ag.city}</p></div>
+              <EnterpriseBadge tone={ag.availability === 'ONLINE' ? 'success' : 'neutral'}>{formatLifecycleStatus(ag.availability).label}</EnterpriseBadge>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {activeTab === 'bookings' ? (
+        <div className="overflow-x-auto rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
+          <table className="w-full min-w-[680px] text-left text-xs">
+            <thead className="border-b border-[#E4E7EC] text-[11px] uppercase text-[#667085]">
+              <tr><th className="py-2 pr-3">Booking #</th><th className="py-2 pr-3">Patient</th><th className="py-2 pr-3">City / PIN</th><th className="py-2 pr-3">Laboratory</th><th className="py-2 pr-3">Status</th><th className="py-2">Amount</th></tr>
+            </thead>
+            <tbody className="divide-y divide-[#F1F5F9]">
+              {data.bookings.slice(0, 20).map((b) => (
+                <tr key={b._id}>
+                  <td className="py-2.5 pr-3 font-mono font-bold">{b.bookingNumber}</td>
+                  <td className="py-2.5 pr-3">{b.patientName}</td>
+                  <td className="py-2.5 pr-3">{b.city} ({b.pincode})</td>
+                  <td className="py-2.5 pr-3">{b.laboratoryName}</td>
+                  <td className="py-2.5 pr-3"><EnterpriseBadge tone="info">{formatLifecycleStatus(b.status).label}</EnterpriseBadge></td>
+                  <td className="py-2.5 font-semibold">{formatInr(b.totalPaise)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      {activeTab === 'settlements' ? (
+        <div className="rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm space-y-2 text-xs">
+          {data.settlements.map((s) => (
+            <div key={s._id} className="flex items-center justify-between rounded-xl border border-[#E4E7EC] p-3">
+              <div><p className="font-mono font-bold text-[#101828]">{s.settlementRef}</p><p className="text-[#667085]">{s.laboratoryName}</p></div>
+              <div className="text-right"><strong>{formatInr(s.netPayablePaise)}</strong><span className="block text-[10px] text-[#667085]">{formatLifecycleStatus(s.status).label}</span></div>
+            </div>
+          ))}
+          {data.settlements.length === 0 ? <p className="text-[#667085]">No settlement records for this state yet.</p> : null}
+        </div>
+      ) : null}
+
+      {activeTab === 'sla' || activeTab === 'activity' ? (
+        <div className="rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm text-xs space-y-2">
+          <p className="font-bold text-[#101828]">Territory SLA Policy & Activity</p>
+          <p className="text-[#667085]">Collection acceptance target: <strong>{data.state.slaAcceptanceMinutes ?? 10} minutes</strong>.</p>
+          <p className="text-[#667085]">Active territory status: <strong>{formatLifecycleStatus(data.state.operationalStatus).label}</strong>.</p>
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -505,8 +666,18 @@ export const SuperAdminAnalyticsPage: React.FC = () => {
 export const SuperAdminControlTowerPage: React.FC = () => {
   const qc = useQueryClient();
   const [selectedState, setSelectedState] = useState('ALL');
-  const [resolveTarget, setResolveTarget] = useState<{ id: string; code: string } | null>(null);
-  const [resolutionNote, setResolutionNote] = useState('');
+  const [escTab, setEscTab] = useState<'OPEN' | 'ACKNOWLEDGED' | 'IN_REVIEW' | 'RESOLVED'>('OPEN');
+  const [selectedEsc, setSelectedEsc] = useState<{
+    id: string;
+    code: string;
+    status: string;
+    assignedOwnerName?: string;
+    description: string;
+    internalNotes?: Array<{ note: string; authorEmail: string; createdAt: string }>;
+  } | null>(null);
+  const [ownerName, setOwnerName] = useState('');
+  const [noteInput, setNoteInput] = useState('');
+  const [nextStatus, setNextStatus] = useState<'ACKNOWLEDGED' | 'IN_REVIEW' | 'RESOLVED'>('RESOLVED');
 
   const { data: states = [] } = useQuery({
     queryKey: ['super-admin', 'states'],
@@ -519,34 +690,61 @@ export const SuperAdminControlTowerPage: React.FC = () => {
 
   const sweepMut = useMutation({
     mutationFn: () => superAdminApi.runSlaSweep(selectedState),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['super-admin', 'control-tower'] }),
+    onSuccess: (res) => {
+      toast.success(`SLA sweep checked ${res.checkedBookings} bookings — ${res.createdCount} new escalation(s).`);
+      void qc.invalidateQueries({ queryKey: ['super-admin', 'control-tower'] });
+    },
+  });
+
+  const noteMut = useMutation({
+    mutationFn: () =>
+      superAdminApi.addEscalationNote(selectedEsc!.id, {
+        note: noteInput.trim(),
+        assignedOwnerName: ownerName.trim() || undefined,
+      }),
+    onSuccess: () => {
+      toast.success('Internal escalation note saved.');
+      setNoteInput('');
+      void qc.invalidateQueries({ queryKey: ['super-admin', 'control-tower'] });
+    },
   });
 
   const resolveMut = useMutation({
     mutationFn: () =>
-      superAdminApi.resolveEscalation(resolveTarget!.id, {
-        resolutionNote: resolutionNote.trim(),
-        status: 'RESOLVED',
+      superAdminApi.resolveEscalation(selectedEsc!.id, {
+        resolutionNote: noteInput.trim(),
+        status: nextStatus,
+        assignedOwnerName: ownerName.trim() || undefined,
       }),
     onSuccess: () => {
-      setResolveTarget(null);
-      setResolutionNote('');
+      toast.success(`Escalation transitioned to ${formatLifecycleStatus(nextStatus).label}.`);
+      setSelectedEsc(null);
+      setNoteInput('');
+      setOwnerName('');
       void qc.invalidateQueries({ queryKey: ['super-admin', 'control-tower'] });
     },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Unable to update escalation'),
   });
+
+  const allOpen = data?.openEscalations ?? [];
+  const resolvedList = data?.resolvedEscalations ?? [];
+  const filteredEscalations =
+    escTab === 'RESOLVED'
+      ? resolvedList
+      : allOpen.filter((e) => e.status === escTab);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold text-[#101828]">
-            SLA Monitoring & Control Tower
+            Live SLA Control Tower
           </h1>
           <p className="text-xs text-[#667085]">
-            Deduplicated SLA breach sweeps, unassigned dispatch queues, failed collections, and escalations.
+            Multi-stage incident workflow, unassigned dispatch queues, failed collections & escalation audit log.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={selectedState}
             onChange={(e) => setSelectedState(e.target.value)}
@@ -571,7 +769,7 @@ export const SuperAdminControlTowerPage: React.FC = () => {
 
       {sweepMut.data ? (
         <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs font-semibold text-[#92400E]">
-          SLA Sweep evaluated {sweepMut.data.checkedBookings} bookings & {sweepMut.data.checkedReports} delayed reports — raised {sweepMut.data.createdCount} new escalations.
+          Last Sweep evaluated {sweepMut.data.checkedBookings} bookings & {sweepMut.data.checkedReports} delayed reports — raised {sweepMut.data.createdCount} new escalation(s).
         </div>
       ) : null}
 
@@ -583,53 +781,101 @@ export const SuperAdminControlTowerPage: React.FC = () => {
             <KpiCard label="Unassigned Bookings" value={data.unassignedBookings.length} icon={ShieldAlert} tone="warning" />
             <KpiCard label="Failed Collections" value={data.failedCollections.length} icon={AlertTriangle} tone="warning" />
             <KpiCard label="Delayed Reports" value={data.delayedReports.length} icon={AlertTriangle} tone="info" />
-            <KpiCard label="Open Escalations" value={data.openEscalations.length} icon={ShieldAlert} tone="yellow" />
+            <KpiCard label="Open / Active Escalations" value={allOpen.length} icon={ShieldAlert} tone="yellow" />
+          </div>
+
+          <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[#E4E7EC] bg-white p-2 shadow-sm">
+            {(
+              [
+                ['OPEN', `Open (${allOpen.filter((e) => e.status === 'OPEN').length})`],
+                ['ACKNOWLEDGED', `Acknowledged (${allOpen.filter((e) => e.status === 'ACKNOWLEDGED').length})`],
+                ['IN_REVIEW', `In Progress (${allOpen.filter((e) => e.status === 'IN_REVIEW').length})`],
+                ['RESOLVED', `Resolved (${resolvedList.length})`],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setEscTab(k)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                  escTab === k ? 'bg-[#FFCC00] font-bold text-[#101828]' : 'text-[#667085] hover:bg-[#F8FAFC]'
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
             <h2 className="font-heading text-base font-bold text-[#101828]">
-              Active SLA Escalations ({data.openEscalations.length})
+              {formatLifecycleStatus(escTab).label} Escalations ({filteredEscalations.length})
             </h2>
-            <table className="mt-4 w-full min-w-[740px] text-left text-xs">
+            <table className="mt-4 w-full min-w-[780px] text-left text-xs">
               <thead className="border-b border-[#E4E7EC] text-[11px] uppercase text-[#667085]">
                 <tr>
                   <th className="py-2 pr-3">Code</th>
                   <th className="py-2 pr-3">Booking</th>
                   <th className="py-2 pr-3">State / City</th>
-                  <th className="py-2 pr-3">Category</th>
-                  <th className="py-2 pr-3">Description</th>
+                  <th className="py-2 pr-3">Description & Age</th>
+                  <th className="py-2 pr-3">Owner</th>
                   <th className="py-2 pr-3">Priority</th>
                   <th className="py-2">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
-                {data.openEscalations.map((esc) => (
-                  <tr key={esc._id}>
-                    <td className="py-2.5 pr-3 font-mono font-bold">{esc.escalationCode}</td>
-                    <td className="py-2.5 pr-3 font-mono">{esc.bookingNumber}</td>
-                    <td className="py-2.5 pr-3">{esc.state} / {esc.city}</td>
-                    <td className="py-2.5 pr-3">{esc.category}</td>
-                    <td className="py-2.5 pr-3 text-[#475467]">{esc.description}</td>
-                    <td className="py-2.5 pr-3">
-                      <EnterpriseBadge tone={esc.priority === 'CRITICAL' ? 'error' : 'warning'}>
-                        {esc.priority}
-                      </EnterpriseBadge>
-                    </td>
-                    <td className="py-2.5">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setResolveTarget({ id: esc._id, code: esc.escalationCode })}
-                      >
-                        Resolve
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-                {data.openEscalations.length === 0 ? (
+                {filteredEscalations.map((esc) => {
+                  const elapsedMins = Math.max(
+                    1,
+                    Math.round((Date.now() - new Date(esc.createdAt).getTime()) / 60_000),
+                  );
+                  return (
+                    <tr key={esc._id}>
+                      <td className="py-2.5 pr-3 font-mono font-bold">{esc.escalationCode}</td>
+                      <td className="py-2.5 pr-3 font-mono">{esc.bookingNumber}</td>
+                      <td className="py-2.5 pr-3">{esc.state} / {esc.city}</td>
+                      <td className="py-2.5 pr-3 text-[#475467]">
+                        <p>{esc.description}</p>
+                        <span className="text-[10px] text-[#667085]">
+                          Open duration: {formatDurationMinutes(elapsedMins)} • Logged {formatIstDateTime(esc.createdAt)}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-3 text-[#475467]">{esc.assignedOwnerName || 'Unassigned'}</td>
+                      <td className="py-2.5 pr-3">
+                        <EnterpriseBadge tone={esc.priority === 'CRITICAL' ? 'error' : 'warning'}>
+                          {formatLifecycleStatus(esc.priority).label}
+                        </EnterpriseBadge>
+                      </td>
+                      <td className="py-2.5">
+                        {esc.status !== 'RESOLVED' ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setSelectedEsc({
+                                id: esc._id,
+                                code: esc.escalationCode,
+                                status: esc.status,
+                                assignedOwnerName: esc.assignedOwnerName,
+                                description: esc.description,
+                                internalNotes: 'internalNotes' in esc ? esc.internalNotes : undefined,
+                              });
+                              setOwnerName(esc.assignedOwnerName ?? '');
+                              setNextStatus('RESOLVED');
+                            }}
+                          >
+                            Manage
+                          </Button>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-[#16A34A]">Resolved</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {filteredEscalations.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-6 text-center text-[#667085]">
-                      No open SLA escalations in selected scope.
+                      No escalations in {formatLifecycleStatus(escTab).label} status.
                     </td>
                   </tr>
                 ) : null}
@@ -640,29 +886,84 @@ export const SuperAdminControlTowerPage: React.FC = () => {
       )}
 
       <SideDrawer
-        open={Boolean(resolveTarget)}
-        onClose={() => setResolveTarget(null)}
-        title={`Resolve Escalation ${resolveTarget?.code ?? ''}`}
+        open={Boolean(selectedEsc)}
+        onClose={() => setSelectedEsc(null)}
+        title={`Manage Incident — ${selectedEsc?.code ?? ''}`}
       >
-        <div className="space-y-4 text-xs">
-          <div>
-            <label className="font-semibold text-[#101828]">Resolution Audit Note</label>
-            <textarea
-              rows={4}
-              value={resolutionNote}
-              onChange={(e) => setResolutionNote(e.target.value)}
-              placeholder="Document phlebotomist dispatch / lab intervention action..."
-              className="mt-1 w-full rounded-xl border border-[#E4E7EC] p-3"
-            />
+        {selectedEsc ? (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3">
+              <p className="font-semibold text-[#101828]">{selectedEsc.description}</p>
+              <p className="mt-1 text-[11px] text-[#667085]">
+                Current status: {formatLifecycleStatus(selectedEsc.status).label}
+              </p>
+            </div>
+
+            {selectedEsc.internalNotes && selectedEsc.internalNotes.length > 0 ? (
+              <div className="space-y-1.5">
+                <p className="font-bold text-[#101828]">Internal Audit Notes</p>
+                {selectedEsc.internalNotes.map((n, idx) => (
+                  <div key={idx} className="rounded-lg border border-[#F1F5F9] p-2">
+                    <p className="text-[#101828]">{n.note}</p>
+                    <p className="text-[10px] text-[#667085]">{n.authorEmail} • {formatIstDateTime(n.createdAt)}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            <div>
+              <label className="font-semibold text-[#101828]">Assigned Incident Owner</label>
+              <input
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                placeholder="e.g., Ops Lead / State Admin name"
+                className="mt-1 h-9 w-full rounded-xl border border-[#E4E7EC] px-3"
+              />
+            </div>
+
+            <div>
+              <label className="font-semibold text-[#101828]">Workflow Transition</label>
+              <select
+                value={nextStatus}
+                onChange={(e) => setNextStatus(e.target.value as typeof nextStatus)}
+                className="mt-1 h-9 w-full rounded-xl border border-[#E4E7EC] bg-white px-3"
+              >
+                <option value="ACKNOWLEDGED">Acknowledge Incident</option>
+                <option value="IN_REVIEW">Move to In Progress</option>
+                <option value="RESOLVED">Resolve Incident</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="font-semibold text-[#101828]">Audit Note / Resolution Reason (min 3 chars)</label>
+              <textarea
+                rows={3}
+                value={noteInput}
+                onChange={(e) => setNoteInput(e.target.value)}
+                placeholder="Document phlebotomist dispatch, lab coordination, or resolution..."
+                className="mt-1 w-full rounded-xl border border-[#E4E7EC] p-3"
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                disabled={noteMut.isPending || noteInput.trim().length < 2}
+                onClick={() => noteMut.mutate()}
+              >
+                Save Note Only
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={resolveMut.isPending || (nextStatus === 'RESOLVED' && noteInput.trim().length < 3)}
+                onClick={() => resolveMut.mutate()}
+              >
+                {resolveMut.isPending ? 'Updating...' : `Mark ${formatLifecycleStatus(nextStatus).label}`}
+              </Button>
+            </div>
           </div>
-          <Button
-            className="w-full"
-            disabled={resolveMut.isPending || resolutionNote.trim().length < 3}
-            onClick={() => resolveMut.mutate()}
-          >
-            {resolveMut.isPending ? 'Resolving...' : 'Confirm Escalation Resolution'}
-          </Button>
-        </div>
+        ) : null}
       </SideDrawer>
     </div>
   );

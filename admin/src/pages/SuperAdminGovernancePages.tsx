@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { CheckCircle2, Plus, ShieldCheck } from 'lucide-react';
 import { Button, EnterpriseBadge, SideDrawer } from '@pathline/shared-ui';
 import { superAdminApi } from '../services/superAdminApi';
+import { formatLifecycleStatus } from '../utils/formatters';
 
 function formatInr(paise: number): string {
   return new Intl.NumberFormat('en-IN', {
@@ -145,7 +146,7 @@ export const SuperAdminAdminsView: React.FC = () => {
                 <td className="p-3.5 font-bold text-[#101828]">{a.fullName}</td>
                 <td className="p-3.5">{a.email}</td>
                 <td className="p-3.5">{a.portalScope}</td>
-                <td className="p-3.5 font-semibold text-[#A16207]">{a.role}</td>
+                <td className="p-3.5 font-semibold text-[#A16207]">{formatLifecycleStatus(a.role).label}</td>
                 <td className="p-3.5">
                   <EnterpriseBadge tone={a.mfaEnabled ? 'success' : 'warning'}>
                     {a.mfaEnabled ? 'Enabled' : 'Disabled'}
@@ -153,10 +154,28 @@ export const SuperAdminAdminsView: React.FC = () => {
                 </td>
                 <td className="p-3.5">
                   <EnterpriseBadge tone={a.status === 'ACTIVE' ? 'success' : 'error'}>
-                    {a.status}
+                    {formatLifecycleStatus(a.status).label}
                   </EnterpriseBadge>
                 </td>
                 <td className="p-3.5 text-right space-x-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      superAdminApi
+                        .createAdmin({
+                          email: a.email,
+                          fullName: a.fullName,
+                          role: a.role,
+                          portalScope: a.portalScope === 'super-admin' ? 'super-admin' : 'admin',
+                          sendInvite: true,
+                        })
+                        .then(() => toast.success(`Activation invite re-issued to ${a.email}`))
+                        .catch((err) => toast.error(err instanceof Error ? err.message : 'Unable to send invite'))
+                    }
+                  >
+                    Resend Invite
+                  </Button>
                   <Button
                     size="sm"
                     variant="outline"
@@ -179,6 +198,20 @@ export const SuperAdminAdminsView: React.FC = () => {
                 </td>
               </tr>
             ))}
+            {admins.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="p-8 text-center">
+                  <p className="text-xs font-semibold text-[#101828]">No regional or state administrators provisioned yet.</p>
+                  <Button
+                    size="sm"
+                    className="mt-3 bg-[#FFCC00] text-[#101828]"
+                    onClick={() => setDrawerOpen(true)}
+                  >
+                    <Plus className="mr-1.5 h-3.5 w-3.5" /> Invite First State Admin
+                  </Button>
+                </td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
       </div>

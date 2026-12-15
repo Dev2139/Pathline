@@ -13,6 +13,10 @@ import { SettlementModel, SupportTicketModel, TransactionModel } from '../../mod
 import { AuditLogModel } from '../../models/Governance.js';
 import { runSlaEscalationSweep } from '../../services/slaService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
+import {
+  PRODUCTION_BOOKING_FILTER,
+  resolveIndianStateCode,
+} from '../../services/superAdminMetricsService.js';
 
 export const superAdminGovernanceExtRouter: RouterType = Router();
 
@@ -233,6 +237,7 @@ superAdminGovernanceExtRouter.get('/states', requirePermission('analytics.read')
           .select('fullName email assignedStates')
           .lean(),
         BookingModel.aggregate([
+          { $match: PRODUCTION_BOOKING_FILTER },
           {
             $group: {
               _id: '$state',
@@ -263,7 +268,7 @@ superAdminGovernanceExtRouter.get('/states', requirePermission('analytics.read')
       if (c.state && !stateMap.has(c.state)) {
         stateMap.set(c.state, {
           name: c.state,
-          code: c.state.slice(0, 2).toUpperCase(),
+          code: resolveIndianStateCode(c.state),
           operationalStatus: 'ACTIVE',
           slaAcceptanceMinutes: 10,
         });
@@ -273,7 +278,7 @@ superAdminGovernanceExtRouter.get('/states', requirePermission('analytics.read')
       if (l.state && !stateMap.has(l.state)) {
         stateMap.set(l.state, {
           name: l.state,
-          code: l.state.slice(0, 2).toUpperCase(),
+          code: resolveIndianStateCode(l.state),
           operationalStatus: 'ACTIVE',
           slaAcceptanceMinutes: 10,
         });
@@ -368,22 +373,34 @@ superAdminGovernanceExtRouter.patch(
     try {
       const body = z
         .object({
+          name: z.string().optional(),
           operationalStatus: z.enum(['ACTIVE', 'PAUSED']).optional(),
           slaAcceptanceMinutes: z.coerce.number().int().min(1).max(120).optional(),
           slaReportDelayHours: z.coerce.number().int().min(1).max(240).optional(),
           notes: z.string().max(400).optional(),
+          reason: z.string().max(400).optional(),
         })
         .parse(req.body);
 
       const stateCode = String(req.params.code).toUpperCase();
-      const updated = await StateModel.findOneAndUpdate({ code: stateCode }, body, { new: true });
+      let updated = await StateModel.findOneAndUpdate({ code: stateCode }, body, { new: true });
+      if (!updated && body.name) {
+        updated = await StateModel.create({
+          name: body.name,
+          code: stateCode,
+          operationalStatus: body.operationalStatus ?? 'ACTIVE',
+          slaAcceptanceMinutes: body.slaAcceptanceMinutes ?? 10,
+          slaReportDelayHours: body.slaReportDelayHours ?? 24,
+          notes: body.notes ?? body.reason,
+        });
+      }
       if (!updated) throw new AppError('State configuration not found', 404, 'STATE_NOT_FOUND');
 
       await recordAuditLog(req, {
         action: 'UPDATE_STATE_CONFIG',
         resourceType: 'State',
         resourceId: String(updated._id),
-        summary: `Updated ${updated.name} (${updated.code}) status=${updated.operationalStatus}`,
+        summary: `Updated ${updated.name} (${updated.code}) status=${updated.operationalStatus}${body.reason ? `: ${body.reason}` : ''}`,
       });
       sendSuccess(req, res, updated);
     } catch (err) {
@@ -441,33 +458,44 @@ superAdminGovernanceExtRouter.get(
       await runSlaEscalationSweep(state).catch(() => null);
 
       const scope: Record<string, unknown> = state && state !== 'ALL' ? { state } : {};
-      const [unassignedBookings, failedCollections, rejectedSamples, delayedReports, openEscalations, openTickets] =
-        await Promise.all([
-          BookingModel.find({
-            ...scope,
-            status: { $in: ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'] },
-          })
-            .sort({ dispatchEligibleAt: 1 })
-            .limit(25)
-            .lean(),
-          BookingModel.find({
-            ...scope,
-            status: { $in: ['COLLECTION_FAILED', 'ASSIGNMENT_FAILED'] },
-          })
-            .sort({ updatedAt: -1 })
-            .limit(20)
-            .lean(),
-          SampleModel.find({ status: 'REJECTED' }).sort({ updatedAt: -1 }).limit(20).lean(),
-          MedicalReportModel.find({ status: 'DELAYED' }).sort({ createdAt: -1 }).limit(20).lean(),
-          EscalationModel.find({ ...scope, status: { $ne: 'RESOLVED' } })
-            .sort({ createdAt: -1 })
-            .limit(30)
-            .lean(),
-          SupportTicketModel.find({ status: { $ne: 'RESOLVED' }, priority: { $in: ['HIGH', 'URGENT'] } })
-            .sort({ createdAt: -1 })
-            .limit(20)
-            .lean(),
-        ]);
+      const [
+        unassignedBookings,
+        failedCollections,
+        rejectedSamples,
+        delayedReports,
+        openEscalations,
+        resolvedEscalations,
+        openTickets,
+      ] = await Promise.all([
+        BookingModel.find({
+          ...scope,
+          status: { $in: ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'] },
+        })
+          .sort({ dispatchEligibleAt: 1 })
+          .limit(25)
+          .lean(),
+        BookingModel.find({
+          ...scope,
+          status: { $in: ['COLLECTION_FAILED', 'ASSIGNMENT_FAILED'] },
+        })
+          .sort({ updatedAt: -1 })
+          .limit(20)
+          .lean(),
+        SampleModel.find({ status: 'REJECTED' }).sort({ updatedAt: -1 }).limit(20).lean(),
+        MedicalReportModel.find({ status: 'DELAYED' }).sort({ createdAt: -1 }).limit(20).lean(),
+        EscalationModel.find({ ...scope, status: { $ne: 'RESOLVED' } })
+          .sort({ createdAt: -1 })
+          .limit(50)
+          .lean(),
+        EscalationModel.find({ ...scope, status: 'RESOLVED' })
+          .sort({ resolvedAt: -1, updatedAt: -1 })
+          .limit(25)
+          .lean(),
+        SupportTicketModel.find({ status: { $ne: 'RESOLVED' }, priority: { $in: ['HIGH', 'URGENT'] } })
+          .sort({ createdAt: -1 })
+          .limit(20)
+          .lean(),
+      ]);
 
       sendSuccess(req, res, {
         unassignedBookings,
@@ -475,6 +503,7 @@ superAdminGovernanceExtRouter.get(
         rejectedSamples,
         delayedReports,
         openEscalations,
+        resolvedEscalations,
         openTickets,
       });
     } catch (err) {
@@ -509,10 +538,11 @@ superAdminGovernanceExtRouter.patch(
   requirePermission('bookings.manage'),
   async (req, res, next) => {
     try {
-      const { resolutionNote, status } = z
+      const { resolutionNote, status, assignedOwnerName } = z
         .object({
           resolutionNote: z.string().min(3).max(500),
-          status: z.enum(['IN_REVIEW', 'RESOLVED']).default('RESOLVED'),
+          status: z.enum(['OPEN', 'ACKNOWLEDGED', 'IN_REVIEW', 'RESOLVED']).default('RESOLVED'),
+          assignedOwnerName: z.string().max(120).optional(),
         })
         .parse(req.body);
       const updated = await EscalationModel.findByIdAndUpdate(
@@ -520,7 +550,17 @@ superAdminGovernanceExtRouter.patch(
         {
           status,
           resolutionNote,
+          ...(assignedOwnerName ? { assignedOwnerName } : {}),
+          ...(status === 'ACKNOWLEDGED' ? { acknowledgedAt: new Date() } : {}),
           ...(status === 'RESOLVED' ? { resolvedAt: new Date() } : {}),
+          ...(status === 'OPEN' ? { resolvedAt: undefined } : {}),
+          $push: {
+            internalNotes: {
+              actorEmail: req.principal?.email ?? 'super-admin',
+              note: `[${status}] ${resolutionNote}`,
+              timestamp: new Date(),
+            },
+          },
         },
         { new: true },
       );

@@ -158,8 +158,18 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
       AuditLogModel.find().sort({ createdAt: -1 }).limit(8).lean(),
     ]);
 
-    const grossBookingValuePaise = txAgg[0]?.grossPaise ?? 0;
-    const netPlatformRevenuePaise = txAgg[0]?.commissionPaise ?? 0;
+    const bookingFallbackGbv = await BookingModel.aggregate([
+      { $match: { ...PRODUCTION_BOOKING_FILTER, ...dateFilter, paymentStatus: { $ne: 'FAILED' } } },
+      { $group: { _id: null, grossPaise: { $sum: '$totalPaise' } } },
+    ]);
+
+    const txGrossPaise = txAgg[0]?.grossPaise ?? 0;
+    const grossBookingValuePaise =
+      txGrossPaise > 0 ? txGrossPaise : (bookingFallbackGbv[0]?.grossPaise ?? 0);
+    const netPlatformRevenuePaise =
+      txGrossPaise > 0
+        ? (txAgg[0]?.commissionPaise ?? 0)
+        : Math.round(grossBookingValuePaise * 0.15);
     const refundsPaise = refundAgg[0]?.refundedPaise ?? 0;
     const pendingSettlementsPaise = settlementAgg[0]?.pendingPaise ?? 0;
 

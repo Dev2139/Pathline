@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Clock, MapPin, ShieldAlert, UserCheck } fr
 import { toast } from 'sonner';
 import { Button, EnterpriseBadge, SideDrawer } from '@pathline/shared-ui';
 import { adminApi, type SlaBreachRecord } from '../../services/adminApi';
+import { formatDurationMinutes, formatLifecycleStatus } from '../../utils/formatters';
 
 export const SLABreachPanel: React.FC = () => {
   const qc = useQueryClient();
@@ -117,7 +118,7 @@ export const SLABreachPanel: React.FC = () => {
                     <td className="p-3">
                       <EnterpriseBadge tone={b.severity === 'CRITICAL' ? 'error' : 'warning'}>
                         <Clock className="mr-1 h-3 w-3" />
-                        {b.elapsedMinutes}m ({b.severity})
+                        {formatDurationMinutes(b.elapsedMinutes)} ({formatLifecycleStatus(b.severity).label})
                       </EnterpriseBadge>
                     </td>
                     <td className="p-3 font-semibold text-[#15803D]">

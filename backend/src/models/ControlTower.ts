@@ -75,15 +75,18 @@ export interface IEscalation extends Document {
   slaRuleKey?: string;
   uniqueEventKey?: string;
   assignedStateAdminId?: string;
+  assignedOwnerName?: string;
   state: string;
   city: string;
   category: string;
   priority: 'MEDIUM' | 'HIGH' | 'CRITICAL';
   description: string;
   raisedBy: string;
-  status: 'OPEN' | 'IN_REVIEW' | 'RESOLVED';
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'IN_REVIEW' | 'RESOLVED';
   resolutionNote?: string;
+  acknowledgedAt?: Date;
   resolvedAt?: Date;
+  internalNotes?: Array<{ actorEmail: string; note: string; timestamp: Date }>;
 }
 
 const escalationSchema = new Schema<IEscalation>(
@@ -93,15 +96,31 @@ const escalationSchema = new Schema<IEscalation>(
     slaRuleKey: { type: String },
     uniqueEventKey: { type: String, sparse: true, unique: true },
     assignedStateAdminId: { type: String, index: true },
+    assignedOwnerName: { type: String },
     state: { type: String, required: true, index: true },
     city: { type: String, required: true, index: true },
     category: { type: String, required: true },
     priority: { type: String, enum: ['MEDIUM', 'HIGH', 'CRITICAL'], default: 'HIGH' },
     description: { type: String, required: true },
     raisedBy: { type: String, required: true },
-    status: { type: String, enum: ['OPEN', 'IN_REVIEW', 'RESOLVED'], default: 'OPEN' },
+    status: {
+      type: String,
+      enum: ['OPEN', 'ACKNOWLEDGED', 'IN_REVIEW', 'RESOLVED'],
+      default: 'OPEN',
+    },
     resolutionNote: { type: String },
+    acknowledgedAt: { type: Date },
     resolvedAt: { type: Date },
+    internalNotes: {
+      type: [
+        {
+          actorEmail: String,
+          note: String,
+          timestamp: Date,
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true },
 );

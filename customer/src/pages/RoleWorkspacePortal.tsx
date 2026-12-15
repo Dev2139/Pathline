@@ -169,6 +169,23 @@ export const RoleWorkspacePortal: React.FC<{
     queryFn: () => customerApiClient.get<SuperAdminDashPayload>('/super-admin/dashboard'),
     enabled: Boolean(isAuthenticated && activeScope === 'super-admin' && expectedScope === 'super-admin'),
   });
+  const saOverviewQ = useQuery({
+    queryKey: ['sa-ws', 'overview'],
+    queryFn: () =>
+      customerApiClient.get<{
+        kpis: {
+          grossBookingValuePaise: number;
+          netPlatformRevenuePaise: number;
+          totalBookings: number;
+          completedBookings: number;
+          slaCompliancePct: number;
+          activeStates: number;
+          activeCities: number;
+          serviceablePincodes: number;
+        };
+      }>('/super-admin/command-center/overview?preset=all'),
+    enabled: Boolean(isAuthenticated && activeScope === 'super-admin' && expectedScope === 'super-admin'),
+  });
   const saStatesQ = useQuery({
     queryKey: ['sa-ws', 'states'],
     queryFn: () => customerApiClient.get<StateRow[]>('/super-admin/states'),
@@ -541,30 +558,30 @@ export const RoleWorkspacePortal: React.FC<{
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <KpiCard
-                  label="Total Bookings"
-                  value={saDashQ.data?.kpis.totalBookings ?? 0}
-                  hint={`${saDashQ.data?.kpis.completedBookings ?? 0} completed`}
-                  icon={CalendarCheck}
-                  tone="yellow"
-                />
-                <KpiCard
-                  label="Gross Booking Value"
-                  value={formatInr(saDashQ.data?.kpis.grossBookingValuePaise ?? 0)}
-                  hint={`Net share ${formatInr(saDashQ.data?.kpis.netPlatformRevenuePaise ?? 0)}`}
+                  label="Gross Booking Value (GBV)"
+                  value={formatInr(saOverviewQ.data?.kpis.grossBookingValuePaise ?? saDashQ.data?.kpis.grossBookingValuePaise ?? 0)}
+                  hint={`Net Platform Share ${formatInr(saOverviewQ.data?.kpis.netPlatformRevenuePaise ?? saDashQ.data?.kpis.netPlatformRevenuePaise ?? 0)}`}
                   icon={IndianRupee}
                   tone="success"
                 />
                 <KpiCard
+                  label="Total Bookings"
+                  value={saOverviewQ.data?.kpis.totalBookings ?? saDashQ.data?.kpis.totalBookings ?? 0}
+                  hint={`${saOverviewQ.data?.kpis.completedBookings ?? saDashQ.data?.kpis.completedBookings ?? 0} completed`}
+                  icon={CalendarCheck}
+                  tone="yellow"
+                />
+                <KpiCard
                   label="Active States & Cities"
-                  value={`${(saStatesQ.data ?? []).filter((s) => s.operationalStatus === 'ACTIVE').length} / ${saDashQ.data?.kpis.serviceableCities ?? 0}`}
-                  hint={`${saDashQ.data?.kpis.serviceablePincodes ?? 0} serviceable PINs`}
+                  value={`${saOverviewQ.data?.kpis.activeStates ?? (saStatesQ.data ?? []).filter((s) => s.operationalStatus === 'ACTIVE').length} / ${saOverviewQ.data?.kpis.activeCities ?? saDashQ.data?.kpis.serviceableCities ?? 0}`}
+                  hint={`${saOverviewQ.data?.kpis.serviceablePincodes ?? saDashQ.data?.kpis.serviceablePincodes ?? 0} serviceable PINs`}
                   icon={Globe2}
                   tone="info"
                 />
                 <KpiCard
-                  label="Open SLA Escalations"
-                  value={saTowerQ.data?.openEscalations.length ?? 0}
-                  hint={`${saDashQ.data?.kpis.pendingLabApprovals ?? 0} pending lab reviews`}
+                  label="SLA Compliance & Escalations"
+                  value={`${saOverviewQ.data?.kpis.slaCompliancePct ?? 100}%`}
+                  hint={`${saTowerQ.data?.openEscalations.length ?? 0} open escalations • ${saDashQ.data?.kpis.pendingLabApprovals ?? 0} pending labs`}
                   icon={ShieldAlert}
                   tone="warning"
                 />

@@ -12,17 +12,17 @@ import {
   CalendarCheck,
   CreditCard,
   FileText,
-  Flag,
   FlaskConical,
   Globe2,
   HelpCircle,
+  KeyRound,
   LayoutDashboard,
-  Lock,
   MapPin,
   Package,
   PlusCircle,
   Radar,
   Server,
+  Settings,
   ShieldAlert,
   TestTube,
   Truck,
@@ -59,6 +59,13 @@ import {
   SuperAdminLocationsFinanceView,
   SuperAdminSystemView,
 } from './pages/SuperAdminGovernancePages';
+import {
+  SuperAdminAgentsNetworkPage,
+  SuperAdminAuditLogsSearchPage,
+  SuperAdminPlatformSettingsPage,
+  SuperAdminReportsQualityPage,
+  SuperAdminRolesPermissionsPage,
+} from './pages/SuperAdminPlatformPages';
 import {
   SuperAdminAnalyticsPage,
   SuperAdminControlTowerPage,
@@ -97,7 +104,8 @@ import { PackageManagementPage } from './pages/PackageManagementPage';
 import { SuperAdminCatalogGovernancePage } from './pages/SuperAdminCatalogGovernancePage';
 import { CollectionApplicationsPage } from './pages/CollectionApplicationsPage';
 import { adminApi, adminClient } from './services/adminApi';
-import { superAdminApi } from './services/superAdminApi';
+import { superAdminApi, type GlobalSearchResponse } from './services/superAdminApi';
+import { formatInr, formatLifecycleStatus } from './utils/formatters';
 import { getAuthPortalOrigin } from './config/portals';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
@@ -170,93 +178,62 @@ function buildSuperAdminNavGroups(counts?: {
       label: 'OVERVIEW',
       items: [
         { key: 'super-admin/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard },
-        { key: 'super-admin/bi', label: 'Business Intelligence', icon: BarChart3 },
-        { key: 'super-admin/live', label: 'Live Command Center', icon: Radar },
-        { key: 'super/analytics', label: 'Operations Analytics', icon: Activity },
-      ],
-    },
-    {
-      label: 'OPERATIONS',
-      items: [
-        { key: 'super-admin/bookings', label: 'All Bookings', icon: CalendarCheck },
-        { key: 'book-order', label: 'Book Patient Order', icon: PlusCircle },
-        { key: 'samples', label: 'Sample Collection', icon: TestTube },
-        { key: 'reports', label: 'Report Management', icon: FileText },
         {
           key: 'super/control-tower',
-          label: 'SLA Control Tower',
-          icon: ShieldAlert,
+          label: 'Live SLA Control Tower',
+          icon: Radar,
           badge: counts?.escalations && counts.escalations > 0 ? counts.escalations : undefined,
         },
-        { key: 'escalations', label: 'Escalation Management', icon: ShieldAlert },
+        { key: 'super-admin/bi', label: 'Business Analytics', icon: BarChart3 },
       ],
     },
     {
-      label: 'GOVERNANCE & NETWORK',
+      label: 'NETWORK & GOVERNANCE',
       items: [
         { key: 'super/states', label: 'States & Territories', icon: Globe2 },
-        { key: 'super/locations', label: 'Cities & PIN Zones', icon: MapPin },
         { key: 'super/admins', label: 'State Administrators', icon: Users },
-        { key: 'super-admin/labs', label: 'Laboratory Partners', icon: Building2 },
-        { key: 'agents', label: 'Collection Agents', icon: Truck },
+        { key: 'super-admin/labs', label: 'Laboratory Network', icon: Building2 },
+        { key: 'super/agents', label: 'Collection Agents', icon: Truck },
         {
           key: 'super/approvals',
-          label: 'Partner Onboarding',
+          label: 'Lab Approvals',
           icon: UserCheck,
           badge: counts?.approvals && counts.approvals > 0 ? counts.approvals : undefined,
         },
       ],
     },
     {
-      label: 'FINANCE & REVENUE',
+      label: 'OPERATIONS',
       items: [
-        {
-          key: 'super/finance',
-          label: 'Settlements & Coupons',
-          icon: CreditCard,
-          badge: counts?.settlements && counts.settlements > 0 ? counts.settlements : undefined,
-        },
-        { key: 'finance', label: 'Transactions', icon: CreditCard },
-        { key: 'super/payouts', label: 'Agent Payouts', icon: Wallet },
-        { key: 'super-admin/reconciliation', label: 'Reconciliation & Refunds', icon: Calculator },
-        { key: 'pricing-slabs', label: 'Commission Slabs', icon: Calculator },
-        { key: 'super/pricing-simulator', label: 'Pricing Simulator', icon: Calculator },
-      ],
-    },
-    {
-      label: 'PRODUCTS & SERVICES',
-      items: [
-        { key: 'tests', label: 'Diagnostic Test Catalogue', icon: FlaskConical },
-        { key: 'packages', label: 'Health Packages', icon: Package },
-        { key: 'super/catalog-governance', label: 'Catalog Governance', icon: ShieldAlert },
-      ],
-    },
-    {
-      label: 'PATIENT EXPERIENCE',
-      items: [
+        { key: 'super-admin/bookings', label: 'All Bookings', icon: CalendarCheck },
+        { key: 'super/reports-quality', label: 'Reports & Quality', icon: FileText },
         {
           key: 'super-admin/grievances',
-          label: 'Grievances & Reviews',
+          label: 'Patient Grievances',
           icon: HelpCircle,
           badge: counts?.grievances && counts.grievances > 0 ? counts.grievances : undefined,
         },
-        { key: 'rewards', label: 'Promotions & Rewards', icon: BookOpen },
       ],
     },
     {
-      label: 'GROWTH & REPORTING',
+      label: 'FINANCE',
       items: [
-        { key: 'super-admin/reports-center', label: 'Reporting & Export Center', icon: FileText },
+        { key: 'super/payouts', label: 'Revenue & Finance', icon: Calculator },
+        {
+          key: 'super-admin/reconciliation',
+          label: 'Settlements & Refunds',
+          icon: CreditCard,
+          badge: counts?.settlements && counts.settlements > 0 ? counts.settlements : undefined,
+        },
       ],
     },
     {
-      label: 'SECURITY & ADMINISTRATION',
+      label: 'PLATFORM MANAGEMENT',
       items: [
-        { key: 'super-admin/security', label: 'Security Center', icon: Lock },
+        { key: 'super/roles', label: 'Roles & Permissions', icon: KeyRound },
         { key: 'super/audit-logs', label: 'Audit Logs', icon: ShieldAlert },
         { key: 'super-admin/system-health', label: 'System Health', icon: Server },
-        { key: 'super/feature-flags', label: 'Feature Flags', icon: Flag },
-        { key: 'troubleshooting', label: 'Troubleshooting Guide', icon: BookOpen },
+        { key: 'super/settings', label: 'Platform Settings', icon: Settings },
       ],
     },
   ];
@@ -270,6 +247,7 @@ function UnifiedAdminShellLayout() {
   const [restoringSession, setRestoringSession] = useState(!accessToken);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
+  const [saCmdResults, setSaCmdResults] = useState<GlobalSearchResponse | null>(null);
   const [cmdResults, setCmdResults] = useState<{
     bookings: Array<{ _id: string; bookingNumber: string; customerName: string; status: string }>;
     labs: Array<{ _id: string; name: string; city: string }>;
@@ -397,6 +375,12 @@ function UnifiedAdminShellLayout() {
     setCmdQuery(val);
     if (val.trim().length < 2) {
       setCmdResults(null);
+      setSaCmdResults(null);
+      return;
+    }
+    if (isSuperAdmin) {
+      const saRes = await superAdminApi.globalSearch(val.trim()).catch(() => null);
+      setSaCmdResults(saRes);
       return;
     }
     const res = await adminApi.globalSearch(val.trim());
@@ -708,11 +692,27 @@ function UnifiedAdminShellLayout() {
             path="/super/audit-logs"
             element={
               isSuperAdmin ? (
-                <SuperAdminSystemView mode="audit" />
+                <SuperAdminAuditLogsSearchPage />
               ) : (
                 <Navigate to="/dashboard" replace />
               )
             }
+          />
+          <Route
+            path="/super/agents"
+            element={isSuperAdmin ? <SuperAdminAgentsNetworkPage /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super/reports-quality"
+            element={isSuperAdmin ? <SuperAdminReportsQualityPage /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super/roles"
+            element={isSuperAdmin ? <SuperAdminRolesPermissionsPage /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
+          />
+          <Route
+            path="/super/settings"
+            element={isSuperAdmin ? <SuperAdminPlatformSettingsPage /> : <Navigate to={`${adminBasePath}/dashboard`} replace />}
           />
           <Route
             path="/super/feature-flags"
@@ -757,10 +757,117 @@ function UnifiedAdminShellLayout() {
           autoFocus
           value={cmdQuery}
           onChange={(e) => void handleGlobalSearch(e.target.value)}
-          placeholder="Search booking #, customer, lab, or test code..."
+          placeholder={
+            isSuperAdmin
+              ? 'Search bookings, labs, states, admins, agents, tickets, settlements...'
+              : 'Search booking #, customer, lab, or test code...'
+          }
           className="h-11 w-full rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFCC00] focus:outline-none"
         />
-        {cmdResults ? (
+        {isSuperAdmin && saCmdResults ? (
+          <div className="mt-4 space-y-2.5 text-xs">
+            {saCmdResults.bookings.map((b) => (
+              <button
+                key={b._id}
+                type="button"
+                onClick={() => {
+                  setCmdOpen(false);
+                  navigate('/super-admin/bookings');
+                }}
+                className="flex w-full justify-between rounded-lg border border-[#E4E7EC] p-2.5 hover:bg-[#FFF9E5]"
+              >
+                <strong>
+                  Booking {b.bookingNumber} • {b.city}, {b.state} ({b.customerPhoneMasked})
+                </strong>
+                <span>{formatLifecycleStatus(b.status).label}</span>
+              </button>
+            ))}
+            {saCmdResults.labs.map((l) => (
+              <button
+                key={l._id}
+                type="button"
+                onClick={() => {
+                  setCmdOpen(false);
+                  navigate('/super-admin/labs');
+                }}
+                className="flex w-full justify-between rounded-lg border border-[#E4E7EC] p-2.5 hover:bg-[#FFF9E5]"
+              >
+                <strong>Lab: {l.name}</strong>
+                <span>{l.city}, {l.state}</span>
+              </button>
+            ))}
+            {saCmdResults.states.map((st) => (
+              <button
+                key={st.code}
+                type="button"
+                onClick={() => {
+                  setCmdOpen(false);
+                  navigate(`/super/states/${st.code}`);
+                }}
+                className="flex w-full justify-between rounded-lg border border-[#E4E7EC] p-2.5 hover:bg-[#FFF9E5]"
+              >
+                <strong>State: {st.name} ({st.code})</strong>
+                <span>{formatLifecycleStatus(st.operationalStatus).label}</span>
+              </button>
+            ))}
+            {saCmdResults.agents.map((ag) => (
+              <button
+                key={ag._id}
+                type="button"
+                onClick={() => {
+                  setCmdOpen(false);
+                  navigate('/super/agents');
+                }}
+                className="flex w-full justify-between rounded-lg border border-[#E4E7EC] p-2.5 hover:bg-[#FFF9E5]"
+              >
+                <strong>Agent: {ag.fullName}</strong>
+                <span>{ag.city} • {formatLifecycleStatus(ag.availability).label}</span>
+              </button>
+            ))}
+            {saCmdResults.admins.map((ad) => (
+              <button
+                key={ad._id}
+                type="button"
+                onClick={() => {
+                  setCmdOpen(false);
+                  navigate('/super/admins');
+                }}
+                className="flex w-full justify-between rounded-lg border border-[#E4E7EC] p-2.5 hover:bg-[#FFF9E5]"
+              >
+                <strong>Admin: {ad.fullName}</strong>
+                <span>{ad.email}</span>
+              </button>
+            ))}
+            {saCmdResults.tickets.map((t) => (
+              <button
+                key={t._id}
+                type="button"
+                onClick={() => {
+                  setCmdOpen(false);
+                  navigate('/super-admin/grievances');
+                }}
+                className="flex w-full justify-between rounded-lg border border-[#E4E7EC] p-2.5 hover:bg-[#FFF9E5]"
+              >
+                <strong>Ticket {t.ticketNumber}: {t.subject}</strong>
+                <span>{formatLifecycleStatus(t.status).label}</span>
+              </button>
+            ))}
+            {saCmdResults.settlements.map((s) => (
+              <button
+                key={s._id}
+                type="button"
+                onClick={() => {
+                  setCmdOpen(false);
+                  navigate('/super-admin/reconciliation');
+                }}
+                className="flex w-full justify-between rounded-lg border border-[#E4E7EC] p-2.5 hover:bg-[#FFF9E5]"
+              >
+                <strong>Settlement {s.settlementRef}: {s.laboratoryName}</strong>
+                <span>{formatInr(s.netPayablePaise)}</span>
+              </button>
+            ))}
+          </div>
+        ) : cmdResults ? (
           <div className="mt-4 space-y-3 text-xs">
             {cmdResults.bookings.map((b) => (
               <button

@@ -316,8 +316,43 @@ export const superAdminApi = {
       '/super-admin/sla/sweep',
       state && state !== 'ALL' ? { state } : {},
     ),
-  resolveEscalation: (id: string, payload: { resolutionNote: string; status?: 'IN_REVIEW' | 'RESOLVED' }) =>
-    adminClient.patch(`/super-admin/escalations/${encodeURIComponent(id)}/resolve`, payload),
+  resolveEscalation: (
+    id: string,
+    payload: { resolutionNote: string; status?: 'OPEN' | 'ACKNOWLEDGED' | 'IN_REVIEW' | 'RESOLVED'; assignedOwnerName?: string },
+  ) => adminClient.patch(`/super-admin/escalations/${encodeURIComponent(id)}/resolve`, payload),
+  addEscalationNote: (id: string, payload: { note: string; assignedOwnerName?: string }) =>
+    adminClient.patch(`/super-admin/escalations/${encodeURIComponent(id)}/notes`, payload),
+  globalSearch: (q: string) =>
+    adminClient.get<GlobalSearchResponse>(`/super-admin/global-search?q=${encodeURIComponent(q)}`),
+  getReportsQuality: () =>
+    adminClient.get<ReportsQualityResponse>('/super-admin/reports-quality'),
+  getAgentAnalytics: (params?: { state?: string; q?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.state && params.state !== 'ALL') qs.set('state', params.state);
+    if (params?.q) qs.set('q', params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return adminClient.get<AgentAnalyticsRow[]>(`/super-admin/agents/analytics${suffix}`);
+  },
+  searchAuditLogs: (params?: { q?: string; result?: string; role?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.q) qs.set('q', params.q);
+    if (params?.result && params.result !== 'ALL') qs.set('result', params.result);
+    if (params?.role && params.role !== 'ALL') qs.set('role', params.role);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return adminClient.get<
+      Array<{
+        _id: string;
+        correlationId: string;
+        actorEmail: string;
+        actorRole: string;
+        action: string;
+        resourceType: string;
+        result: string;
+        summary: string;
+        createdAt: string;
+      }>
+    >(`/super-admin/audit-logs/search${suffix}`);
+  },
   simulatePricing: (payload: {
     patientPayablePaise: number;
     discountPaise?: number;
@@ -459,6 +494,9 @@ export interface CommandCenterOverview {
     activeEscalations: number;
     criticalEscalations: number;
     resolvedEscalations: number;
+    overdueReportsCount?: number;
+    pendingLabsCount?: number;
+    openTicketsCount?: number;
     activeStates: number;
     activeCities: number;
     serviceablePincodes: number;
@@ -499,6 +537,7 @@ export interface CommandCenterOverview {
     }>;
     paymentMethods: Array<{ method: string; count: number; amountPaise: number }>;
     statusDistribution: Array<{ status: string; label: string; color: string; count: number }>;
+    consolidatedStatusBuckets?: Array<{ key: string; label: string; color: string; count: number }>;
     lifecycleFunnel: Array<{ stage: string; count: number; conversionPct: number; dropOffPct: number }>;
     bookingHeatmap: Array<{ dayOfWeek: number; hour: number; count: number }>;
     turnaroundStats: {
@@ -743,9 +782,96 @@ export interface SuperAdminControlTowerResponse {
     priority: string;
     description: string;
     status: string;
+    assignedOwnerName?: string;
+    internalNotes?: Array<{ note: string; authorEmail: string; createdAt: string }>;
+    createdAt: string;
+  }>;
+  resolvedEscalations?: Array<{
+    _id: string;
+    escalationCode: string;
+    bookingNumber: string;
+    state: string;
+    city: string;
+    category: string;
+    priority: string;
+    description: string;
+    status: string;
+    resolutionNote?: string;
+    assignedOwnerName?: string;
+    resolvedAt?: string;
     createdAt: string;
   }>;
   openTickets: Array<{ _id: string; ticketNumber: string; subject: string; priority: string; status: string }>;
+}
+
+export interface GlobalSearchResponse {
+  bookings: Array<{ _id: string; bookingNumber: string; customerPhoneMasked: string; state: string; city: string; status: string; laboratoryName: string }>;
+  labs: Array<{ _id: string; name: string; city: string; state: string; verificationStatus: string }>;
+  states: Array<{ name: string; code: string; operationalStatus: string }>;
+  cities: Array<{ _id: string; name: string; state: string }>;
+  admins: Array<{ _id: string; fullName: string; email: string; role: string; portalScope: string; assignedStates?: string[] }>;
+  agents: Array<{ _id: string; fullName: string; city: string; state: string; availability: string; approvalStatus: string }>;
+  tickets: Array<{ _id: string; ticketNumber: string; category: string; priority: string; status: string; subject: string }>;
+  settlements: Array<{ _id: string; settlementRef: string; laboratoryName: string; netPayablePaise: number; status: string }>;
+}
+
+export interface ReportsQualityResponse {
+  summary: {
+    pending: number;
+    underReview: number;
+    published: number;
+    overdue: number;
+    avgTatHours: number | null;
+    sampleRejections: number;
+    qualityGrievances: number;
+  };
+  reports: Array<{
+    _id: string;
+    reportNumber: string;
+    bookingNumber: string;
+    patientName: string;
+    testName: string;
+    laboratoryName: string;
+    status: string;
+    version: number;
+    publishedAt?: string;
+    createdAt?: string;
+  }>;
+  rejectedSamples: Array<{
+    _id: string;
+    sampleCode: string;
+    bookingNumber: string;
+    patientName: string;
+    laboratoryName: string;
+    sampleType: string;
+    status: string;
+  }>;
+  labQuality: Array<{
+    _id: string;
+    name: string;
+    city: string;
+    state: string;
+    tatHours: number;
+    rating: number;
+    publishedCount: number;
+    delayedCount: number;
+  }>;
+}
+
+export interface AgentAnalyticsRow {
+  _id: string;
+  fullName: string;
+  agentType?: string;
+  state: string;
+  city: string;
+  zone: string;
+  approvalStatus: string;
+  availability: string;
+  activeAssignments: number;
+  completedCollections: number;
+  failedCollections: number;
+  successRatePct: number | null;
+  pincodeCount: number;
 }
 
 export interface PricingSimulationResult {

@@ -1,5 +1,5 @@
 import { BookingModel, MedicalReportModel, SampleModel } from '../models/Operations.js';
-import { TransactionModel, SettlementModel } from '../models/Finance.js';
+import { TransactionModel, SettlementModel, SupportTicketModel } from '../models/Finance.js';
 import { CityModel, ServiceAreaModel, StateModel } from '../models/Location.js';
 import { LaboratoryModel, CollectionAgentModel } from '../models/Partner.js';
 import { CustomerAccountModel } from '../models/CustomerBooking.js';
@@ -8,6 +8,53 @@ import { EscalationModel } from '../models/ControlTower.js';
 export const SERVICEABLE_PIN_QUERY = { isActive: true, isServiceable: { $ne: false } };
 export const ACTIVE_LAB_QUERY = { verificationStatus: 'APPROVED', isActive: true };
 export const PRODUCTION_BOOKING_FILTER = { isInternalTest: { $ne: true } };
+
+const INDIAN_STATE_CODE_MAP: Record<string, string> = {
+  'andhra pradesh': 'AP',
+  'arunachal pradesh': 'AR',
+  assam: 'AS',
+  bihar: 'BR',
+  chhattisgarh: 'CG',
+  goa: 'GA',
+  gujarat: 'GJ',
+  haryana: 'HR',
+  'himachal pradesh': 'HP',
+  jharkhand: 'JH',
+  karnataka: 'KA',
+  kerala: 'KL',
+  'madhya pradesh': 'MP',
+  maharashtra: 'MH',
+  manipur: 'MN',
+  meghalaya: 'ML',
+  mizoram: 'MZ',
+  nagaland: 'NL',
+  odisha: 'OR',
+  punjab: 'PB',
+  rajasthan: 'RJ',
+  sikkim: 'SK',
+  'tamil nadu': 'TN',
+  telangana: 'TG',
+  tripura: 'TR',
+  'uttar pradesh': 'UP',
+  uttarakhand: 'UK',
+  'west bengal': 'WB',
+  delhi: 'DL',
+  'delhi ncr': 'DL',
+  'jammu and kashmir': 'JK',
+  ladakh: 'LA',
+  chandigarh: 'CH',
+  puducherry: 'PY',
+};
+
+export function resolveIndianStateCode(stateName: string): string {
+  const key = stateName.trim().toLowerCase();
+  if (INDIAN_STATE_CODE_MAP[key]) return INDIAN_STATE_CODE_MAP[key]!;
+  const words = key.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0]![0] ?? 'I'}${words[1]![0] ?? 'N'}`.toUpperCase();
+  }
+  return stateName.trim().slice(0, 2).toUpperCase();
+}
 
 export interface CommandFilterParams {
   preset?: string;
@@ -110,8 +157,9 @@ export function resolveCommandDateRange(
       label = 'Custom Range';
       break;
     default:
-      start = new Date(referenceNow.getTime() - 30 * 86_400_000);
-      label = 'Last 30 Days';
+      start = undefined;
+      end = undefined;
+      label = 'All Time';
   }
 
   let prevStart: Date | undefined;
@@ -242,8 +290,9 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
     escalationsResolved,
     reportsPublished,
     reportsPending,
-    samplesCollected,
-    samplesProcessing,
+    overdueReportsCount,
+    pendingLabsCount,
+    openTicketsCount,
     filterOptions,
   ] = await Promise.all([
     BookingModel.find(bookingMatch)
@@ -396,13 +445,21 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
     MedicalReportModel.countDocuments({
       status: { $in: ['AWAITING_SAMPLE', 'PROCESSING', 'AWAITING_CLINICAL_REVIEW', 'DELAYED'] },
     }),
-    SampleModel.countDocuments({ status: { $in: ['COLLECTED', 'IN_TRANSIT', 'RECEIVED', 'ACCEPTED'] } }),
-    SampleModel.countDocuments({ status: { $in: ['RECEIVED', 'ACCEPTED'] } }),
+    MedicalReportModel.countDocuments({ status: 'DELAYED' }),
+    LaboratoryModel.countDocuments({ ...scopedState, verificationStatus: 'PENDING' }),
+    SupportTicketModel.countDocuments({ status: { $ne: 'RESOLVED' } }),
     Promise.all([
       LaboratoryModel.distinct('name', { verificationStatus: 'APPROVED' }),
       CollectionAgentModel.distinct('fullName', { approvalStatus: 'APPROVED' }),
     ]),
   ]);
+
+  const samplesCollected = await SampleModel.countDocuments({
+    status: { $in: ['COLLECTED', 'IN_TRANSIT', 'RECEIVED', 'ACCEPTED'] },
+  });
+  const samplesProcessing = await SampleModel.countDocuments({
+    status: { $in: ['RECEIVED', 'ACCEPTED'] },
+  });
 
   // Financial reconciliation using actual booking + transaction + commission rules
   const avgLabCommRate =
@@ -546,6 +603,55 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
 
   const repeatCustomersCount = customerRepeatAgg[0]?.repeatCustomers ?? 0;
 
+  // Mutually exclusive 5-category booking status donut (no double counting)
+  const completedCategoryCount = completedBookings;
+  const cancelledCategoryCount = bookingRows.filter((b) => b.status === 'CANCELLED').length;
+  const pendingCategoryCount = bookingRows.filter((b) =>
+    ['DRAFT', 'PENDING', 'PENDING_PAYMENT', 'CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'].includes(b.status),
+  ).length;
+  const inProgressCategoryCount = bookingRows.filter((b) =>
+    [
+      'AGENT_ASSIGNED',
+      'AGENT_EN_ROUTE',
+      'AGENT_ARRIVED',
+      'PATIENT_VERIFIED',
+      'SAMPLE_COLLECTED',
+      'SAMPLE_IN_TRANSIT',
+      'SAMPLE_RECEIVED',
+      'SAMPLE_ACCEPTED',
+      'PROCESSING',
+      'REPORT_UNDER_REVIEW',
+      'REPORT_APPROVED',
+    ].includes(b.status),
+  ).length;
+  const otherTerminalCount = Math.max(
+    0,
+    totalBookings -
+      completedCategoryCount -
+      cancelledCategoryCount -
+      pendingCategoryCount -
+      inProgressCategoryCount,
+  );
+
+  const consolidatedStatusBuckets = [
+    { key: 'COMPLETED', label: 'Completed', color: '#16A34A', count: completedCategoryCount },
+    { key: 'IN_PROGRESS', label: 'In Progress', color: '#2563EB', count: inProgressCategoryCount },
+    { key: 'PENDING', label: 'Pending', color: '#D97706', count: pendingCategoryCount },
+    { key: 'CANCELLED', label: 'Cancelled', color: '#DC2626', count: cancelledCategoryCount },
+    { key: 'OTHER', label: 'Failed / Rescheduled', color: '#7C3AED', count: otherTerminalCount },
+  ].filter((bucket) => bucket.count > 0 || bucket.key === 'COMPLETED' || bucket.key === 'IN_PROGRESS');
+
+  const activeStateSet = new Set([
+    ...stateDocs.filter((s) => s.operationalStatus === 'ACTIVE').map((s) => s.name),
+    ...cityDocs.map((c) => c.state),
+    ...labs.filter((l) => l.verificationStatus === 'APPROVED' && l.isActive).map((l) => l.state),
+  ]);
+
+  const activeCityCount = Math.max(
+    cityDocs.length,
+    new Set(areaDocs.map((a) => `${a.state}::${a.cityName}`)).size,
+  );
+
   return {
     meta: {
       rangeLabel: dateInfo.label,
@@ -579,16 +685,16 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
       samplesProcessing,
       reportsPublished,
       pendingReports: reportsPending,
+      overdueReportsCount,
+      pendingLabsCount,
+      openTicketsCount,
       slaCompliancePct,
       activeEscalations: escalationsOpen,
       criticalEscalations: escalationsCritical,
       resolvedEscalations: escalationsResolved,
       // Network
-      activeStates: new Set([
-        ...stateDocs.filter((s) => s.operationalStatus === 'ACTIVE').map((s) => s.name),
-        ...cityDocs.map((c) => c.state),
-      ]).size,
-      activeCities: cityDocs.length,
+      activeStates: activeStateSet.size,
+      activeCities: activeCityCount,
       serviceablePincodes: areaDocs.length,
       registeredLabs: labs.length,
       activeLabs: labs.filter((l) => l.verificationStatus === 'APPROVED' && l.isActive).length,
@@ -608,9 +714,9 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
     charts: {
       revenueSeries,
       revenueDistribution: [
-        { name: 'Pathline Commission Share', value: platformCommissionPaise, color: '#12B76A' },
-        { name: 'Laboratory Share', value: laboratoryPayablesPaise, color: '#7F56D9' },
-        { name: 'Collection Partner Share', value: agentPayablesPaise, color: '#F79009' },
+        { name: 'Pathline Commission Share', value: platformCommissionPaise, color: '#16A34A' },
+        { name: 'Laboratory Share', value: laboratoryPayablesPaise, color: '#2563EB' },
+        { name: 'Collection Partner Share', value: agentPayablesPaise, color: '#D97706' },
       ],
       waterfall: [
         { stage: 'Gross Booking Value', amountPaise: bookingGbvPaise, type: 'positive' },
@@ -631,6 +737,7 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
         count: m.count,
         amountPaise: m.amountPaise,
       })),
+      consolidatedStatusBuckets,
       statusDistribution: statusAgg.map((s) => ({
         status: s._id,
         ...formatBookingStatusMeta(s._id),

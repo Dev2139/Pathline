@@ -25,6 +25,7 @@ import { Button, EnterpriseBadge, KpiCard, SideDrawer } from '@pathline/shared-u
 import { toast } from 'sonner';
 import { adminApi } from '../services/adminApi';
 import { superAdminApi } from '../services/superAdminApi';
+import { formatLifecycleStatus } from '../utils/formatters';
 
 function formatInr(paise: number): string {
   return new Intl.NumberFormat('en-IN', {
@@ -261,6 +262,15 @@ export const SuperAdminBookingsWorkspacePage: React.FC = () => {
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [nextStatus, setNextStatus] = useState('AGENT_ASSIGNMENT_PENDING');
   const [reason, setReason] = useState('');
+  const [showCols, setShowCols] = useState({
+    patient: true,
+    location: true,
+    lab: true,
+    agent: true,
+    payment: true,
+    amount: true,
+  });
+  const [colsOpen, setColsOpen] = useState(false);
 
   const { data: statesList = [] } = useQuery({
     queryKey: ['super-admin', 'states'],
@@ -343,12 +353,39 @@ export const SuperAdminBookingsWorkspacePage: React.FC = () => {
             <option value="COMPLETED">Completed</option>
             <option value="CANCELLED">Cancelled</option>
           </select>
+          <Button size="sm" variant="outline" onClick={() => setColsOpen((v) => !v)}>
+            Columns
+          </Button>
           <Button size="sm" variant="outline" onClick={() => void superAdminApi.exportCsv('bookings', state)}>
             <Download className="mr-1.5 h-3.5 w-3.5" />
             Export CSV
           </Button>
         </div>
       </div>
+
+      {colsOpen ? (
+        <div className="flex flex-wrap gap-3 rounded-xl border border-[#E4E7EC] bg-white p-3 text-xs">
+          {(
+            [
+              ['patient', 'Patient'],
+              ['location', 'State / City'],
+              ['lab', 'Laboratory'],
+              ['agent', 'Collection Agent'],
+              ['payment', 'Payment'],
+              ['amount', 'Amount'],
+            ] as const
+          ).map(([k, lbl]) => (
+            <label key={k} className="flex items-center gap-1.5 font-medium">
+              <input
+                type="checkbox"
+                checked={showCols[k]}
+                onChange={() => setShowCols((c) => ({ ...c, [k]: !c[k] }))}
+              />
+              {lbl}
+            </label>
+          ))}
+        </div>
+      ) : null}
 
       <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC] bg-white">
         {isLoading ? (
@@ -358,13 +395,13 @@ export const SuperAdminBookingsWorkspacePage: React.FC = () => {
             <thead className="bg-[#F8FAFC] text-[11px] uppercase text-[#667085]">
               <tr>
                 <th className="p-3.5">Booking #</th>
-                <th className="p-3.5">Patient</th>
-                <th className="p-3.5">State / City</th>
-                <th className="p-3.5">Laboratory</th>
-                <th className="p-3.5">Collection Agent</th>
+                {showCols.patient ? <th className="p-3.5">Patient</th> : null}
+                {showCols.location ? <th className="p-3.5">State / City</th> : null}
+                {showCols.lab ? <th className="p-3.5">Laboratory</th> : null}
+                {showCols.agent ? <th className="p-3.5">Collection Agent</th> : null}
                 <th className="p-3.5">Status</th>
-                <th className="p-3.5">Payment</th>
-                <th className="p-3.5 text-right">Amount</th>
+                {showCols.payment ? <th className="p-3.5">Payment</th> : null}
+                {showCols.amount ? <th className="p-3.5 text-right">Amount</th> : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E4E7EC]">
@@ -375,13 +412,23 @@ export const SuperAdminBookingsWorkspacePage: React.FC = () => {
                   className="cursor-pointer hover:bg-[#FFFDF5]"
                 >
                   <td className="p-3.5 font-mono font-bold text-[#101828]">{b.bookingNumber}</td>
-                  <td className="p-3.5">{b.patientName}</td>
-                  <td className="p-3.5">{b.city}, {b.state} ({b.pincode})</td>
-                  <td className="p-3.5">{b.laboratoryName}</td>
-                  <td className="p-3.5">{b.assignedAgentName ?? 'Unassigned'}</td>
-                  <td className="p-3.5"><EnterpriseBadge tone="yellow">{b.status}</EnterpriseBadge></td>
-                  <td className="p-3.5"><EnterpriseBadge tone={b.paymentStatus === 'PAID' ? 'success' : 'warning'}>{b.paymentStatus}</EnterpriseBadge></td>
-                  <td className="p-3.5 text-right font-bold">{formatInr(b.totalPaise)}</td>
+                  {showCols.patient ? <td className="p-3.5">{b.patientName}</td> : null}
+                  {showCols.location ? <td className="p-3.5">{b.city}, {b.state} ({b.pincode})</td> : null}
+                  {showCols.lab ? <td className="p-3.5">{b.laboratoryName}</td> : null}
+                  {showCols.agent ? <td className="p-3.5">{b.assignedAgentName ?? 'Unassigned'}</td> : null}
+                  <td className="p-3.5">
+                    <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${formatLifecycleStatus(b.status).badgeClass}`}>
+                      {formatLifecycleStatus(b.status).label}
+                    </span>
+                  </td>
+                  {showCols.payment ? (
+                    <td className="p-3.5">
+                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${formatLifecycleStatus(b.paymentStatus).badgeClass}`}>
+                        {formatLifecycleStatus(b.paymentStatus).label}
+                      </span>
+                    </td>
+                  ) : null}
+                  {showCols.amount ? <td className="p-3.5 text-right font-bold">{formatInr(b.totalPaise)}</td> : null}
                 </tr>
               ))}
             </tbody>
@@ -432,8 +479,10 @@ export const SuperAdminBookingsWorkspacePage: React.FC = () => {
               <div className="mt-2 space-y-1.5">
                 {(detailQ.data.booking.statusHistory ?? []).map((h, i) => (
                   <div key={i} className="rounded-lg border border-[#F1F5F9] p-2">
-                    <span className="font-semibold">{h.from} → {h.to}</span>
-                    <span className="ml-2 text-[#667085]">by {h.actorRole}</span>
+                    <span className="font-semibold">
+                      {formatLifecycleStatus(h.from).label} → {formatLifecycleStatus(h.to).label}
+                    </span>
+                    <span className="ml-2 text-[#667085]">by {formatLifecycleStatus(h.actorRole).label}</span>
                     {h.reason ? <p className="text-[#667085]">{h.reason}</p> : null}
                   </div>
                 ))}

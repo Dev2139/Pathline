@@ -11,6 +11,7 @@ import {
   PRODUCTION_BOOKING_FILTER,
   resolveCommandDateRange,
 } from '../../services/superAdminMetricsService.js';
+import { CityModel, StateModel } from '../../models/Location.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
 import { SettlementModel, SupportTicketModel, TransactionModel } from '../../models/Finance.js';
 import { EscalationModel, CustomerReviewModel } from '../../models/ControlTower.js';
@@ -762,6 +763,260 @@ superAdminCommandExtRouter.patch(
       });
 
       sendSuccess(req, res, lab);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+superAdminCommandExtRouter.get(
+  '/global-search',
+  requirePermission('bookings.read'),
+  async (req, res, next) => {
+    try {
+      const q = String(req.query.q ?? '').trim();
+      if (q.length < 2) {
+        sendSuccess(req, res, {
+          bookings: [],
+          labs: [],
+          states: [],
+          cities: [],
+          admins: [],
+          agents: [],
+          tickets: [],
+          settlements: [],
+        });
+        return;
+      }
+
+      const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const [bookings, labs, states, cities, admins, agents, tickets, settlements] = await Promise.all([
+        BookingModel.find({
+          $or: [{ bookingNumber: regex }, { patientName: regex }, { city: regex }, { state: regex }],
+        })
+          .select('bookingNumber customerPhoneMasked state city status laboratoryName')
+          .limit(6)
+          .lean(),
+        LaboratoryModel.find({ $or: [{ name: regex }, { city: regex }, { state: regex }, { laboratoryCode: regex }] })
+          .select('name city state verificationStatus')
+          .limit(6)
+          .lean(),
+        StateModel.find({ $or: [{ name: regex }, { code: regex }] }).limit(5).lean(),
+        CityModel.find({ $or: [{ name: regex }, { state: regex }] }).limit(5).lean(),
+        UserModel.find({
+          portalScope: { $in: ['admin', 'super-admin'] },
+          $or: [{ fullName: regex }, { email: regex }],
+        })
+          .select('fullName email role portalScope assignedStates')
+          .limit(5)
+          .lean(),
+        CollectionAgentModel.find({ $or: [{ fullName: regex }, { city: regex }, { state: regex }] })
+          .select('fullName city state availability approvalStatus')
+          .limit(5)
+          .lean(),
+        SupportTicketModel.find({ $or: [{ ticketNumber: regex }, { subject: regex }, { category: regex }] })
+          .select('ticketNumber category priority status subject')
+          .limit(5)
+          .lean(),
+        SettlementModel.find({ $or: [{ settlementRef: regex }, { laboratoryName: regex }] })
+          .select('settlementRef laboratoryName netPayablePaise status')
+          .limit(5)
+          .lean(),
+      ]);
+
+      sendSuccess(req, res, { bookings, labs, states, cities, admins, agents, tickets, settlements });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+superAdminCommandExtRouter.get(
+  '/reports-quality',
+  requirePermission('analytics.read'),
+  async (req, res, next) => {
+    try {
+      const [reports, rejectedSamples, labStats, qualityTickets] = await Promise.all([
+        MedicalReportModel.find().sort({ updatedAt: -1 }).limit(100).lean(),
+        SampleModel.find({ status: 'REJECTED' }).sort({ updatedAt: -1 }).limit(30).lean(),
+        LaboratoryModel.find({ verificationStatus: 'APPROVED' })
+          .select('name city state reportTurnaroundHours rating')
+          .lean(),
+        SupportTicketModel.find({
+          category: { $regex: 'report|quality|sample|lab', $options: 'i' },
+        })
+          .sort({ createdAt: -1 })
+          .limit(20)
+          .lean(),
+      ]);
+
+      const pending = reports.filter((r) => ['AWAITING_SAMPLE', 'PROCESSING'].includes(r.status)).length;
+      const underReview = reports.filter((r) => r.status === 'AWAITING_CLINICAL_REVIEW').length;
+      const published = reports.filter((r) => r.status === 'PUBLISHED').length;
+      const overdue = reports.filter((r) => r.status === 'DELAYED').length;
+
+      const avgTatHours =
+        labStats.length > 0
+          ? Number(
+              (labStats.reduce((s, l) => s + (l.reportTurnaroundHours || 24), 0) / labStats.length).toFixed(1),
+            )
+          : null;
+
+      sendSuccess(req, res, {
+        summary: {
+          pending,
+          underReview,
+          published,
+          overdue,
+          avgTatHours,
+          sampleRejections: rejectedSamples.length,
+          qualityGrievances: qualityTickets.length,
+        },
+        reports: reports.slice(0, 40),
+        rejectedSamples,
+        labQuality: labStats.map((lab) => ({
+          _id: String(lab._id),
+          name: lab.name,
+          city: lab.city,
+          state: lab.state,
+          tatHours: lab.reportTurnaroundHours,
+          rating: lab.rating ?? null,
+          publishedCount: reports.filter((r) => r.laboratoryName === lab.name && r.status === 'PUBLISHED').length,
+          delayedCount: reports.filter((r) => r.laboratoryName === lab.name && r.status === 'DELAYED').length,
+        })),
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+superAdminCommandExtRouter.get(
+  '/agents/analytics',
+  requirePermission('agents.read'),
+  async (req, res, next) => {
+    try {
+      const state = req.query.state ? String(req.query.state) : undefined;
+      const q = String(req.query.q ?? '').trim().toLowerCase();
+      const filter: Record<string, unknown> = state && state !== 'ALL' ? { state } : {};
+
+      const [agents, bookings] = await Promise.all([
+        CollectionAgentModel.find(filter)
+          .select('fullName agentType state city zone approvalStatus availability activeAssignments completedCollections pincodes')
+          .sort({ completedCollections: -1 })
+          .lean(),
+        BookingModel.find({ ...PRODUCTION_BOOKING_FILTER, assignedAgentId: { $ne: null } })
+          .select('assignedAgentId status')
+          .lean(),
+      ]);
+
+      const bookingMap = new Map<string, { assigned: number; completed: number; failed: number }>();
+      for (const b of bookings) {
+        const key = String(b.assignedAgentId);
+        const cur = bookingMap.get(key) ?? { assigned: 0, completed: 0, failed: 0 };
+        cur.assigned += 1;
+        if (['SAMPLE_RECEIVED', 'SAMPLE_ACCEPTED', 'REPORT_PUBLISHED', 'COMPLETED'].includes(b.status)) {
+          cur.completed += 1;
+        } else if (b.status === 'COLLECTION_FAILED') {
+          cur.failed += 1;
+        }
+        bookingMap.set(key, cur);
+      }
+
+      const rows = agents
+        .map((a) => {
+          const stats = bookingMap.get(String(a._id)) ?? { assigned: 0, completed: a.completedCollections ?? 0, failed: 0 };
+          const totalHandled = Math.max(stats.assigned, stats.completed + stats.failed);
+          const successRatePct =
+            totalHandled > 0 ? Number(((stats.completed / totalHandled) * 100).toFixed(1)) : 100;
+          return {
+            _id: String(a._id),
+            fullName: a.fullName,
+            agentType: a.agentType,
+            state: a.state,
+            city: a.city,
+            zone: a.zone,
+            approvalStatus: a.approvalStatus,
+            availability: a.availability,
+            activeAssignments: a.activeAssignments ?? 0,
+            completedCollections: Math.max(a.completedCollections ?? 0, stats.completed),
+            failedCollections: stats.failed,
+            successRatePct,
+            pincodeCount: (a.pincodes ?? []).length,
+          };
+        })
+        .filter((row) => !q || row.fullName.toLowerCase().includes(q) || row.city.toLowerCase().includes(q) || row.state.toLowerCase().includes(q));
+
+      sendSuccess(req, res, rows);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+superAdminCommandExtRouter.patch(
+  '/escalations/:id/notes',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const { note, assignedOwnerName } = z
+        .object({
+          note: z.string().trim().min(2).max(400),
+          assignedOwnerName: z.string().max(120).optional(),
+        })
+        .parse(req.body);
+      const updated = await EscalationModel.findByIdAndUpdate(
+        req.params.id,
+        {
+          ...(assignedOwnerName ? { assignedOwnerName } : {}),
+          $push: {
+            internalNotes: {
+              actorEmail: req.principal?.email ?? 'super-admin',
+              note,
+              timestamp: new Date(),
+            },
+          },
+        },
+        { new: true },
+      );
+      if (!updated) throw new AppError('Escalation not found', 404, 'NOT_FOUND');
+
+      await recordAuditLog(req, {
+        action: 'ADD_ESCALATION_NOTE',
+        resourceType: 'Escalation',
+        resourceId: String(updated._id),
+        summary: `Updated ${updated.escalationCode}: ${note}`,
+      });
+      sendSuccess(req, res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+superAdminCommandExtRouter.get(
+  '/audit-logs/search',
+  requirePermission('audit.read'),
+  async (req, res, next) => {
+    try {
+      const q = String(req.query.q ?? '').trim();
+      const result = req.query.result ? String(req.query.result) : undefined;
+      const role = req.query.role ? String(req.query.role) : undefined;
+      const filter: Record<string, unknown> = {};
+      if (result && result !== 'ALL') filter.result = result;
+      if (role && role !== 'ALL') filter.actorRole = role;
+      if (q) {
+        const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        filter.$or = [
+          { actorEmail: regex },
+          { action: regex },
+          { summary: regex },
+          { resourceType: regex },
+          { correlationId: regex },
+        ];
+      }
+      const logs = await AuditLogModel.find(filter).sort({ createdAt: -1 }).limit(200).lean();
+      sendSuccess(req, res, logs);
     } catch (err) {
       next(err);
     }
