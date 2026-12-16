@@ -10,8 +10,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, SideDrawer } from '@pathline/shared-ui';
-import { labApi, type LabBookingDetailed } from '../services/labApi';
-import { formatDurationMinutes, formatInr, formatLabStatus } from '../utils/labFormatters';
+import { useLabPortal } from '../context/LabPortalContext.js';
+import type { LabBookingDetailed } from '../services/labApi.js';
+import { formatDurationMinutes, formatInr, formatLabStatus } from '../utils/labFormatters.js';
 
 interface LabBookingsPageProps {
   bookings: LabBookingDetailed[];
@@ -28,6 +29,7 @@ const REJECTION_REASONS = [
 ] as const;
 
 export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, loading, onRefresh }) => {
+  const { api } = useLabPortal();
   const [search, setSearch] = useState('');
   const [filterTab, setFilterTab] = useState<'ALL' | 'PENDING' | 'ACCEPTED' | 'REJECTED'>('ALL');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -74,7 +76,7 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
   const handleAccept = async (booking: LabBookingDetailed) => {
     setBusyId(booking._id);
     try {
-      await labApi.bookingDecision(booking._id, { decision: 'ACCEPT' });
+      await api.bookingDecision(booking._id, { decision: 'ACCEPT' });
       toast.success(`Accepted booking #${booking.bookingNumber}`);
       onRefresh();
     } catch (err) {
@@ -98,7 +100,7 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
     }
     setBusyId(decisionTarget.booking._id);
     try {
-      await labApi.bookingDecision(decisionTarget.booking._id, {
+      await api.bookingDecision(decisionTarget.booking._id, {
         decision: decisionTarget.mode,
         reason: reasonText,
       });
@@ -145,7 +147,6 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
         </div>
       </div>
 
-      {/* Summary Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 text-xs">
         {[
           { key: 'ALL' as const, label: 'Total Incoming', val: summary.total, cls: 'bg-white border-[#E5E7EB]' },
@@ -166,7 +167,6 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
         ))}
       </div>
 
-      {/* Table */}
       <div className="overflow-x-auto rounded-2xl border border-[#E5E7EB] bg-white shadow-sm">
         {filtered.length === 0 ? (
           <div className="p-8 text-center">
@@ -302,7 +302,6 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
         )}
       </div>
 
-      {/* Reject / Clarification Drawer */}
       <SideDrawer
         open={Boolean(decisionTarget)}
         onClose={() => setDecisionTarget(null)}
@@ -359,7 +358,6 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
         ) : null}
       </SideDrawer>
 
-      {/* Booking Inspector */}
       <SideDrawer
         open={Boolean(inspectBooking)}
         onClose={() => setInspectBooking(null)}

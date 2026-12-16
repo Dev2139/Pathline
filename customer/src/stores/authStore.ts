@@ -13,6 +13,7 @@ export interface CustomerUser {
   permissions?: string[];
   customerAccountId?: string;
   laboratoryId?: string;
+  laboratoryName?: string;
   collectionAgentId?: string;
   assignedStates?: string[];
   dashboardPath?: string;

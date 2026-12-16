@@ -170,6 +170,7 @@ export function App() {
           permissions: unifiedUser.permissions,
           customerAccountId: unifiedUser.customerAccountId,
           laboratoryId: unifiedUser.laboratoryId,
+          laboratoryName: unifiedUser.laboratoryName,
           collectionAgentId: unifiedUser.collectionAgentId,
           assignedStates: unifiedUser.assignedStates,
           dashboardPath: unifiedUser.dashboardPath,

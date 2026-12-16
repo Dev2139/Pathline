@@ -266,6 +266,9 @@ importers:
       '@pathline/api-client':
         specifier: workspace:*
         version: link:../packages/api-client
+      '@pathline/lab-portal':
+        specifier: workspace:*
+        version: link:../packages/lab-portal
       '@pathline/shared-types':
         specifier: workspace:*
         version: link:../packages/shared-types
@@ -336,6 +339,9 @@ importers:
       '@pathline/api-client':
         specifier: workspace:*
         version: link:../packages/api-client
+      '@pathline/lab-portal':
+        specifier: workspace:*
+        version: link:../packages/lab-portal
       '@pathline/shared-types':
         specifier: workspace:*
         version: link:../packages/shared-types
@@ -414,6 +420,49 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@26.6.11)
 
+  packages/lab-portal:
+    dependencies:
+      '@pathline/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@pathline/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      '@pathline/shared-ui':
+        specifier: workspace:*
+        version: link:../shared-ui
+      '@tanstack/react-query':
+        specifier: ^5.62.11
+        version: 5.108.7(@types/react@18.3.32)(react@18.3.1)
+      lucide-react:
+        specifier: ^0.469.0
+        version: 0.469.0(react@18.3.1)
+      recharts:
+        specifier: ^3.11.3
+        version: 3.11.3(@types/react@18.3.32)(react-dom@18.3.1(react@18.3.1))(react-is@19.3.1)(react@18.3.1)(redux@5.0.1)
+      sonner:
+        specifier: ^2.0.8
+        version: 2.0.8(@types/react@18.3.32)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^18.3.12
+        version: 18.3.32
+      '@types/react-dom':
+        specifier: ^18.3.1
+        version: 18.3.7(@types/react@18.3.32)
+      react:
+        specifier: ^18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: ^18.3.1
+        version: 18.3.1(react@18.3.1)
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@26.6.11)
+
   packages/shared-types:
     devDependencies:
       typescript:
@@ -463,79 +512,6 @@ importers:
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
-      vitest:
-        specifier: ^2.1.8
-        version: 2.1.9(@types/node@26.6.11)
-
-  super-admin:
-    dependencies:
-      '@pathline/api-client':
-        specifier: workspace:*
-        version: link:../packages/api-client
-      '@pathline/shared-types':
-        specifier: workspace:*
-        version: link:../packages/shared-types
-      '@pathline/shared-ui':
-        specifier: workspace:*
-        version: link:../packages/shared-ui
-      '@pathline/validation':
-        specifier: workspace:*
-        version: link:../packages/validation
-      '@tanstack/react-query':
-        specifier: ^5.62.11
-        version: 5.108.7(@types/react@18.3.32)(react@18.3.1)
-      '@tanstack/react-table':
-        specifier: ^9.3.1
-        version: 9.3.1(@types/react@18.3.32)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      date-fns:
-        specifier: ^4.4.0
-        version: 4.4.0
-      lucide-react:
-        specifier: ^0.469.0
-        version: 0.469.0(react@18.3.1)
-      react:
-        specifier: ^18.3.1
-        version: 18.3.1
-      react-dom:
-        specifier: ^18.3.1
-        version: 18.3.1(react@18.3.1)
-      react-router-dom:
-        specifier: ^7.1.1
-        version: 7.18.7(@types/react@18.3.32)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      recharts:
-        specifier: ^3.11.3
-        version: 3.11.3(@types/react@18.3.32)(react-dom@18.3.1(react@18.3.1))(react-is@19.3.1)(react@18.3.1)(redux@5.0.1)
-      sonner:
-        specifier: ^2.0.8
-        version: 2.0.8(@types/react@18.3.32)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      zustand:
-        specifier: ^5.0.2
-        version: 5.1.0(@types/react@18.3.32)(immer@11.2.14)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1))
-    devDependencies:
-      '@types/react':
-        specifier: ^18.3.12
-        version: 18.3.32
-      '@types/react-dom':
-        specifier: ^18.3.1
-        version: 18.3.7(@types/react@18.3.32)
-      '@vitejs/plugin-react':
-        specifier: ^4.3.4
-        version: 4.7.0(vite@6.4.6(@types/node@26.6.11)(jiti@1.21.7)(tsx@4.23.15))
-      autoprefixer:
-        specifier: ^10.4.20
-        version: 10.7.1(postcss@8.5.34)
-      postcss:
-        specifier: ^8.4.49
-        version: 8.5.34
-      tailwindcss:
-        specifier: ^3.4.17
-        version: 3.4.19(tsx@4.23.15)
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-      vite:
-        specifier: ^6.0.6
-        version: 6.4.6(@types/node@26.6.11)(jiti@1.21.7)(tsx@4.23.15)
       vitest:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@26.6.11)

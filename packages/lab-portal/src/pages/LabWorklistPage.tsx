@@ -12,9 +12,8 @@ import {
   Search,
 } from 'lucide-react';
 import { Button } from '@pathline/shared-ui';
-import { labApi } from '../services/labApi';
-import type { LabNavTab } from '../components/layout/LabShell';
-import { formatDurationMinutes, formatLabStatus } from '../utils/labFormatters';
+import { useLabPortal } from '../context/LabPortalContext.js';
+import { formatDurationMinutes, formatLabStatus, type LabNavTab } from '../utils/labFormatters.js';
 
 const WORKLIST_TABS = [
   { key: 'my-tasks', label: 'My Tasks' },
@@ -28,7 +27,8 @@ const WORKLIST_TABS = [
   { key: 'completed', label: 'Completed' },
 ] as const;
 
-export const LabWorklistPage: React.FC<{ onNavigate: (tab: LabNavTab) => void }> = ({ onNavigate }) => {
+export const LabWorklistPage: React.FC = () => {
+  const { api, onNavigate } = useLabPortal();
   const [tab, setTab] = useState<string>('my-tasks');
   const [q, setQ] = useState('');
   const [department, setDepartment] = useState('ALL');
@@ -46,7 +46,7 @@ export const LabWorklistPage: React.FC<{ onNavigate: (tab: LabNavTab) => void }>
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ['lab', 'worklist', tab, q, department, priority, page],
-    queryFn: () => labApi.getWorklist({ tab, q, department, priority, page, limit: 15 }),
+    queryFn: () => api.getWorklist({ tab, q, department, priority, page, limit: 15 }),
   });
 
   const items = data?.items ?? [];
@@ -98,7 +98,6 @@ export const LabWorklistPage: React.FC<{ onNavigate: (tab: LabNavTab) => void }>
         </div>
       </div>
 
-      {/* Tabs */}
       <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[#E5E7EB] bg-white p-2 shadow-sm">
         {WORKLIST_TABS.map((t) => (
           <button
@@ -119,7 +118,6 @@ export const LabWorklistPage: React.FC<{ onNavigate: (tab: LabNavTab) => void }>
         ))}
       </div>
 
-      {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#667085]" />

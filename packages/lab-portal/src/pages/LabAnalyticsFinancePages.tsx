@@ -24,18 +24,17 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import { Button, KpiCard, SideDrawer } from '@pathline/shared-ui';
-import { labApi } from '../services/labApi';
-import { useLabAuthStore } from '../stores/labAuthStore';
-import { canRoleViewFinance, formatInr, formatLabStatus } from '../utils/labFormatters';
+import { useLabPortal } from '../context/LabPortalContext.js';
+import { canRoleViewFinance, formatInr, formatLabStatus } from '../utils/labFormatters.js';
 
 export const LabAnalyticsPage: React.FC = () => {
-  const { staff } = useLabAuthStore();
+  const { api, staff } = useLabPortal();
   const canFinance = canRoleViewFinance(staff?.role);
   const [tab, setTab] = useState<'overview' | 'bookings' | 'tests' | 'tat' | 'quality' | 'finance'>('overview');
 
   const { data, isLoading } = useQuery({
     queryKey: ['lab', 'analytics'],
-    queryFn: () => labApi.getAnalytics(),
+    queryFn: () => api.getAnalytics(),
   });
 
   if (isLoading || !data) return <p className="text-xs text-[#667085]">Computing laboratory analytics...</p>;
@@ -165,16 +164,17 @@ export const LabAnalyticsPage: React.FC = () => {
 };
 
 export const LabFinancePage: React.FC = () => {
+  const { api } = useLabPortal();
   const [discOpen, setDiscOpen] = useState(false);
   const [discForm, setDiscForm] = useState({ settlementRef: '', subject: '', details: '' });
 
   const { data, isLoading } = useQuery({
     queryKey: ['lab', 'finance-summary'],
-    queryFn: () => labApi.getFinanceSummary(),
+    queryFn: () => api.getFinanceSummary(),
   });
 
   const discMut = useMutation({
-    mutationFn: () => labApi.reportDiscrepancy(discForm),
+    mutationFn: () => api.reportDiscrepancy(discForm),
     onSuccess: () => {
       toast.success('Settlement discrepancy ticket submitted to Pathline Finance.');
       setDiscOpen(false);

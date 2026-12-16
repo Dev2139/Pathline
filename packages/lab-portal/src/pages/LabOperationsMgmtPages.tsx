@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, HelpCircle, Plus, ShieldCheck, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, SideDrawer } from '@pathline/shared-ui';
-import { labApi, type LabSettingsRecord } from '../services/labApi';
-import { useLabAuthStore } from '../stores/labAuthStore';
-import { formatIstDateTime, formatLabStatus } from '../utils/labFormatters';
+import { useLabPortal } from '../context/LabPortalContext.js';
+import type { LabSettingsRecord } from '../services/labApi.js';
+import { formatIstDateTime, formatLabStatus } from '../utils/labFormatters.js';
 
 export const LabTeamPage: React.FC = () => {
+  const { api } = useLabPortal();
   const qc = useQueryClient();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [form, setForm] = useState({
@@ -20,11 +21,11 @@ export const LabTeamPage: React.FC = () => {
 
   const { data: members = [], isLoading } = useQuery({
     queryKey: ['lab', 'team'],
-    queryFn: () => labApi.getTeam(),
+    queryFn: () => api.getTeam(),
   });
 
   const inviteMut = useMutation({
-    mutationFn: () => labApi.inviteTeamMember(form),
+    mutationFn: () => api.inviteTeamMember(form),
     onSuccess: () => {
       toast.success('Laboratory staff member provisioned.');
       setInviteOpen(false);
@@ -36,7 +37,7 @@ export const LabTeamPage: React.FC = () => {
 
   const statusMut = useMutation({
     mutationFn: (payload: { id: string; status: 'ACTIVE' | 'SUSPENDED' }) =>
-      labApi.updateTeamMember(payload.id, { status: payload.status }),
+      api.updateTeamMember(payload.id, { status: payload.status }),
     onSuccess: () => {
       toast.success('Staff access updated.');
       void qc.invalidateQueries({ queryKey: ['lab', 'team'] });
@@ -176,7 +177,7 @@ export const LabTeamPage: React.FC = () => {
 };
 
 export const LabProfilePage: React.FC = () => {
-  const { staff } = useLabAuthStore();
+  const { api, staff } = useLabPortal();
   const qc = useQueryClient();
   const [branchOpen, setBranchOpen] = useState(false);
   const [branchForm, setBranchForm] = useState({
@@ -190,11 +191,11 @@ export const LabProfilePage: React.FC = () => {
 
   const { data } = useQuery({
     queryKey: ['lab', 'profile'],
-    queryFn: () => labApi.getProfile(),
+    queryFn: () => api.getProfile(),
   });
 
   const branchMut = useMutation({
-    mutationFn: () => labApi.addBranch(branchForm),
+    mutationFn: () => api.addBranch(branchForm),
     onSuccess: () => {
       toast.success('Branch added to laboratory profile.');
       setBranchOpen(false);
@@ -273,18 +274,19 @@ export const LabProfilePage: React.FC = () => {
 };
 
 export const LabGrievancesPage: React.FC = () => {
+  const { api } = useLabPortal();
   const qc = useQueryClient();
   const [replyTarget, setReplyTarget] = useState<string | null>(null);
   const [note, setNote] = useState('');
 
   const { data: tickets = [], isLoading } = useQuery({
     queryKey: ['lab', 'grievances'],
-    queryFn: () => labApi.getGrievances(),
+    queryFn: () => api.getGrievances(),
   });
 
   const replyMut = useMutation({
     mutationFn: () =>
-      labApi.replyGrievance(replyTarget!, { status: 'RESOLVED', note: note.trim() }),
+      api.replyGrievance(replyTarget!, { status: 'RESOLVED', note: note.trim() }),
     onSuccess: () => {
       toast.success('Response recorded on ticket.');
       setReplyTarget(null);
@@ -380,16 +382,17 @@ const LAB_SETTINGS_TABS = [
 ] as const;
 
 export const LabSettingsPage: React.FC = () => {
+  const { api } = useLabPortal();
   const qc = useQueryClient();
   const [tab, setTab] = useState<(typeof LAB_SETTINGS_TABS)[number]>('General Information');
   const { data } = useQuery({
     queryKey: ['lab', 'settings'],
-    queryFn: () => labApi.getSettings(),
+    queryFn: () => api.getSettings(),
   });
   const [draft, setDraft] = useState<Partial<LabSettingsRecord>>({});
 
   const saveMut = useMutation({
-    mutationFn: () => labApi.updateSettings(draft),
+    mutationFn: () => api.updateSettings(draft),
     onSuccess: () => {
       toast.success('Laboratory settings updated.');
       void qc.invalidateQueries({ queryKey: ['lab', 'settings'] });

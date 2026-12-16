@@ -14,24 +14,20 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, SideDrawer } from '@pathline/shared-ui';
-import {
-  labApi,
-  type LabPrintReportResponse,
-  type LabReportDetailed,
-} from '../services/labApi';
-import { useLabAuthStore } from '../stores/labAuthStore';
+import { useLabPortal } from '../context/LabPortalContext.js';
+import type { LabPrintReportResponse, LabReportDetailed } from '../services/labApi.js';
 import {
   canRoleSignReports,
   formatIstDateTime,
   formatLabStatus,
-} from '../utils/labFormatters';
+} from '../utils/labFormatters.js';
 
 export const LabApprovalsPage: React.FC<{
   reports: LabReportDetailed[];
   loading: boolean;
   onRefresh: () => void;
 }> = ({ reports, loading, onRefresh }) => {
-  const { staff } = useLabAuthStore();
+  const { api, staff } = useLabPortal();
   const isSignatory = canRoleSignReports(staff?.role);
   const [tab, setTab] = useState<'REVIEW' | 'CRITICAL' | 'RETURNED' | 'APPROVED'>('REVIEW');
   const [inspectReport, setInspectReport] = useState<LabReportDetailed | null>(null);
@@ -58,7 +54,7 @@ export const LabApprovalsPage: React.FC<{
     }
     setBusy(true);
     try {
-      await labApi.reviewReport(inspectReport._id, {
+      await api.reviewReport(inspectReport._id, {
         decision,
         clinicalRemarks: remarks.trim() || undefined,
         reason: returnReason.trim() || undefined,
@@ -308,6 +304,7 @@ export const LabReportsPage: React.FC<{
   loading: boolean;
   onRefresh: () => void;
 }> = ({ reports, loading, onRefresh }) => {
+  const { api } = useLabPortal();
   const [confirmReport, setConfirmReport] = useState<LabReportDetailed | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
@@ -319,7 +316,7 @@ export const LabReportsPage: React.FC<{
     if (!confirmReport) return;
     setPublishing(true);
     try {
-      await labApi.publishReport(confirmReport._id);
+      await api.publishReport(confirmReport._id);
       toast.success(`Report ${confirmReport.reportNumber} published securely to authorized customer.`);
       setConfirmReport(null);
       onRefresh();
@@ -341,7 +338,7 @@ export const LabReportsPage: React.FC<{
       }
       const base64 = btoa(binary);
       const mimeType = file.type === 'text/plain' ? 'text/plain' : 'application/pdf';
-      await labApi.uploadReportFile(report._id, {
+      await api.uploadReportFile(report._id, {
         fileName: file.name,
         mimeType,
         contentBase64: base64,
@@ -358,7 +355,7 @@ export const LabReportsPage: React.FC<{
 
   const openPrintPreview = async (id: string) => {
     try {
-      const data = await labApi.getReportPrintView(id);
+      const data = await api.getReportPrintView(id);
       setPrintData(data);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to load printable clinical report');
@@ -371,7 +368,7 @@ export const LabReportsPage: React.FC<{
       return;
     }
     try {
-      await labApi.amendReport(amendTarget._id, { correctionReason: amendReason.trim() });
+      await api.amendReport(amendTarget._id, { correctionReason: amendReason.trim() });
       toast.success(`Opened controlled amendment on ${amendTarget.reportNumber}. Requires signatory re-approval.`);
       setAmendTarget(null);
       setAmendReason('');
@@ -451,7 +448,7 @@ export const LabReportsPage: React.FC<{
                     type="button"
                     onClick={async () => {
                       try {
-                        const blob = await labApi.downloadReportBlob(r._id);
+                        const blob = await api.downloadReportBlob(r._id);
                         window.open(URL.createObjectURL(blob), '_blank', 'noopener,noreferrer');
                       } catch (err) {
                         toast.error(err instanceof Error ? err.message : 'PDF unavailable');
@@ -486,7 +483,6 @@ export const LabReportsPage: React.FC<{
         </div>
       )}
 
-      {/* A4 Clinical Report Print Preview Drawer */}
       <SideDrawer
         open={Boolean(printData)}
         onClose={() => setPrintData(null)}
@@ -565,7 +561,6 @@ export const LabReportsPage: React.FC<{
         ) : null}
       </SideDrawer>
 
-      {/* Amendment Drawer */}
       <SideDrawer
         open={Boolean(amendTarget)}
         onClose={() => setAmendTarget(null)}

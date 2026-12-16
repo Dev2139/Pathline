@@ -12,10 +12,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, KpiCard, SideDrawer } from '@pathline/shared-ui';
-import { labApi } from '../services/labApi';
-import { formatDurationMinutes, formatIstDateTime, formatLabStatus } from '../utils/labFormatters';
+import { useLabPortal } from '../context/LabPortalContext.js';
+import { formatDurationMinutes, formatIstDateTime, formatLabStatus } from '../utils/labFormatters.js';
 
 export const LabQualityControlPage: React.FC = () => {
+  const { api } = useLabPortal();
   const qc = useQueryClient();
   const [incOpen, setIncOpen] = useState(false);
   const [qcOpen, setQcOpen] = useState(false);
@@ -45,11 +46,11 @@ export const LabQualityControlPage: React.FC = () => {
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['lab', 'quality'],
-    queryFn: () => labApi.getQuality(),
+    queryFn: () => api.getQuality(),
   });
 
   const incMut = useMutation({
-    mutationFn: () => labApi.createQualityIncident(incForm),
+    mutationFn: () => api.createQualityIncident(incForm),
     onSuccess: () => {
       toast.success('CAPA quality incident logged.');
       setIncOpen(false);
@@ -59,7 +60,7 @@ export const LabQualityControlPage: React.FC = () => {
   });
 
   const qcMut = useMutation({
-    mutationFn: () => labApi.createQcRecord(qcForm),
+    mutationFn: () => api.createQcRecord(qcForm),
     onSuccess: () => {
       toast.success('QC run recorded.');
       setQcOpen(false);
@@ -69,7 +70,7 @@ export const LabQualityControlPage: React.FC = () => {
   });
 
   const ackMut = useMutation({
-    mutationFn: () => labApi.acknowledgeCriticalResult(ackReportId!, ackForm),
+    mutationFn: () => api.acknowledgeCriticalResult(ackReportId!, ackForm),
     onSuccess: () => {
       toast.success('Critical result read-back acknowledged and audit-logged.');
       setAckReportId(null);
@@ -116,7 +117,6 @@ export const LabQualityControlPage: React.FC = () => {
         <KpiCard label="Open CAPA Incidents" value={data.metrics.openIncidents} hint={`${data.metrics.qcExceptions} QC exceptions`} icon={ShieldCheck} tone="purple" />
       </div>
 
-      {/* Critical Results Queue */}
       <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
         <h2 className="font-heading text-base font-bold text-[#101828]">
           Critical Results Queue ({data.criticalReports.length})
@@ -206,7 +206,6 @@ export const LabQualityControlPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Drawers */}
       <SideDrawer open={incOpen} onClose={() => setIncOpen(false)} title="Register CAPA Quality Incident">
         <div className="space-y-3 text-xs">
           <input
@@ -355,19 +354,20 @@ export const LabQualityControlPage: React.FC = () => {
 };
 
 export const LabSlaEscalationsPage: React.FC = () => {
+  const { api } = useLabPortal();
   const qc = useQueryClient();
   const [escTarget, setEscTarget] = useState<{ id: string; code: string } | null>(null);
   const [reason, setReason] = useState('');
 
   const { data, isLoading } = useQuery({
     queryKey: ['lab', 'sla-escalations'],
-    queryFn: () => labApi.getSlaEscalations(),
+    queryFn: () => api.getSlaEscalations(),
     refetchInterval: 30_000,
   });
 
   const resolveMut = useMutation({
     mutationFn: () =>
-      labApi.updateSlaEscalation(escTarget!.id, { status: 'RESOLVED', reason: reason.trim() }),
+      api.updateSlaEscalation(escTarget!.id, { status: 'RESOLVED', reason: reason.trim() }),
     onSuccess: () => {
       toast.success('Escalation resolved and synced with Admin Control Tower.');
       setEscTarget(null);

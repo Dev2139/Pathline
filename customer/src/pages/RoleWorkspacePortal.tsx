@@ -6,8 +6,6 @@ import {
   Building2,
   CalendarCheck,
   Download,
-  FileCheck2,
-  FlaskConical,
   Globe2,
   IndianRupee,
   LayoutDashboard,
@@ -29,6 +27,17 @@ import {
   type BreadcrumbItem,
   type NavGroup,
 } from '@pathline/shared-ui';
+import {
+  buildLabNavGroups,
+  createLabApi,
+  formatLabStatus,
+  LAB_TAB_TITLES,
+  LabGlobalSearchDrawer,
+  LabPortalProvider,
+  LabPortalWorkspace,
+  pathToLabTab,
+  type LabStaffSummary,
+} from '@pathline/lab-portal';
 import { resolveDashboardPath, type PortalAudience } from '@pathline/shared-types';
 import { toast } from 'sonner';
 import { useAuthStore } from '../stores/authStore';
@@ -129,6 +138,7 @@ export const RoleWorkspacePortal: React.FC<{
   const { isAuthenticated, user, accessToken, setSession, logout } = useAuthStore();
 
   const [stateDrawerOpen, setStateDrawerOpen] = useState(false);
+  const [labSearchOpen, setLabSearchOpen] = useState(false);
   const [newStateForm, setNewStateForm] = useState({ name: '', code: '', slaAcceptanceMinutes: '10' });
   const [resolveTarget, setResolveTarget] = useState<{ id: string; code: string } | null>(null);
   const [resolutionNote, setResolutionNote] = useState('');
@@ -259,20 +269,22 @@ export const RoleWorkspacePortal: React.FC<{
     enabled: Boolean(isAuthenticated && activeScope === 'agent' && expectedScope === 'agent'),
   });
 
+  const labApi = useMemo(
+    () =>
+      createLabApi(
+        customerApiClient,
+        () => useAuthStore.getState().accessToken,
+        import.meta.env.VITE_API_BASE_URL || '/api/v1',
+      ),
+    [],
+  );
+
   // Queries for Laboratory
-  const labDashQ = useQuery({
-    queryKey: ['lab-ws', 'dashboard'],
-    queryFn: () =>
-      customerApiClient.get<{
-        kpis: {
-          incomingBookings: number;
-          pendingSamples: number;
-          processingSamples: number;
-          pendingReports: number;
-          publishedReports: number;
-        };
-      }>('/laboratory/dashboard'),
+  const labOverviewQ = useQuery({
+    queryKey: ['lab', 'overview-badges', entityId],
+    queryFn: () => labApi.getOverview({ preset: 'all' }),
     enabled: Boolean(isAuthenticated && activeScope === 'laboratory' && expectedScope === 'laboratory'),
+    refetchInterval: 45_000,
   });
 
   const saveStateMut = useMutation({
@@ -344,6 +356,17 @@ export const RoleWorkspacePortal: React.FC<{
   const basePrefix =
     expectedScope === 'super-admin' ? '/super-admin' : `/${expectedScope}/${entityId}`;
 
+  const labTab = pathToLabTab(normalizedSection);
+  const labBadges = labOverviewQ.data
+    ? {
+        bookings: labOverviewQ.data.kpis.liveIncomingBookings,
+        samples: labOverviewQ.data.kpis.samplesInProcessing,
+        approvals: labOverviewQ.data.kpis.reportsAwaitingApproval,
+        sla: labOverviewQ.data.kpis.overdueReportsCount,
+        quality: labOverviewQ.data.kpis.criticalUnackCount,
+      }
+    : undefined;
+
   const navGroups: NavGroup[] =
     expectedScope === 'super-admin'
       ? [
@@ -386,12 +409,7 @@ export const RoleWorkspacePortal: React.FC<{
                 ],
               },
             ]
-          : [
-              {
-                label: 'LABORATORY PORTAL',
-                items: [{ key: 'dashboard', label: 'Lab Overview', icon: FlaskConical }],
-              },
-            ];
+          : buildLabNavGroups(user.role, labBadges);
 
   const handleWorkspaceSwitch = async (nextScope: PortalAudience) => {
     try {
@@ -409,6 +427,7 @@ export const RoleWorkspacePortal: React.FC<{
           permissions: res.user.permissions,
           customerAccountId: res.user.customerAccountId,
           laboratoryId: res.user.laboratoryId,
+          laboratoryName: res.user.laboratoryName,
           collectionAgentId: res.user.collectionAgentId,
           assignedStates: res.user.assignedStates,
           dashboardPath: res.user.dashboardPath,
@@ -453,6 +472,10 @@ export const RoleWorkspacePortal: React.FC<{
     window.URL.revokeObjectURL(url);
   };
 
+  const labName =
+    labOverviewQ.data?.meta.laboratoryName || user.laboratoryName || 'LABORATORY PARTNER';
+  const labOperationalStatus = labOverviewQ.data?.meta.operationalStatus ?? 'ACTIVE';
+
   const portalSubtitle =
     expectedScope === 'super-admin'
       ? 'SUPER ADMIN'
@@ -460,14 +483,28 @@ export const RoleWorkspacePortal: React.FC<{
         ? `STATE ADMIN · ${(user.assignedStates?.[0] ?? 'REGION').toUpperCase()}`
         : expectedScope === 'agent'
           ? 'COLLECTION PARTNER'
-          : 'LABORATORY PARTNER';
+          : labName;
 
-  const breadcrumbs: BreadcrumbItem[] = [
-    { label: portalSubtitle, onClick: () => navigate(`${basePrefix}/dashboard`) },
-    { label: normalizedSection.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) },
-  ];
+  const breadcrumbs: BreadcrumbItem[] =
+    expectedScope === 'laboratory'
+      ? [
+          { label: labName, onClick: () => navigate(`${basePrefix}/dashboard`) },
+          { label: LAB_TAB_TITLES[labTab] },
+        ]
+      : [
+          { label: portalSubtitle, onClick: () => navigate(`${basePrefix}/dashboard`) },
+          { label: normalizedSection.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) },
+        ];
 
   const dedicatedOrigin = getPortalOrigin(expectedScope);
+  const labStaff: LabStaffSummary = {
+    id: user.id,
+    fullName: user.name,
+    email: user.email ?? '',
+    role: user.role ?? 'LAB_TECHNICIAN',
+    laboratoryId: user.laboratoryId,
+    laboratoryName: labOverviewQ.data?.meta.laboratoryName ?? user.laboratoryName,
+  };
 
   return (
     <EnterpriseShell
@@ -478,11 +515,14 @@ export const RoleWorkspacePortal: React.FC<{
           ? `State: ${user.assignedStates?.[0] ?? 'Assigned State'}`
           : expectedScope === 'super-admin'
             ? 'Global Control Tower'
-            : user.role ?? expectedScope
+            : expectedScope === 'laboratory'
+              ? formatLabStatus(user.role).label
+              : user.role ?? expectedScope
       }
       navGroups={navGroups}
-      activeKey={normalizedSection}
+      activeKey={expectedScope === 'laboratory' ? labTab : normalizedSection}
       onSelectNav={(key) => navigate(`${basePrefix}/${key}`)}
+      onOpenCommandPalette={expectedScope === 'laboratory' ? () => setLabSearchOpen(true) : undefined}
       breadcrumbs={breadcrumbs}
       storageKey={`pathline_ws_${expectedScope}_collapsed`}
       onLogout={() => {
@@ -493,6 +533,16 @@ export const RoleWorkspacePortal: React.FC<{
       }}
       headerRight={
         <div className="flex items-center gap-2">
+          {expectedScope === 'laboratory' ? (
+            <span className="hidden items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-[#F6F8FA] px-2.5 py-1 text-[11px] font-semibold text-[#101828] sm:inline-flex">
+              <Activity
+                className={`h-3.5 w-3.5 ${
+                  labOperationalStatus === 'ACTIVE' ? 'text-[#16A34A]' : 'text-[#D97706]'
+                }`}
+              />
+              {labOperationalStatus === 'ACTIVE' ? 'Lab Operational' : 'Lab Paused'}
+            </span>
+          ) : null}
           <NotificationCenter
             items={notifData?.items ?? []}
             unreadCount={notifData?.unreadCount ?? 0}
@@ -937,21 +987,16 @@ export const RoleWorkspacePortal: React.FC<{
       ) : null}
 
       {expectedScope === 'laboratory' ? (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
-            <h1 className="font-heading text-2xl font-bold text-[#101828]">
-              Laboratory Partner Dashboard
-            </h1>
-            <p className="text-xs text-[#667085]">
-              Diagnostic workflow overview for Laboratory ID: {entityId}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <KpiCard label="Incoming Bookings" value={labDashQ.data?.kpis.incomingBookings ?? 0} icon={CalendarCheck} tone="yellow" />
-            <KpiCard label="Pending / Processing Samples" value={(labDashQ.data?.kpis.pendingSamples ?? 0) + (labDashQ.data?.kpis.processingSamples ?? 0)} icon={FlaskConical} tone="info" />
-            <KpiCard label="Published Reports" value={labDashQ.data?.kpis.publishedReports ?? 0} icon={FileCheck2} tone="success" />
-          </div>
-        </div>
+        <LabPortalProvider
+          value={{
+            api: labApi,
+            staff: labStaff,
+            onNavigate: (tab) => navigate(`${basePrefix}/${tab}`),
+          }}
+        >
+          <LabPortalWorkspace activeTab={labTab} />
+          <LabGlobalSearchDrawer open={labSearchOpen} onClose={() => setLabSearchOpen(false)} />
+        </LabPortalProvider>
       ) : null}
 
       <SideDrawer open={stateDrawerOpen} onClose={() => setStateDrawerOpen(false)} title="Register Operating State">

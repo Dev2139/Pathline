@@ -1,3 +1,84 @@
+import type { NavGroup } from '@pathline/shared-ui';
+import {
+  BarChart3,
+  Building2,
+  ClipboardCheck,
+  ClipboardList,
+  Clock,
+  FileCheck2,
+  FileSpreadsheet,
+  FlaskConical,
+  HelpCircle,
+  IndianRupee,
+  LayoutDashboard,
+  ListTodo,
+  Microscope,
+  Package,
+  Settings,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+
+export type LabNavTab =
+  | 'dashboard'
+  | 'worklist'
+  | 'bookings'
+  | 'samples'
+  | 'processing'
+  | 'results'
+  | 'approvals'
+  | 'published'
+  | 'quality'
+  | 'sla'
+  | 'analytics'
+  | 'settlements'
+  | 'catalogue'
+  | 'team'
+  | 'profile'
+  | 'grievances'
+  | 'settings';
+
+export const LAB_TAB_TITLES: Record<LabNavTab, string> = {
+  dashboard: 'Laboratory Overview',
+  worklist: 'Live Diagnostic Worklist',
+  bookings: 'Incoming Bookings',
+  samples: 'Sample Management',
+  processing: 'Test Processing',
+  results: 'Result Entry',
+  approvals: 'Clinical Report Approvals',
+  published: 'Published Reports',
+  quality: 'Quality Control & CAPA',
+  sla: 'SLA & Escalations',
+  analytics: 'Laboratory Analytics',
+  settlements: 'Earnings & Settlements',
+  catalogue: 'Test Catalogue',
+  team: 'Laboratory Team',
+  profile: 'Laboratory Profile',
+  grievances: 'Support & Grievances',
+  settings: 'Settings',
+};
+
+export function pathToLabTab(sectionOrPath: string): LabNavTab {
+  const s = sectionOrPath.toLowerCase();
+  if (s.includes('worklist')) return 'worklist';
+  if (s.includes('bookings')) return 'bookings';
+  if (s.includes('samples')) return 'samples';
+  if (s.includes('processing')) return 'processing';
+  if (s.includes('results')) return 'results';
+  if (s.includes('approvals')) return 'approvals';
+  if (s.includes('published') || s.includes('reports')) return 'published';
+  if (s.includes('quality')) return 'quality';
+  if (s.includes('sla')) return 'sla';
+  if (s.includes('analytics')) return 'analytics';
+  if (s.includes('settlements')) return 'settlements';
+  if (s.includes('catalogue')) return 'catalogue';
+  if (s.includes('team')) return 'team';
+  if (s.includes('profile')) return 'profile';
+  if (s.includes('grievances')) return 'grievances';
+  if (s.includes('settings')) return 'settings';
+  return 'dashboard';
+}
+
 export function formatInr(paise: number | undefined | null): string {
   const value = Number(paise ?? 0) / 100;
   return new Intl.NumberFormat('en-IN', {
@@ -141,4 +222,75 @@ export function canRoleViewFinance(role: string | undefined): boolean {
   return ['LAB_OWNER', 'LAB_MANAGER', 'LAB_PARTNER', 'LAB_FINANCE'].includes(
     (role ?? '').toUpperCase(),
   );
+}
+
+export interface LabNavBadges {
+  bookings?: number;
+  samples?: number;
+  approvals?: number;
+  sla?: number;
+  quality?: number;
+}
+
+export function buildLabNavGroups(role: string | undefined, badges?: LabNavBadges): NavGroup[] {
+  return [
+    {
+      label: 'OVERVIEW',
+      items: [
+        { key: 'dashboard', label: 'Lab Overview', icon: LayoutDashboard },
+        { key: 'worklist', label: 'Live Worklist', icon: ListTodo },
+      ],
+    },
+    {
+      label: 'LABORATORY OPERATIONS',
+      items: [
+        ...(canRoleAccessLabSection(role, 'bookings')
+          ? [{ key: 'bookings', label: 'Incoming Bookings', icon: ClipboardList, badge: badges?.bookings || undefined }]
+          : []),
+        ...(canRoleAccessLabSection(role, 'samples')
+          ? [{ key: 'samples', label: 'Sample Management', icon: FlaskConical, badge: badges?.samples || undefined }]
+          : []),
+        ...(canRoleAccessLabSection(role, 'processing')
+          ? [{ key: 'processing', label: 'Test Processing', icon: Microscope }]
+          : []),
+        ...(canRoleAccessLabSection(role, 'results')
+          ? [{ key: 'results', label: 'Result Entry', icon: FileSpreadsheet }]
+          : []),
+        ...(canRoleAccessLabSection(role, 'approvals')
+          ? [{ key: 'approvals', label: 'Report Approvals', icon: ClipboardCheck, badge: badges?.approvals || undefined }]
+          : []),
+        { key: 'published', label: 'Published Reports', icon: FileCheck2 },
+      ],
+    },
+    {
+      label: 'QUALITY & PERFORMANCE',
+      items: [
+        { key: 'quality', label: 'Quality Control', icon: ShieldCheck, badge: badges?.quality || undefined },
+        { key: 'sla', label: 'SLA & Escalations', icon: Clock, badge: badges?.sla || undefined },
+        { key: 'analytics', label: 'Lab Analytics', icon: BarChart3 },
+      ],
+    },
+    ...(canRoleViewFinance(role)
+      ? [
+          {
+            label: 'FINANCE',
+            items: [{ key: 'settlements', label: 'Earnings & Settlements', icon: IndianRupee }],
+          },
+        ]
+      : []),
+    {
+      label: 'LAB MANAGEMENT',
+      items: [
+        { key: 'catalogue', label: 'Test Catalogue', icon: Package },
+        ...(canRoleAccessLabSection(role, 'team')
+          ? [{ key: 'team', label: 'Laboratory Team', icon: Users }]
+          : []),
+        { key: 'profile', label: 'Lab Profile', icon: Building2 },
+        { key: 'grievances', label: 'Support & Grievances', icon: HelpCircle },
+        ...(canRoleAccessLabSection(role, 'settings')
+          ? [{ key: 'settings', label: 'Settings', icon: Settings }]
+          : []),
+      ],
+    },
+  ];
 }

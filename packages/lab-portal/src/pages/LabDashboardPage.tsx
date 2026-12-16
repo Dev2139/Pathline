@@ -29,19 +29,14 @@ import {
   YAxis,
 } from 'recharts';
 import { EnterpriseBadge, KpiCard } from '@pathline/shared-ui';
-import { labApi } from '../services/labApi';
-import { useLabAuthStore } from '../stores/labAuthStore';
-import type { LabNavTab } from '../components/layout/LabShell';
+import { useLabPortal } from '../context/LabPortalContext.js';
 import {
   canRoleAccessLabSection,
   formatInr,
   formatIstDateTime,
   formatLabStatus,
-} from '../utils/labFormatters';
-
-interface LabDashboardPageProps {
-  onNavigate: (tab: LabNavTab) => void;
-}
+  type LabNavTab,
+} from '../utils/labFormatters.js';
 
 const DATE_PRESETS = [
   { key: 'all', label: 'All Time' },
@@ -61,17 +56,17 @@ const STAGE_STYLES: Record<string, string> = {
   green: 'border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]',
 };
 
-export const LabDashboardPage: React.FC<LabDashboardPageProps> = ({ onNavigate }) => {
-  const { staff } = useLabAuthStore();
+export const LabDashboardPage: React.FC = () => {
+  const { api, staff, onNavigate } = useLabPortal();
   const [preset, setPreset] = useState('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [granularity, setGranularity] = useState<'daily' | 'weekly' | 'monthly'>('daily');
 
   const { data: overview, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: ['lab', 'overview', preset, fromDate, toDate, granularity],
+    queryKey: ['lab', 'overview', staff.laboratoryId ?? staff.id, preset, fromDate, toDate, granularity],
     queryFn: () =>
-      labApi.getOverview({
+      api.getOverview({
         preset,
         from: preset === 'custom' ? fromDate : undefined,
         to: preset === 'custom' ? toDate : undefined,
@@ -113,7 +108,7 @@ export const LabDashboardPage: React.FC<LabDashboardPageProps> = ({ onNavigate }
 
   const { meta, kpis, workflowStages, charts, performance, attention, financialSummary, recentActivity } =
     overview;
-  const role = staff?.role ?? meta.role;
+  const role = staff.role || meta.role;
 
   const settlementPct =
     financialSummary.authorized && financialSummary.netEarningsPaise > 0
@@ -148,7 +143,7 @@ export const LabDashboardPage: React.FC<LabDashboardPageProps> = ({ onNavigate }
               {meta.laboratoryName}
             </h1>
             <p className="text-xs text-[#667085]">
-              Signed in as <strong>{staff?.fullName}</strong> ({formatLabStatus(role).label}) •
+              Signed in as <strong>{staff.fullName}</strong> ({formatLabStatus(role).label}) •
               Reporting window: <strong>{meta.rangeLabel}</strong> (live queue counts remain real-time)
             </p>
           </div>

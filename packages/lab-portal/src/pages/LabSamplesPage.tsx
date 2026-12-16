@@ -13,8 +13,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, SideDrawer } from '@pathline/shared-ui';
-import { labApi, type LabSampleDetailed } from '../services/labApi';
-import { formatIstDateTime, formatLabStatus } from '../utils/labFormatters';
+import { useLabPortal } from '../context/LabPortalContext.js';
+import type { LabApi, LabSampleDetailed } from '../services/labApi.js';
+import { formatIstDateTime, formatLabStatus } from '../utils/labFormatters.js';
 
 interface LabSamplesPageProps {
   samples: LabSampleDetailed[];
@@ -45,6 +46,7 @@ const CONDITIONS = ['GOOD', 'HEMOLYZED', 'CLOTTED', 'INSUFFICIENT', 'LEAKAGE', '
 const DEPARTMENTS = ['Haematology', 'Biochemistry', 'Clinical Pathology', 'Microbiology & Serology', 'Immunology', 'Molecular Diagnostics'] as const;
 
 export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading, onRefresh }) => {
+  const { api } = useLabPortal();
   const [tab, setTab] = useState<(typeof SAMPLE_TABS)[number]['key']>('awaiting');
   const [scanInput, setScanInput] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -82,12 +84,12 @@ export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading
 
   const executeCustody = async (
     sample: LabSampleDetailed,
-    payload: Parameters<typeof labApi.sampleCustody>[1],
+    payload: Parameters<LabApi['sampleCustody']>[1],
     successText: string,
   ) => {
     setBusyId(sample._id);
     try {
-      await labApi.sampleCustody(sample._id, payload);
+      await api.sampleCustody(sample._id, payload);
       toast.success(successText);
       onRefresh();
     } catch (err) {
@@ -288,7 +290,6 @@ export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading
         </div>
       )}
 
-      {/* Receive & Verify Drawer */}
       <SideDrawer
         open={Boolean(receiveTarget)}
         onClose={() => setReceiveTarget(null)}
@@ -349,7 +350,6 @@ export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading
         ) : null}
       </SideDrawer>
 
-      {/* Reject Modal Drawer */}
       <SideDrawer
         open={Boolean(rejectModal)}
         onClose={() => setRejectModal(null)}
@@ -390,7 +390,6 @@ export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading
         ) : null}
       </SideDrawer>
 
-      {/* Storage Drawer */}
       <SideDrawer
         open={Boolean(storageModal)}
         onClose={() => setStorageModal(null)}
@@ -427,7 +426,6 @@ export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading
         ) : null}
       </SideDrawer>
 
-      {/* Chain of Custody Drawer */}
       <SideDrawer
         open={Boolean(custodySample)}
         onClose={() => setCustodySample(null)}
@@ -450,7 +448,6 @@ export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading
         ) : null}
       </SideDrawer>
 
-      {/* De-identified Barcode Print Drawer */}
       <SideDrawer
         open={Boolean(barcodeSample)}
         onClose={() => setBarcodeSample(null)}

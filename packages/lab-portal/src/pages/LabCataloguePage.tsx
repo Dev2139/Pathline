@@ -18,8 +18,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useLabPortal } from '../context/LabPortalContext.js';
 import {
-  labApi,
   type DiseaseCategoryOption,
   type LabFaqRecord,
   type LabMedicalContentBlock,
@@ -27,7 +27,7 @@ import {
   type LabParameterRecord,
   type LabTestRecord,
   type MasterTestOption,
-} from '../services/labApi';
+} from '../services/labApi.js';
 
 interface LabCataloguePageProps {
   tests: LabTestRecord[];
@@ -90,6 +90,7 @@ export const LabCataloguePage: React.FC<LabCataloguePageProps> = ({
   loading,
   onRefresh,
 }) => {
+  const { api } = useLabPortal();
   const [tab, setTab] = useState<'tests' | 'packages'>('tests');
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -418,10 +419,10 @@ export const LabCataloguePage: React.FC<LabCataloguePageProps> = ({
     setSavingTest(true);
     try {
       if (editingTest) {
-        await labApi.updateTest(editingTest._id, payload);
+        await api.updateTest(editingTest._id, payload);
         toast.success('Test updated & synced with Customer Portal');
       } else {
-        await labApi.createTest(payload);
+        await api.createTest(payload);
         toast.success('Diagnostic test added & published to catalogue');
       }
       setShowTestModal(false);
@@ -435,7 +436,7 @@ export const LabCataloguePage: React.FC<LabCataloguePageProps> = ({
 
   const handleDeleteTest = async (id: string) => {
     try {
-      await labApi.deleteTest(id);
+      await api.deleteTest(id);
       toast.success('Test removed from your lab catalogue');
       onRefresh();
     } catch (err) {
@@ -445,7 +446,7 @@ export const LabCataloguePage: React.FC<LabCataloguePageProps> = ({
 
   const handleToggleTestActive = async (t: LabTestRecord) => {
     try {
-      await labApi.updateTest(t._id, { isActive: !(t.isActive !== false) });
+      await api.updateTest(t._id, { isActive: !(t.isActive !== false) });
       toast.success(t.isActive !== false ? 'Test paused in marketplace' : 'Test activated');
       onRefresh();
     } catch (err) {
@@ -596,10 +597,10 @@ export const LabCataloguePage: React.FC<LabCataloguePageProps> = ({
     setSavingPkg(true);
     try {
       if (editingPkg) {
-        await labApi.updatePackage(editingPkg._id, payload);
+        await api.updatePackage(editingPkg._id, payload);
         toast.success('Health package updated & synced across marketplace');
       } else {
-        await labApi.createPackage(payload);
+        await api.createPackage(payload);
         toast.success('Health package created & published');
       }
       setShowPkgModal(false);

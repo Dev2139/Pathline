@@ -6,7 +6,7 @@ import {
   formatDurationMinutes,
   formatInr,
   formatLabStatus,
-} from './labFormatters';
+} from './labFormatters.js';
 
 describe('Laboratory Portal Formatters & Role Isolation', () => {
   it('converts backend enums into human-readable healthcare status labels', () => {

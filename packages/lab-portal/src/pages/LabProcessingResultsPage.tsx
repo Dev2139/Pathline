@@ -12,14 +12,14 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, SideDrawer } from '@pathline/shared-ui';
-import {
-  labApi,
-  type LabReportDetailed,
-  type LabReportParameterResult,
-  type LabTestRecord,
-} from '../services/labApi';
-import { useLabAuthStore } from '../stores/labAuthStore';
-import { formatLabStatus } from '../utils/labFormatters';
+import { useLabPortal } from '../context/LabPortalContext.js';
+import type {
+  LabApi,
+  LabReportDetailed,
+  LabReportParameterResult,
+  LabTestRecord,
+} from '../services/labApi.js';
+import { formatLabStatus } from '../utils/labFormatters.js';
 
 export const LabProcessingPage: React.FC<{
   reports: LabReportDetailed[];
@@ -27,7 +27,7 @@ export const LabProcessingPage: React.FC<{
   onRefresh: () => void;
   onOpenResults: () => void;
 }> = ({ reports, loading, onRefresh, onOpenResults }) => {
-  const { staff } = useLabAuthStore();
+  const { api, staff } = useLabPortal();
   const [deptFilter, setDeptFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -44,12 +44,12 @@ export const LabProcessingPage: React.FC<{
 
   const runAction = async (
     reportId: string,
-    payload: Parameters<typeof labApi.processingAction>[1],
+    payload: Parameters<LabApi['processingAction']>[1],
     msg: string,
   ) => {
     setBusyId(reportId);
     try {
-      await labApi.processingAction(reportId, payload);
+      await api.processingAction(reportId, payload);
       toast.success(msg);
       onRefresh();
     } catch (err) {
@@ -202,6 +202,7 @@ export const LabResultEntryPage: React.FC<{
   catalogueTests: LabTestRecord[];
   onRefresh: () => void;
 }> = ({ reports, catalogueTests, onRefresh }) => {
+  const { api } = useLabPortal();
   const [selectedReport, setSelectedReport] = useState<LabReportDetailed | null>(null);
   const [rows, setRows] = useState<LabReportParameterResult[]>([]);
   const [remarks, setRemarks] = useState('');
@@ -257,7 +258,7 @@ export const LabResultEntryPage: React.FC<{
     }
     setSaving(true);
     try {
-      await labApi.submitReportResults(selectedReport._id, {
+      await api.submitReportResults(selectedReport._id, {
         results: rows.filter((r) => r.value.trim().length > 0 || !saveDraft),
         saveDraft,
         clinicalRemarks: remarks.trim() || undefined,
@@ -336,7 +337,7 @@ export const LabResultEntryPage: React.FC<{
           <div className="space-y-4 text-xs">
             <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 text-[#92400E]">
               <p className="font-bold">Clinical Safety Policy</p>
-              <p>Submitting results routes this report to a qualified Signatory (`LAB_SIGNATORY`). Reports never auto-publish upon data entry.</p>
+              <p>Submitting results routes this report to a qualified Signatory (<code>LAB_SIGNATORY</code>). Reports never auto-publish upon data entry.</p>
             </div>
 
             {rows.map((row, idx) => (
