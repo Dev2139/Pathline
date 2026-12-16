@@ -13,6 +13,7 @@ import { useCartStore } from '../../stores/cartStore';
 import { formatInr, formatTurnaround } from '../../utils/format';
 import {
   ALL_ILLUSTRATIONS_BY_KEY,
+  lifeStageImages,
   partnerImages,
   quickServiceImages,
 } from '../../config/illustrationRegistry';
@@ -21,6 +22,28 @@ function resolveIllustration(key?: string, fallback?: string): string {
   const defaultImg = fallback ?? quickServiceImages.reports;
   if (!key) return defaultImg;
   return ALL_ILLUSTRATIONS_BY_KEY[key] ?? defaultImg;
+}
+
+function resolveLifeStageIllustration(category: HealthCategory): string {
+  const key = category.illustrationKey?.toLowerCase();
+  const slug = category.slug.toLowerCase();
+  if (key && lifeStageImages[key]) return lifeStageImages[key]!;
+  if (lifeStageImages[slug]) return lifeStageImages[slug]!;
+
+  const text = `${slug} ${category.name.toLowerCase()}`;
+  if (text.includes('senior') || text.includes('elder') || text.includes('geriatric')) {
+    return lifeStageImages.seniors!;
+  }
+  if (text.includes('kid') || text.includes('child') || text.includes('pediatric')) {
+    return lifeStageImages.kids!;
+  }
+  if (text.includes('women') || text.includes('woman') || text.includes('female')) {
+    return lifeStageImages.women!;
+  }
+  if (text.includes('men') || text.includes('male')) {
+    return lifeStageImages.men!;
+  }
+  return resolveIllustration(category.illustrationKey ?? category.slug, lifeStageImages.adults);
 }
 
 interface QuickServiceCardProps {
@@ -189,7 +212,7 @@ export function LifeStageBannerCard({
   matchingPackagesCount?: number;
   startingPricePaise?: number;
 }) {
-  const illustration = resolveIllustration(category.illustrationKey ?? category.slug);
+  const illustration = resolveLifeStageIllustration(category);
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_2px_10px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15]">

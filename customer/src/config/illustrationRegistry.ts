@@ -9,14 +9,19 @@ import organHeartImg from '../assets/illustrations/organs/organ-heart.jpg';
 import organLiverImg from '../assets/illustrations/organs/organ-liver.jpg';
 import organKidneyImg from '../assets/illustrations/organs/organ-kidney.jpg';
 import organThyroidImg from '../assets/illustrations/organs/organ-thyroid.jpg';
+import lifestageWellnessImg from '../assets/illustrations/life-stages/lifestage-wellness.jpg';
 import concernDiabetesImg from '../assets/illustrations/health-concerns/concern-diabetes.jpg';
 import concernThyroidImg from '../assets/illustrations/health-concerns/concern-thyroid.jpg';
 import concernVitaminsImg from '../assets/illustrations/health-concerns/concern-vitamins.jpg';
 import concernFeverImg from '../assets/illustrations/health-concerns/concern-fever.jpg';
-import lifestageWellnessImg from '../assets/illustrations/life-stages/lifestage-wellness.jpg';
-import lifestageWomenImg from '../assets/illustrations/life-stages/lifestage-women.jpg';
-import lifestageMenImg from '../assets/illustrations/life-stages/lifestage-men.jpg';
-import lifestageSeniorsImg from '../assets/illustrations/life-stages/lifestage-seniors.jpg';
+const LIFESTAGE_MENS_CDN =
+  'https://res.cloudinary.com/urzka7oz/image/upload/v1797405572/WhatsApp_Image_2026-12-13_at_5.19.12_PM.webp';
+const LIFESTAGE_SENIORS_CDN =
+  'https://res.cloudinary.com/urzka7oz/image/upload/v1797405572/WhatsApp_Image_2026-12-13_at_5.19.13_PM_2.webp';
+const LIFESTAGE_KIDS_CDN =
+  'https://res.cloudinary.com/urzka7oz/image/upload/v1797405573/WhatsApp_Image_2026-12-13_at_5.19.13_PM_1.webp';
+const LIFESTAGE_WOMENS_CDN =
+  'https://res.cloudinary.com/urzka7oz/image/upload/v1797405573/WhatsApp_Image_2026-12-13_at_5.19.13_PM_4.webp';
 
 export const organImages: Record<string, string> = {
   heart: organHeartImg,
@@ -33,12 +38,19 @@ export const lifeStageImages: Record<string, string> = {
   adults: lifestageWellnessImg,
   'lifestage-wellness': lifestageWellnessImg,
   'full-body-checkup': lifestageWellnessImg,
-  women: lifestageWomenImg,
-  'womens-health': lifestageWomenImg,
-  men: lifestageMenImg,
-  'mens-health': lifestageMenImg,
-  seniors: lifestageSeniorsImg,
-  'senior-citizens': lifestageSeniorsImg,
+  women: LIFESTAGE_WOMENS_CDN,
+  womens: LIFESTAGE_WOMENS_CDN,
+  'womens-health': LIFESTAGE_WOMENS_CDN,
+  men: LIFESTAGE_MENS_CDN,
+  mens: LIFESTAGE_MENS_CDN,
+  'mens-health': LIFESTAGE_MENS_CDN,
+  seniors: LIFESTAGE_SENIORS_CDN,
+  'senior-citizens': LIFESTAGE_SENIORS_CDN,
+  kids: LIFESTAGE_KIDS_CDN,
+  'kids-health': LIFESTAGE_KIDS_CDN,
+  children: LIFESTAGE_KIDS_CDN,
+  'child-health': LIFESTAGE_KIDS_CDN,
+  pediatric: LIFESTAGE_KIDS_CDN,
 };
 
 export const healthConcernImages: Record<string, string> = {
@@ -80,7 +92,7 @@ export const partnerImages = {
 
 export const supportImages = {
   prescriptionUpload: concernThyroidImg,
-  customerSupport: lifestageWomenImg,
+  customerSupport: LIFESTAGE_WOMENS_CDN,
 } as const;
 
 export const heroImages = {
