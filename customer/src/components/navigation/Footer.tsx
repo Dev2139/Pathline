@@ -68,7 +68,7 @@ export const Footer: React.FC = () => {
                   Registered Office
                 </p>
                 <p className="mt-1 leading-relaxed">
-                  Doon Test House Building, Near Sushila Tiwari Hospital, Dahariya, Haldwani, Uttarakhand – 263139, India.
+                  Doon Tent House Building, Near Sushila Tiwari Hospital, Dahariya, Haldwani, Uttarakhand – 263139, India.
                 </p>
               </div>
               <div className="rounded-xl border border-[#E4E7EC] bg-white/80 p-3">
