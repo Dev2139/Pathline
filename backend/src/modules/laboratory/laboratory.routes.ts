@@ -1,9 +1,7 @@
-import { Router, type NextFunction, type Request, type Response, type Router as RouterType } from 'express';
+import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import argon2 from 'argon2';
-import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { env } from '../../config/env.js';
 import { UserModel } from '../../models/User.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
 import {
@@ -18,71 +16,21 @@ import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/catalogHelpers.js';
 
-import { extractBearerOrCookieToken, recordAuditLog } from '../../middleware/auth.js';
+import { recordAuditLog } from '../../middleware/auth.js';
 import { createAuthenticatedSession, normalizePhoneInput } from '../../services/identityService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
 import { decryptDocumentBuffer, encryptDocumentBuffer } from '../../utils/documentSecurity.js';
 import { LaboratoryModel } from '../../models/Partner.js';
+import {
+  authenticateLab,
+  buildLabScopeQuery,
+  LAB_FINANCE_ROLES,
+  requireLabRoles,
+  type LabTokenPayload,
+} from './labAuth.js';
+import { laboratoryWorkspaceRouter } from './laboratoryWorkspace.routes.js';
 
 export const laboratoryRouter: RouterType = Router();
-
-interface LabTokenPayload {
-  userId: string;
-  email: string;
-  fullName: string;
-  role: string;
-  portalScope: 'laboratory';
-  laboratoryId?: string;
-  laboratoryName: string;
-  tokenVersion?: number;
-}
-
-function authenticateLab(req: Request, _res: Response, next: NextFunction): void {
-  const token = extractBearerOrCookieToken(req);
-  if (!token) {
-    next(new AppError('Laboratory authentication required', 401, 'UNAUTHORIZED'));
-    return;
-  }
-  try {
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
-      audience: 'laboratory',
-    }) as LabTokenPayload;
-
-    void (async () => {
-      const user = await UserModel.findById(decoded.userId)
-        .select('status tokenVersion laboratoryId laboratoryName role')
-        .lean();
-      if (
-        !user ||
-        user.status !== 'ACTIVE' ||
-        (typeof decoded.tokenVersion === 'number' &&
-          typeof user.tokenVersion === 'number' &&
-          decoded.tokenVersion !== user.tokenVersion)
-      ) {
-        next(new AppError('Laboratory account is inactive or session revoked.', 403, 'ACCOUNT_INACTIVE'));
-        return;
-      }
-
-      const lab = user.laboratoryId
-        ? await LaboratoryModel.findById(user.laboratoryId).select('verificationStatus isActive name').lean()
-        : null;
-      if (lab && (lab.verificationStatus !== 'APPROVED' || !lab.isActive)) {
-        next(new AppError('Laboratory organization is suspended or pending approval.', 403, 'LAB_NOT_APPROVED'));
-        return;
-      }
-
-      (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal = {
-        ...decoded,
-        role: user.role ?? decoded.role,
-        laboratoryId: lab ? String(lab._id) : decoded.laboratoryId,
-        laboratoryName: lab?.name ?? decoded.laboratoryName,
-      };
-      next();
-    })().catch(next);
-  } catch {
-    next(new AppError('Invalid or expired laboratory session', 401, 'INVALID_TOKEN'));
-  }
-}
 
 laboratoryRouter.post('/auth/login', async (req, res, next) => {
   try {
@@ -203,21 +151,23 @@ laboratoryRouter.post('/branches', async (req, res, next) => {
 
 laboratoryRouter.get('/dashboard', async (req, res, next) => {
   try {
-    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const bookingScope = buildLabScopeQuery(principal);
+    const nonBookingScope = buildLabScopeQuery(principal, { excludeInternalTest: false });
     const [incomingBookings, pendingSamples, processingSamples, pendingReports, publishedReports] =
       await Promise.all([
-        BookingModel.countDocuments({ laboratoryName }),
-        SampleModel.countDocuments({ laboratoryName, status: { $in: ['COLLECTED', 'IN_TRANSIT'] } }),
-        SampleModel.countDocuments({ laboratoryName, status: { $in: ['RECEIVED', 'ACCEPTED'] } }),
+        BookingModel.countDocuments(bookingScope),
+        SampleModel.countDocuments({ ...nonBookingScope, status: { $in: ['COLLECTED', 'IN_TRANSIT'] } }),
+        SampleModel.countDocuments({ ...nonBookingScope, status: { $in: ['RECEIVED', 'ACCEPTED'] } }),
         MedicalReportModel.countDocuments({
-          laboratoryName,
+          ...nonBookingScope,
           status: { $in: ['PROCESSING', 'AWAITING_CLINICAL_REVIEW'] },
         }),
-        MedicalReportModel.countDocuments({ laboratoryName, status: 'PUBLISHED' }),
+        MedicalReportModel.countDocuments({ ...nonBookingScope, status: 'PUBLISHED' }),
       ]);
 
     sendSuccess(req, res, {
-      laboratoryName,
+      laboratoryName: principal.laboratoryName,
       kpis: {
         incomingBookings,
         pendingSamples,
@@ -233,8 +183,11 @@ laboratoryRouter.get('/dashboard', async (req, res, next) => {
 
 laboratoryRouter.get('/bookings', async (req, res, next) => {
   try {
-    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
-    const bookings = await BookingModel.find({ laboratoryName }).sort({ createdAt: -1 }).limit(50).lean();
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const bookings = await BookingModel.find(buildLabScopeQuery(principal))
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
     sendSuccess(req, res, bookings);
   } catch (err) {
     next(err);
@@ -243,8 +196,11 @@ laboratoryRouter.get('/bookings', async (req, res, next) => {
 
 laboratoryRouter.get('/samples', async (req, res, next) => {
   try {
-    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
-    const samples = await SampleModel.find({ laboratoryName }).sort({ createdAt: -1 }).limit(50).lean();
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const samples = await SampleModel.find(buildLabScopeQuery(principal, { excludeInternalTest: false }))
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
     sendSuccess(req, res, samples);
   } catch (err) {
     next(err);
@@ -319,10 +275,12 @@ laboratoryRouter.post('/samples/:id/action', async (req, res, next) => {
 
 laboratoryRouter.get('/reports', async (req, res, next) => {
   try {
-    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
-    const reports = await MedicalReportModel.find({ laboratoryName })
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const reports = await MedicalReportModel.find(
+      buildLabScopeQuery(principal, { excludeInternalTest: false }),
+    )
       .sort({ createdAt: -1 })
-      .limit(50)
+      .limit(100)
       .lean();
     sendSuccess(req, res, reports);
   } catch (err) {
@@ -1049,12 +1007,22 @@ laboratoryRouter.patch('/catalogue/packages/:id', async (req, res, next) => {
   }
 });
 
-laboratoryRouter.get('/settlements', async (req, res, next) => {
-  try {
-    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
-    const settlements = await SettlementModel.find({ laboratoryName }).sort({ createdAt: -1 }).lean();
-    sendSuccess(req, res, settlements);
-  } catch (err) {
-    next(err);
-  }
-});
+laboratoryRouter.get(
+  '/settlements',
+  requireLabRoles(LAB_FINANCE_ROLES, 'Financial settlements require Lab Owner, Manager, or Finance permissions.'),
+  async (req, res, next) => {
+    try {
+      const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+      const settlements = await SettlementModel.find(
+        buildLabScopeQuery(principal, { excludeInternalTest: false }),
+      )
+        .sort({ createdAt: -1 })
+        .lean();
+      sendSuccess(req, res, settlements);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+laboratoryRouter.use('/', laboratoryWorkspaceRouter);

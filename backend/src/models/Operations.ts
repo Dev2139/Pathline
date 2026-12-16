@@ -37,6 +37,12 @@ export interface IBooking extends Document {
   memberCount: 1 | 2 | 3 | 4;
   createdByAdminId?: string;
   managingAdminId?: mongoose.Types.ObjectId;
+  acceptanceStatus?: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CLARIFICATION_REQUESTED';
+  acceptanceDeadline?: Date;
+  acceptedAt?: Date;
+  acceptedByUserId?: mongoose.Types.ObjectId;
+  rejectionReason?: string;
+  clarificationNote?: string;
   statusHistory: Array<{
     from: string;
     to: string;
@@ -92,6 +98,16 @@ const bookingSchema = new Schema<IBooking>(
     memberCount: { type: Number, enum: [1, 2, 3, 4], default: 1 },
     createdByAdminId: { type: String },
     managingAdminId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    acceptanceStatus: {
+      type: String,
+      enum: ['PENDING', 'ACCEPTED', 'REJECTED', 'CLARIFICATION_REQUESTED'],
+      default: 'PENDING',
+    },
+    acceptanceDeadline: { type: Date },
+    acceptedAt: { type: Date },
+    acceptedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+    rejectionReason: { type: String },
+    clarificationNote: { type: String },
     statusHistory: {
       type: [
         {
@@ -122,6 +138,16 @@ export interface ISample extends Document {
   currentCustodyHolder: string;
   status: 'LABEL_GENERATED' | 'COLLECTED' | 'IN_TRANSIT' | 'RECEIVED' | 'ACCEPTED' | 'REJECTED';
   rejectionReason?: string;
+  barcode?: string;
+  containerType?: string;
+  condition?: 'GOOD' | 'HEMOLYZED' | 'CLOTTED' | 'INSUFFICIENT' | 'LEAKAGE' | 'WRONG_TUBE' | 'UNLABELLED';
+  department?: string;
+  storageLocation?: string;
+  storageTemp?: string;
+  collectedAt?: Date;
+  receivedAt?: Date;
+  disposedAt?: Date;
+  disposalMethod?: string;
   custodyEvents: Array<{
     eventType: string;
     actorName: string;
@@ -148,6 +174,20 @@ const sampleSchema = new Schema<ISample>(
       index: true,
     },
     rejectionReason: { type: String },
+    barcode: { type: String },
+    containerType: { type: String },
+    condition: {
+      type: String,
+      enum: ['GOOD', 'HEMOLYZED', 'CLOTTED', 'INSUFFICIENT', 'LEAKAGE', 'WRONG_TUBE', 'UNLABELLED'],
+      default: 'GOOD',
+    },
+    department: { type: String },
+    storageLocation: { type: String },
+    storageTemp: { type: String },
+    collectedAt: { type: Date },
+    receivedAt: { type: Date },
+    disposedAt: { type: Date },
+    disposalMethod: { type: String },
     custodyEvents: {
       type: [
         {
@@ -166,6 +206,30 @@ const sampleSchema = new Schema<ISample>(
 
 export const SampleModel = mongoose.model<ISample>('Sample', sampleSchema);
 
+export interface IReportParameterResult {
+  parameterCode?: string;
+  parameterName: string;
+  resultType?: 'NUMERIC' | 'QUALITATIVE' | 'TEXTUAL' | 'POSITIVE_NEGATIVE' | 'DETECTED_NOT_DETECTED';
+  value: string;
+  numericValue?: number;
+  unit?: string;
+  referenceRange?: string;
+  methodology?: string;
+  flag: 'NORMAL' | 'LOW' | 'HIGH' | 'ABNORMAL' | 'CRITICAL';
+  remarks?: string;
+  enteredBy?: string;
+  enteredAt?: Date;
+}
+
+export interface ICriticalAckEvent {
+  recipient: string;
+  method: string;
+  readBackConfirmed: boolean;
+  acknowledgedBy: string;
+  notes?: string;
+  timestamp: Date;
+}
+
 export interface IMedicalReport extends Document {
   reportNumber: string;
   bookingId?: mongoose.Types.ObjectId;
@@ -175,6 +239,8 @@ export interface IMedicalReport extends Document {
   laboratoryName: string;
   testName: string;
   patientReference: string;
+  department?: string;
+  priority?: 'ROUTINE' | 'URGENT' | 'STAT';
   status:
     | 'AWAITING_SAMPLE'
     | 'PROCESSING'
@@ -191,6 +257,24 @@ export interface IMedicalReport extends Document {
   mimeType?: string;
   sizeBytes?: number;
   sha256?: string;
+  assignedTechnicianId?: mongoose.Types.ObjectId;
+  assignedTechnicianName?: string;
+  processingStartedAt?: Date;
+  processingCompletedAt?: Date;
+  expectedCompletionAt?: Date;
+  repeatRequested?: boolean;
+  repeatReason?: string;
+  processingException?: string;
+  results?: IReportParameterResult[];
+  resultsIsDraft?: boolean;
+  criticalFlagsCount?: number;
+  criticalAcknowledged?: boolean;
+  criticalAckEvents?: ICriticalAckEvent[];
+  clinicalRemarks?: string;
+  returnedReason?: string;
+  signatoryName?: string;
+  signatoryQualification?: string;
+  reauthVerifiedAt?: Date;
   uploadedByUserId?: mongoose.Types.ObjectId;
   verifiedByUserId?: mongoose.Types.ObjectId;
   verifiedAt?: Date;
@@ -217,6 +301,8 @@ const reportSchema = new Schema<IMedicalReport>(
     laboratoryName: { type: String, required: true },
     testName: { type: String, required: true },
     patientReference: { type: String, required: true },
+    department: { type: String, default: 'General Pathology', index: true },
+    priority: { type: String, enum: ['ROUTINE', 'URGENT', 'STAT'], default: 'ROUTINE' },
     status: {
       type: String,
       enum: [
@@ -239,6 +325,58 @@ const reportSchema = new Schema<IMedicalReport>(
     mimeType: { type: String },
     sizeBytes: { type: Number },
     sha256: { type: String },
+    assignedTechnicianId: { type: Schema.Types.ObjectId, ref: 'User' },
+    assignedTechnicianName: { type: String },
+    processingStartedAt: { type: Date },
+    processingCompletedAt: { type: Date },
+    expectedCompletionAt: { type: Date },
+    repeatRequested: { type: Boolean, default: false },
+    repeatReason: { type: String },
+    processingException: { type: String },
+    results: {
+      type: [
+        {
+          parameterCode: String,
+          parameterName: String,
+          resultType: String,
+          value: String,
+          numericValue: Number,
+          unit: String,
+          referenceRange: String,
+          methodology: String,
+          flag: {
+            type: String,
+            enum: ['NORMAL', 'LOW', 'HIGH', 'ABNORMAL', 'CRITICAL'],
+            default: 'NORMAL',
+          },
+          remarks: String,
+          enteredBy: String,
+          enteredAt: Date,
+        },
+      ],
+      default: [],
+    },
+    resultsIsDraft: { type: Boolean, default: true },
+    criticalFlagsCount: { type: Number, default: 0 },
+    criticalAcknowledged: { type: Boolean, default: false },
+    criticalAckEvents: {
+      type: [
+        {
+          recipient: String,
+          method: String,
+          readBackConfirmed: Boolean,
+          acknowledgedBy: String,
+          notes: String,
+          timestamp: Date,
+        },
+      ],
+      default: [],
+    },
+    clinicalRemarks: { type: String },
+    returnedReason: { type: String },
+    signatoryName: { type: String },
+    signatoryQualification: { type: String },
+    reauthVerifiedAt: { type: Date },
     uploadedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
     verifiedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
     verifiedAt: { type: Date },

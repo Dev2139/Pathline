@@ -28,6 +28,10 @@ export const USER_ROLES = {
   LAB_MANAGER: 'LAB_MANAGER',
   LAB_TECHNICIAN: 'LAB_TECHNICIAN',
   LAB_SIGNATORY: 'LAB_SIGNATORY',
+  SAMPLE_RECEPTIONIST: 'SAMPLE_RECEPTIONIST',
+  TECHNICAL_REVIEWER: 'TECHNICAL_REVIEWER',
+  LAB_FINANCE: 'LAB_FINANCE',
+  LAB_AUDITOR: 'LAB_AUDITOR',
   ADMIN: 'ADMIN',
   REGIONAL_ADMIN: 'REGIONAL_ADMIN',
   DISPATCH_MANAGER: 'DISPATCH_MANAGER',
@@ -73,9 +77,17 @@ export function resolveCanonicalRole(
     return CANONICAL_ROLES.ADMIN;
   }
   if (
-    ['LAB_PARTNER', 'LAB_OWNER', 'LAB_MANAGER', 'LAB_TECHNICIAN', 'LAB_SIGNATORY'].includes(
-      upper,
-    ) ||
+    [
+      'LAB_PARTNER',
+      'LAB_OWNER',
+      'LAB_MANAGER',
+      'LAB_TECHNICIAN',
+      'LAB_SIGNATORY',
+      'SAMPLE_RECEPTIONIST',
+      'TECHNICAL_REVIEWER',
+      'LAB_FINANCE',
+      'LAB_AUDITOR',
+    ].includes(upper) ||
     portalScope === PORTAL_AUDIENCES.LABORATORY
   ) {
     return CANONICAL_ROLES.LAB_PARTNER;
@@ -319,6 +331,31 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, readonly string[]> = {
     'samples.receive',
     'samples.reject',
     'reports.upload',
+  ],
+  SAMPLE_RECEPTIONIST: [
+    'lab:specimen:receive',
+    'samples.receive',
+    'samples.reject',
+    'bookings.read',
+  ],
+  TECHNICAL_REVIEWER: [
+    'lab:specimen:receive',
+    'lab:result:draft',
+    'reports.upload',
+    'medical.review',
+  ],
+  LAB_FINANCE: [
+    'lab:settlement:read',
+    'finance.view',
+    'payments.read',
+    'analytics.read',
+  ],
+  LAB_AUDITOR: [
+    'bookings.read',
+    'samples.read',
+    'reports.metadata.read',
+    'analytics.read',
+    'audit.read',
   ],
   COLLECTION_PARTNER: [
     'agent:assignment:read:own',

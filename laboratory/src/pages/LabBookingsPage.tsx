@@ -1,42 +1,132 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, Search, RefreshCw } from 'lucide-react';
-
-interface LabBooking {
-  _id: string;
-  bookingNumber: string;
-  patientName: string;
-  testsSummary: string[];
-  appointmentDate: string;
-  appointmentSlot: string;
-  status: string;
-}
+import {
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  HelpCircle,
+  RefreshCw,
+  Search,
+  XCircle,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { Button, SideDrawer } from '@pathline/shared-ui';
+import { labApi, type LabBookingDetailed } from '../services/labApi';
+import { formatDurationMinutes, formatInr, formatLabStatus } from '../utils/labFormatters';
 
 interface LabBookingsPageProps {
-  bookings: LabBooking[];
+  bookings: LabBookingDetailed[];
   loading: boolean;
   onRefresh: () => void;
 }
 
+const REJECTION_REASONS = [
+  'Test unavailable at branch today',
+  'Laboratory capacity unavailable for slot',
+  'Analyzer / equipment undergoing calibration or maintenance',
+  'Sample transport / temperature requirement cannot be fulfilled',
+  'Other documented reason',
+] as const;
+
 export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, loading, onRefresh }) => {
   const [search, setSearch] = useState('');
+  const [filterTab, setFilterTab] = useState<'ALL' | 'PENDING' | 'ACCEPTED' | 'REJECTED'>('ALL');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [decisionTarget, setDecisionTarget] = useState<{
+    booking: LabBookingDetailed;
+    mode: 'REJECT' | 'CLARIFY';
+  } | null>(null);
+  const [selectedReason, setSelectedReason] = useState<string>(REJECTION_REASONS[0]);
+  const [customNote, setCustomNote] = useState('');
+  const [inspectBooking, setInspectBooking] = useState<LabBookingDetailed | null>(null);
+
+  const summary = useMemo(() => {
+    const awaiting = bookings.filter((b) => !b.acceptanceStatus || b.acceptanceStatus === 'PENDING');
+    const accepted = bookings.filter((b) => b.acceptanceStatus === 'ACCEPTED');
+    const rejected = bookings.filter((b) => b.acceptanceStatus === 'REJECTED');
+    const urgentDeadline = awaiting.filter((b) => {
+      const createdMs = new Date(b.createdAt ?? Date.now()).getTime();
+      return Date.now() - createdMs >= 10 * 60_000;
+    });
+    return {
+      total: bookings.length,
+      awaiting: awaiting.length,
+      accepted: accepted.length,
+      rejected: rejected.length,
+      approaching: urgentDeadline.length,
+    };
+  }, [bookings]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return bookings;
-    return bookings.filter(
-      (b) =>
+    return bookings.filter((b) => {
+      if (filterTab === 'PENDING' && b.acceptanceStatus && b.acceptanceStatus !== 'PENDING') return false;
+      if (filterTab === 'ACCEPTED' && b.acceptanceStatus !== 'ACCEPTED') return false;
+      if (filterTab === 'REJECTED' && b.acceptanceStatus !== 'REJECTED') return false;
+      if (!q) return true;
+      return (
         b.bookingNumber.toLowerCase().includes(q) ||
         b.patientName.toLowerCase().includes(q) ||
-        b.testsSummary.some((t) => t.toLowerCase().includes(q)),
-    );
-  }, [bookings, search]);
+        b.testsSummary.some((t) => t.toLowerCase().includes(q))
+      );
+    });
+  }, [bookings, search, filterTab]);
+
+  const handleAccept = async (booking: LabBookingDetailed) => {
+    setBusyId(booking._id);
+    try {
+      await labApi.bookingDecision(booking._id, { decision: 'ACCEPT' });
+      toast.success(`Accepted booking #${booking.bookingNumber}`);
+      onRefresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to accept booking');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSubmitDecision = async () => {
+    if (!decisionTarget) return;
+    const reasonText =
+      decisionTarget.mode === 'REJECT'
+        ? selectedReason === 'Other documented reason'
+          ? customNote.trim()
+          : `${selectedReason}${customNote.trim() ? ` — ${customNote.trim()}` : ''}`
+        : customNote.trim();
+    if (reasonText.length < 4) {
+      toast.error('Please enter a clear documented reason (at least 4 characters).');
+      return;
+    }
+    setBusyId(decisionTarget.booking._id);
+    try {
+      await labApi.bookingDecision(decisionTarget.booking._id, {
+        decision: decisionTarget.mode,
+        reason: reasonText,
+      });
+      toast.success(
+        decisionTarget.mode === 'REJECT'
+          ? `Declined booking #${decisionTarget.booking.bookingNumber} and notified dispatch`
+          : `Clarification note recorded on #${decisionTarget.booking.bookingNumber}`,
+      );
+      setDecisionTarget(null);
+      setCustomNote('');
+      onRefresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to update booking');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-[#101828]">New Diagnostic Booking Requests</h2>
-          <p className="text-xs text-[#667085]">Review and manage diagnostic bookings received through Pathline.</p>
+          <h1 className="font-heading text-xl font-extrabold text-[#101828]">
+            Incoming Booking Requests
+          </h1>
+          <p className="text-xs text-[#667085]">
+            Review incoming customer bookings, accept processing capacity or document structured rejections.
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative flex-1 sm:w-64">
@@ -46,52 +136,261 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search booking, patient, test..."
-              className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white pl-9 pr-3 text-sm outline-none focus:border-[#FFC700]"
+              className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-white pl-9 pr-3 text-xs outline-none focus:border-[#FFCC00]"
             />
           </div>
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-[#101828]"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+          <Button size="sm" variant="outline" onClick={onRefresh}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          </Button>
         </div>
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-8 text-center">
-          <p className="text-base font-bold text-[#101828]">No New Booking Requests</p>
-          <p className="mt-1 text-xs text-[#667085]">
-            New diagnostic bookings will appear here when customers select your laboratory.
-          </p>
-        </div>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {filtered.map((b) => (
-            <div key={b._id} className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#667085]">#{b.bookingNumber}</span>
-                <span className="rounded-full bg-[#FFF5CC] px-2.5 py-0.5 text-[11px] font-semibold text-[#101828]">
-                  {b.status.replace(/_/g, ' ')}
-                </span>
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 text-xs">
+        {[
+          { key: 'ALL' as const, label: 'Total Incoming', val: summary.total, cls: 'bg-white border-[#E5E7EB]' },
+          { key: 'PENDING' as const, label: 'Awaiting Acceptance', val: summary.awaiting, cls: 'bg-[#FFFBEB] border-[#FDE68A]' },
+          { key: 'ACCEPTED' as const, label: 'Accepted', val: summary.accepted, cls: 'bg-[#F0FDF4] border-[#BBF7D0]' },
+          { key: 'REJECTED' as const, label: 'Declined / Reassigned', val: summary.rejected, cls: 'bg-[#FEF2F2] border-[#FECACA]' },
+          { key: 'PENDING' as const, label: 'Approaching SLA', val: summary.approaching, cls: 'bg-white border-[#E5E7EB]' },
+        ].map((card) => (
+          <button
+            key={card.label}
+            type="button"
+            onClick={() => setFilterTab(card.key)}
+            className={`rounded-2xl border p-3.5 text-left transition hover:border-[#FFCC00] ${card.cls}`}
+          >
+            <p className="text-[11px] font-medium text-[#667085]">{card.label}</p>
+            <p className="mt-1 text-xl font-extrabold text-[#101828]">{card.val}</p>
+          </button>
+        ))}
+      </div>
+
+      {/* Table */}
+      <div className="overflow-x-auto rounded-2xl border border-[#E5E7EB] bg-white shadow-sm">
+        {filtered.length === 0 ? (
+          <div className="p-8 text-center">
+            <p className="text-sm font-bold text-[#101828]">No Bookings Matching Filter</p>
+            <p className="mt-1 text-xs text-[#667085]">
+              Customer bookings routed to your laboratory will appear here immediately.
+            </p>
+          </div>
+        ) : (
+          <table className="w-full min-w-[820px] text-left text-xs">
+            <thead className="border-b border-[#E5E7EB] bg-[#F6F8FA] text-[11px] uppercase text-[#667085]">
+              <tr>
+                <th className="p-3.5">Booking #</th>
+                <th className="p-3.5">Patient &amp; Location</th>
+                <th className="p-3.5">Ordered Tests</th>
+                <th className="p-3.5">Appointment &amp; Phlebotomist</th>
+                <th className="p-3.5">Acceptance SLA</th>
+                <th className="p-3.5">Status</th>
+                <th className="p-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F1F5F9]">
+              {filtered.map((b) => {
+                const isPendingAcceptance = !b.acceptanceStatus || b.acceptanceStatus === 'PENDING';
+                const elapsedMins = Math.max(
+                  1,
+                  Math.round((Date.now() - new Date(b.createdAt ?? Date.now()).getTime()) / 60_000),
+                );
+                return (
+                  <tr key={b._id} className="hover:bg-[#FFFDF5]">
+                    <td className="p-3.5 font-mono font-bold text-[#101828]">
+                      #{b.bookingNumber}
+                      {b.totalPaise ? (
+                        <span className="block text-[10px] font-normal text-[#667085]">
+                          {formatInr(b.totalPaise)}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="p-3.5">
+                      <p className="font-bold text-[#101828]">{b.patientName}</p>
+                      <p className="text-[11px] text-[#667085]">
+                        {b.city ?? 'Service Area'} {b.pincode ? `(${b.pincode})` : ''}
+                      </p>
+                    </td>
+                    <td className="p-3.5">
+                      <div className="flex flex-wrap gap-1 max-w-xs">
+                        {b.testsSummary.map((t) => (
+                          <span
+                            key={t}
+                            className="rounded-md bg-[#F6F8FA] px-2 py-0.5 text-[11px] font-medium text-[#101828]"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="p-3.5">
+                      <p className="flex items-center gap-1 font-medium text-[#101828]">
+                        <CalendarDays className="h-3.5 w-3.5 text-[#A16207]" />
+                        {b.appointmentDate} • {b.appointmentSlot}
+                      </p>
+                      <p className="text-[11px] text-[#667085]">
+                        Agent: {b.assignedAgentName || 'Dispatch Pending'}
+                      </p>
+                    </td>
+                    <td className="p-3.5">
+                      {isPendingAcceptance ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#D97706]">
+                          <Clock className="h-3.5 w-3.5" />
+                          {formatDurationMinutes(elapsedMins)} elapsed
+                        </span>
+                      ) : (
+                        <span className="font-semibold text-[#16A34A]">
+                          {formatLabStatus(b.acceptanceStatus).label}
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3.5">
+                      <span
+                        className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                          formatLabStatus(b.status).badgeClass
+                        }`}
+                      >
+                        {formatLabStatus(b.status).label}
+                      </span>
+                    </td>
+                    <td className="p-3.5 text-right">
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setInspectBooking(b)}
+                          className="rounded-lg border border-[#E5E7EB] px-2.5 py-1 text-[11px] font-semibold text-[#334155] hover:border-[#FFCC00]"
+                        >
+                          View
+                        </button>
+                        {isPendingAcceptance ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyId === b._id}
+                              onClick={() => void handleAccept(b)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#15803D]"
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              Accept
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === b._id}
+                              onClick={() => setDecisionTarget({ booking: b, mode: 'REJECT' })}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-[11px] font-bold text-[#DC2626]"
+                            >
+                              <XCircle className="h-3 w-3" />
+                              Decline
+                            </button>
+                          </>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => setDecisionTarget({ booking: b, mode: 'CLARIFY' })}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] px-2 py-1 text-[11px] font-semibold text-[#667085]"
+                          title="Request operational clarification"
+                        >
+                          <HelpCircle className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* Reject / Clarification Drawer */}
+      <SideDrawer
+        open={Boolean(decisionTarget)}
+        onClose={() => setDecisionTarget(null)}
+        title={
+          decisionTarget?.mode === 'REJECT'
+            ? `Decline Booking #${decisionTarget.booking.bookingNumber}`
+            : `Operational Clarification — #${decisionTarget?.booking.bookingNumber ?? ''}`
+        }
+      >
+        {decisionTarget ? (
+          <div className="space-y-4 text-xs">
+            {decisionTarget.mode === 'REJECT' ? (
+              <div>
+                <label className="font-semibold text-[#101828]">Structured Rejection Reason</label>
+                <select
+                  value={selectedReason}
+                  onChange={(e) => setSelectedReason(e.target.value)}
+                  className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-3"
+                >
+                  {REJECTION_REASONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <p className="mt-2 text-base font-bold text-[#101828]">{b.patientName}</p>
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-[#667085]">
-                <CalendarDays className="h-3.5 w-3.5" />
-                <span>{b.appointmentDate} • {b.appointmentSlot}</span>
-              </p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {b.testsSummary.map((t) => (
-                  <span key={t} className="rounded-lg bg-[#F8F9FB] px-2 py-1 text-[11px] font-medium text-[#101828]">
-                    {t}
-                  </span>
-                ))}
-              </div>
+            ) : null}
+
+            <div>
+              <label className="font-semibold text-[#101828]">
+                {decisionTarget.mode === 'REJECT' ? 'Supporting Notes' : 'Clarification Question for Dispatch'}
+              </label>
+              <textarea
+                rows={3}
+                value={customNote}
+                onChange={(e) => setCustomNote(e.target.value)}
+                placeholder="Document clinical, equipment, or capacity details..."
+                className="mt-1 w-full rounded-xl border border-[#E5E7EB] p-3"
+              />
             </div>
-          ))}
-        </div>
-      )}
+
+            <Button
+              className="w-full"
+              disabled={busyId === decisionTarget.booking._id}
+              onClick={() => void handleSubmitDecision()}
+            >
+              {busyId === decisionTarget.booking._id
+                ? 'Submitting...'
+                : decisionTarget.mode === 'REJECT'
+                  ? 'Confirm Booking Rejection'
+                  : 'Send Clarification Request'}
+            </Button>
+          </div>
+        ) : null}
+      </SideDrawer>
+
+      {/* Booking Inspector */}
+      <SideDrawer
+        open={Boolean(inspectBooking)}
+        onClose={() => setInspectBooking(null)}
+        title={`Booking Details — #${inspectBooking?.bookingNumber ?? ''}`}
+      >
+        {inspectBooking ? (
+          <div className="space-y-3 text-xs">
+            <div className="rounded-xl border border-[#E5E7EB] bg-[#F6F8FA] p-4 space-y-1.5">
+              <p><strong>Patient:</strong> {inspectBooking.patientName} ({inspectBooking.customerPhoneMasked ?? 'Masked'})</p>
+              <p><strong>Location:</strong> {inspectBooking.city ?? '—'}, {inspectBooking.state ?? '—'} {inspectBooking.pincode ? `(${inspectBooking.pincode})` : ''}</p>
+              <p><strong>Slot:</strong> {inspectBooking.appointmentDate} • {inspectBooking.appointmentSlot}</p>
+              <p><strong>Phlebotomist:</strong> {inspectBooking.assignedAgentName ?? 'Dispatch Pending'}</p>
+              <p><strong>Status:</strong> {formatLabStatus(inspectBooking.status).label}</p>
+              {inspectBooking.rejectionReason ? (
+                <p className="text-[#DC2626]"><strong>Rejection Reason:</strong> {inspectBooking.rejectionReason}</p>
+              ) : null}
+              {inspectBooking.clarificationNote ? (
+                <p className="text-[#D97706]"><strong>Clarification Note:</strong> {inspectBooking.clarificationNote}</p>
+              ) : null}
+            </div>
+            <div>
+              <p className="font-bold text-[#101828]">Ordered Tests / Packages</p>
+              <ul className="mt-1.5 list-disc pl-5 space-y-1 text-[#334155]">
+                {inspectBooking.testsSummary.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        ) : null}
+      </SideDrawer>
     </div>
   );
 };
