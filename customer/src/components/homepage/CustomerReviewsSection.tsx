@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { BadgeCheck, Pause, Play, Star } from 'lucide-react';
+import { BadgeCheck, Star } from 'lucide-react';
 import { usePublicReviews } from '../../hooks/useMarketplace';
 import type { PublicCustomerReview } from '../../types/marketplace';
 
@@ -95,7 +95,6 @@ function ReviewCard({
 export function CustomerReviewsSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const { data, isLoading } = usePublicReviews();
-  const [userPaused, setUserPaused] = useState(false);
   const [inViewport, setInViewport] = useState(true);
 
   useEffect(() => {
@@ -113,7 +112,6 @@ export function CustomerReviewsSection() {
   }, []);
 
   const reviews = data?.reviews ?? [];
-  const aggregate = data?.aggregate;
 
   const { topRow, bottomRow } = useMemo(() => {
     const half = Math.ceil(reviews.length / 2);
@@ -127,7 +125,7 @@ export function CustomerReviewsSection() {
     return null;
   }
 
-  const isPaused = userPaused || !inViewport;
+  const isPaused = !inViewport;
   const topDuration = `${Math.max(topRow.length * 16, 45)}s`;
   const bottomDuration = `${Math.max(bottomRow.length * 17, 48)}s`;
 
@@ -138,39 +136,13 @@ export function CustomerReviewsSection() {
       className="overflow-hidden border-y border-[#F3DC9A]/60 bg-white py-7 sm:py-8"
     >
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div className="max-w-2xl">
-            <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#111827] sm:text-[32px]">
-              What Our Customers Say
-            </h2>
-            <p className="mt-2 text-[15px] text-[#344054]">
-              Real experiences from customers who have booked diagnostic tests through Pathline.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {aggregate && aggregate.totalCount > 0 ? (
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#111827]">
-                <Star className="h-4 w-4 fill-[#FACC15] text-[#F59E0B]" />
-                <span>
-                  {aggregate.averageRating} / 5 ({aggregate.totalCount} verified reviews)
-                </span>
-              </div>
-            ) : null}
-
-            {reviews.length >= 4 ? (
-              <button
-                type="button"
-                onClick={() => setUserPaused((v) => !v)}
-                aria-pressed={userPaused}
-                aria-label={userPaused ? 'Play customer reviews scroll' : 'Pause customer reviews scroll'}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3.5 text-xs font-semibold text-[#111827] transition-colors hover:border-[#FACC15] hover:bg-[#FEF3C7]"
-              >
-                {userPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                <span>{userPaused ? 'Resume' : 'Pause'}</span>
-              </button>
-            ) : null}
-          </div>
+        <div className="max-w-2xl">
+          <h2 className="font-heading text-[26px] font-bold tracking-tight text-[#111827] sm:text-[32px]">
+            What Our Customers Say
+          </h2>
+          <p className="mt-2 text-[15px] text-[#344054]">
+            Real experiences from customers who have booked diagnostic tests through Pathline.
+          </p>
         </div>
       </div>
 
@@ -186,7 +158,6 @@ export function CustomerReviewsSection() {
           className={`pathline-marquee-wrapper relative mt-8 space-y-5 ${
             isPaused ? 'pathline-marquee-paused' : ''
           }`}
-          onTouchStart={() => setUserPaused(true)}
         >
           {/* Soft left & right edge-fade overlays matching #FFFBEB background */}
           <div
