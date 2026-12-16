@@ -14,10 +14,11 @@ import {
   Users,
 } from 'lucide-react';
 import { Button, EnterpriseBadge, KpiCard } from '@pathline/shared-ui';
-import { superAdminApi } from '../services/superAdminApi';
-import { formatIstDateTime, formatLifecycleStatus } from '../utils/formatters';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
+import { formatIstDateTime, formatLifecycleStatus } from '../utils/formatters.js';
 
 export const SuperAdminAgentsNetworkPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const [stateFilter, setStateFilter] = useState('ALL');
   const [search, setSearch] = useState('');
 
@@ -147,6 +148,7 @@ export const SuperAdminAgentsNetworkPage: React.FC = () => {
 };
 
 export const SuperAdminReportsQualityPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const { data, isLoading } = useQuery({
     queryKey: ['super-admin', 'reports-quality'],
     queryFn: () => superAdminApi.getReportsQuality(),
@@ -249,6 +251,7 @@ export const SuperAdminReportsQualityPage: React.FC = () => {
 };
 
 export const SuperAdminRolesPermissionsPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const { data: roles = [] } = useQuery({ queryKey: ['sa', 'roles'], queryFn: superAdminApi.getRoles });
   const { data: admins = [] } = useQuery({ queryKey: ['sa', 'admins'], queryFn: superAdminApi.getAdmins });
 
@@ -305,6 +308,7 @@ const SETTINGS_TABS = [
 ] as const;
 
 export const SuperAdminPlatformSettingsPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [activeTab, setActiveTab] = useState<(typeof SETTINGS_TABS)[number]['key']>('GENERAL');
   const [draftKey, setDraftKey] = useState('');
@@ -467,6 +471,7 @@ export const SuperAdminPlatformSettingsPage: React.FC = () => {
 };
 
 export const SuperAdminAuditLogsSearchPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const [q, setQ] = useState('');
   const [resultFilter, setResultFilter] = useState('ALL');
   const [roleFilter, setRoleFilter] = useState('ALL');

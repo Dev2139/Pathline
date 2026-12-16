@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import type { StatePerformanceRow } from '../../services/superAdminApi';
+import type { StatePerformanceRow } from '../../services/superAdminApi.js';
 
 export type IndiaMapMetric =
   | 'bookings'

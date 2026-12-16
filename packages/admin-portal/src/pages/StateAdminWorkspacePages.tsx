@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -15,9 +14,7 @@ import {
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button, EnterpriseBadge, KpiCard, SideDrawer } from '@pathline/shared-ui';
-import { adminApi } from '../services/adminApi';
-import { superAdminApi } from '../services/superAdminApi';
-import { useAdminAuthStore } from '../stores/adminAuthStore';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
 
 function formatInr(paise: number): string {
   return new Intl.NumberFormat('en-IN', {
@@ -28,7 +25,7 @@ function formatInr(paise: number): string {
 }
 
 export const StateAnalyticsPage: React.FC = () => {
-  const { user } = useAdminAuthStore();
+  const { user, adminApi } = useAdminPortal();
   const stateName = user?.assignedStates[0] ?? 'Assigned State';
   const { data, isLoading } = useQuery({
     queryKey: ['admin', 'state-analytics', stateName],
@@ -96,7 +93,7 @@ export const StateAnalyticsPage: React.FC = () => {
 
 export const StateControlTowerPage: React.FC = () => {
   const qc = useQueryClient();
-  const { user } = useAdminAuthStore();
+  const { user, adminApi } = useAdminPortal();
   const stateName = user?.assignedStates[0] ?? 'Assigned State';
 
   const { data, isLoading, refetch } = useQuery({
@@ -196,7 +193,7 @@ export const StateControlTowerPage: React.FC = () => {
 
 export const StateTerritoriesPage: React.FC = () => {
   const qc = useQueryClient();
-  const { user } = useAdminAuthStore();
+  const { user, adminApi } = useAdminPortal();
   const stateName = user?.assignedStates[0] ?? 'Assigned State';
   const [pinFilter, setPinFilter] = useState('');
   const [cityModal, setCityModal] = useState(false);
@@ -424,9 +421,9 @@ const LAB_TABS = [
   'Activity History',
 ] as const;
 
-export const StateLaboratoryDetailPage: React.FC = () => {
-  const { id = '' } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+export const StateLaboratoryDetailPage: React.FC<{ labId?: string }> = ({ labId = '' }) => {
+  const id = labId;
+  const { adminApi, user, onNavigate } = useAdminPortal();
   const [activeTab, setActiveTab] = useState<(typeof LAB_TABS)[number]>('Overview');
 
   const { data, isLoading, isError } = useQuery({
@@ -450,7 +447,7 @@ export const StateLaboratoryDetailPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-            <Button size="sm" variant="outline" onClick={() => navigate('../labs')}>
+            <Button size="sm" variant="outline" onClick={() => onNavigate(user?.portalScope === 'super-admin' ? 'super-admin/labs' : 'labs')}>
             <ArrowLeft className="mr-1 h-3.5 w-3.5" />
             All Laboratories
           </Button>
@@ -621,10 +618,8 @@ export const StateLaboratoryDetailPage: React.FC = () => {
 };
 
 export const StateLabsListView: React.FC = () => {
-  const navigate = useNavigate();
-  const { user } = useAdminAuthStore();
-  const labDetailBase =
-    user?.portalScope === 'super-admin' ? '/labs' : `/admin/${user?.id ?? 'me'}/labs`;
+  const { adminApi, user, onNavigate } = useAdminPortal();
+  const labDetailBase = user?.portalScope === 'super-admin' ? 'super-admin/labs' : 'labs';
   const [q, setQ] = useState('');
   const { data: labs = [], isLoading } = useQuery({ queryKey: ['admin', 'labs'], queryFn: adminApi.getLabs });
 
@@ -680,7 +675,7 @@ export const StateLabsListView: React.FC = () => {
                   </td>
                   <td className="p-3.5">{l.reportTurnaroundHours} hrs</td>
                   <td className="p-3.5">
-                    <Button size="sm" variant="outline" onClick={() => navigate(`${labDetailBase}/${l._id}`)}>
+                    <Button size="sm" variant="outline" onClick={() => onNavigate(`${labDetailBase}/${l._id}`)}>
                       View 9-Tab Detail
                     </Button>
                   </td>
@@ -695,6 +690,7 @@ export const StateLabsListView: React.FC = () => {
 };
 
 export const StateAgentsManagementView: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -875,6 +871,7 @@ export const StateAgentsManagementView: React.FC = () => {
 };
 
 export const StateSettlementsPage: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [labId, setLabId] = useState('');
   const [periodLabel, setPeriodLabel] = useState('Monthly Statement');
@@ -980,6 +977,7 @@ export const StateSettlementsPage: React.FC = () => {
 };
 
 export const StateSupportTicketsView: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
   const { data: tickets = [] } = useQuery({ queryKey: ['admin', 'tickets'], queryFn: adminApi.getTickets });
 
@@ -1043,6 +1041,7 @@ export const StateSupportTicketsView: React.FC = () => {
 };
 
 export const StateActivityLogsPage: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const { data: logs = [], isLoading } = useQuery({
     queryKey: ['admin', 'activity-logs'],
     queryFn: () => adminApi.getStateActivityLogs(),
@@ -1087,7 +1086,7 @@ export const StateActivityLogsPage: React.FC = () => {
 };
 
 export const PaginatedBookingsDirectoryView: React.FC = () => {
-  const { user } = useAdminAuthStore();
+  const { user, adminApi, superAdminApi } = useAdminPortal();
   const isSuperAdmin = user?.portalScope === 'super-admin';
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('ALL');

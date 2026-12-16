@@ -1,9 +1,9 @@
-import {
-  adminClient,
-  downloadAuthorizedCsv,
-  type BookingRecord,
-  type PaginatedBookingsResponse,
-} from './adminApi';
+import type {
+  AdminApi,
+  BookingRecord,
+  HttpClientLike,
+  PaginatedBookingsResponse,
+} from './adminApi.js';
 
 export interface SuperAdminDashboardData {
   kpis: {
@@ -98,10 +98,11 @@ export interface PackageAnalyticsResponse {
   }>;
 }
 
-export const superAdminApi = {
-  getDashboard: () => adminClient.get<SuperAdminDashboardData>('/super-admin/dashboard'),
+export function createSuperAdminApi(opts: { client: HttpClientLike; adminApi: AdminApi }) {
+  return {
+  getDashboard: () => opts.client.get<SuperAdminDashboardData>('/super-admin/dashboard'),
   getAdmins: () =>
-    adminClient.get<
+    opts.client.get<
       Array<{
         _id: string;
         email: string;
@@ -121,27 +122,27 @@ export const superAdminApi = {
     assignedCities?: string[];
     password?: string;
     sendInvite?: boolean;
-  }) => adminClient.post('/super-admin/admins', payload),
+  }) => opts.client.post('/super-admin/admins', payload),
   updateAdminStatus: (id: string, status: 'ACTIVE' | 'SUSPENDED') =>
-    adminClient.patch(`/super-admin/admins/${id}/status`, { status }),
+    opts.client.patch(`/super-admin/admins/${id}/status`, { status }),
   revokeAdminSessions: (id: string) =>
-    adminClient.post(`/super-admin/admins/${id}/revoke-sessions`),
+    opts.client.post(`/super-admin/admins/${id}/revoke-sessions`),
   assignLaboratoryToAdmin: (payload: {
     laboratoryId: string;
     adminId: string;
     isPrimary?: boolean;
     reason?: string;
-  }) => adminClient.post('/super-admin/assign-laboratory', payload),
+  }) => opts.client.post('/super-admin/assign-laboratory', payload),
   assignAgentToAdmin: (payload: {
     agentId: string;
     adminId: string;
     isPrimary?: boolean;
     reason?: string;
-  }) => adminClient.post('/super-admin/assign-agent', payload),
+  }) => opts.client.post('/super-admin/assign-agent', payload),
   assignAgentLabs: (payload: { agentId: string; laboratoryIds: string[]; reason?: string }) =>
-    adminClient.post('/super-admin/assign-agent-labs', payload),
+    opts.client.post('/super-admin/assign-agent-labs', payload),
   getAssignmentHistory: () =>
-    adminClient.get<
+    opts.client.get<
       Array<{
         _id: string;
         entityType: string;
@@ -152,7 +153,7 @@ export const superAdminApi = {
       }>
     >('/super-admin/assignment-history'),
   getFinanceSummary: () =>
-    adminClient.get<{
+    opts.client.get<{
       grossBookingValuePaise: number;
       collectedPaymentsPaise: number;
       refundsPaise: number;
@@ -161,13 +162,13 @@ export const superAdminApi = {
       completedPayoutsPaise: number;
     }>('/super-admin/finance/summary'),
   markSettlementPaid: (id: string, payoutReference: string) =>
-    adminClient.post(`/super-admin/settlements/${id}/mark-paid`, { payoutReference }),
+    opts.client.post(`/super-admin/settlements/${id}/mark-paid`, { payoutReference }),
   getRoles: () =>
-    adminClient.get<
+    opts.client.get<
       Array<{ _id: string; code: string; name: string; portal: string; permissions: string[] }>
     >('/super-admin/roles'),
   getLabs: () =>
-    adminClient.get<
+    opts.client.get<
       Array<{
         _id: string;
         name: string;
@@ -177,9 +178,9 @@ export const superAdminApi = {
       }>
     >('/admin/laboratories'),
   approveLab: (id: string, decision: 'APPROVED' | 'REJECTED' | 'SUSPENDED') =>
-    adminClient.post(`/super-admin/laboratories/${id}/approve`, { decision }),
+    opts.client.post(`/super-admin/laboratories/${id}/approve`, { decision }),
   getAgents: () =>
-    adminClient.get<
+    opts.client.get<
       Array<{
         _id: string;
         fullName: string;
@@ -189,13 +190,13 @@ export const superAdminApi = {
       }>
     >('/admin/agents'),
   approveAgent: (id: string, decision: 'APPROVED' | 'REJECTED' | 'SUSPENDED') =>
-    adminClient.post(`/super-admin/agents/${id}/approve`, { decision }),
+    opts.client.post(`/super-admin/agents/${id}/approve`, { decision }),
   getCities: () =>
-    adminClient.get<
+    opts.client.get<
       Array<{ _id: string; name: string; state: string; landmarkName: string; isPopular: boolean }>
     >('/locations/cities'),
   getSettlements: () =>
-    adminClient.get<
+    opts.client.get<
       Array<{
         _id: string;
         settlementRef: string;
@@ -208,9 +209,9 @@ export const superAdminApi = {
       }>
     >('/super-admin/settlements'),
   approveSettlement: (id: string) =>
-    adminClient.post(`/super-admin/settlements/${id}/approve`),
+    opts.client.post(`/super-admin/settlements/${id}/approve`),
   getCoupons: () =>
-    adminClient.get<
+    opts.client.get<
       Array<{
         _id: string;
         code: string;
@@ -221,7 +222,7 @@ export const superAdminApi = {
       }>
     >('/super-admin/coupons'),
   getAuditLogs: () =>
-    adminClient.get<
+    opts.client.get<
       Array<{
         _id: string;
         correlationId: string;
@@ -235,32 +236,32 @@ export const superAdminApi = {
       }>
     >('/super-admin/audit-logs'),
   getFeatureFlags: () =>
-    adminClient.get<
+    opts.client.get<
       Array<{ _id: string; key: string; description: string; enabled: boolean; updatedBy: string }>
     >('/super-admin/feature-flags'),
   toggleFeatureFlag: (key: string, enabled: boolean) =>
-    adminClient.patch(`/super-admin/feature-flags/${key}`, { enabled }),
+    opts.client.patch(`/super-admin/feature-flags/${key}`, { enabled }),
   getSettings: () =>
-    adminClient.get<
+    opts.client.get<
       Array<{ _id: string; key: string; category: string; value: string; description: string }>
     >('/super-admin/settings'),
   updateSettings: (
     settings: Array<{ key: string; category?: string; value: string; description?: string }>,
-  ) => adminClient.patch('/super-admin/settings', { settings }),
-  getHealth: () => adminClient.get<{ status: string; timestamp: string }>('/health'),
+  ) => opts.client.patch('/super-admin/settings', { settings }),
+  getHealth: () => opts.client.get<{ status: string; timestamp: string }>('/health'),
   getReady: () =>
-    adminClient.get<{ status: string; dependencies: { mongodb: string } }>('/ready'),
+    opts.client.get<{ status: string; dependencies: { mongodb: string } }>('/ready'),
   getRankingConfig: () =>
-    adminClient.get<PackageRankingConfig>('/super-admin/catalogue/ranking-config'),
+    opts.client.get<PackageRankingConfig>('/super-admin/catalogue/ranking-config'),
   updateRankingConfig: (config: PackageRankingConfig) =>
-    adminClient.patch<PackageRankingConfig>('/super-admin/catalogue/ranking-config', config),
+    opts.client.patch<PackageRankingConfig>('/super-admin/catalogue/ranking-config', config),
   getPackageAnalytics: (params?: { from?: string; to?: string; city?: string }) => {
     const qs = new URLSearchParams();
     if (params?.from) qs.set('from', params.from);
     if (params?.to) qs.set('to', params.to);
     if (params?.city && params.city !== 'ALL') qs.set('city', params.city);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return adminClient.get<PackageAnalyticsResponse>(`/super-admin/catalogue/package-analytics${suffix}`);
+    return opts.client.get<PackageAnalyticsResponse>(`/super-admin/catalogue/package-analytics${suffix}`);
   },
   getAnalytics: (params?: {
     preset?: string;
@@ -282,11 +283,11 @@ export const superAdminApi = {
     if (params?.bookingStatus && params.bookingStatus !== 'ALL') qs.set('bookingStatus', params.bookingStatus);
     if (params?.paymentStatus && params.paymentStatus !== 'ALL') qs.set('paymentStatus', params.paymentStatus);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return adminClient.get<SuperAdminAnalyticsResponse>(`/super-admin/analytics${suffix}`);
+    return opts.client.get<SuperAdminAnalyticsResponse>(`/super-admin/analytics${suffix}`);
   },
   getStates: (q?: string) => {
     const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-    return adminClient.get<StatePerformanceRow[]>(`/super-admin/states${qs}`);
+    return opts.client.get<StatePerformanceRow[]>(`/super-admin/states${qs}`);
   },
   upsertState: (payload: {
     name: string;
@@ -295,7 +296,7 @@ export const superAdminApi = {
     slaAcceptanceMinutes?: number;
     slaReportDelayHours?: number;
     notes?: string;
-  }) => adminClient.post('/super-admin/states', payload),
+  }) => opts.client.post('/super-admin/states', payload),
   updateState: (
     code: string,
     payload: {
@@ -304,34 +305,34 @@ export const superAdminApi = {
       slaReportDelayHours?: number;
       notes?: string;
     },
-  ) => adminClient.patch(`/super-admin/states/${encodeURIComponent(code)}`, payload),
+  ) => opts.client.patch(`/super-admin/states/${encodeURIComponent(code)}`, payload),
   getStateDetail: (code: string) =>
-    adminClient.get<StateDetailResponse>(`/super-admin/states/${encodeURIComponent(code)}/detail`),
+    opts.client.get<StateDetailResponse>(`/super-admin/states/${encodeURIComponent(code)}/detail`),
   getControlTower: (state?: string) => {
     const qs = state && state !== 'ALL' ? `?state=${encodeURIComponent(state)}` : '';
-    return adminClient.get<SuperAdminControlTowerResponse>(`/super-admin/control-tower${qs}`);
+    return opts.client.get<SuperAdminControlTowerResponse>(`/super-admin/control-tower${qs}`);
   },
   runSlaSweep: (state?: string) =>
-    adminClient.post<{ checkedBookings: number; checkedReports: number; createdCount: number }>(
+    opts.client.post<{ checkedBookings: number; checkedReports: number; createdCount: number }>(
       '/super-admin/sla/sweep',
       state && state !== 'ALL' ? { state } : {},
     ),
   resolveEscalation: (
     id: string,
     payload: { resolutionNote: string; status?: 'OPEN' | 'ACKNOWLEDGED' | 'IN_REVIEW' | 'RESOLVED'; assignedOwnerName?: string },
-  ) => adminClient.patch(`/super-admin/escalations/${encodeURIComponent(id)}/resolve`, payload),
+  ) => opts.client.patch(`/super-admin/escalations/${encodeURIComponent(id)}/resolve`, payload),
   addEscalationNote: (id: string, payload: { note: string; assignedOwnerName?: string }) =>
-    adminClient.patch(`/super-admin/escalations/${encodeURIComponent(id)}/notes`, payload),
+    opts.client.patch(`/super-admin/escalations/${encodeURIComponent(id)}/notes`, payload),
   globalSearch: (q: string) =>
-    adminClient.get<GlobalSearchResponse>(`/super-admin/global-search?q=${encodeURIComponent(q)}`),
+    opts.client.get<GlobalSearchResponse>(`/super-admin/global-search?q=${encodeURIComponent(q)}`),
   getReportsQuality: () =>
-    adminClient.get<ReportsQualityResponse>('/super-admin/reports-quality'),
+    opts.client.get<ReportsQualityResponse>('/super-admin/reports-quality'),
   getAgentAnalytics: (params?: { state?: string; q?: string }) => {
     const qs = new URLSearchParams();
     if (params?.state && params.state !== 'ALL') qs.set('state', params.state);
     if (params?.q) qs.set('q', params.q);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return adminClient.get<AgentAnalyticsRow[]>(`/super-admin/agents/analytics${suffix}`);
+    return opts.client.get<AgentAnalyticsRow[]>(`/super-admin/agents/analytics${suffix}`);
   },
   searchAuditLogs: (params?: { q?: string; result?: string; role?: string }) => {
     const qs = new URLSearchParams();
@@ -339,7 +340,7 @@ export const superAdminApi = {
     if (params?.result && params.result !== 'ALL') qs.set('result', params.result);
     if (params?.role && params.role !== 'ALL') qs.set('role', params.role);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return adminClient.get<
+    return opts.client.get<
       Array<{
         _id: string;
         correlationId: string;
@@ -360,17 +361,17 @@ export const superAdminApi = {
     collectionPartnerPayoutPaise: number;
     gatewayFeeBps?: number;
     taxRateBps?: number;
-  }) => adminClient.post<PricingSimulationResult>('/super-admin/pricing/simulate', payload),
+  }) => opts.client.post<PricingSimulationResult>('/super-admin/pricing/simulate', payload),
   getAgentPayouts: (state?: string) => {
     const qs = state && state !== 'ALL' ? `?state=${encodeURIComponent(state)}` : '';
-    return adminClient.get<AgentPayoutRow[]>(`/super-admin/payouts/agents${qs}`);
+    return opts.client.get<AgentPayoutRow[]>(`/super-admin/payouts/agents${qs}`);
   },
   approveAgentPayout: (payload: {
     agentId: string;
     agentName: string;
     amountPaise: number;
     periodLabel: string;
-  }) => adminClient.post('/super-admin/payouts/agents/approve', payload),
+  }) => opts.client.post('/super-admin/payouts/agents/approve', payload),
   getPaginatedBookings: (params?: {
     page?: number;
     limit?: number;
@@ -386,14 +387,14 @@ export const superAdminApi = {
     if (params?.city && params.city !== 'ALL') qs.set('city', params.city);
     if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
     if (params?.q) qs.set('q', params.q);
-    return adminClient.get<PaginatedBookingsResponse>(`/super-admin/bookings/paginated?${qs.toString()}`);
+    return opts.client.get<PaginatedBookingsResponse>(`/super-admin/bookings/paginated?${qs.toString()}`);
   },
   exportCsv: (
     resource: 'bookings' | 'laboratories' | 'settlements' | 'transactions' | 'audit-logs',
     state?: string,
   ) => {
     const qs = state && state !== 'ALL' ? `?state=${encodeURIComponent(state)}` : '';
-    return downloadAuthorizedCsv(`/super-admin/export/${resource}${qs}`, `pathline-${resource}.csv`);
+    return opts.adminApi.downloadAuthorizedCsv(`/super-admin/export/${resource}${qs}`, `pathline-${resource}.csv`);
   },
   getCommandOverview: (params?: {
     preset?: string;
@@ -421,38 +422,38 @@ export const superAdminApi = {
     if (params?.category && params.category !== 'ALL') qs.set('category', params.category);
     if (params?.granularity) qs.set('granularity', params.granularity);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return adminClient.get<CommandCenterOverview>(`/super-admin/command-center/overview${suffix}`);
+    return opts.client.get<CommandCenterOverview>(`/super-admin/command-center/overview${suffix}`);
   },
-  getLiveFeed: () => adminClient.get<LiveCommandFeedResponse>('/super-admin/live-feed'),
+  getLiveFeed: () => opts.client.get<LiveCommandFeedResponse>('/super-admin/live-feed'),
   getReconciliation: () =>
-    adminClient.get<ReconciliationResponse>('/super-admin/finance/reconciliation'),
+    opts.client.get<ReconciliationResponse>('/super-admin/finance/reconciliation'),
   processRefund: (txId: string, payload: { reason: string; partialAmountPaise?: number }) =>
-    adminClient.post(`/super-admin/finance/refunds/${encodeURIComponent(txId)}/process`, payload),
-  getSecurityCenter: () => adminClient.get<SecurityCenterResponse>('/super-admin/security-center'),
-  getDetailedHealth: () => adminClient.get<DetailedHealthResponse>('/super-admin/system-health/detailed'),
+    opts.client.post(`/super-admin/finance/refunds/${encodeURIComponent(txId)}/process`, payload),
+  getSecurityCenter: () => opts.client.get<SecurityCenterResponse>('/super-admin/security-center'),
+  getDetailedHealth: () => opts.client.get<DetailedHealthResponse>('/super-admin/system-health/detailed'),
   getGrievances: (params?: { status?: string; category?: string }) => {
     const qs = new URLSearchParams();
     if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
     if (params?.category && params.category !== 'ALL') qs.set('category', params.category);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return adminClient.get<GrievancesResponse>(`/super-admin/grievances${suffix}`);
+    return opts.client.get<GrievancesResponse>(`/super-admin/grievances${suffix}`);
   },
   updateGrievance: (
     id: string,
     payload: { status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED'; priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'; note?: string },
-  ) => adminClient.patch(`/super-admin/grievances/${encodeURIComponent(id)}`, payload),
+  ) => opts.client.patch(`/super-admin/grievances/${encodeURIComponent(id)}`, payload),
   getBusinessIntelligence: (params?: { preset?: string; from?: string; to?: string }) => {
     const qs = new URLSearchParams();
     if (params?.preset) qs.set('preset', params.preset);
     if (params?.from) qs.set('from', params.from);
     if (params?.to) qs.set('to', params.to);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return adminClient.get<BusinessIntelligenceResponse>(`/super-admin/business-intelligence${suffix}`);
+    return opts.client.get<BusinessIntelligenceResponse>(`/super-admin/business-intelligence${suffix}`);
   },
   getBookingDetail: (id: string) =>
-    adminClient.get<BookingDetailResponse>(`/super-admin/bookings/${encodeURIComponent(id)}/detail`),
+    opts.client.get<BookingDetailResponse>(`/super-admin/bookings/${encodeURIComponent(id)}/detail`),
   interveneBooking: (id: string, payload: { nextStatus: string; reason: string }) =>
-    adminClient.patch(`/super-admin/bookings/${encodeURIComponent(id)}/intervene`, payload),
+    opts.client.patch(`/super-admin/bookings/${encodeURIComponent(id)}/intervene`, payload),
   updateLabGovernance: (
     id: string,
     payload: {
@@ -461,8 +462,11 @@ export const superAdminApi = {
       commissionBps?: number;
       reason: string;
     },
-  ) => adminClient.patch(`/super-admin/laboratories/${encodeURIComponent(id)}/governance`, payload),
-};
+  ) => opts.client.patch(`/super-admin/laboratories/${encodeURIComponent(id)}/governance`, payload),
+  };
+}
+
+export type SuperAdminApi = ReturnType<typeof createSuperAdminApi>;
 
 export interface CommandCenterOverview {
   meta: { rangeLabel: string; generatedAt: string; timezone: string };

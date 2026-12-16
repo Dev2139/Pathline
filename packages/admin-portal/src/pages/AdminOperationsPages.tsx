@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Lock, Plus, UserCheck } from 'lucide-react';
 import { Button, EnterpriseBadge, SideDrawer } from '@pathline/shared-ui';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
 import { VALID_BOOKING_TRANSITIONS, type BookingState } from '@pathline/shared-types';
-import { adminApi, type BookingRecord } from '../services/adminApi';
+import type { BookingRecord } from '../services/adminApi.js';
 
 function formatInr(paise: number): string {
   return new Intl.NumberFormat('en-IN', {
@@ -15,6 +16,7 @@ function formatInr(paise: number): string {
 }
 
 export const AdminBookingsView: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -232,6 +234,7 @@ export const AdminBookingsView: React.FC = () => {
 };
 
 export const AdminCatalogueTestsView: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
   const { data: tests = [] } = useQuery({
     queryKey: ['admin', 'tests'],
@@ -242,7 +245,7 @@ export const AdminCatalogueTestsView: React.FC = () => {
     queryFn: () => adminApi.getCategories(),
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [editingTest, setEditingTest] = useState<Awaited<ReturnType<typeof adminApi.getTests>>[number] | null>(null);
+  const [editingTest, setEditingTest] = useState<Awaited<ReturnType<import('../services/adminApi.js').AdminApi['getTests']>>[number] | null>(null);
   const [editForm, setEditForm] = useState({
     name: '',
     shortName: '',
@@ -338,7 +341,7 @@ export const AdminCatalogueTestsView: React.FC = () => {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Failed to update test'),
   });
 
-  const openEditor = (test: Awaited<ReturnType<typeof adminApi.getTests>>[number]) => {
+  const openEditor = (test: Awaited<ReturnType<import('../services/adminApi.js').AdminApi['getTests']>>[number]) => {
     const groupParams = (test.parameterGroups ?? []).flatMap((g) => g.parameters.filter((p) => p.isActive));
     const activeParams =
       groupParams.length > 0
@@ -627,6 +630,7 @@ export const AdminCatalogueTestsView: React.FC = () => {
 };
 
 export const AdminReportsMetadataView: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const { data: reports = [] } = useQuery({
     queryKey: ['admin', 'reports'],
     queryFn: () => adminApi.getReports(),
@@ -684,6 +688,7 @@ export const AdminReportsMetadataView: React.FC = () => {
 export const AdminGenericListView: React.FC<{ section: 'labs' | 'agents' | 'samples' | 'finance' | 'support' }> = ({
   section,
 }) => {
+  const { adminApi } = useAdminPortal();
   const { data: labs = [] } = useQuery({ queryKey: ['admin', 'labs'], queryFn: adminApi.getLabs, enabled: section === 'labs' });
   const { data: agents = [] } = useQuery({ queryKey: ['admin', 'agents'], queryFn: adminApi.getAgents, enabled: section === 'agents' });
   const { data: samples = [] } = useQuery({ queryKey: ['admin', 'samples'], queryFn: adminApi.getSamples, enabled: section === 'samples' });

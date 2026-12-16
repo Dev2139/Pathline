@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -14,17 +13,18 @@ import {
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button, EnterpriseBadge, KpiCard, SideDrawer } from '@pathline/shared-ui';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
 import { toast } from 'sonner';
-import { superAdminApi, type StatePerformanceRow } from '../services/superAdminApi';
+import type { StatePerformanceRow } from '../services/superAdminApi.js';
 import {
   formatDurationMinutes,
   formatInr,
   formatIstDateTime,
   formatLifecycleStatus,
-} from '../utils/formatters';
+} from '../utils/formatters.js';
 
 export const SuperAdminStatesPage: React.FC = () => {
-  const navigate = useNavigate();
+  const { superAdminApi, onNavigate } = useAdminPortal();
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
@@ -155,7 +155,7 @@ export const SuperAdminStatesPage: React.FC = () => {
                 <div><p className="text-[10px] text-[#667085]">SLA</p><strong>{st.slaCompliancePct}%</strong></div>
               </div>
               <div className="mt-4 flex items-center justify-between gap-2">
-                <Button size="sm" variant="outline" onClick={() => navigate(`/super/states/${st.code}`)}>
+                <Button size="sm" variant="outline" onClick={() => onNavigate(`super/states/${st.code}`)}>
                   Inspect 9 Tabs
                 </Button>
                 <Button
@@ -197,7 +197,7 @@ export const SuperAdminStatesPage: React.FC = () => {
                   <td className="py-3 pr-3 font-bold text-[#101828]">
                     <button
                       type="button"
-                      onClick={() => navigate(`/super/states/${st.code}`)}
+                      onClick={() => onNavigate(`super/states/${st.code}`)}
                       className="text-left hover:underline"
                     >
                       {st.name} <span className="text-[11px] font-normal text-[#667085]">({st.code})</span>
@@ -232,7 +232,7 @@ export const SuperAdminStatesPage: React.FC = () => {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => navigate(`/super/states/${st.code}`)}
+                        onClick={() => onNavigate(`super/states/${st.code}`)}
                       >
                         View Detail
                       </Button>
@@ -380,9 +380,9 @@ export const SuperAdminStatesPage: React.FC = () => {
   );
 };
 
-export const SuperAdminStateDetailPage: React.FC = () => {
-  const { code = '' } = useParams<{ code: string }>();
-  const navigate = useNavigate();
+export const SuperAdminStateDetailPage: React.FC<{ stateCode?: string }> = ({ stateCode = '' }) => {
+  const code = stateCode;
+  const { superAdminApi, onNavigate } = useAdminPortal();
   const [activeTab, setActiveTab] = useState<
     'overview' | 'admins' | 'cities' | 'labs' | 'agents' | 'bookings' | 'settlements' | 'sla' | 'activity'
   >('overview');
@@ -418,7 +418,7 @@ export const SuperAdminStateDetailPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Button size="sm" variant="outline" onClick={() => navigate('/super/states')}>
+          <Button size="sm" variant="outline" onClick={() => onNavigate('super/states')}>
             <ArrowLeft className="mr-1 h-3.5 w-3.5" />
             All States
           </Button>
@@ -557,6 +557,7 @@ export const SuperAdminStateDetailPage: React.FC = () => {
 };
 
 export const SuperAdminAnalyticsPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const [preset, setPreset] = useState('30d');
   const [state, setState] = useState('ALL');
   const { data: states = [] } = useQuery({
@@ -664,6 +665,7 @@ export const SuperAdminAnalyticsPage: React.FC = () => {
 };
 
 export const SuperAdminControlTowerPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [selectedState, setSelectedState] = useState('ALL');
   const [escTab, setEscTab] = useState<'OPEN' | 'ACKNOWLEDGED' | 'IN_REVIEW' | 'RESOLVED'>('OPEN');
@@ -970,6 +972,7 @@ export const SuperAdminControlTowerPage: React.FC = () => {
 };
 
 export const SuperAdminPricingSimulatorPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const [inputs, setInputs] = useState({
     patientPayableRupees: '1499',
     discountRupees: '100',
@@ -1110,6 +1113,7 @@ export const SuperAdminPricingSimulatorPage: React.FC = () => {
 };
 
 export const SuperAdminPayoutsPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [periodLabel, setPeriodLabel] = useState('Current Cycle');
   const [msg, setMsg] = useState<string | null>(null);

@@ -34,17 +34,16 @@ import {
   YAxis,
 } from 'recharts';
 import { EnterpriseBadge, KpiCard } from '@pathline/shared-ui';
-import { superAdminApi } from '../services/superAdminApi';
-import { useAdminAuthStore } from '../stores/adminAuthStore';
-import { SLABreachPanel } from '../components/controlTower/SLABreachPanel';
-import { LabPerformanceTable } from '../components/controlTower/LabPerformanceTable';
-import { IndiaGeographicMap, type IndiaMapMetric } from '../components/india/IndiaGeographicMap';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
+import { SLABreachPanel } from '../components/controlTower/SLABreachPanel.js';
+import { LabPerformanceTable } from '../components/controlTower/LabPerformanceTable.js';
+import { IndiaGeographicMap, type IndiaMapMetric } from '../components/india/IndiaGeographicMap.js';
 import {
   formatCompactNumber,
   formatInr,
   formatIstDateTime,
   formatLifecycleStatus,
-} from '../utils/formatters';
+} from '../utils/formatters.js';
 
 function getGreeting(hourIst: number): string {
   if (hourIst < 12) return 'Good Morning';
@@ -70,7 +69,7 @@ type WidgetKey = 'financial' | 'operational' | 'geography' | 'network' | 'matrix
 export const SuperAdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }> = ({
   onNavigate,
 }) => {
-  const { user } = useAdminAuthStore();
+  const { user, superAdminApi } = useAdminPortal();
 
   // Global Filters (Default to All Time so seeded & historical records are always visible)
   const [preset, setPreset] = useState<string>('all');

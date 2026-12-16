@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -22,10 +21,9 @@ import {
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button, EnterpriseBadge, KpiCard, SideDrawer } from '@pathline/shared-ui';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
 import { toast } from 'sonner';
-import { adminApi } from '../services/adminApi';
-import { superAdminApi } from '../services/superAdminApi';
-import { formatLifecycleStatus } from '../utils/formatters';
+import { formatLifecycleStatus } from '../utils/formatters.js';
 
 function formatInr(paise: number): string {
   return new Intl.NumberFormat('en-IN', {
@@ -36,6 +34,7 @@ function formatInr(paise: number): string {
 }
 
 export const SuperAdminLiveCommandPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const [autoRefresh, setAutoRefresh] = useState(true);
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['super-admin', 'live-feed'],
@@ -145,6 +144,7 @@ export const SuperAdminLiveCommandPage: React.FC = () => {
 };
 
 export const SuperAdminBiAnalyticsPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const [preset, setPreset] = useState('all');
   const { data, isLoading } = useQuery({
     queryKey: ['super-admin', 'bi', preset],
@@ -254,6 +254,7 @@ export const SuperAdminBiAnalyticsPage: React.FC = () => {
 };
 
 export const SuperAdminBookingsWorkspacePage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [state, setState] = useState('ALL');
@@ -524,6 +525,7 @@ export const SuperAdminBookingsWorkspacePage: React.FC = () => {
 };
 
 export const SuperAdminReconciliationPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [refundTx, setRefundTx] = useState<{ id: string; ref: string; maxPaise: number } | null>(null);
   const [refundReason, setRefundReason] = useState('');
@@ -677,6 +679,7 @@ export const SuperAdminReconciliationPage: React.FC = () => {
 };
 
 export const SuperAdminGrievancesPage: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [statusFilter, setStatusFilter] = useState('ALL');
   const { data, isLoading } = useQuery({
@@ -767,7 +770,7 @@ export const SuperAdminGrievancesPage: React.FC = () => {
 export const SuperAdminGovernanceDirectoryPage: React.FC<{ mode: 'labs' | 'security' | 'health' | 'reports' }> = ({
   mode,
 }) => {
-  const navigate = useNavigate();
+  const { adminApi, superAdminApi, onNavigate } = useAdminPortal();
   const qc = useQueryClient();
   const [commTarget, setCommTarget] = useState<{ id: string; name: string; currentBps: number } | null>(null);
   const [commBps, setCommBps] = useState('1500');
@@ -824,7 +827,7 @@ export const SuperAdminGovernanceDirectoryPage: React.FC<{ mode: 'labs' | 'secur
                   <td className="py-2.5 pr-3">{lab.reportTurnaroundHours}h</td>
                   <td className="py-2.5">
                     <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" onClick={() => navigate(`/labs/${lab._id}`)}>
+                      <Button size="sm" variant="outline" onClick={() => onNavigate(`super-admin/labs/${lab._id}`)}>
                         Inspect 9 Tabs
                       </Button>
                       <Button

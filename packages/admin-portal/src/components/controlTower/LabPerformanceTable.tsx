@@ -2,7 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Building2 } from 'lucide-react';
 import { Button, EnterpriseBadge } from '@pathline/shared-ui';
-import { adminApi } from '../../services/adminApi';
+import { useAdminPortal } from '../../context/AdminPortalContext.js';
 
 function formatInr(paise: number): string {
   return new Intl.NumberFormat('en-IN', {
@@ -15,6 +15,7 @@ function formatInr(paise: number): string {
 export const LabPerformanceTable: React.FC<{ onManageCatalogue?: () => void }> = ({
   onManageCatalogue,
 }) => {
+  const { adminApi } = useAdminPortal();
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ['admin', 'lab-performance'],
     queryFn: () => adminApi.getLabPerformance(),

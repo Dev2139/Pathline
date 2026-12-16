@@ -3,10 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Clock, MapPin, ShieldAlert, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, EnterpriseBadge, SideDrawer } from '@pathline/shared-ui';
-import { adminApi, type SlaBreachRecord } from '../../services/adminApi';
-import { formatDurationMinutes, formatLifecycleStatus } from '../../utils/formatters';
+import { useAdminPortal } from '../../context/AdminPortalContext.js';
+import type { SlaBreachRecord } from '../../services/adminApi.js';
+import { formatDurationMinutes, formatLifecycleStatus } from '../../utils/formatters.js';
 
 export const SLABreachPanel: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [selectedBreach, setSelectedBreach] = useState<SlaBreachRecord | null>(null);
   const [collapsed, setCollapsed] = useState(false);

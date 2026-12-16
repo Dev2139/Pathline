@@ -13,14 +13,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Button, EnterpriseBadge } from '@pathline/shared-ui';
-import {
-  adminApi,
-  type PackageContentBlockRecord,
-  type PackageFaqRecord,
-  type PackageLocationOfferingRecord,
-  type PackageRecord,
-  type PackageReferenceRangeRecord,
-} from '../services/adminApi';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
+import type {
+  PackageContentBlockRecord,
+  PackageFaqRecord,
+  PackageLocationOfferingRecord,
+  PackageRecord,
+  PackageReferenceRangeRecord,
+} from '../services/adminApi.js';
 
 const TABS = [
   'Basic Info',
@@ -106,6 +106,7 @@ function emptyDraftPackage(): Partial<PackageRecord> {
 }
 
 export const PackageManagementPage: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
   const { data: packages = [], isLoading } = useQuery({
     queryKey: ['admin', 'packages'],

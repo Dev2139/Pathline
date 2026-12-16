@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 3000",
-    "build": "tsc -p ../packages/shared-types/tsconfig.json && tsc -p ../packages/validation/tsconfig.json && tsc -p ../packages/api-client/tsconfig.json && tsc -p ../packages/shared-ui/tsconfig.json && tsc -p ../packages/lab-portal/tsconfig.json && tsc -p tsconfig.json --noEmit && vite build",
+    "build": "tsc -p ../packages/shared-types/tsconfig.json && tsc -p ../packages/validation/tsconfig.json && tsc -p ../packages/api-client/tsconfig.json && tsc -p ../packages/shared-ui/tsconfig.json && tsc -p ../packages/lab-portal/tsconfig.json && tsc -p ../packages/admin-portal/tsconfig.json && tsc -p tsconfig.json --noEmit && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "preview": "vite preview --port 3000",
     "test": "vitest run"
   },
   "dependencies": {
+    "@pathline/admin-portal": "workspace:*",
     "@pathline/api-client": "workspace:*",
     "@pathline/shared-types": "workspace:*",
     "@pathline/shared-ui": "workspace:*",

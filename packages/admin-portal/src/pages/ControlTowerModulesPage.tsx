@@ -3,8 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { BookOpen, Calculator, Gift, MapPin, PlusCircle, ShieldAlert } from 'lucide-react';
 import { Button, EnterpriseBadge } from '@pathline/shared-ui';
-import { adminApi } from '../services/adminApi';
-import { useAdminAuthStore } from '../stores/adminAuthStore';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
 
 function formatInr(paise: number): string {
   return new Intl.NumberFormat('en-IN', {
@@ -16,7 +15,7 @@ function formatInr(paise: number): string {
 
 export const ManualBookingView: React.FC = () => {
   const qc = useQueryClient();
-  const user = useAdminAuthStore((s) => s.user);
+  const { user, adminApi } = useAdminPortal();
   const defaultState = user?.assignedStates[0] ?? 'Gujarat';
   const defaultCity = user?.assignedCities[0] ?? (defaultState === 'Maharashtra' ? 'Mumbai' : 'Ahmedabad');
 
@@ -171,6 +170,7 @@ export const ManualBookingView: React.FC = () => {
 };
 
 export const PricingSlabsView: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const { data: slabs = [] } = useQuery({
     queryKey: ['admin', 'pricing-slabs'],
     queryFn: () => adminApi.getPricingSlabs(),
@@ -277,6 +277,7 @@ export const PricingSlabsView: React.FC = () => {
 };
 
 export const PhleboAreaRequestsView: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
   const { data: requests = [] } = useQuery({
     queryKey: ['admin', 'area-requests'],
@@ -349,6 +350,7 @@ export const PhleboAreaRequestsView: React.FC = () => {
 export const EscalationsAndExtrasView: React.FC<{
   mode: 'escalations' | 'troubleshooting' | 'rewards';
 }> = ({ mode }) => {
+  const { adminApi } = useAdminPortal();
   const { data: escalations = [] } = useQuery({
     queryKey: ['admin', 'escalations'],
     queryFn: () => adminApi.getEscalations(),

@@ -217,14 +217,21 @@ export function App() {
       void queryClient.invalidateQueries({ queryKey: ['package-quote'] });
       void queryClient.invalidateQueries({ queryKey: ['labs'] });
       void queryClient.invalidateQueries({ queryKey: ['lab'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'tests'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'packages'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['sa', 'settings'] });
     });
     socket.on('booking:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['bookings'] });
       void queryClient.invalidateQueries({ queryKey: ['booking'] });
       void queryClient.invalidateQueries({ queryKey: ['lab'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin'] });
+      void queryClient.invalidateQueries({ queryKey: ['super-admin'] });
     });
     socket.on('location:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['locations'] });
+      void queryClient.invalidateQueries({ queryKey: ['sa', 'cities'] });
     });
     return () => {
       socket.disconnect();
@@ -278,6 +285,10 @@ export function App() {
               <Route path="/account/dashboard" element={<Navigate to="/account" replace />} />
               <Route
                 path="/super-admin/*"
+                element={<RoleWorkspacePortal expectedScope="super-admin" />}
+              />
+              <Route
+                path="/super/*"
                 element={<RoleWorkspacePortal expectedScope="super-admin" />}
               />
               <Route path="/admin/:id/*" element={<RoleWorkspacePortal expectedScope="admin" />} />

@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { CheckCircle2, Plus, ShieldCheck } from 'lucide-react';
 import { Button, EnterpriseBadge, SideDrawer } from '@pathline/shared-ui';
-import { superAdminApi } from '../services/superAdminApi';
-import { formatLifecycleStatus } from '../utils/formatters';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
+import { formatLifecycleStatus } from '../utils/formatters.js';
 
 function formatInr(paise: number): string {
   return new Intl.NumberFormat('en-IN', {
@@ -15,6 +15,7 @@ function formatInr(paise: number): string {
 }
 
 export const SuperAdminAdminsView: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const qc = useQueryClient();
   const { data: admins = [] } = useQuery({ queryKey: ['sa', 'admins'], queryFn: superAdminApi.getAdmins });
   const { data: roles = [] } = useQuery({ queryKey: ['sa', 'roles'], queryFn: superAdminApi.getRoles });
@@ -370,6 +371,7 @@ export const SuperAdminAdminsView: React.FC = () => {
 };
 
 export const SuperAdminApprovalsView: React.FC = () => {
+  const { superAdminApi } = useAdminPortal();
   const qc = useQueryClient();
   const { data: labs = [] } = useQuery({ queryKey: ['sa', 'labs'], queryFn: superAdminApi.getLabs });
   const { data: agents = [] } = useQuery({ queryKey: ['sa', 'agents'], queryFn: superAdminApi.getAgents });
@@ -466,6 +468,7 @@ export const SuperAdminApprovalsView: React.FC = () => {
 };
 
 export const SuperAdminLocationsFinanceView: React.FC<{ tab: 'locations' | 'finance' }> = ({ tab }) => {
+  const { superAdminApi } = useAdminPortal();
   const qc = useQueryClient();
   const { data: cities = [] } = useQuery({ queryKey: ['sa', 'cities'], queryFn: superAdminApi.getCities, enabled: tab === 'locations' });
   const { data: settlements = [] } = useQuery({ queryKey: ['sa', 'settlements'], queryFn: superAdminApi.getSettlements, enabled: tab === 'finance' });
@@ -547,6 +550,7 @@ export const SuperAdminLocationsFinanceView: React.FC<{ tab: 'locations' | 'fina
 };
 
 export const SuperAdminSystemView: React.FC<{ mode: 'audit' | 'flags' | 'health' }> = ({ mode }) => {
+  const { superAdminApi } = useAdminPortal();
   const qc = useQueryClient();
   const { data: logs = [] } = useQuery({ queryKey: ['sa', 'audit'], queryFn: superAdminApi.getAuditLogs, enabled: mode === 'audit' });
   const { data: flags = [] } = useQuery({ queryKey: ['sa', 'flags'], queryFn: superAdminApi.getFeatureFlags, enabled: mode === 'flags' });

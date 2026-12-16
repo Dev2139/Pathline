@@ -3,10 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { BarChart3, CheckCircle2, Globe2, ShieldCheck, Sliders, Sparkles } from 'lucide-react';
 import { Button, EnterpriseBadge } from '@pathline/shared-ui';
-import { adminApi } from '../services/adminApi';
-import { superAdminApi, type PackageRankingConfig } from '../services/superAdminApi';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
+import type { PackageRankingConfig } from '../services/superAdminApi.js';
 
 export const SuperAdminCatalogGovernancePage: React.FC = () => {
+  const { adminApi, superAdminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [tab, setTab] = useState<'categories' | 'approvals' | 'ranking' | 'analytics' | 'support' | 'audit'>('approvals');
   const [analyticsCity, setAnalyticsCity] = useState('ALL');

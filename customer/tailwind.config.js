@@ -4,6 +4,7 @@ export default {
     './src/**/*.{ts,tsx}',
     '../packages/shared-ui/src/**/*.{ts,tsx}',
     '../packages/lab-portal/src/**/*.{ts,tsx}',
+    '../packages/admin-portal/src/**/*.{ts,tsx}',
   ],
   theme: {
     extend: {

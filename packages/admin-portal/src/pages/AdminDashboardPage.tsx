@@ -28,10 +28,9 @@ import {
   YAxis,
 } from 'recharts';
 import { EnterpriseBadge, KpiCard } from '@pathline/shared-ui';
-import { adminApi } from '../services/adminApi';
-import { useAdminAuthStore } from '../stores/adminAuthStore';
-import { SLABreachPanel } from '../components/controlTower/SLABreachPanel';
-import { LabPerformanceTable } from '../components/controlTower/LabPerformanceTable';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
+import { SLABreachPanel } from '../components/controlTower/SLABreachPanel.js';
+import { LabPerformanceTable } from '../components/controlTower/LabPerformanceTable.js';
 
 const STATUS_COLORS = ['#FFCC00', '#2563EB', '#15803D', '#7C3AED', '#D97706', '#DC2626'];
 
@@ -46,7 +45,7 @@ function formatInr(paise: number): string {
 export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }> = ({
   onNavigate,
 }) => {
-  const { user, selectedStateFilter, selectedCityFilter, setRegionFilter } = useAdminAuthStore();
+  const { user, selectedStateFilter, selectedCityFilter, setRegionFilter, adminApi } = useAdminPortal();
   const isSuperAdmin = user?.portalScope === 'super-admin';
   const assignedState = isSuperAdmin
     ? selectedStateFilter !== 'ALL'

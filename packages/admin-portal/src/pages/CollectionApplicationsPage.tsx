@@ -16,11 +16,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, EnterpriseBadge, SideDrawer } from '@pathline/shared-ui';
-import {
-  adminApi,
-  type CollectionApplicationDetail,
-  type CollectionApplicationRecord,
-} from '../services/adminApi';
+import { useAdminPortal } from '../context/AdminPortalContext.js';
+import type {
+  CollectionApplicationDetail,
+  CollectionApplicationRecord,
+} from '../services/adminApi.js';
 
 const STATUS_OPTIONS = [
   { value: 'ALL', label: 'All Statuses' },
@@ -55,6 +55,7 @@ function statusTone(status: string): 'warning' | 'info' | 'success' | 'error' | 
 }
 
 export const CollectionApplicationsPage: React.FC = () => {
+  const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
