@@ -8,37 +8,18 @@ function isLocalHostname(): boolean {
 }
 
 export function getPortalOrigin(scope: PortalAudience): string {
-  const local = isLocalHostname();
+  const currentOrigin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://pathline.in';
   switch (scope) {
     case 'super-admin':
     case 'admin':
-      return (
-        import.meta.env.VITE_ADMIN_PORTAL_URL ||
-        (local ? 'http://localhost:3001' : window.location.origin)
-      );
+      return import.meta.env.VITE_ADMIN_PORTAL_URL || currentOrigin;
     case 'laboratory':
-      return (
-        import.meta.env.VITE_LAB_PORTAL_URL ||
-        (local
-          ? 'http://localhost:3004'
-          : window.location.hostname.includes('netlify.app')
-            ? 'https://pathlinelaboratory.netlify.app'
-            : window.location.origin)
-      );
+      return import.meta.env.VITE_LAB_PORTAL_URL || currentOrigin;
     case 'agent':
-      return (
-        import.meta.env.VITE_COLLECTION_PORTAL_URL ||
-        (local ? 'http://localhost:3003' : window.location.origin)
-      );
+      return import.meta.env.VITE_COLLECTION_PORTAL_URL || currentOrigin;
     default:
-      return (
-        import.meta.env.VITE_CUSTOMER_PORTAL_URL ||
-        (local
-          ? 'http://localhost:3000'
-          : typeof window !== 'undefined'
-            ? window.location.origin
-            : 'https://pathlinecustomer.netlify.app')
-      );
+      return import.meta.env.VITE_CUSTOMER_PORTAL_URL || currentOrigin;
   }
 }
 

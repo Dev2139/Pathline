@@ -345,6 +345,10 @@ export const RoleWorkspacePortal: React.FC<{
 
   // Enforce /role/[id]/dashboard canonical structure for multi-instance roles
   if (expectedScope !== 'super-admin' && (!params.id || (entityId && params.id !== entityId))) {
+    if (expectedScope === 'laboratory' && entityId) {
+      const targetTab = normalizedSection === 'login' ? 'dashboard' : pathToLabTab(normalizedSection);
+      return <Navigate to={`/laboratory/${entityId}/${targetTab}`} replace />;
+    }
     const canonicalPath = resolveDashboardPath(user.role, activeScope, {
       userId: user.id,
       laboratoryId: user.laboratoryId,

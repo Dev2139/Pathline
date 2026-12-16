@@ -216,10 +216,12 @@ export function App() {
       void queryClient.invalidateQueries({ queryKey: ['package'] });
       void queryClient.invalidateQueries({ queryKey: ['package-quote'] });
       void queryClient.invalidateQueries({ queryKey: ['labs'] });
+      void queryClient.invalidateQueries({ queryKey: ['lab'] });
     });
     socket.on('booking:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['bookings'] });
       void queryClient.invalidateQueries({ queryKey: ['booking'] });
+      void queryClient.invalidateQueries({ queryKey: ['lab'] });
     });
     socket.on('location:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['locations'] });
