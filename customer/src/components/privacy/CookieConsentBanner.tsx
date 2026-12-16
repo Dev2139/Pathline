@@ -12,7 +12,7 @@ export const CookieConsentBanner: React.FC = () => {
     <aside
       role="dialog"
       aria-label="Cookie Consent"
-      className="fixed bottom-[72px] left-3 right-3 z-40 mx-auto max-w-5xl rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-xl sm:p-5 lg:bottom-5"
+      className="fixed bottom-[72px] left-3 right-3 z-50 mx-auto max-w-5xl rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-xl sm:p-5 lg:bottom-5"
     >
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3">

@@ -111,3 +111,7 @@ export function useCookieConsent(): CookieConsentContextValue {
   }
   return ctx;
 }
+
+export function useOptionalCookieConsent(): CookieConsentContextValue | null {
+  return useContext(CookieConsentContext);
+}

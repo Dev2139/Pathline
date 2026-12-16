@@ -5,6 +5,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 124px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -24,7 +25,7 @@
     font-family: 'Inter', system-ui, sans-serif;
     background-color: #ffffff;
     color: #344054;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   h1,

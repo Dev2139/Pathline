@@ -34,6 +34,7 @@ export const Header: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [callbackOpen, setCallbackOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [desktopMenu, setDesktopMenu] = useState<'tests' | 'packages' | null>(null);
   const [mobileTestsOpen, setMobileTestsOpen] = useState(true);
   const [mobilePackagesOpen, setMobilePackagesOpen] = useState(false);
@@ -66,6 +67,16 @@ export const Header: React.FC = () => {
   };
   const { data: tests = [], isLoading: testsLoading } = useTests();
   const { data: packages = [], isLoading: packagesLoading } = usePackages();
+
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 48;
+      setScrolled((prev) => (prev === next ? prev : next));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {
@@ -138,9 +149,20 @@ export const Header: React.FC = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-[#E8E3D7] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
+      <header
+        data-scrolled={scrolled ? 'true' : 'false'}
+        className={`sticky top-0 z-40 border-b transition-[background-color,box-shadow,border-color] duration-300 motion-reduce:transition-none ${
+          scrolled
+            ? 'border-[#E2DAC4] bg-white/95 shadow-[0_6px_22px_rgba(16,24,40,0.08)] backdrop-blur-md'
+            : 'border-[#E8E3D7] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.04)]'
+        }`}
+      >
         {/* Primary Navigation Row */}
-        <div className="mx-auto flex max-w-[1400px] items-center gap-1.5 px-2 py-3 sm:gap-3 sm:px-6 lg:px-10">
+        <div
+          className={`mx-auto flex max-w-[1400px] items-center gap-1.5 px-2 transition-[padding] duration-300 sm:gap-3 sm:px-6 lg:px-10 motion-reduce:transition-none ${
+            scrolled ? 'py-2' : 'py-3'
+          }`}
+        >
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
@@ -202,7 +224,11 @@ export const Header: React.FC = () => {
           aria-label="Primary categories"
           className="relative hidden border-t border-[#E8E3D7] bg-[#FFFCF3] lg:block"
         >
-          <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-1.5 lg:px-10">
+          <div
+            className={`mx-auto flex max-w-[1400px] items-center justify-between px-6 transition-[padding] duration-300 lg:px-10 motion-reduce:transition-none ${
+              scrolled ? 'py-1' : 'py-1.5'
+            }`}
+          >
             <div className="flex items-center gap-1.5">
               {/* 1. Popular Tests (Mega Menu) */}
               <div
