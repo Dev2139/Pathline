@@ -54,12 +54,12 @@ export function errorHandler(
     return;
   }
 
-  logger.error({ err, correlationId }, 'Unhandled error');
+  logger.error({ err, correlationId, path: req.originalUrl, method: req.method }, 'Unhandled error');
   const body: ApiErrorResponse = {
     success: false,
     error: {
       code: 'INTERNAL_SERVER_ERROR',
-      message: 'An unexpected error occurred',
+      message: 'An unexpected server error occurred. Please try again.',
     },
     meta: { correlationId },
   };

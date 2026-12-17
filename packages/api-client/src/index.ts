@@ -21,6 +21,41 @@ export class ApiClientError extends Error {
   }
 }
 
+function getUserFacingErrorMessage(status: number, fallback?: string): string {
+  if (status === 401) return fallback || 'Invalid email address, mobile number or password.';
+  if (status === 403) return fallback || 'You do not have permission to access this service.';
+  if (status === 404) return fallback || 'The requested service could not be found.';
+  if (status === 429) return fallback || 'Too many requests. Please wait a moment and try again.';
+  if (status >= 500) return 'The Pathline server is temporarily unavailable. Please try again shortly.';
+  return fallback || 'Something went wrong. Please try again.';
+}
+
+async function readResponsePayload(res: Response): Promise<unknown> {
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  const text = await res.text();
+  if (!text) return null;
+
+  const looksJson = contentType.includes('application/json') || contentType.includes('+json');
+  if (looksJson) {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return null;
+    }
+  }
+
+  const trimmed = text.trim();
+  if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+    try {
+      return JSON.parse(trimmed) as unknown;
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
 export function createApiClient(config: ApiClientConfig) {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
@@ -34,27 +69,43 @@ export function createApiClient(config: ApiClientConfig) {
       headers.set('Authorization', `Bearer ${token}`);
     }
 
-    const res = await fetch(`${config.baseUrl}${path}`, {
-      ...init,
-      headers,
-      credentials: 'include',
-    });
-
-    const payload = (await res.json()) as ApiResponse<T>;
-    if (!res.ok || !payload.success) {
-      if (res.status === 401 && config.onAuthFailure) {
-        config.onAuthFailure();
+    let res: Response;
+    try {
+      res = await fetch(`${config.baseUrl}${path}`, {
+        ...init,
+        headers,
+        credentials: 'include',
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new ApiClientError('The request timed out. Please try again.', 0, 'REQUEST_TIMEOUT');
       }
-      const errorPayload = !payload.success ? payload.error : undefined;
       throw new ApiClientError(
-        errorPayload?.message ?? `Request failed with status ${res.status}`,
-        res.status,
-        errorPayload?.code ?? 'HTTP_ERROR',
-        payload.meta?.correlationId,
+        'Unable to connect to Pathline. Please check your internet connection and try again.',
+        0,
+        'NETWORK_ERROR',
       );
     }
 
-    return payload.data;
+    const payload = (await readResponsePayload(res)) as ApiResponse<T> | null;
+    const parsed = payload && typeof payload === 'object' ? (payload as Partial<ApiResponse<T>>) : null;
+    const successPayload = parsed?.success === true ? (parsed as Extract<ApiResponse<T>, { success: true }>) : null;
+    const errorPayload = parsed?.success === false ? (parsed as Extract<ApiResponse<T>, { success: false }>) : null;
+
+    if (!res.ok || !successPayload) {
+      if (res.status === 401 && config.onAuthFailure) {
+        config.onAuthFailure();
+      }
+      const message = errorPayload?.error?.message || getUserFacingErrorMessage(res.status);
+      throw new ApiClientError(
+        message,
+        res.status,
+        errorPayload?.error?.code ?? (res.status >= 500 ? 'SERVER_ERROR' : 'HTTP_ERROR'),
+        (errorPayload?.meta as { correlationId?: string } | undefined)?.correlationId,
+      );
+    }
+
+    return successPayload.data;
   }
 
   return {

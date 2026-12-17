@@ -179,7 +179,6 @@ const agentSchema = new Schema<ICollectionAgent>(
         bookingNumber: String,
         updatedAt: Date,
       },
-      required: false,
       _id: false,
     },
     dispatchLocation: {
@@ -188,7 +187,6 @@ const agentSchema = new Schema<ICollectionAgent>(
         coordinates: { type: [Number] },
         updatedAt: Date,
       },
-      required: false,
       _id: false,
     },
     currentDutyStartedAt: { type: Date },

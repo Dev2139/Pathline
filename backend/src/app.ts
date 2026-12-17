@@ -112,7 +112,6 @@ export function createApp(): Express {
     sendSuccess(req, res, {
       status: 'ok',
       service: 'pathline-backend',
-      brand: env.BRAND_NAME,
       timestamp: new Date().toISOString(),
     });
   });
@@ -129,6 +128,36 @@ export function createApp(): Express {
         },
       },
       mongoReady ? 200 : 503,
+    );
+  });
+
+  apiV1.get('/health/ready', async (req, res) => {
+    const mongoReady = mongoose.connection.readyState === 1;
+    let dbCheck: 'connected' | 'disconnected' | 'timeout' = mongoReady ? 'connected' : 'disconnected';
+
+    if (mongoReady && mongoose.connection.db) {
+      try {
+        const timeout = new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error('db-timeout')), 2500);
+        });
+        await Promise.race([mongoose.connection.db.admin().ping(), timeout]);
+        dbCheck = 'connected';
+      } catch {
+        dbCheck = 'timeout';
+      }
+    }
+
+    const ready = dbCheck === 'connected';
+    sendSuccess(
+      req,
+      res,
+      {
+        status: ready ? 'ready' : 'degraded',
+        dependencies: {
+          mongodb: dbCheck,
+        },
+      },
+      ready ? 200 : 503,
     );
   });
 
