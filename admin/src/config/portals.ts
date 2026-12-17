@@ -7,8 +7,5 @@ export function getAuthPortalOrigin(): string {
   if (hostname === 'localhost' || hostname === '127.0.0.1') {
     return 'http://localhost:3000';
   }
-  if (hostname.includes('netlify.app')) {
-    return 'https://pathlinecustomer.netlify.app';
-  }
   return origin;
 }

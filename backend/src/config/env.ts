@@ -36,7 +36,7 @@ const envSchema = z
     CORS_ORIGINS: z
       .string()
       .default(
-        'http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://127.0.0.1:3000,http://127.0.0.1:3001,http://127.0.0.1:3002,http://127.0.0.1:3003,http://127.0.0.1:3004',
+        'http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://127.0.0.1:3000,http://127.0.0.1:3001,http://127.0.0.1:3002,http://127.0.0.1:3003,http://127.0.0.1:3004,https://pathline.in,https://www.pathline.in,https://pathlinediagnostics.com,https://www.pathlinediagnostics.com,https://pathlinecustomer.netlify.app',
       ),
   })
   .superRefine((config, context) => {

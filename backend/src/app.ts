@@ -23,9 +23,17 @@ import { websiteRouter } from './modules/website/website.routes.js';
 import { collectionOnboardingRouter } from './modules/partnerOnboarding/collectionOnboarding.routes.js';
 import { collectionApplicationsAdminRouter } from './modules/partnerOnboarding/collectionApplicationsAdmin.routes.js';
 
+function normalizeOrigin(value: string): string {
+  return value.trim().replace(/\/+$/, '');
+}
+
 export function createApp(): Express {
   const app = express();
-  const allowedOrigins = env.CORS_ORIGINS.split(',').map((origin) => origin.trim());
+  const allowedOrigins = new Set(
+    env.CORS_ORIGINS.split(',')
+      .map((origin) => normalizeOrigin(origin))
+      .filter(Boolean),
+  );
 
   const helmetFn =
     (helmet as unknown as { default?: () => RequestHandler }).default ??
@@ -36,18 +44,31 @@ export function createApp(): Express {
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (
-          !origin ||
-          allowedOrigins.includes(origin) ||
-          (env.NODE_ENV === 'development' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) ||
-          /^https:\/\/[a-z0-9-]+\.(vercel|netlify)\.app$/i.test(origin)
-        ) {
+        const normalized = origin ? normalizeOrigin(origin) : null;
+        const isLocalDevOrigin =
+          !!normalized && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized);
+        const isAllowed =
+          !normalized ||
+          allowedOrigins.has(normalized) ||
+          (env.NODE_ENV !== 'production' && isLocalDevOrigin);
+
+        if (isAllowed) {
           callback(null, true);
           return;
         }
+
         callback(new Error('Origin not allowed by CORS'));
       },
       credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-Portal-Audience',
+        'X-Correlation-Id',
+        'Idempotency-Key',
+      ],
+      maxAge: 86400,
     }),
   );
   app.use(express.json({ limit: '2mb' }));

@@ -8,8 +8,7 @@ function isLocalHostname(): boolean {
 }
 
 export function getPortalOrigin(scope: PortalAudience): string {
-  const currentOrigin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://pathline.in';
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
   switch (scope) {
     case 'super-admin':
     case 'admin':

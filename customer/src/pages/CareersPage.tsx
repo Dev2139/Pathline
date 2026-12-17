@@ -4,7 +4,9 @@ import { Briefcase, MapPin, CheckCircle2, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { MainLayout } from '../layouts/MainLayout';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://pathlinebackend.vercel.app/api/v1';
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? 'http://localhost:5000/api/v1' : '/api/v1');
 
 interface JobOpening {
   _id: string;

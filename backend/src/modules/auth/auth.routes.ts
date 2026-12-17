@@ -100,15 +100,18 @@ function isAllowedPkceRedirectUri(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
     if (!parsed.pathname.endsWith('/auth/callback')) return false;
-    const configured = env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
-    if (configured.includes(parsed.origin)) return true;
+    const configured = env.CORS_ORIGINS.split(',')
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
+    const origin = parsed.origin.replace(/\/+$/, '');
+    if (configured.includes(origin)) return true;
     if (
       env.NODE_ENV !== 'production' &&
       (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
     ) {
       return true;
     }
-    return /^https:\/\/[a-z0-9-]+\.(vercel|netlify)\.app$/i.test(parsed.origin);
+    return false;
   } catch {
     return false;
   }
