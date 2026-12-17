@@ -1,4 +1,4 @@
-import express, { type Express, type RequestHandler } from 'express';
+﻿import express, { type Express, type RequestHandler } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -22,6 +22,7 @@ import { laboratoryRouter } from './modules/laboratory/laboratory.routes.js';
 import { websiteRouter } from './modules/website/website.routes.js';
 import { collectionOnboardingRouter } from './modules/partnerOnboarding/collectionOnboarding.routes.js';
 import { collectionApplicationsAdminRouter } from './modules/partnerOnboarding/collectionApplicationsAdmin.routes.js';
+import { cmsRouter, cmsPublicRouter } from './modules/cms/cms.routes.js';
 
 function normalizeOrigin(value: string): string {
   return value.trim().replace(/\/+$/, '');
@@ -172,6 +173,8 @@ export function createApp(): Express {
   apiV1.use('/admin', adminRouter);
   apiV1.use('/super-admin', superAdminRouter);
   apiV1.use('/website', websiteRouter);
+  apiV1.use('/content', cmsPublicRouter);
+  apiV1.use('/super-admin/cms', cmsRouter);
   apiV1.use('/partner-onboarding/collection', collectionOnboardingRouter);
   apiV1.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
@@ -180,3 +183,4 @@ export function createApp(): Express {
 
   return app;
 }
+

@@ -186,57 +186,38 @@ export interface SuperAdminNavBadges {
 export const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
     label: 'OVERVIEW',
+    items: [{ key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+  },
+  {
+    label: 'OPERATIONS',
     items: [
-      { key: 'dashboard', label: 'State Dashboard', icon: LayoutDashboard },
-      { key: 'analytics', label: 'State Analytics', icon: BarChart3 },
-      { key: 'control-tower', label: 'State Control Tower', icon: Radar },
+      { key: 'bookings', label: 'Bookings', icon: CalendarCheck },
+      { key: 'patients', label: 'Patients', icon: Users },
+      { key: 'reports', label: 'Reports', icon: FileText },
+      { key: 'support', label: 'Complaints', icon: HelpCircle },
     ],
   },
   {
-    label: 'NETWORK MANAGEMENT',
+    label: 'PARTNERS',
     items: [
-      { key: 'labs', label: 'Laboratories in State', icon: Building2 },
-      { key: 'agents', label: 'Collection Partners', icon: Truck },
-      { key: 'collection-applications', label: 'Partner Onboarding', icon: UserCheck },
-      { key: 'territories', label: 'Cities & Service PINs', icon: MapPin },
-      { key: 'area-requests', label: 'Phlebo Area Requests', icon: MapPin },
-    ],
-  },
-  {
-    label: 'DIAGNOSTIC MANAGEMENT',
-    items: [
-      { key: 'tests', label: 'Pathology Tests', icon: FlaskConical },
-      { key: 'packages', label: 'Health Packages', icon: Package },
-    ],
-  },
-  {
-    label: 'BOOKING & LOGISTICS',
-    items: [
-      { key: 'bookings', label: 'State Bookings', icon: CalendarCheck },
-      { key: 'bookings-directory', label: 'Paginated Directory', icon: CalendarCheck },
-      { key: 'book-order', label: 'Manual Booking', icon: PlusCircle },
-      { key: 'samples', label: 'Samples & Custody', icon: TestTube },
-      { key: 'reports', label: 'Medical Reports', icon: FileText },
+      { key: 'labs', label: 'Laboratories', icon: Building2 },
+      { key: 'agents', label: 'Collection Agents', icon: Truck },
+      { key: 'collection-applications', label: 'Approvals', icon: UserCheck },
+      { key: 'territories', label: 'Service Locations', icon: MapPin },
     ],
   },
   {
     label: 'FINANCE',
     items: [
-      { key: 'settlements', label: 'State Settlements', icon: Wallet },
-      { key: 'finance', label: 'Transactions', icon: CreditCard },
+      { key: 'finance', label: 'Payments', icon: CreditCard },
+      { key: 'settlements', label: 'Settlements', icon: Wallet },
     ],
   },
   {
-    label: 'SUPPORT & COMPLIANCE',
+    label: 'SETTINGS',
     items: [
-      { key: 'support', label: 'Support Tickets', icon: HelpCircle },
-      { key: 'escalations', label: 'Escalations', icon: ShieldAlert },
-      { key: 'activity-logs', label: 'My Activity Logs', icon: Activity },
+      { key: 'activity-logs', label: 'Activity Logs', icon: Activity },
     ],
-  },
-  {
-    label: 'ACCOUNT',
-    items: [{ key: 'troubleshooting', label: 'Troubleshooting Guide', icon: BookOpen }],
   },
 ];
 
