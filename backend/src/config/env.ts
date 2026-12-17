@@ -28,6 +28,7 @@ const envSchema = z
     OTP_TEST_ALLOWED_PHONES: z.string().default(''),
     OTP_PROVIDER_URL: z.string().url().optional(),
     OTP_PROVIDER_API_KEY: z.string().optional(),
+    COLLECTION_PIN_ENCRYPTION_KEY: z.string().min(32).optional(),
     PAY_AT_COLLECTION_ENABLED: z
       .enum(['true', 'false'])
       .default('false')

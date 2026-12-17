@@ -10,6 +10,14 @@ export interface ICustomerAccount extends Document {
   gender?: 'Male' | 'Female' | 'Other';
   isDemoAccount: boolean;
   status: 'ACTIVE' | 'SUSPENDED';
+  collectionPinCiphertext?: string;
+  collectionPinVerifier?: string;
+  collectionPinUpdatedAt?: Date;
+  collectionPinResetCount: number;
+  pinFailedAttempts?: number;
+  pinLockedUntil?: Date;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 const customerAccountSchema = new Schema<ICustomerAccount>(
@@ -23,6 +31,12 @@ const customerAccountSchema = new Schema<ICustomerAccount>(
     gender: { type: String, enum: ['Male', 'Female', 'Other'] },
     isDemoAccount: { type: Boolean, default: false, index: true },
     status: { type: String, enum: ['ACTIVE', 'SUSPENDED'], default: 'ACTIVE', index: true },
+    collectionPinCiphertext: { type: String, select: false },
+    collectionPinVerifier: { type: String, select: false },
+    collectionPinUpdatedAt: { type: Date },
+    collectionPinResetCount: { type: Number, default: 0, min: 0 },
+    pinFailedAttempts: { type: Number, default: 0, min: 0 },
+    pinLockedUntil: { type: Date },
   },
   { timestamps: true },
 );
@@ -113,6 +127,7 @@ export interface ICustomerAddress extends Document {
   serviceable: boolean;
   serviceabilityCheckedAt?: Date;
   isActive: boolean;
+  location?: { type: 'Point'; coordinates: [number, number] };
 }
 
 const customerAddressSchema = new Schema<ICustomerAddress>(
@@ -136,10 +151,20 @@ const customerAddressSchema = new Schema<ICustomerAddress>(
     serviceable: { type: Boolean, default: false },
     serviceabilityCheckedAt: { type: Date },
     isActive: { type: Boolean, default: true, index: true },
+    location: {
+      type: {
+        type: String,
+        enum: ['Point'],
+      },
+      coordinates: { type: [Number], default: undefined },
+      required: false,
+      _id: false,
+    },
   },
   { timestamps: true },
 );
 customerAddressSchema.index({ customerId: 1, isDefault: 1 });
+customerAddressSchema.index({ location: '2dsphere' });
 
 export const CustomerAddressModel =
   (mongoose.models.CustomerAddress as Model<ICustomerAddress> | undefined) ??

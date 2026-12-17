@@ -17,6 +17,7 @@ import { SamplesPage } from './pages/SamplesPage';
 import { EarningsPage } from './pages/EarningsPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { RoutePlannerPage } from './pages/RoutePlannerPage';
 
 const TAB_TITLES: Record<AgentNavTab, string> = {
   overview: 'Field Operations Overview',
@@ -151,6 +152,10 @@ const AgentRouterContent: React.FC = () => {
         <Route
           path="/collection/:agentId/assignments"
           element={<AssignmentsPage assignments={assignments} loading={loading} onRefresh={loadData} />}
+        />
+        <Route
+          path="/collection/:agentId/assignments/:assignmentId"
+          element={<AssignmentRoutePage assignments={assignments} onRefresh={loadData} />}
         />
         <Route
           path="/service-area"

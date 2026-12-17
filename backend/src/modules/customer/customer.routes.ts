@@ -28,6 +28,12 @@ import { recordAuditLog } from '../../middleware/auth.js';
 import { decryptDocumentBuffer } from '../../utils/documentSecurity.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
+import {
+  collectionPinVerifier,
+  decryptCollectionPin,
+  encryptCollectionPin,
+  generateCollectionPin,
+} from '../../utils/collectionPin.js';
 import { cartOrderRouter } from './cartOrder.routes.js';
 
 export const customerRouter: RouterType = Router();
@@ -73,6 +79,8 @@ const addressSchema = z.object({
   area: z.string().trim().min(2).max(160),
   landmark: z.string().trim().max(160).optional(),
   pincode: z.string().regex(/^[1-9]\d{5}$/),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
 });
 
 function packagePrice(
@@ -256,6 +264,70 @@ customerRouter.delete('/patients/:id', async (req, res, next) => {
   }
 });
 
+customerRouter.get('/collection-pin', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    if (!customer.collectionPinCiphertext) {
+      const pin = generateCollectionPin();
+      customer.collectionPinCiphertext = encryptCollectionPin(pin);
+      customer.collectionPinVerifier = collectionPinVerifier(pin);
+      customer.collectionPinUpdatedAt = new Date();
+      await customer.save();
+    }
+    sendSuccess(req, res, {
+      configured: true,
+      maskedPin: '••••',
+      updatedAt: customer.collectionPinUpdatedAt ?? customer.updatedAt,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.post('/collection-pin/reveal', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    if (!customer.collectionPinCiphertext) {
+      const pin = generateCollectionPin();
+      customer.collectionPinCiphertext = encryptCollectionPin(pin);
+      customer.collectionPinVerifier = collectionPinVerifier(pin);
+      customer.collectionPinUpdatedAt = new Date();
+      await customer.save();
+    }
+    const pin = decryptCollectionPin(customer.collectionPinCiphertext);
+    await recordAuditLog(req, {
+      action: 'COLLECTION_PIN_REVEAL',
+      resourceType: 'CustomerAccount',
+      resourceId: String(customer._id),
+      summary: 'Customer revealed collection verification PIN',
+    });
+    sendSuccess(req, res, { pin });
+  } catch (error) {
+    next(error);
+  }
+});
+
+customerRouter.post('/collection-pin/reset', async (req, res, next) => {
+  try {
+    const customer = await getAuthenticatedCustomer(req);
+    const pin = generateCollectionPin();
+    customer.collectionPinCiphertext = encryptCollectionPin(pin);
+    customer.collectionPinVerifier = collectionPinVerifier(pin);
+    customer.collectionPinUpdatedAt = new Date();
+    customer.collectionPinResetCount += 1;
+    await customer.save();
+    await recordAuditLog(req, {
+      action: 'COLLECTION_PIN_RESET',
+      resourceType: 'CustomerAccount',
+      resourceId: String(customer._id),
+      summary: 'Customer reset collection verification PIN',
+    });
+    sendSuccess(req, res, { pin, resetCount: customer.collectionPinResetCount });
+  } catch (error) {
+    next(error);
+  }
+});
+
 customerRouter.get('/addresses', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
@@ -299,6 +371,10 @@ customerRouter.post('/addresses', async (req, res, next) => {
     });
     const address = await CustomerAddressModel.create({
       ...body,
+      location:
+        typeof body.lat === 'number' && typeof body.lng === 'number'
+          ? { type: 'Point', coordinates: [body.lng, body.lat] }
+          : undefined,
       city: city.name,
       state: city.state,
       customerId: customer._id,
@@ -340,6 +416,10 @@ customerRouter.patch('/addresses/:id', async (req, res, next) => {
     Object.assign(address, body, {
       city: city.name,
       state: city.state,
+      location:
+        typeof body.lat === 'number' && typeof body.lng === 'number'
+          ? { type: 'Point', coordinates: [body.lng, body.lat] }
+          : address.location,
       serviceable: false,
       serviceabilityCheckedAt: new Date(),
     });
@@ -1139,6 +1219,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
             city: address.city,
             pincode: address.pincode,
             addressSummary: toAddressSummary(address),
+            collectionLocation: address.location,
             laboratoryId: lab._id,
             laboratoryName: lab.name,
             testsSummary: packageInfo ? packageInfo.includedTestNames : [testInfo!.name],

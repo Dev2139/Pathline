@@ -11,6 +11,7 @@ export interface IBooking extends Document {
   city: string;
   pincode: string;
   addressSummary: string;
+  collectionLocation?: { type: 'Point'; coordinates: [number, number] };
   laboratoryId?: mongoose.Types.ObjectId;
   laboratoryName: string;
   assignedAgentId?: mongoose.Types.ObjectId;
@@ -43,10 +44,13 @@ export interface IBooking extends Document {
   acceptedByUserId?: mongoose.Types.ObjectId;
   rejectionReason?: string;
   clarificationNote?: string;
+  pinVerifiedAt?: Date;
+  pinVerifiedByAgentId?: mongoose.Types.ObjectId;
   statusHistory: Array<{
     from: string;
     to: string;
     actorId: string;
+    actorName?: string;
     actorRole: string;
     reason?: string;
     timestamp: Date;
@@ -64,6 +68,15 @@ const bookingSchema = new Schema<IBooking>(
     city: { type: String, required: true, index: true },
     pincode: { type: String, required: true, index: true },
     addressSummary: { type: String, required: true },
+    collectionLocation: {
+      type: {
+        type: String,
+        enum: ['Point'],
+      },
+      coordinates: { type: [Number], default: undefined },
+      required: false,
+      _id: false,
+    },
     laboratoryId: { type: Schema.Types.ObjectId, ref: 'Laboratory', index: true },
     laboratoryName: { type: String, required: true },
     assignedAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent', index: true },
@@ -108,12 +121,15 @@ const bookingSchema = new Schema<IBooking>(
     acceptedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
     rejectionReason: { type: String },
     clarificationNote: { type: String },
+    pinVerifiedAt: { type: Date },
+    pinVerifiedByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent', index: true },
     statusHistory: {
       type: [
         {
           from: String,
           to: String,
           actorId: String,
+          actorName: String,
           actorRole: String,
           reason: String,
           timestamp: Date,
@@ -124,6 +140,7 @@ const bookingSchema = new Schema<IBooking>(
   },
   { timestamps: true },
 );
+bookingSchema.index({ collectionLocation: '2dsphere' });
 
 export const BookingModel = mongoose.model<IBooking>('Booking', bookingSchema);
 
@@ -140,6 +157,9 @@ export interface ISample extends Document {
   rejectionReason?: string;
   barcode?: string;
   containerType?: string;
+  fastingConfirmed?: boolean;
+  quantityMl?: number;
+  collectedByName?: string;
   condition?: 'GOOD' | 'HEMOLYZED' | 'CLOTTED' | 'INSUFFICIENT' | 'LEAKAGE' | 'WRONG_TUBE' | 'UNLABELLED';
   department?: string;
   storageLocation?: string;
@@ -176,6 +196,9 @@ const sampleSchema = new Schema<ISample>(
     rejectionReason: { type: String },
     barcode: { type: String },
     containerType: { type: String },
+    fastingConfirmed: { type: Boolean },
+    quantityMl: { type: Number, min: 0 },
+    collectedByName: { type: String },
     condition: {
       type: String,
       enum: ['GOOD', 'HEMOLYZED', 'CLOTTED', 'INSUFFICIENT', 'LEAKAGE', 'WRONG_TUBE', 'UNLABELLED'],

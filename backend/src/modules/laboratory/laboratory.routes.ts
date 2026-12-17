@@ -19,6 +19,7 @@ import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/cata
 import { recordAuditLog } from '../../middleware/auth.js';
 import { createAuthenticatedSession, normalizePhoneInput } from '../../services/identityService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
+import { generateEarningForBooking } from '../../services/earningsService.js';
 import { decryptDocumentBuffer, encryptDocumentBuffer } from '../../utils/documentSecurity.js';
 import { LaboratoryModel } from '../../models/Partner.js';
 import {
@@ -264,6 +265,19 @@ laboratoryRouter.post('/samples/:id/action', async (req, res, next) => {
         },
         { upsert: true },
       );
+
+      // Idempotently generate earning for the assigned collection agent.
+      try {
+        const booking = await BookingModel.findById(sample.bookingId).select('assignedAgentId').lean();
+        if (booking?.assignedAgentId) {
+          await generateEarningForBooking({
+            bookingId: sample.bookingId,
+            agentId: booking.assignedAgentId,
+          });
+        }
+      } catch (earnErr) {
+        console.error('Earning generation failed for booking', sample.bookingId, earnErr);
+      }
     }
 
     emitSyncEvent('booking:updated', { bookingNumber: sample.bookingNumber });

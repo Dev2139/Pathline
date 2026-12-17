@@ -21,6 +21,7 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { getAuthenticatedCustomer } from '../../middleware/customerAuth.js';
 import { UserModel } from '../../models/User.js';
 import { dispatchNotification } from '../../services/notificationService.js';
+import { dispatchBookingToAgents } from '../../services/dispatchService.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { resolvePackageOffering } from '../../utils/catalogHelpers.js';
@@ -1107,6 +1108,13 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         entityType: 'Booking',
         entityId: String(firstBk._id),
       });
+
+      // Auto-dispatch each confirmed booking to nearby eligible agents.
+      for (const bk of createdBookings) {
+        void dispatchBookingToAgents(bk._id).catch((err) =>
+          console.error('Auto-dispatch failed for booking', bk.bookingNumber, err),
+        );
+      }
     }
 
     emitSyncEvent('booking:updated', { type: 'multi_order', orderNumber });

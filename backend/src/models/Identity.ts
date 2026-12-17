@@ -183,6 +183,8 @@ export interface INotification extends Document {
   readAt?: Date;
   deliveryChannels: string[];
   deliveryStatus: 'SENT' | 'LOGGED_LOCAL' | 'FAILED';
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 const notificationSchema = new Schema<INotification>(

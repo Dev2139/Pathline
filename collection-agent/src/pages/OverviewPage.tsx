@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   CalendarDays,
   CheckCircle2,
@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Power,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { agentApi, type AgentAssignment } from '../services/agentApi';
@@ -50,6 +51,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const { agent, setAvailability } = useAgentAuthStore();
   const isAvailable = agent?.availability === 'ONLINE';
   const firstName = (agent?.fullName || 'Partner').split(' ')[0];
+  const [offlineConflict, setOfflineConflict] = useState<string | null>(null);
 
   const availableOffers = assignments.filter((a) => a.status === 'AGENT_ASSIGNMENT_PENDING');
   const myActive = assignments.filter((a) =>
@@ -71,7 +73,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       toast.success(next === 'ONLINE' ? "You're Online — ready for assignments" : 'You are now Offline');
       onRefresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to update availability');
+      const status = (err as { status?: number })?.status;
+      if (next === 'OFFLINE' && status === 409) {
+        setOfflineConflict(
+          err instanceof Error ? err.message : 'You have an active collection assignment. Complete or cancel it before going offline.',
+        );
+      } else {
+        toast.error(err instanceof Error ? err.message : 'Failed to update availability');
+      }
     }
   };
 
@@ -314,6 +323,49 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           );
         })}
       </section>
+
+      {/* Offline Conflict Modal */}
+      {offlineConflict && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100">
+                  <AlertTriangle className="h-5 w-5 text-[#D97706]" />
+                </div>
+                <h3 className="text-lg font-bold text-[#101828]">Cannot Go Offline</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOfflineConflict(null)}
+                className="rounded-lg p-1 text-[#667085] hover:bg-[#F8F9FB]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="mt-4 text-sm text-[#475467]">{offlineConflict}</p>
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setOfflineConflict(null);
+                  onNavigate('assignments');
+                }}
+                className="flex-1 rounded-xl bg-[#FFC700] px-4 py-2.5 text-sm font-bold text-[#101828] hover:bg-[#F2B900]"
+              >
+                View Active Assignment
+              </button>
+              <button
+                type="button"
+                onClick={() => setOfflineConflict(null)}
+                className="flex-1 rounded-xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-sm font-semibold text-[#101828] hover:bg-[#F8F9FB]"
+              >
+                Stay Online
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

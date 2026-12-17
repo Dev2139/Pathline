@@ -135,6 +135,9 @@ export interface ICollectionAgent extends Document {
     bookingNumber?: string;
     updatedAt: Date;
   };
+  dispatchLocation?: { type: 'Point'; coordinates: [number, number]; updatedAt: Date };
+  currentDutyStartedAt?: Date;
+  lastSeenAt?: Date;
   kycVerified: boolean;
   suspensionReason?: string;
 }
@@ -179,10 +182,23 @@ const agentSchema = new Schema<ICollectionAgent>(
       required: false,
       _id: false,
     },
+    dispatchLocation: {
+      type: {
+        type: { type: String, enum: ['Point'] },
+        coordinates: { type: [Number] },
+        updatedAt: Date,
+      },
+      required: false,
+      _id: false,
+    },
+    currentDutyStartedAt: { type: Date },
+    lastSeenAt: { type: Date },
     kycVerified: { type: Boolean, default: false },
     suspensionReason: { type: String },
   },
   { timestamps: true },
 );
+
+agentSchema.index({ dispatchLocation: '2dsphere' });
 
 export const CollectionAgentModel = mongoose.model<ICollectionAgent>('CollectionAgent', agentSchema);

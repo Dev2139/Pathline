@@ -23,6 +23,7 @@ export interface AgentAssignment {
   payoutPaise: number;
   addressSummary: string;
   patientName: string;
+  collectionLocation?: { type?: string; coordinates?: [number, number] } | null;
 }
 
 export const agentApi = {
@@ -116,4 +117,25 @@ export const agentApi = {
     accuracyMeters?: number;
     bookingNumber?: string;
   }) => agentClient.post<{ lat: number; lng: number; updatedAt: string }>('/agent/location', payload),
+  verifyPin: (id: string, pin: string) =>
+    agentClient.post<{ verified: boolean }>(`/agent/assignments/${id}/verify-pin`, { pin }),
+  collectSample: (
+    id: string,
+    payload: {
+      containerType: string;
+      fastingConfirmed: boolean;
+      quantityMl: number;
+      notes?: string;
+    },
+  ) => agentClient.post<{ collected: boolean }>(`/agent/assignments/${id}/collect`, payload),
+  getRoute: (from: { lat: number; lng: number }, to: { lat: number; lng: number }) =>
+    agentClient.post<{
+      distanceMeters: number;
+      durationSeconds: number;
+      polyline: Array<[number, number]>;
+      maneuvers: Array<{ instruction: string; distanceMeters: number; durationSeconds: number }>;
+    }>('/agent/routing/route', { from, to }),
+  markNotificationRead: (id: string) =>
+    agentClient.post<{ isRead: boolean }>(`/agent/notifications/${id}/read`, {}),
+  markAllNotificationsRead: () => agentClient.post<{ ok: boolean }>('/agent/notifications/read-all', {}),
 };
