@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -27,6 +27,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { customerApiClient } from '../services/marketplaceService';
+import { useAgentHeartbeat } from '../hooks/useAgentHeartbeat';
+import { useBackgroundLocation } from '../hooks/useBackgroundLocation';
 
 type AgentAssignment = {
   _id: string;
@@ -107,15 +109,10 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
   const [offlineMode, setOfflineMode] = useState(!navigator.onLine);
   const [ticketForm, setTicketForm] = useState({ category: 'Patient unavailable', subject: '', description: '', bookingReference: '', priority: 'MEDIUM' as 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT' });
 
-  React.useEffect(() => {
-    const update = () => setOfflineMode(!navigator.onLine);
-    window.addEventListener('online', update);
-    window.addEventListener('offline', update);
-    return () => {
-      window.removeEventListener('online', update);
-      window.removeEventListener('offline', update);
-    };
-  }, []);
+  // Agent heartbeat and background location management
+  const { collectionAgentId } = dashboard?.profile ?? {};
+  const [heartbeatLastSuccess, setHeartbeatLastSuccess] = useState(true);
+  const [heartbeatFailures, setHeartbeatFailures] = useState(0);
 
   const dashboardQ = useQuery({
     queryKey: ['agent', 'dashboard'],
@@ -127,6 +124,44 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
     }>('/agent/dashboard'),
     refetchInterval: 30_000,
   });
+
+  // Initialize heartbeat and background location after dashboard data loads
+  useEffect(() => {
+    if (!collectionAgentId) return;
+
+    const { data: dashboardData } = dashboardQ;
+
+    // Set up background location tracking
+    const { hasPermission, isTracking, location } = useBackgroundLocation(
+      collectionAgentId,
+      dashboardData?.profile?.availability === 'ONLINE' ? 'ONLINE' : 'OFFLINE',
+      (loc) => {
+        // Location updated - heartbeat hook will use this
+      },
+      (error) => {
+        console.warn('Background location error:', error);
+      }
+    );
+
+    // Set up heartbeat using the location from background tracking
+    const { lastHeartbeatSuccess, heartbeatFailures: currentFailures } = useAgentHeartbeat(
+      collectionAgentId,
+      dashboardData?.profile?.availability === 'ONLINE' ? 'ONLINE' : 'OFFLINE',
+      async (newAvailability) => {
+        // Switch availability when heartbeat detects 3 consecutive failures
+        await availabilityMutation.mutate(newAvailability);
+      },
+      location
+    );
+
+    setHeartbeatLastSuccess(lastHeartbeatSuccess);
+    setHeartbeatFailures(currentFailures);
+
+    // Cleanup on unmount or scope change
+    return () => {
+      // Hooks handle their own cleanup
+    };
+  }, [collectionAgentId, dashboardQ.isLoading]);
   const assignmentsQ = useQuery({
     queryKey: ['agent', 'assignments'],
     queryFn: () => customerApiClient.get<AgentAssignment[]>('/agent/assignments'),

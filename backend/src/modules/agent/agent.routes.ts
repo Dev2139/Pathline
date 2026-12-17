@@ -21,10 +21,20 @@ import { emitSyncEvent } from '../../sockets/realtime.js';
 import { extractBearerOrCookieToken, recordAuditLog } from '../../middleware/auth.js';
 import { createAuthenticatedSession, normalizePhoneInput } from '../../services/identityService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
-import { generateEarningForBooking } from '../../services/earningsService.js';
-import { dispatchBookingToAgents } from '../../services/dispatchService.js';
+import {
+  generateEarningForBooking,
+  getDailyEarningsSummary,
+  getWeeklyEarningsSummary,
+  getMonthlyEarningsSummary,
+  getPayoutHistory,
+  generateEarningsCsv,
+  getEarningsOverview,
+  approveEarningsForPayout,
+  completePayout
+} from '../../services/earningsService.js';
+import { dispatchBookingToAgents, isOfferValid, redispatchBooking } from '../../services/dispatchService.js';
 import { getDrivingRoute } from '../../services/routingService.js';
-import { collectionPinVerifier } from '../../utils/collectionPin.js';
+import { collectionPinVerifier, encryptCollectionPin, generateCollectionPin } from '../../utils/collectionPin.js';
 
 export const agentRouter: RouterType = Router();
 
@@ -411,61 +421,147 @@ agentRouter.get('/active-assignment', async (req, res, next) => {
 agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const { pin } = z.object({ pin: z.string().regex(/^\d{4}$/).optional() }).parse(req.body);
+
     const agent = await CollectionAgentModel.findById(principal.agentId)
-      .select('pincodes city availability')
+      .select('pincodes city availability activeAssignments')
       .lean();
     if (agent && agent.availability === 'OFFLINE') {
       throw new AppError('Switch your availability to ONLINE to accept tasks.', 409, 'AGENT_OFFLINE');
     }
 
-    const pendingBooking = await BookingModel.findById(req.params.id).lean();
-    if (!pendingBooking) throw new AppError('Assignment not found', 404, 'NOT_FOUND');
-    if (agent) {
-      const pincodeAllowed =
-        agent.pincodes.length === 0 || agent.pincodes.includes(pendingBooking.pincode);
-      const cityAllowed = agent.city.toLowerCase() === pendingBooking.city.toLowerCase();
-      if (!pincodeAllowed && !cityAllowed) {
-        throw new AppError(
-          'This assignment is outside your approved service PIN codes.',
-          403,
-          'OUTSIDE_SERVICE_AREA',
-        );
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      const pendingBooking = await BookingModel.findById(req.params.id).session(session);
+      if (!pendingBooking) throw new AppError('Assignment not found', 404, 'NOT_FOUND');
+      if (pendingBooking.status !== 'AGENT_ASSIGNMENT_PENDING') {
+        throw new AppError('Assignment no longer available for acceptance', 409, 'NOT_PENDING');
       }
-    }
 
-    const updated = await BookingModel.findOneAndUpdate(
-      { _id: req.params.id, status: 'AGENT_ASSIGNMENT_PENDING' },
-      {
-        $set: {
-          assignedAgentId: principal.agentId,
-          assignedAgentName: principal.fullName,
-          status: 'AGENT_ASSIGNED',
-        },
-        $push: {
-          statusHistory: {
-            from: 'AGENT_ASSIGNMENT_PENDING',
-            to: 'AGENT_ASSIGNED',
-            actorId: principal.userId,
-            actorRole: 'COLLECTION_AGENT',
-            reason: 'Accepted by collection partner',
-            timestamp: new Date(),
-          },
-        },
-      },
-      { new: true },
-    );
-    if (!updated) {
-      throw new AppError('Assignment already claimed or unavailable', 409, 'ALREADY_ASSIGNED');
+      // Check offer validity (not expired, not already assigned)
+      const offerCheck = await isOfferValid(pendingBooking._id, principal.agentId);
+      if (!offerCheck.valid) {
+        throw new AppError(offerCheck.reason || 'Offer no longer valid', 409, 'OFFER_INVALID');
+      }
+
+      if (agent) {
+        const pincodeAllowed =
+          agent.pincodes.length === 0 || agent.pincodes.includes(pendingBooking.pincode);
+        const cityAllowed = agent.city.toLowerCase() === pendingBooking.city.toLowerCase();
+        if (!pincodeAllowed && !cityAllowed) {
+          throw new AppError(
+            'This assignment is outside your approved service PIN codes.',
+            403,
+            'OUTSIDE_SERVICE_AREA',
+          );
+        }
+      }
+
+      // If customer has PIN configured, verify it now (atomic with acceptance)
+      let pinVerified = false;
+      if (pendingBooking.customerId && pin) {
+        const customer = await CustomerAccountModel.findById(pendingBooking.customerId)
+          .select('+collectionPinCiphertext +collectionPinVerifier')
+          .session(session);
+
+        if (customer?.collectionPinVerifier) {
+          if (customer.pinLockedUntil && customer.pinLockedUntil > new Date()) {
+            throw new AppError('Customer verification is temporarily locked due to repeated failed attempts.', 429, 'PIN_LOCKED');
+          }
+
+          if (collectionPinVerifier(pin) !== customer.collectionPinVerifier) {
+            const failedAttempts = (customer.pinFailedAttempts ?? 0) + 1;
+            const lockThreshold = 5;
+            const lockedUntil = failedAttempts >= lockThreshold
+              ? new Date(Date.now() + 5 * 60 * 1000)
+              : undefined;
+
+            await CustomerAccountModel.findByIdAndUpdate(customer._id, {
+              $set: { pinFailedAttempts: failedAttempts, pinLockedUntil: lockedUntil },
+            }, { session });
+
+            await session.commitTransaction();
+            await session.endSession();
+
+            await recordAuditLog(req, {
+              action: 'COLLECTION_PIN_VERIFY_FAILED',
+              resourceType: 'Booking',
+              resourceId: String(pendingBooking._id),
+              summary: `Incorrect collection verification PIN entered during acceptance (attempt ${failedAttempts})`,
+              result: 'DENIED',
+            });
+            throw new AppError('The collection verification PIN is incorrect.', 401, 'INVALID_COLLECTION_PIN');
+          }
+
+          // Successful verification
+          await CustomerAccountModel.findByIdAndUpdate(customer._id, {
+            $set: { pinFailedAttempts: 0, pinLockedUntil: null },
+          }, { session });
+          pinVerified = true;
+        }
+      }
+
+      // Atomic assignment
+      pendingBooking.assignedAgentId = principal.agentId;
+      pendingBooking.assignedAgentName = principal.fullName;
+      pendingBooking.status = 'AGENT_ASSIGNED';
+      pendingBooking.statusHistory.push({
+        from: 'AGENT_ASSIGNMENT_PENDING',
+        to: 'AGENT_ASSIGNED',
+        actorId: principal.userId,
+        actorRole: 'COLLECTION_AGENT',
+        reason: pinVerified ? 'Accepted by collection partner with PIN verification' : 'Accepted by collection partner',
+        timestamp: new Date(),
+      });
+
+      if (pinVerified) {
+        pendingBooking.status = 'PATIENT_VERIFIED';
+        pendingBooking.statusHistory.push({
+          from: 'AGENT_ASSIGNED',
+          to: 'PATIENT_VERIFIED',
+          actorId: principal.userId,
+          actorRole: 'COLLECTION_AGENT',
+          reason: 'Permanent collection verification PIN confirmed',
+          timestamp: new Date(),
+        });
+        pendingBooking.pinVerifiedAt = new Date();
+        pendingBooking.pinVerifiedByAgentId = principal.agentId;
+      }
+
+      await pendingBooking.save({ session });
+
+      await CollectionAgentModel.findByIdAndUpdate(
+        principal.agentId,
+        { $inc: { activeAssignments: 1 } },
+        { session }
+      );
+
+      // Reserve earnings record (idempotent)
+      await generateEarningForBooking({ bookingId: pendingBooking._id, agentId: principal.agentId });
+
+      await session.commitTransaction();
+      await session.endSession();
+
+      await recordAuditLog(req, {
+        action: 'AGENT_ACCEPT_ASSIGNMENT',
+        resourceType: 'Booking',
+        resourceId: String(pendingBooking._id),
+        summary: `${principal.fullName} accepted ${pendingBooking.bookingNumber}${pinVerified ? ' with PIN verification' : ''}`,
+      });
+
+      emitSyncEvent('booking:updated', {
+        bookingNumber: pendingBooking.bookingNumber,
+        status: pendingBooking.status,
+        pinVerified
+      });
+
+      sendSuccess(req, res, { ...pendingBooking.toObject(), pinVerified });
+    } catch (err) {
+      await session.abortTransaction();
+      await session.endSession();
+      throw err;
     }
-    await CollectionAgentModel.findByIdAndUpdate(principal.agentId, { $inc: { activeAssignments: 1 } });
-    await recordAuditLog(req, {
-      action: 'AGENT_ACCEPT_ASSIGNMENT',
-      resourceType: 'Booking',
-      resourceId: String(updated._id),
-      summary: `${principal.fullName} accepted ${updated.bookingNumber}`,
-    });
-    emitSyncEvent('booking:updated', { bookingNumber: updated.bookingNumber, status: updated.status });
-    sendSuccess(req, res, updated);
   } catch (err) {
     next(err);
   }
@@ -1114,62 +1210,81 @@ agentRouter.get('/history', async (req, res, next) => {
 agentRouter.get('/earnings', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
-    const agentObjId = new mongoose.Types.ObjectId(principal.agentId);
-    const now = new Date();
-    const todayStart = new Date(now);
-    todayStart.setHours(0, 0, 0, 0);
-    const weekStart = new Date(todayStart);
-    weekStart.setDate(todayStart.getDate() - ((todayStart.getDay() + 6) % 7));
-    const monthStart = new Date(todayStart.getFullYear(), todayStart.getMonth(), 1);
-
-    const [allTx, todayTx, weekTx, monthTx] = await Promise.all([
-      EarningTransactionModel.find({ agentId: agentObjId }).sort({ generatedAt: -1 }).limit(100).lean(),
-      EarningTransactionModel.find({
-        agentId: agentObjId,
-        status: { $in: ['PENDING', 'APPROVED', 'PAID'] },
-        generatedAt: { $gte: todayStart },
-      }).lean(),
-      EarningTransactionModel.find({
-        agentId: agentObjId,
-        status: { $in: ['PENDING', 'APPROVED', 'PAID'] },
-        generatedAt: { $gte: weekStart },
-      }).lean(),
-      EarningTransactionModel.find({
-        agentId: agentObjId,
-        status: { $in: ['PENDING', 'APPROVED', 'PAID'] },
-        generatedAt: { $gte: monthStart },
-      }).lean(),
-    ]);
-
-    const sum = (txs: Array<{ totalPaise: number }>) =>
-      txs.reduce((acc, t) => acc + (t.totalPaise ?? 0), 0);
-
-    const pendingTx = allTx.filter((t) => t.status === 'PENDING');
-    const paidTx = allTx.filter((t) => t.status === 'PAID');
-
+    const overview = await getEarningsOverview(principal.agentId);
     sendSuccess(req, res, {
       integrationStatus: 'ACTIVE',
       summary: {
-        todayPaise: sum(todayTx),
-        weekPaise: sum(weekTx),
-        monthPaise: sum(monthTx),
-        pendingPaise: sum(pendingTx),
-        paidPaise: sum(paidTx),
+        todayPaise: overview.today.totalPaise,
+        weekPaise: overview.week.totalPaise,
+        monthPaise: overview.month.totalPaise,
+        pendingPaise: overview.pendingPaise,
+        paidPaise: 0, // will be calculated from history
       },
-      history: allTx.map((t) => ({
-        _id: String(t._id),
-        bookingNumber: t.bookingNumber,
-        completedAt: t.generatedAt,
-        assignmentType: 'HOME_COLLECTION',
-        baseFeePaise: t.baseFeePaise,
-        distanceFeePaise: t.distanceFeePaise,
-        incentivesPaise: t.incentivesPaise,
-        adjustmentsPaise: t.adjustmentsPaise,
-        netEarningPaise: t.totalPaise,
-        distanceKm: t.distanceKm,
-        settlementStatus: t.status,
-      })),
+      today: { totalPaise: overview.today.totalPaise, completedCount: overview.today.completedCount },
+      week: { totalPaise: overview.week.totalPaise, completedCount: overview.week.completedCount },
+      month: { totalPaise: overview.month.totalPaise, completedCount: overview.month.completedCount },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.get('/earnings/daily', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const date = req.query.date ? new Date(req.query.date as string) : new Date();
+    const summary = await getDailyEarningsSummary(principal.agentId, date);
+    sendSuccess(req, res, summary);
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.get('/earnings/weekly', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const date = req.query.date ? new Date(req.query.date as string) : new Date();
+    const summary = await getWeeklyEarningsSummary(principal.agentId, date);
+    sendSuccess(req, res, summary);
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.get('/earnings/monthly', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const date = req.query.date ? new Date(req.query.date as string) : new Date();
+    const summary = await getMonthlyEarningsSummary(principal.agentId, date);
+    sendSuccess(req, res, summary);
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.get('/earnings/payouts', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit ?? 20)));
+    const offset = Math.max(0, Number(req.query.offset ?? 0));
+    const status = req.query.status as string | undefined;
+    const history = await getPayoutHistory(principal.agentId, { limit, offset, status });
+    sendSuccess(req, res, history);
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.get('/earnings/export', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
+    const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
+    const includePending = req.query.includePending !== 'false';
+    const csv = await generateEarningsCsv(principal.agentId, { startDate, endDate, includePending });
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="earnings-${new Date().toISOString().split('T')[0]}.csv"`);
+    res.send(csv);
   } catch (err) {
     next(err);
   }

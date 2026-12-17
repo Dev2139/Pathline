@@ -3,7 +3,7 @@ import { CollectionAgentModel } from '../models/Partner.js';
 import { BookingModel } from '../models/Operations.js';
 import { emitSyncEvent } from '../sockets/realtime.js';
 import { dispatchNotification } from './notificationService.js';
-import { env } from '../config/env.js';
+import { logger } from '../config/logger.js';
 
 export interface DispatchConfig {
   radiusKm: number;
@@ -26,7 +26,21 @@ export function getDispatchConfig(): DispatchConfig {
 /**
  * Find eligible online agents for a booking using geospatial search.
  * Expands radius if no agents found in primary radius.
+ * Returns agents with distance info and radius tier.
  */
+export interface EligibleAgent {
+  _id: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  fullName: string;
+  phone: string;
+  dispatchLocation?: { type: string; coordinates: [number, number] };
+  lastLocation?: { lat: number; lng: number };
+  pincodes?: string[];
+  city?: string;
+  distanceKm?: number;
+  radiusTier: 'primary' | 'expanded' | 'fallback';
+}
+
 export async function findEligibleAgents(
   booking: {
     _id: mongoose.Types.ObjectId | string;
@@ -36,12 +50,13 @@ export async function findEligibleAgents(
     laboratoryId?: mongoose.Types.ObjectId | string;
   },
   configOverride?: Partial<DispatchConfig>,
-) {
+): Promise<EligibleAgent[]> {
   const config = { ...getDispatchConfig(), ...configOverride };
   const coords = booking.collectionLocation?.coordinates;
+
   if (!coords || coords.length < 2) {
     // Fallback to pincode/city matching when no GPS coordinates.
-    return CollectionAgentModel.find({
+    const agents = await CollectionAgentModel.find({
       availability: 'ONLINE',
       approvalStatus: 'APPROVED',
       kycVerified: true,
@@ -49,35 +64,70 @@ export async function findEligibleAgents(
     })
       .limit(config.maxAgents)
       .lean();
+
+    return agents.map((a) => ({
+      ...a,
+      distanceKm: undefined,
+      radiusTier: 'fallback' as const,
+    }));
   }
 
   const point = { type: 'Point', coordinates: coords as [number, number] };
-  const metersToKm = (m: number) => m;
+  const primaryRadiusM = config.radiusKm * 1000;
+  const expandedRadiusM = config.expandRadiusKm * 1000;
 
-  let agents = await CollectionAgentModel.find({
-    availability: 'ONLINE',
-    approvalStatus: 'APPROVED',
-    kycVerified: true,
-    dispatchLocation: {
-      $near: {
-        $geometry: point,
-        $maxDistance: config.radiusKm * 1000,
-      },
-    },
-  }).lean();
-
-  if (agents.length === 0 && config.expandRadiusKm > config.radiusKm) {
-    agents = await CollectionAgentModel.find({
-      availability: 'ONLINE',
-      approvalStatus: 'APPROVED',
-      kycVerified: true,
-      dispatchLocation: {
-        $near: {
-          $geometry: point,
-          $maxDistance: config.expandRadiusKm * 1000,
+  // Primary radius search
+  const primaryAgents = await CollectionAgentModel.aggregate([
+    {
+      $geoNear: {
+        near: point,
+        distanceField: 'distanceMeters',
+        maxDistance: primaryRadiusM,
+        spherical: true,
+        query: {
+          availability: 'ONLINE',
+          approvalStatus: 'APPROVED',
+          kycVerified: true,
         },
       },
-    }).lean();
+    },
+    { $limit: config.maxAgents },
+  ]);
+
+  let agents: EligibleAgent[] = primaryAgents.map((a) => ({
+    ...a,
+    distanceKm: Math.round((a.distanceMeters / 1000) * 10) / 10,
+    radiusTier: 'primary' as const,
+  }));
+
+  // Expanded radius search if needed
+  if (agents.length === 0 && config.expandRadiusKm > config.radiusKm) {
+    logger.info({ bookingId: booking._id, primaryRadiusKm: config.radiusKm }, 'No agents in primary radius, expanding search');
+
+    const expandedAgents = await CollectionAgentModel.aggregate([
+      {
+        $geoNear: {
+          near: point,
+          distanceField: 'distanceMeters',
+          maxDistance: expandedRadiusM,
+          spherical: true,
+          query: {
+            availability: 'ONLINE',
+            approvalStatus: 'APPROVED',
+            kycVerified: true,
+          },
+        },
+      },
+      { $limit: config.maxAgents },
+    ]);
+
+    agents = expandedAgents.map((a) => ({
+      ...a,
+      distanceKm: Math.round((a.distanceMeters / 1000) * 10) / 10,
+      radiusTier: 'expanded' as const,
+    }));
+
+    logger.info({ bookingId: booking._id, expandedRadiusKm: config.expandRadiusKm, found: agents.length }, 'Expanded radius search completed');
   }
 
   // Filter by service area (pincodes) if agent has them configured
@@ -86,7 +136,18 @@ export async function findEligibleAgents(
     return a.pincodes.includes(booking.pincode);
   });
 
-  return eligible.slice(0, config.maxAgents);
+  const result = eligible.slice(0, config.maxAgents);
+
+  logger.info({
+    bookingId: booking._id,
+    primaryRadiusKm: config.radiusKm,
+    expandedRadiusKm: config.expandRadiusKm,
+    totalFound: agents.length,
+    afterPincodeFilter: result.length,
+    tiers: result.map((a) => ({ agentId: a._id, tier: a.radiusTier, distanceKm: a.distanceKm }))
+  }, 'Dispatch eligible agents found');
+
+  return result;
 }
 
 /**
@@ -95,17 +156,24 @@ export async function findEligibleAgents(
  */
 export async function dispatchBookingToAgents(
   bookingId: mongoose.Types.ObjectId | string,
-): Promise<{ offeredAgents: number }> {
+): Promise<{ offeredAgents: number; agents: EligibleAgent[] }> {
   const booking = await BookingModel.findById(bookingId).lean();
-  if (!booking) return { offeredAgents: 0 };
-  if (booking.status !== 'AGENT_ASSIGNMENT_PENDING') return { offeredAgents: 0 };
+  if (!booking) return { offeredAgents: 0, agents: [] };
+  if (booking.status !== 'AGENT_ASSIGNMENT_PENDING') return { offeredAgents: 0, agents: [] };
 
   const config = getDispatchConfig();
   const agents = await findEligibleAgents(booking);
 
   const deadline = new Date(Date.now() + config.offerTtlSec * 1000);
   await BookingModel.findByIdAndUpdate(bookingId, {
-    $set: { acceptanceDeadline: deadline },
+    $set: {
+      acceptanceDeadline: deadline,
+      dispatchConfig: {
+        radiusKm: config.radiusKm,
+        expandRadiusKm: config.expandRadiusKm,
+        offerTtlSec: config.offerTtlSec,
+      },
+    },
   });
 
   for (const agent of agents) {
@@ -121,6 +189,9 @@ export async function dispatchBookingToAgents(
         laboratoryName: booking.laboratoryName,
         testsSummary: booking.testsSummary,
         expiresAt: deadline.toISOString(),
+        offerTtlSec: config.offerTtlSec,
+        distanceKm: agent.distanceKm,
+        radiusTier: agent.radiusTier,
       },
       { agentId: String(agent._id) },
     );
@@ -147,6 +218,98 @@ export async function dispatchBookingToAgents(
       entityId: String(booking._id),
       channels: ['IN_APP'],
     });
+  }
+
+  return { offeredAgents: agents.length, agents };
+}
+
+/**
+ * Check if an offer is still valid (not expired, booking still assignable)
+ */
+export async function isOfferValid(
+  bookingId: mongoose.Types.ObjectId | string,
+  agentId: mongoose.Types.ObjectId | string,
+): Promise<{ valid: boolean; reason?: string; deadline?: Date }> {
+  const booking = await BookingModel.findById(bookingId)
+    .select('status acceptanceDeadline assignedAgentId')
+    .lean();
+
+  if (!booking) {
+    return { valid: false, reason: 'Booking not found' };
+  }
+
+  if (booking.status !== 'AGENT_ASSIGNMENT_PENDING') {
+    return { valid: false, reason: `Booking status is ${booking.status}, not assignable` };
+  }
+
+  if (booking.assignedAgentId && String(booking.assignedAgentId) !== String(agentId)) {
+    return { valid: false, reason: 'Booking already assigned to another agent' };
+  }
+
+  if (booking.acceptanceDeadline && new Date() > new Date(booking.acceptanceDeadline)) {
+    return { valid: false, reason: 'Offer expired', deadline: booking.acceptanceDeadline };
+  }
+
+  return { valid: true, deadline: booking.acceptanceDeadline };
+}
+
+/**
+ * Re-dispatch a booking (e.g., after offer expiry or agent decline)
+ */
+export async function redispatchBooking(
+  bookingId: mongoose.Types.ObjectId | string,
+  excludeAgentIds: (mongoose.Types.ObjectId | string)[] = [],
+): Promise<{ offeredAgents: number }> {
+  const booking = await BookingModel.findById(bookingId).lean();
+  if (!booking) return { offeredAgents: 0 };
+
+  if (booking.status !== 'AGENT_ASSIGNMENT_PENDING') {
+    logger.warn({ bookingId, status: booking.status }, 'Attempted redispatch on non-assignable booking');
+    return { offeredAgents: 0 };
+  }
+
+  const config = getDispatchConfig();
+  const excludeIds = excludeAgentIds.map((id) => new mongoose.Types.ObjectId(id));
+
+  const agents = await CollectionAgentModel.find({
+    availability: 'ONLINE',
+    approvalStatus: 'APPROVED',
+    kycVerified: true,
+    _id: { $nin: excludeIds },
+    $or: [
+      { dispatchLocation: {
+        $near: {
+          $geometry: booking.collectionLocation as { type: string; coordinates: [number, number] },
+          $maxDistance: config.expandRadiusKm * 1000,
+        }
+      }},
+      { pincodes: booking.pincode },
+    ],
+  }).limit(config.maxAgents).lean();
+
+  const deadline = new Date(Date.now() + config.offerTtlSec * 1000);
+  await BookingModel.findByIdAndUpdate(bookingId, {
+    $set: { acceptanceDeadline: deadline },
+    $push: { offeredToAgentIds: { $each: agents.map((a) => a._id) } },
+  });
+
+  for (const agent of agents) {
+    emitSyncEvent(
+      'booking:updated',
+      {
+        type: 'NEW_OFFER',
+        bookingId: String(booking._id),
+        bookingNumber: booking.bookingNumber,
+        locality: `${booking.city} · PIN ${booking.pincode}`,
+        appointmentDate: booking.appointmentSlot,
+        appointmentSlot: booking.appointmentSlot,
+        laboratoryName: booking.laboratoryName,
+        testsSummary: booking.testsSummary,
+        expiresAt: deadline.toISOString(),
+        offerTtlSec: config.offerTtlSec,
+      },
+      { agentId: String(agent._id) },
+    );
   }
 
   return { offeredAgents: agents.length };
