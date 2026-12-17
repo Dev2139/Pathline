@@ -27,10 +27,18 @@ function normalizeOrigin(value: string): string {
   return value.trim().replace(/\/+$/, '');
 }
 
+const REQUIRED_PRODUCTION_ORIGINS = [
+  'https://pathline.in',
+  'https://www.pathline.in',
+  'https://pathlinediagnostics.com',
+  'https://www.pathlinediagnostics.com',
+  'https://pathlinecustomer.netlify.app',
+];
+
 export function createApp(): Express {
   const app = express();
   const allowedOrigins = new Set(
-    env.CORS_ORIGINS.split(',')
+    [...REQUIRED_PRODUCTION_ORIGINS, ...env.CORS_ORIGINS.split(',')]
       .map((origin) => normalizeOrigin(origin))
       .filter(Boolean),
   );

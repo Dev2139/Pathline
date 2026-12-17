@@ -34,11 +34,15 @@ export const TrackBookingPage: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
+    const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
     const apiBase =
-      import.meta.env.VITE_API_BASE_URL ||
-      (import.meta.env.DEV ? 'http://localhost:5000/api/v1' : '/api/v1');
+      import.meta.env.DEV
+        ? (configuredApiBaseUrl || 'http://localhost:5000/api/v1')
+        : !configuredApiBaseUrl || /pathlinebackend\.vercel\.app/i.test(configuredApiBaseUrl)
+          ? window.location.origin
+          : configuredApiBaseUrl;
     const socketUrl = apiBase.replace(/\/api\/v1\/?$/, '');
-    if (!socketUrl.startsWith('http')) return undefined;
+    if (!socketUrl.startsWith('http') || socketUrl.includes('.vercel.app')) return undefined;
     const socket = io(socketUrl, { transports: ['polling', 'websocket'], withCredentials: true });
     socket.on(
       'location:updated',

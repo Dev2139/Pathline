@@ -31,7 +31,13 @@ import { useCartStore } from '../stores/cartStore';
 import partnerLabImg from '../assets/illustrations/packages/package-shield.jpg';
 import wellnessImg from '../assets/illustrations/life-stages/lifestage-wellness.jpg';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+const API_BASE_URL =
+  import.meta.env.DEV
+    ? (configuredApiBaseUrl || 'http://localhost:5000/api/v1')
+    : !configuredApiBaseUrl || /pathlinebackend\.vercel\.app/i.test(configuredApiBaseUrl)
+      ? '/api/v1'
+      : configuredApiBaseUrl;
 
 export const customerApiClient = createApiClient({
   baseUrl: API_BASE_URL,

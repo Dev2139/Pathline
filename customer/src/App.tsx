@@ -203,7 +203,13 @@ export function App() {
   }, [accessToken, logout, setSession, storedUser]);
 
   useEffect(() => {
-    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+    const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+    const apiBaseUrl =
+      import.meta.env.DEV
+        ? (configuredApiBaseUrl || 'http://localhost:5000/api/v1')
+        : !configuredApiBaseUrl || /pathlinebackend\.vercel\.app/i.test(configuredApiBaseUrl)
+          ? window.location.origin
+          : configuredApiBaseUrl;
     const socketUrl = apiBaseUrl.replace(/\/api\/v1\/?$/, '');
     if (!socketUrl.startsWith('http') || socketUrl.includes('.vercel.app')) return undefined;
     const socket = io(socketUrl, { withCredentials: true });

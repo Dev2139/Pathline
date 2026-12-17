@@ -157,7 +157,6 @@ const customerAddressSchema = new Schema<ICustomerAddress>(
         enum: ['Point'],
       },
       coordinates: { type: [Number], default: undefined },
-      required: false,
       _id: false,
     },
   },

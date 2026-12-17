@@ -19,9 +19,13 @@ import {
 import { toast } from 'sonner';
 import { MainLayout } from '../layouts/MainLayout';
 
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 const API_BASE =
-  import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.DEV ? 'http://localhost:5000/api/v1' : '/api/v1');
+  import.meta.env.DEV
+    ? (configuredApiBaseUrl || 'http://localhost:5000/api/v1')
+    : !configuredApiBaseUrl || /pathlinebackend\.vercel\.app/i.test(configuredApiBaseUrl)
+      ? '/api/v1'
+      : configuredApiBaseUrl;
 
 interface PublicLocation {
   _id: string;

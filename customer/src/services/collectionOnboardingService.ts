@@ -5,7 +5,13 @@ import type {
   SubmissionConfirmationData,
 } from '../components/partner/collection/types';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+const API_BASE_URL =
+  import.meta.env.DEV
+    ? (configuredApiBaseUrl || 'http://localhost:5000/api/v1')
+    : !configuredApiBaseUrl || /pathlinebackend\.vercel\.app/i.test(configuredApiBaseUrl)
+      ? '/api/v1'
+      : configuredApiBaseUrl;
 
 export interface ServicePinsResponse {
   items: ServicePinOption[];
