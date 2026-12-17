@@ -322,7 +322,7 @@ agentRouter.get('/assignments', async (req, res, next) => {
           addressSummary: isPendingOffer ? `${b.city} • PIN ${b.pincode}` : b.addressSummary,
           patientName: isPendingOffer ? 'Verified Patient (Shown after accept)' : b.patientName,
           collectionLocation: isPendingOffer ? null : b.collectionLocation ?? null,
-          payoutPaise: b.payoutPaise ?? 0,
+          payoutPaise: b.packageSnapshot?.collectionChargesPaise ?? 0,
         };
       });
 
@@ -503,7 +503,7 @@ agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
       }
 
       // Atomic assignment
-      pendingBooking.assignedAgentId = principal.agentId;
+      pendingBooking.assignedAgentId = new mongoose.Types.ObjectId(principal.agentId);
       pendingBooking.assignedAgentName = principal.fullName;
       pendingBooking.status = 'AGENT_ASSIGNED';
       pendingBooking.statusHistory.push({
@@ -526,7 +526,7 @@ agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
           timestamp: new Date(),
         });
         pendingBooking.pinVerifiedAt = new Date();
-        pendingBooking.pinVerifiedByAgentId = principal.agentId;
+        pendingBooking.pinVerifiedByAgentId = new mongoose.Types.ObjectId(principal.agentId);
       }
 
       await pendingBooking.save({ session });

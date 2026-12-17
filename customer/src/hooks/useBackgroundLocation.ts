@@ -11,7 +11,8 @@ export function useBackgroundLocation(
   agentId: string,
   availability: 'ONLINE' | 'OFFLINE' | 'BUSY',
   onLocationUpdate: (location: { lat: number; lng: number; accuracy: number }) => void,
-  onError: (error: string) => void
+  onError: (error: string) => void,
+  signal?: AbortSignal
 ) {
   const [hasPermission, setHasPermission] = useState(false);
   const [isTracking, setIsTracking] = useState(false);
@@ -20,6 +21,7 @@ export function useBackgroundLocation(
   const moveThresholdRef = useRef(10); // meters - minimum movement to trigger update
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMounted = useRef(true);
+  const onAbortRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (availability !== 'ONLINE') {
@@ -32,10 +34,26 @@ export function useBackgroundLocation(
     }
 
     // Request permission if not already granted
+    if (signal?.aborted) {
+      setIsTracking(false);
+      return;
+    }
+    const onAbort = () => {
+      if (navigator.geolocation && watchId.current !== null) {
+        navigator.geolocation.clearWatch(watchId.current);
+      }
+      watchId.current = null;
+      setIsTracking(false);
+      isMounted.current = false;
+    };
+    onAbortRef.current = onAbort;
+    signal?.addEventListener('abort', onAbort);
+
     if (!hasPermission) {
       navigator.permissions
         .query({ name: 'geolocation' })
         .then((permission) => {
+          if (!isMounted.current || signal?.aborted) return;
           setHasPermission(permission.state !== 'denied');
         })
         .catch(() => setHasPermission(false));
@@ -53,9 +71,10 @@ export function useBackgroundLocation(
         clearTimeout(timeoutRef.current);
         timeoutRef.current = null;
       }
-      if (navigator.geolocation) {
-        navigator.geolocation.clearWatch(watchId);
+      if (navigator.geolocation && watchId.current !== null) {
+        navigator.geolocation.clearWatch(watchId.current);
       }
+      signal?.removeEventListener('abort', onAbort);
     };
   }, [availability, hasPermission]);
 
@@ -154,5 +173,15 @@ export function useBackgroundLocation(
     hasPermission,
     isTracking,
     location: locationRef.current,
+    stopWatching: () => {
+      if (navigator.geolocation && watchId.current !== null) {
+        navigator.geolocation.clearWatch(watchId.current);
+      }
+      watchId.current = null;
+      setIsTracking(false);
+      if (signal) {
+        signal.removeEventListener('abort', onAbortRef.current);
+      }
+    },
   };
 }

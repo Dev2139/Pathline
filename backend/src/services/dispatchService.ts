@@ -90,7 +90,7 @@ if (!coords || coords.length < 2) {
 
     return agents.map((a): EligibleAgent => ({
       _id: a._id,
-      userId: a.userId,
+      userId: a.userId!,
       fullName: a.fullName,
       phone: a.phone,
       dispatchLocation: a.dispatchLocation,

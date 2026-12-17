@@ -109,6 +109,7 @@ export type PayoutStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
 
 export interface IPayout extends Document {
   agentId: mongoose.Types.ObjectId;
+  periodLabel: string;
   periodStart: Date;
   periodEnd: Date;
   totalPaise: number;

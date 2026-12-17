@@ -109,15 +109,10 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
   const [offlineMode, setOfflineMode] = useState(!navigator.onLine);
   const [ticketForm, setTicketForm] = useState({ category: 'Patient unavailable', subject: '', description: '', bookingReference: '', priority: 'MEDIUM' as 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT' });
 
-  // Agent heartbeat and background location management
-  const { collectionAgentId } = dashboard?.profile ?? {};
-  const [heartbeatLastSuccess, setHeartbeatLastSuccess] = useState(true);
-  const [heartbeatFailures, setHeartbeatFailures] = useState(0);
-
   const dashboardQ = useQuery({
     queryKey: ['agent', 'dashboard'],
     queryFn: () => customerApiClient.get<{
-      profile: { id: string; name: string; city: string; state: string; zone: string; availability: 'ONLINE' | 'OFFLINE' | 'BUSY'; agentType: string; qualification: string };
+      profile: { id: string; name: string; city: string; state: string; zone: string; availability: 'ONLINE' | 'OFFLINE' | 'BUSY'; agentType: string; qualification: string; collectionAgentId?: string };
       summary: { todayAssigned: number; todayCompleted: number; pending: number; awaitingHandover: number; delayed: number };
       nextAssignment: AgentAssignment | null;
       synchronizedAt: string;
@@ -125,43 +120,51 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
     refetchInterval: 30_000,
   });
 
-  // Initialize heartbeat and background location after dashboard data loads
+  // Agent heartbeat and background location management
+  const dashboardProfile = dashboardQ.data?.profile;
+  const onlineAvailability = dashboardProfile?.availability === 'ONLINE' ? 'ONLINE' as const : 'OFFLINE' as const;
+
+  const [heartbeatLastSuccess, setHeartbeatLastSuccess] = useState(true);
+  const [heartbeatFailures, setHeartbeatFailures] = useState(0);
+
+  // Hooks must run unconditionally on every render; the dashboard profile
+  // starts as undefined and populates after the query resolves.
+  const collectionAgentId = dashboardProfile?.collectionAgentId ?? dashboardProfile?.id;
+
+  const locationSource = useBackgroundLocation(
+    collectionAgentId ?? '',
+    onlineAvailability,
+    () => {
+      // Location updated - heartbeat hook will use this
+    },
+    (error) => {
+      console.warn('Background location error:', error);
+    }
+  );
+
+  const { lastHeartbeatSuccess: hookLastSuccess, heartbeatFailures: hookFailures } = useAgentHeartbeat(
+    collectionAgentId ?? '',
+    onlineAvailability,
+    async (newAvailability) => {
+      // Switch availability when heartbeat detects 3 consecutive failures
+      await availabilityMutation.mutate(newAvailability);
+    }
+  );
+
   useEffect(() => {
-    if (!collectionAgentId) return;
+    setHeartbeatLastSuccess(hookLastSuccess);
+    setHeartbeatFailures(hookFailures);
+  }, [hookLastSuccess, hookFailures]);
 
-    const { data: dashboardData } = dashboardQ;
-
-    // Set up background location tracking
-    const { hasPermission, isTracking, location } = useBackgroundLocation(
-      collectionAgentId,
-      dashboardData?.profile?.availability === 'ONLINE' ? 'ONLINE' : 'OFFLINE',
-      (loc) => {
-        // Location updated - heartbeat hook will use this
-      },
-      (error) => {
-        console.warn('Background location error:', error);
-      }
-    );
-
-    // Set up heartbeat using the location from background tracking
-    const { lastHeartbeatSuccess, heartbeatFailures: currentFailures } = useAgentHeartbeat(
-      collectionAgentId,
-      dashboardData?.profile?.availability === 'ONLINE' ? 'ONLINE' : 'OFFLINE',
-      async (newAvailability) => {
-        // Switch availability when heartbeat detects 3 consecutive failures
-        await availabilityMutation.mutate(newAvailability);
-      },
-      location
-    );
-
-    setHeartbeatLastSuccess(lastHeartbeatSuccess);
-    setHeartbeatFailures(currentFailures);
-
-    // Cleanup on unmount or scope change
+  // Background location feeds the heartbeat payload; stop the watcher when
+  // the portal unmounts or the agent switches duty status.
+  useEffect(() => {
+    if (onlineAvailability !== 'ONLINE' || !collectionAgentId) return;
     return () => {
-      // Hooks handle their own cleanup
+      locationSource.stopWatching();
     };
-  }, [collectionAgentId, dashboardQ.isLoading]);
+  }, [onlineAvailability, collectionAgentId, locationSource.stopWatching]);
+
   const assignmentsQ = useQuery({
     queryKey: ['agent', 'assignments'],
     queryFn: () => customerApiClient.get<AgentAssignment[]>('/agent/assignments'),
