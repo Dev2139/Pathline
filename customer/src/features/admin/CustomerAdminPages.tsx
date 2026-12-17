@@ -519,3 +519,73 @@ export function WebsiteContentPage() {
     </Drawer>
   </div>;
 }
+export function PoliciesPage() {
+  const qc=useQueryClient();
+  const q = useQuery({ queryKey:["cms","policies"], queryFn: ()=>adminApi.cmsList("POLICY") });
+  const [editing,setEditing]=React.useState<any>(null);
+  const [form,setForm]=React.useState({title:"", slug:"", metaDescription:"", content:""});
+  const create = useMutation({ mutationFn: ()=>adminApi.cmsCreate({title:form.title, slug:form.slug, type:"POLICY", content:form.content, metaDescription:form.metaDescription, contentFormat:"html"}), onSuccess:()=>{toast.success("Policy saved as draft"); setForm({title:"",slug:"",metaDescription:"",content:""}); qc.invalidateQueries({queryKey:["cms","policies"]});}, onError:(e:any)=>toast.error(e.message||"Failed") });
+  const update = useMutation({ mutationFn: ()=>adminApi.cmsUpdate(editing.id || editing._id, {title:form.title, slug:form.slug, content:form.content, metaDescription:form.metaDescription, contentFormat:"html"}), onSuccess:()=>{toast.success("Policy draft updated"); setEditing(null); qc.invalidateQueries({queryKey:["cms","policies"]});}, onError:(e:any)=>toast.error(e.message||"Failed") });
+  const publish = useMutation({ mutationFn:(id:string)=>adminApi.cmsPublish(id), onSuccess:()=>{toast.success("Policy published"); qc.invalidateQueries({queryKey:["cms","policies"]});}, onError:(e:any)=>toast.error(e.message||"Failed") });
+  const rows:any[] = Array.isArray(q.data)?q.data:[];
+  const startEdit = (r:any)=>{ setEditing(r); setForm({title:r.title||"", slug:r.slug||"", metaDescription:r.metaDescription||"", content:r.latestVersion?.content||""}); window.scrollTo({top:0,behavior:"smooth"}); };
+  return <div>
+    <PageHeader title="Legal & Policies" subtitle="Manage public policy pages (draft, publish, versioned)." />
+    <div className="bg-white border border-[#E5E7EB] rounded-xl p-4 mb-4">
+      <div className="flex items-center justify-between mb-3"><h3 className="text-[14px] font-semibold text-[#111827]">{editing?"Edit policy draft":"Create / update policy"}</h3>{editing && <Btn variant="ghost" onClick={()=>{setEditing(null); setForm({title:"",slug:"",metaDescription:"",content:""});}}>Cancel edit</Btn>}</div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+        <Field label="Policy title"><Input className="w-full" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Privacy Policy"/></Field>
+        <Field label="Slug"><Select className="w-full" value={form.slug} onChange={e=>setForm({...form,slug:e.target.value})}><option value="">Select slug</option><option value="privacy-policy">privacy-policy</option><option value="terms-and-conditions">terms-and-conditions</option><option value="refund-policy">refund-policy</option><option value="cancellation-policy">cancellation-policy</option><option value="cookie-policy">cookie-policy</option></Select></Field>
+      </div>
+      <div className="mb-3"><Field label="Meta description"><Input className="w-full" value={form.metaDescription} onChange={e=>setForm({...form,metaDescription:e.target.value})} placeholder="Short summary for the page"/></Field></div>
+      <Field label="Content (HTML supported; sanitized on server)"><Textarea rows={12} value={form.content} onChange={e=>setForm({...form,content:e.target.value})} placeholder="<h2>Section</h2><p>Policy text...</p>"/></Field>
+      <div className="flex gap-2 mt-3">
+        <Btn onClick={()=>editing?update.mutate():create.mutate()} disabled={(editing?update.isPending:create.isPending) || !form.title || !form.slug}>{(editing?update.isPending:create.isPending)?"Saving...":(editing?"Save draft":"Create draft")}</Btn>
+        {!editing && <span className="text-[11px] text-[#667085] self-center">Creates a draft version. Publish from the table below.</span>}
+      </div>
+    </div>
+    <DataTable rows={rows} loading={q.isLoading} error={q.isError?(q.error as Error).message:null} onRetry={()=>q.refetch()} rowKey={(r:any)=>String(r.id||r._id)}
+      columns={[
+        {key:"title", header:"Policy", render:(r:any)=><div><div className="font-medium">{r.title}</div><div className="text-[11px] text-[#667085]">/{r.slug}</div></div>},
+        {key:"status", header:"Status", render:(r:any)=><StatusPill value={r.status}/>},
+        {key:"publishedVersion", header:"Published", align:"right", render:(r:any)=>r.publishedVersion?`v${r.publishedVersion}`:"Draft only"},
+        {key:"lastUpdated", header:"Last updated", render:(r:any)=>fmtDateOnly(r.lastUpdated||r.updatedAt)},
+        {key:"actions", header:"", align:"right", render:(r:any)=> <div className="flex justify-end gap-1">
+          <IconAction title="Edit draft" onClick={()=>startEdit(r)}><Icons.Pencil size={15}/></IconAction>
+          <IconAction title="Publish" tone="success" onClick={()=>{ if(confirm(`Publish latest draft of "${r.title}"?`)) publish.mutate(r.id||r._id); }}><Icons.Upload size={15}/></IconAction>
+        </div>},
+      ]} empty="No policies found. Create one above (draft) then publish." />
+  </div>;
+}
+
+export function AnnouncementsPage() {
+  const qc=useQueryClient();
+  const q = useQuery({ queryKey:["cms","announcements"], queryFn: ()=>adminApi.cmsAnnouncements() });
+  const [form,setForm]=React.useState({title:"", message:"", audience:"PUBLIC", status:"ACTIVE", startsAt:"", endsAt:""});
+  const create = useMutation({ mutationFn:()=>adminApi.cmsCreateAnnouncement({ ...form, startsAt: form.startsAt? new Date(form.startsAt).toISOString(): undefined, endsAt: form.endsAt? new Date(form.endsAt).toISOString(): undefined }), onSuccess:()=>{toast.success("Announcement saved"); setForm({title:"",message:"",audience:"PUBLIC",status:"ACTIVE",startsAt:"",endsAt:""}); qc.invalidateQueries({queryKey:["cms","announcements"]});}, onError:(e:any)=>toast.error(e.message||"Failed") });
+  const toggle = useMutation({ mutationFn:(r:any)=>adminApi.cmsUpdateAnnouncement(r.id||r._id,{status:r.status==="ACTIVE"?"INACTIVE":"ACTIVE"}), onSuccess:()=>{toast.success("Announcement updated"); qc.invalidateQueries({queryKey:["cms","announcements"]});}, onError:(e:any)=>toast.error(e.message||"Failed") });
+  const rows:any[] = Array.isArray(q.data)?q.data:[];
+  return <div>
+    <PageHeader title="Announcements" subtitle="Manage public and portal announcements." />
+    <div className="bg-white border border-[#E5E7EB] rounded-xl p-4 mb-4">
+      <h3 className="text-[14px] font-semibold text-[#111827] mb-3">Create announcement</h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <Field label="Title"><Input className="w-full" value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></Field>
+        <Field label="Audience"><Select className="w-full" value={form.audience} onChange={e=>setForm({...form,audience:e.target.value})}><option value="PUBLIC">Public</option><option value="CUSTOMER">Customer</option><option value="ADMIN">Admin</option><option value="LAB">Laboratory</option><option value="AGENT">Collection Agent</option></Select></Field>
+        <div className="md:col-span-2"><Field label="Message"><Textarea rows={3} value={form.message} onChange={e=>setForm({...form,message:e.target.value})}/></Field></div>
+        <Field label="Starts at (optional)"><Input type="datetime-local" className="w-full" value={form.startsAt} onChange={e=>setForm({...form,startsAt:e.target.value})}/></Field>
+        <Field label="Ends at (optional)"><Input type="datetime-local" className="w-full" value={form.endsAt} onChange={e=>setForm({...form,endsAt:e.target.value})}/></Field>
+      </div>
+      <div className="mt-3"><Btn onClick={()=>create.mutate()} disabled={create.isPending || !form.title || !form.message}>{create.isPending?"Saving...":"Publish announcement"}</Btn></div>
+    </div>
+    <DataTable rows={rows} loading={q.isLoading} error={q.isError?(q.error as Error).message:null} onRetry={()=>q.refetch()} rowKey={(r:any)=>String(r.id||r._id)}
+      columns={[
+        {key:"title", header:"Title", render:(r:any)=><div><div className="font-medium">{r.title}</div><div className="text-[11px] text-[#667085] line-clamp-1">{r.message}</div></div>},
+        {key:"audience", header:"Audience", render:(r:any)=><StatusPill value={r.audience}/>},
+        {key:"startsAt", header:"Starts", render:(r:any)=>fmtDateOnly(r.startsAt)},
+        {key:"endsAt", header:"Ends", render:(r:any)=>fmtDateOnly(r.endsAt)},
+        {key:"status", header:"Status", render:(r:any)=><StatusPill value={r.status}/>},
+        {key:"actions", header:"", align:"right", render:(r:any)=> <IconAction title={r.status==="ACTIVE"?"Disable":"Enable"} onClick={()=>toggle.mutate(r)}>{r.status==="ACTIVE"?<Icons.Pause size={15}/>:<Icons.Play size={15}/>}</IconAction>},
+      ]} empty="No announcements yet." />
+  </div>;
+}
