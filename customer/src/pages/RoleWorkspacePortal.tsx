@@ -1,10 +1,21 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, LayoutDashboard, Truck, Wallet } from 'lucide-react';
+import {
+  Activity,
+  BadgeIndianRupee,
+  Bell,
+  History,
+  LayoutDashboard,
+  PackageCheck,
+  Route,
+  ShieldCheck,
+  Truck,
+  UserRound,
+  Wallet,
+} from 'lucide-react';
 import {
   EnterpriseShell,
-  KpiCard,
   NotificationCenter,
   WorkspaceSwitcher,
   type BreadcrumbItem,
@@ -37,6 +48,7 @@ import { toast } from 'sonner';
 import { useAuthStore } from '../stores/authStore';
 import { customerApiClient, marketplaceService } from '../services/marketplaceService';
 import { getPortalOrigin } from '../config/portals';
+import { CollectionAgentPortal } from './CollectionAgentPortal';
 
 export const RoleWorkspacePortal: React.FC<{
   expectedScope: 'super-admin' | 'admin' | 'agent' | 'laboratory';
@@ -122,23 +134,6 @@ export const RoleWorkspacePortal: React.FC<{
     },
     enabled: Boolean(isAuthenticated && activeScope === 'super-admin' && expectedScope === 'super-admin'),
     refetchInterval: 45_000,
-  });
-
-  // Queries for Collection Agent
-  const agentAssignQ = useQuery({
-    queryKey: ['agent-ws', 'assignments'],
-    queryFn: () =>
-      customerApiClient.get<
-        Array<{
-          _id: string;
-          bookingNumber: string;
-          patientName: string;
-          addressSummary: string;
-          status: string;
-          appointmentSlot: string;
-        }>
-      >('/agent/assignments'),
-    enabled: Boolean(isAuthenticated && activeScope === 'agent' && expectedScope === 'agent'),
   });
 
   const labApi = useMemo(
@@ -239,10 +234,19 @@ export const RoleWorkspacePortal: React.FC<{
         : expectedScope === 'agent'
           ? [
               {
-                label: 'FIELD OPERATIONS',
+                  label: 'OPERATIONS',
                 items: [
                   { key: 'dashboard', label: 'Field Overview', icon: LayoutDashboard },
                   { key: 'assignments', label: 'Assignments', icon: Truck },
+                    { key: 'routes', label: 'Route Planner', icon: Route },
+                    { key: 'samples', label: 'Sample Tracking', icon: PackageCheck },
+                    { key: 'handover', label: 'Lab Handover', icon: ShieldCheck },
+                    { key: 'earnings', label: 'My Earnings', icon: BadgeIndianRupee },
+                    { key: 'performance', label: 'Performance', icon: Activity },
+                    { key: 'history', label: 'Collection History', icon: History },
+                    { key: 'notifications', label: 'Notifications', icon: Bell },
+                    { key: 'profile', label: 'My Profile', icon: UserRound },
+                    { key: 'support', label: 'Support', icon: Wallet },
                 ],
               },
             ]
@@ -480,21 +484,7 @@ export const RoleWorkspacePortal: React.FC<{
       ) : null}
 
       {expectedScope === 'agent' ? (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
-            <h1 className="font-heading text-2xl font-bold text-[#101828]">
-              Collection Partner Dashboard
-            </h1>
-            <p className="text-xs text-[#667085]">
-              Active doorstep sample collection assignments for Partner ID: {entityId}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <KpiCard label="Assigned Visits" value={(agentAssignQ.data ?? []).length} icon={Truck} tone="yellow" />
-            <KpiCard label="Active Collections" value={(agentAssignQ.data ?? []).filter((a) => !['COMPLETED', 'REPORT_PUBLISHED'].includes(a.status)).length} icon={Activity} tone="info" />
-            <KpiCard label="Completed Handovers" value={(agentAssignQ.data ?? []).filter((a) => ['SAMPLE_RECEIVED', 'COMPLETED', 'REPORT_PUBLISHED'].includes(a.status)).length} icon={Wallet} tone="success" />
-          </div>
-        </div>
+        <CollectionAgentPortal basePrefix={basePrefix} />
       ) : null}
 
       {expectedScope === 'laboratory' ? (

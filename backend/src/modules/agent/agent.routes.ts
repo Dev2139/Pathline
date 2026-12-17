@@ -9,6 +9,7 @@ import { CollectionAgentModel } from '../../models/Partner.js';
 import { CollectionPartnerApplicationModel } from '../../models/CollectionOnboarding.js';
 import { BookingModel, SampleModel } from '../../models/Operations.js';
 import { PhleboAreaRequestModel } from '../../models/ControlTower.js';
+import { SupportTicketModel } from '../../models/Finance.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
@@ -159,6 +160,109 @@ agentRouter.get('/profile', async (req, res, next) => {
   }
 });
 
+agentRouter.get('/dashboard', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const agent = await CollectionAgentModel.findById(principal.agentId).lean();
+    const pendingAreaFilter =
+      agent?.pincodes && agent.pincodes.length > 0
+        ? { status: 'AGENT_ASSIGNMENT_PENDING', pincode: { $in: agent.pincodes } }
+        : { status: 'AGENT_ASSIGNMENT_PENDING', city: principal.city };
+    const [bookings, samples] = await Promise.all([
+      BookingModel.find({
+        $or: [
+          { assignedAgentId: principal.agentId },
+          { assignedAgentName: principal.fullName },
+          pendingAreaFilter,
+        ],
+      }).lean(),
+      SampleModel.find({ collectedByAgentId: principal.agentId }).lean(),
+    ]);
+
+    const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const today = istNow.toISOString().slice(0, 10);
+    const owned = bookings.filter((booking) =>
+      String(booking.assignedAgentId ?? '') === principal.agentId ||
+      booking.assignedAgentName === principal.fullName,
+    );
+    const todayAssigned = owned.filter((booking) => booking.appointmentDate === today);
+    const completedStatuses = new Set([
+      'SAMPLE_COLLECTED',
+      'SAMPLE_IN_TRANSIT',
+      'SAMPLE_RECEIVED',
+      'SAMPLE_ACCEPTED',
+      'PROCESSING',
+      'REPORT_PUBLISHED',
+      'COMPLETED',
+    ]);
+    const todayCompleted = todayAssigned.filter((booking) => completedStatuses.has(booking.status));
+    const pendingStatuses = new Set([
+      'AGENT_ASSIGNMENT_PENDING',
+      'AGENT_ASSIGNED',
+      'AGENT_EN_ROUTE',
+      'AGENT_ARRIVED',
+      'PATIENT_VERIFIED',
+    ]);
+    const pending = todayAssigned.filter((booking) => pendingStatuses.has(booking.status));
+    const actionable = bookings
+      .filter((booking) => booking.appointmentDate >= today)
+      .sort((a, b) => {
+        const dateCompare = a.appointmentDate.localeCompare(b.appointmentDate);
+        return dateCompare !== 0 ? dateCompare : a.appointmentSlot.localeCompare(b.appointmentSlot);
+      });
+    const nextAssignment = actionable.find((booking) =>
+      ['AGENT_ASSIGNMENT_PENDING', 'AGENT_ASSIGNED', 'AGENT_EN_ROUTE', 'AGENT_ARRIVED', 'PATIENT_VERIFIED'].includes(booking.status),
+    );
+
+    sendSuccess(req, res, {
+      profile: {
+        id: String(agent?._id ?? principal.agentId),
+        name: agent?.fullName ?? principal.fullName,
+        city: agent?.city ?? principal.city,
+        state: agent?.state ?? 'India',
+        zone: agent?.zone ?? '',
+        availability: agent?.availability ?? 'OFFLINE',
+        agentType: agent?.agentType ?? 'PHLEBOTOMIST',
+        qualification: agent?.qualification ?? '',
+      },
+      summary: {
+        todayAssigned: todayAssigned.length,
+        todayCompleted: todayCompleted.length,
+        pending: pending.length,
+        awaitingHandover: samples.filter((sample) =>
+          ['COLLECTED', 'IN_TRANSIT'].includes(sample.status),
+        ).length,
+        delayed: owned.filter((booking) =>
+          booking.appointmentDate < today &&
+          !['COMPLETED', 'CANCELLED', 'REPORT_PUBLISHED'].includes(booking.status),
+        ).length,
+      },
+      nextAssignment: nextAssignment
+        ? {
+            _id: nextAssignment._id,
+            bookingNumber: nextAssignment.bookingNumber,
+            patientName: nextAssignment.status === 'AGENT_ASSIGNMENT_PENDING'
+              ? 'Verified patient (revealed after acceptance)'
+              : nextAssignment.patientName,
+            addressSummary: nextAssignment.status === 'AGENT_ASSIGNMENT_PENDING'
+              ? `${nextAssignment.city} - PIN ${nextAssignment.pincode}`
+              : nextAssignment.addressSummary,
+            appointmentDate: nextAssignment.appointmentDate,
+            appointmentSlot: nextAssignment.appointmentSlot,
+            status: nextAssignment.status,
+            laboratoryName: nextAssignment.laboratoryName,
+            testsSummary: nextAssignment.testsSummary,
+            paymentStatus: nextAssignment.paymentStatus,
+            acceptanceDeadline: nextAssignment.acceptanceDeadline,
+          }
+        : null,
+      synchronizedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 agentRouter.get('/assignments', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
@@ -197,7 +301,6 @@ agentRouter.get('/assignments', async (req, res, next) => {
           appointmentSlot: b.appointmentSlot,
           laboratoryName: b.laboratoryName,
           testsSummary: b.testsSummary,
-          payoutPaise: 8000,
           addressSummary: isPendingOffer ? `${b.city} • PIN ${b.pincode}` : b.addressSummary,
           patientName: isPendingOffer ? 'Verified Patient (Shown after accept)' : b.patientName,
         };
@@ -264,6 +367,47 @@ agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
       resourceType: 'Booking',
       resourceId: String(updated._id),
       summary: `${principal.fullName} accepted ${updated.bookingNumber}`,
+    });
+    emitSyncEvent('booking:updated', { bookingNumber: updated.bookingNumber, status: updated.status });
+    sendSuccess(req, res, updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.post('/assignments/:id/decline', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const { reason } = z.object({ reason: z.string().trim().min(3).max(500) }).parse(req.body);
+    const updated = await BookingModel.findOneAndUpdate(
+      { _id: req.params.id, status: 'AGENT_ASSIGNMENT_PENDING' },
+      {
+        $set: {
+          status: 'ASSIGNMENT_FAILED',
+          rejectionReason: reason,
+          acceptanceStatus: 'REJECTED',
+        },
+        $push: {
+          statusHistory: {
+            from: 'AGENT_ASSIGNMENT_PENDING',
+            to: 'ASSIGNMENT_FAILED',
+            actorId: principal.userId,
+            actorRole: 'COLLECTION_AGENT',
+            reason,
+            timestamp: new Date(),
+          },
+        },
+      },
+      { new: true },
+    );
+    if (!updated) {
+      throw new AppError('Assignment is no longer available', 409, 'ASSIGNMENT_UNAVAILABLE');
+    }
+    await recordAuditLog(req, {
+      action: 'AGENT_DECLINE_ASSIGNMENT',
+      resourceType: 'Booking',
+      resourceId: String(updated._id),
+      summary: `${principal.fullName} declined ${updated.bookingNumber}`,
     });
     emitSyncEvent('booking:updated', { bookingNumber: updated.bookingNumber, status: updated.status });
     sendSuccess(req, res, updated);
@@ -396,6 +540,52 @@ agentRouter.post('/assignments/:id/status', async (req, res, next) => {
   }
 });
 
+agentRouter.get('/support/tickets', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const tickets = await SupportTicketModel.find({
+      $or: [{ requesterUserId: principal.userId }, { requesterRole: 'COLLECTION_AGENT', subject: { $regex: principal.fullName, $options: 'i' } }],
+    })
+      .sort({ createdAt: -1 })
+      .limit(30)
+      .lean();
+    sendSuccess(req, res, tickets);
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.post('/support/tickets', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const body = z.object({
+      category: z.string().min(2).max(80),
+      subject: z.string().trim().min(3).max(160),
+      description: z.string().trim().min(10).max(2000),
+      bookingReference: z.string().trim().optional(),
+      priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).default('MEDIUM'),
+    }).parse(req.body);
+
+    const created = await SupportTicketModel.create({
+      ticketNumber: `CAT-${Date.now().toString().slice(-8)}`,
+      customerName: principal.fullName,
+      bookingNumber: body.bookingReference,
+      requesterUserId: principal.userId,
+      requesterRole: 'COLLECTION_AGENT',
+      requesterName: principal.fullName,
+      category: body.category,
+      subject: body.subject,
+      description: body.description,
+      bookingReference: body.bookingReference,
+      priority: body.priority,
+      status: 'OPEN',
+    });
+    sendSuccess(req, res, created, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
 agentRouter.post('/area-requests', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
@@ -470,63 +660,17 @@ agentRouter.get('/samples', async (req, res, next) => {
 
 agentRouter.get('/earnings', async (req, res, next) => {
   try {
-    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
-    const completedStatuses = [
-      'SAMPLE_HANDED_OVER',
-      'LAB_PROCESSING',
-      'REPORT_READY',
-      'COMPLETED',
-    ];
-    const bookings = await BookingModel.find({
-      $or: [{ assignedAgentId: principal.agentId }, { assignedAgentName: principal.fullName }],
-      status: { $in: completedStatuses },
-    })
-      .sort({ updatedAt: -1 })
-      .lean();
-
-    const payoutPerAssignmentPaise = 8000;
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const startOfWeek = new Date(startOfToday);
-    startOfWeek.setDate(startOfToday.getDate() - startOfToday.getDay());
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    let todayPaise = 0;
-    let weekPaise = 0;
-    let monthPaise = 0;
-    let pendingPaise = 0;
-    let paidPaise = 0;
-
-    const history = bookings.map((b) => {
-      const timestamps = b as { updatedAt?: Date; createdAt?: Date };
-      const dt = new Date(timestamps.updatedAt ?? timestamps.createdAt ?? now);
-      if (dt >= startOfToday) todayPaise += payoutPerAssignmentPaise;
-      if (dt >= startOfWeek) weekPaise += payoutPerAssignmentPaise;
-      if (dt >= startOfMonth) monthPaise += payoutPerAssignmentPaise;
-      const isPaid = b.status === 'COMPLETED';
-      if (isPaid) paidPaise += payoutPerAssignmentPaise;
-      else pendingPaise += payoutPerAssignmentPaise;
-
-      return {
-        _id: String(b._id),
-        bookingNumber: b.bookingNumber,
-        completedAt: dt.toISOString(),
-        assignmentType: 'Home Sample Collection',
-        collectionFeePaise: payoutPerAssignmentPaise,
-        netEarningPaise: payoutPerAssignmentPaise,
-        settlementStatus: isPaid ? 'PAID' : 'PENDING',
-      };
-    });
-
     sendSuccess(req, res, {
+      integrationStatus: 'UNAVAILABLE',
+      integrationReason: 'No collection-agent compensation ledger is configured.',
       summary: {
-        todayPaise,
-        weekPaise,
-        monthPaise,
-        pendingPaise,
-        paidPaise,
+        todayPaise: null,
+        weekPaise: null,
+        monthPaise: null,
+        pendingPaise: null,
+        paidPaise: null,
       },
-      history,
+      history: [],
     });
   } catch (err) {
     next(err);

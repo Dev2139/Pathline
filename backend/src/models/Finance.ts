@@ -89,6 +89,10 @@ export interface ISupportTicket extends Document {
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
   subject: string;
+  description?: string;
+  requesterUserId?: mongoose.Types.ObjectId;
+  requesterRole?: 'CUSTOMER' | 'COLLECTION_AGENT';
+  requesterName?: string;
 }
 
 const ticketSchema = new Schema<ISupportTicket>(
@@ -100,6 +104,10 @@ const ticketSchema = new Schema<ISupportTicket>(
     priority: { type: String, enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'], default: 'MEDIUM' },
     status: { type: String, enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED'], default: 'OPEN' },
     subject: { type: String, required: true },
+    description: { type: String, trim: true },
+    requesterUserId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    requesterRole: { type: String, enum: ['CUSTOMER', 'COLLECTION_AGENT'] },
+    requesterName: { type: String, trim: true },
   },
   { timestamps: true },
 );

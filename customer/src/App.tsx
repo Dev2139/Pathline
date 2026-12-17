@@ -299,6 +299,10 @@ export function App() {
               />
               <Route path="/collection/*" element={<RoleWorkspacePortal expectedScope="agent" />} />
               <Route
+                path="/collection-agent/*"
+                element={<RoleWorkspacePortal expectedScope="agent" />}
+              />
+              <Route
                 path="/laboratory/:id/*"
                 element={<RoleWorkspacePortal expectedScope="laboratory" />}
               />
