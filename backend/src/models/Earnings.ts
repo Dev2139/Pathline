@@ -105,38 +105,41 @@ export const EarningTransactionModel =
   (mongoose.models.EarningTransaction as mongoose.Model<IEarningTransaction> | undefined) ??
   mongoose.model<IEarningTransaction>('EarningTransaction', earningTransactionSchema);
 
-export type PayoutStatus = 'PENDING' | 'PROCESSING' | 'PAID' | 'FAILED';
+export type PayoutStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
 
 export interface IPayout extends Document {
   agentId: mongoose.Types.ObjectId;
-  periodLabel: string;
-  startDate: Date;
-  endDate: Date;
+  periodStart: Date;
+  periodEnd: Date;
   totalPaise: number;
   status: PayoutStatus;
-  reference?: string;
-  paidAt?: Date;
-  transactionIds: mongoose.Types.ObjectId[];
-  notes?: string;
+  initiatedAt?: Date;
+  completedAt?: Date;
+  utr?: string;
+  earningIds: mongoose.Types.ObjectId[];
+  createdBy: mongoose.Types.ObjectId;
+  updatedBy?: mongoose.Types.ObjectId;
 }
 
 const payoutSchema = new Schema<IPayout>(
   {
     agentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent', required: true, index: true },
     periodLabel: { type: String, required: true },
-    startDate: { type: Date, required: true },
-    endDate: { type: Date, required: true },
+    periodStart: { type: Date, required: true },
+    periodEnd: { type: Date, required: true },
     totalPaise: { type: Number, required: true, min: 0 },
     status: {
       type: String,
-      enum: ['PENDING', 'PROCESSING', 'PAID', 'FAILED'],
+      enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
       default: 'PENDING',
       index: true,
     },
-    reference: { type: String, trim: true },
-    paidAt: { type: Date },
-    transactionIds: { type: [{ type: Schema.Types.ObjectId, ref: 'EarningTransaction' }], default: [] },
-    notes: { type: String, trim: true },
+    initiatedAt: { type: Date },
+    completedAt: { type: Date },
+    utr: { type: String, trim: true },
+    earningIds: { type: [{ type: Schema.Types.ObjectId, ref: 'EarningTransaction' }], default: [] },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'Admin', required: true },
+    updatedBy: { type: Schema.Types.ObjectId, ref: 'Admin' },
   },
   { timestamps: true },
 );

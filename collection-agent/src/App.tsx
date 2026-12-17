@@ -155,7 +155,7 @@ const AgentRouterContent: React.FC = () => {
         />
         <Route
           path="/collection/:agentId/assignments/:assignmentId"
-          element={<AssignmentRoutePage assignments={assignments} onRefresh={loadData} />}
+          element={<AssignmentsPage assignments={assignments} loading={loading} onRefresh={loadData} />}
         />
         <Route
           path="/service-area"

@@ -100,10 +100,10 @@ export async function generateEarningForBooking(
   }
 
   const baseFeePaise = input.cancellation
-    ? rule.cancellationCompensationPaise
-    : rule.baseFeePaise;
+    ? (rule.cancellationCompensationPaise ?? 0)
+    : (rule.baseFeePaise ?? 0);
   const billableKm = Math.max(0, distanceKm - (rule.minDistanceKm ?? 0));
-  const distanceFeePaise = Math.round(billableKm * rule.perKmPaise);
+  const distanceFeePaise = Math.round(billableKm * (rule.perKmPaise ?? 0));
   const incentivesPaise = 0;
   const adjustmentsPaise = 0;
   const totalPaise = Math.max(
@@ -202,11 +202,11 @@ export async function getDailyEarningsSummary(
     if (tx.status === 'CANCELLED') cancelledCount++;
     return {
       bookingId: tx.bookingId,
-      bookingNumber: tx.bookingNumber,
+      bookingNumber: tx.bookingNumber ?? 'Unknown',
       status: tx.status,
       baseFeePaise: tx.baseFeePaise,
       distanceFeePaise: tx.distanceFeePaise,
-      distanceKm: tx.distanceKm,
+      distanceKm: tx.distanceKm ?? 0,
       totalPaise: tx.totalPaise,
       generatedAt: tx.generatedAt,
     };
@@ -270,7 +270,7 @@ export async function getWeeklyEarningsSummary(
 
   for (const tx of transactions) {
     totalPaise += tx.totalPaise;
-    const dayKey = tx.generatedAt.toISOString().split('T')[0];
+    const dayKey = tx.generatedAt.toISOString().split('T')[0] ?? '';
     const dayData = dailyMap.get(dayKey) || { totalPaise: 0, completedCount: 0, cancelledCount: 0 };
     dayData.totalPaise += tx.totalPaise;
     if (tx.status === 'APPROVED' || tx.status === 'PAID') dayData.completedCount++;
@@ -279,12 +279,12 @@ export async function getWeeklyEarningsSummary(
 
     assignmentBreakdown.push({
       bookingId: tx.bookingId,
-      bookingNumber: tx.bookingNumber,
+      bookingNumber: tx.bookingNumber ?? 'Unknown',
       date: tx.generatedAt,
       status: tx.status,
       baseFeePaise: tx.baseFeePaise,
       distanceFeePaise: tx.distanceFeePaise,
-      distanceKm: tx.distanceKm,
+      distanceKm: tx.distanceKm ?? 0,
       totalPaise: tx.totalPaise,
     });
   }
@@ -351,7 +351,7 @@ export async function getMonthlyEarningsSummary(
   for (const tx of transactions) {
     totalPaise += tx.totalPaise;
     const weekStart = startOfWeek(tx.generatedAt);
-    const weekKey = weekStart.toISOString().split('T')[0];
+    const weekKey = weekStart.toISOString().split('T')[0] ?? '';
     const weekData = weeklyMap.get(weekKey) || { totalPaise: 0, completedCount: 0 };
     weekData.totalPaise += tx.totalPaise;
     if (tx.status === 'APPROVED' || tx.status === 'PAID') weekData.completedCount++;
@@ -359,12 +359,12 @@ export async function getMonthlyEarningsSummary(
 
     assignmentBreakdown.push({
       bookingId: tx.bookingId,
-      bookingNumber: tx.bookingNumber,
+      bookingNumber: tx.bookingNumber ?? 'Unknown',
       date: tx.generatedAt,
       status: tx.status,
       baseFeePaise: tx.baseFeePaise,
       distanceFeePaise: tx.distanceFeePaise,
-      distanceKm: tx.distanceKm,
+      distanceKm: tx.distanceKm ?? 0,
       totalPaise: tx.totalPaise,
     });
   }
@@ -472,11 +472,11 @@ export async function generateEarningsCsv(
 
   const rows = transactions.map((tx) => [
     tx.generatedAt.toISOString().split('T')[0],
-    tx.bookingNumber,
+    tx.bookingNumber ?? 'Unknown',
     tx.status,
     (tx.baseFeePaise / 100).toFixed(2),
     (tx.distanceFeePaise / 100).toFixed(2),
-    tx.distanceKm.toFixed(1),
+    (tx.distanceKm ?? 0).toFixed(1),
     (tx.incentivesPaise / 100).toFixed(2),
     (tx.adjustmentsPaise / 100).toFixed(2),
     (tx.totalPaise / 100).toFixed(2),

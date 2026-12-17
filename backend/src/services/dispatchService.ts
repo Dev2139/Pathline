@@ -1,6 +1,13 @@
 import mongoose from 'mongoose';
-import { CollectionAgentModel } from '../models/Partner.js';
+import {
+  CompensationRuleModel,
+  EarningTransactionModel,
+  PayoutModel,
+  type IEarningTransaction,
+  type IPayout,
+} from '../models/Earnings.js';
 import { BookingModel } from '../models/Operations.js';
+import { CollectionAgentModel } from '../models/Partner.js';
 import { emitSyncEvent } from '../sockets/realtime.js';
 import { dispatchNotification } from './notificationService.js';
 import { logger } from '../config/logger.js';
@@ -23,17 +30,33 @@ export function getDispatchConfig(): DispatchConfig {
   return DEFAULT_CONFIG;
 }
 
-/**
- * Find eligible online agents for a booking using geospatial search.
- * Expands radius if no agents found in primary radius.
- * Returns agents with distance info and radius tier.
- */
+function haversineKm(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+): number {
+  const toRad = (v: number) => (v * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const x =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+
+function pointToLatLng(
+  point?: { type?: string; coordinates?: [number, number] },
+): { lat: number; lng: number } | null {
+  if (!point?.coordinates || point.coordinates.length < 2) return null;
+  return { lng: point.coordinates[0], lat: point.coordinates[1] };
+}
+
 export interface EligibleAgent {
   _id: mongoose.Types.ObjectId;
   userId: mongoose.Types.ObjectId;
   fullName: string;
   phone: string;
-  dispatchLocation?: { type: string; coordinates: [number, number] };
+  dispatchLocation?: { type: "Point"; coordinates: [number, number]; updatedAt: Date };
   lastLocation?: { lat: number; lng: number };
   pincodes?: string[];
   city?: string;
@@ -54,7 +77,7 @@ export async function findEligibleAgents(
   const config = { ...getDispatchConfig(), ...configOverride };
   const coords = booking.collectionLocation?.coordinates;
 
-  if (!coords || coords.length < 2) {
+if (!coords || coords.length < 2) {
     // Fallback to pincode/city matching when no GPS coordinates.
     const agents = await CollectionAgentModel.find({
       availability: 'ONLINE',
@@ -65,14 +88,25 @@ export async function findEligibleAgents(
       .limit(config.maxAgents)
       .lean();
 
-    return agents.map((a) => ({
-      ...a,
+    return agents.map((a): EligibleAgent => ({
+      _id: a._id,
+      userId: a.userId,
+      fullName: a.fullName,
+      phone: a.phone,
+      dispatchLocation: a.dispatchLocation,
+      lastLocation: a.lastLocation,
+      pincodes: a.pincodes,
+      city: a.city,
       distanceKm: undefined,
       radiusTier: 'fallback' as const,
     }));
   }
 
-  const point = { type: 'Point', coordinates: coords as [number, number] };
+  // Construction for $geoNear compatibility
+  const point: { type: "Point"; coordinates: [number, number] } = {
+    type: "Point",
+    coordinates: coords as [number, number],
+  };
   const primaryRadiusM = config.radiusKm * 1000;
   const expandedRadiusM = config.expandRadiusKm * 1000;
 
@@ -114,7 +148,6 @@ export async function findEligibleAgents(
           query: {
             availability: 'ONLINE',
             approvalStatus: 'APPROVED',
-            kycVerified: true,
           },
         },
       },
@@ -144,16 +177,12 @@ export async function findEligibleAgents(
     expandedRadiusKm: config.expandRadiusKm,
     totalFound: agents.length,
     afterPincodeFilter: result.length,
-    tiers: result.map((a) => ({ agentId: a._id, tier: a.radiusTier, distanceKm: a.distanceKm }))
+    tiers: result.map((a) => ({ agentId: a._id, tier: a.radiusTier, distanceKm: a.distanceKm })),
   }, 'Dispatch eligible agents found');
 
   return result;
 }
 
-/**
- * Dispatch a booking to eligible nearby agents. Sets acceptance deadline and emits
- * real-time offer events to each agent's Socket.IO room.
- */
 export async function dispatchBookingToAgents(
   bookingId: mongoose.Types.ObjectId | string,
 ): Promise<{ offeredAgents: number; agents: EligibleAgent[] }> {
@@ -223,9 +252,6 @@ export async function dispatchBookingToAgents(
   return { offeredAgents: agents.length, agents };
 }
 
-/**
- * Check if an offer is still valid (not expired, booking still assignable)
- */
 export async function isOfferValid(
   bookingId: mongoose.Types.ObjectId | string,
   agentId: mongoose.Types.ObjectId | string,
@@ -253,9 +279,6 @@ export async function isOfferValid(
   return { valid: true, deadline: booking.acceptanceDeadline };
 }
 
-/**
- * Re-dispatch a booking (e.g., after offer expiry or agent decline)
- */
 export async function redispatchBooking(
   bookingId: mongoose.Types.ObjectId | string,
   excludeAgentIds: (mongoose.Types.ObjectId | string)[] = [],
@@ -271,18 +294,26 @@ export async function redispatchBooking(
   const config = getDispatchConfig();
   const excludeIds = excludeAgentIds.map((id) => new mongoose.Types.ObjectId(id));
 
+  const collectionPoint = booking.collectionLocation?.coordinates && booking.collectionLocation.coordinates.length >= 2
+    ? { type: 'Point' as const, coordinates: booking.collectionLocation.coordinates as [number, number] }
+    : undefined;
+
   const agents = await CollectionAgentModel.find({
     availability: 'ONLINE',
     approvalStatus: 'APPROVED',
     kycVerified: true,
     _id: { $nin: excludeIds },
     $or: [
-      { dispatchLocation: {
-        $near: {
-          $geometry: booking.collectionLocation as { type: string; coordinates: [number, number] },
-          $maxDistance: config.expandRadiusKm * 1000,
-        }
-      }},
+      ...(collectionPoint
+        ? [{
+            dispatchLocation: {
+              $near: {
+                $geometry: collectionPoint,
+                $maxDistance: config.expandRadiusKm * 1000,
+              },
+            },
+          }]
+        : []),
       { pincodes: booking.pincode },
     ],
   }).limit(config.maxAgents).lean();
@@ -301,7 +332,7 @@ export async function redispatchBooking(
         bookingId: String(booking._id),
         bookingNumber: booking.bookingNumber,
         locality: `${booking.city} · PIN ${booking.pincode}`,
-        appointmentDate: booking.appointmentSlot,
+        appointmentDate: booking.appointmentDate,
         appointmentSlot: booking.appointmentSlot,
         laboratoryName: booking.laboratoryName,
         testsSummary: booking.testsSummary,
