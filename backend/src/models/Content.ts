@@ -8,6 +8,8 @@ export type ContentDocType =
   | 'SITE_SETTING';
 
 export interface IContentDocument extends Document {
+  createdAt?: Date;
+  updatedAt?: Date;
   key: string;
   slug: string;
   title: string;
@@ -45,6 +47,8 @@ export const ContentDocumentModel = mongoose.model<IContentDocument>(
 );
 
 export interface IContentVersion extends Document {
+  createdAt?: Date;
+  updatedAt?: Date;
   document: mongoose.Types.ObjectId;
   versionNumber: number;
   content: string;
