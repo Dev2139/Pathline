@@ -210,6 +210,14 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
       void qc.invalidateQueries({ queryKey: ['agent'] });
     },
   });
+  const verifyPin = useMutation({
+    mutationFn: ({id, pin}: { id: string; pin: string }) =>
+      customerApiClient.post('/agent/assignments/' + id + '/verify-pin', { pin }),
+    gcTime: 0,
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['agent'] }); },
+    onError: (error) => toast.error(error.message),
+    onSettled: (): void => { verifyPin.reset(); },
+  });
   const statusMutation = useMutation({
     mutationFn: ({ id, nextStatus, barcode }: { id: string; nextStatus: string; barcode?: string }) =>
       customerApiClient.post(`/agent/assignments/${id}/status`, { nextStatus, barcode }),
@@ -362,10 +370,19 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
                   <div className="mt-5 flex flex-wrap gap-2">
                     {selectedAssignment.status === 'AGENT_ASSIGNED' ? <button type="button" onClick={() => statusMutation.mutate({ id: selectedAssignment._id, nextStatus: 'AGENT_EN_ROUTE' })} className="min-h-11 rounded-xl bg-[#2563EB] px-4 text-xs font-bold text-white">Start journey</button> : null}
                     {selectedAssignment.status === 'AGENT_EN_ROUTE' ? <button type="button" onClick={() => statusMutation.mutate({ id: selectedAssignment._id, nextStatus: 'AGENT_ARRIVED' })} className="min-h-11 rounded-xl bg-[#2563EB] px-4 text-xs font-bold text-white">Mark arrived</button> : null}
-                    {selectedAssignment.status === 'AGENT_ARRIVED' ? <button type="button" onClick={() => statusMutation.mutate({ id: selectedAssignment._id, nextStatus: 'PATIENT_VERIFIED' })} className="min-h-11 rounded-xl bg-[#2563EB] px-4 text-xs font-bold text-white">Verify patient</button> : null}
+                    {selectedAssignment.status === 'AGENT_ARRIVED' && (
+                      <form onSubmit={event => {
+                        event.preventDefault();
+                        verifyPin.mutate({id: selectedAssignment._id, pin: String(new FormData(event.currentTarget).get('pin'))});
+                        event.currentTarget.reset();
+                      }}>
+                        <input name="pin" type="password" autoComplete="off" required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} aria-label="Collection PIN" placeholder="Collection PIN" className="rounded-xl border p-2"/>
+                        <button disabled={verifyPin.isPending} className="min-h-11 rounded-xl bg-[#2563EB] px-4 text-xs font-bold text-white">Verify patient</button>
+                      </form>
+                    )}
                     {selectedAssignment.status === 'PATIENT_VERIFIED' ? <button type="button" onClick={() => statusMutation.mutate({ id: selectedAssignment._id, nextStatus: 'SAMPLE_COLLECTED', barcode: `SMP-${Date.now().toString().slice(-8)}` })} className="min-h-11 rounded-xl bg-[#FFCC00] px-4 text-xs font-bold text-[#101828]">Complete collection</button> : null}
                     {selectedAssignment.status === 'SAMPLE_COLLECTED' ? <button type="button" onClick={() => statusMutation.mutate({ id: selectedAssignment._id, nextStatus: 'SAMPLE_IN_TRANSIT' })} className="min-h-11 rounded-xl bg-[#2563EB] px-4 text-xs font-bold text-white">Start handover</button> : null}
-                    {selectedAssignment.status === 'SAMPLE_IN_TRANSIT' ? <button type="button" onClick={() => statusMutation.mutate({ id: selectedAssignment._id, nextStatus: 'SAMPLE_RECEIVED' })} className="min-h-11 rounded-xl bg-[#16A34A] px-4 text-xs font-bold text-white">Delivered to laboratory</button> : null}
+                    {selectedAssignment.status === 'SAMPLE_IN_TRANSIT' && <span>Awaiting laboratory receipt</span>}
                   </div>
                 </section>
               </div>

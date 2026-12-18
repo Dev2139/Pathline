@@ -78,7 +78,6 @@ export const CheckoutPage: React.FC = () => {
 
   // OTP Modal State when unauthenticated
   const [phone, setPhone] = useState('');
-  const [demoMode, setDemoMode] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
   const [otpBusy, setOtpBusy] = useState(false);
@@ -110,15 +109,7 @@ export const CheckoutPage: React.FC = () => {
 
   const [validatedCart, setValidatedCart] = useState<CartEvaluatedResponse | null>(null);
 
-  useEffect(() => {
-    void marketplaceService
-      .getCustomerOtpMode()
-      .then((res) => {
-        setDemoMode(res.demoMode);
-        if (res.demoMode && res.demoPhone) setPhone(res.demoPhone);
-      })
-      .catch(() => undefined);
-  }, []);
+
 
   useEffect(() => {
     if (resendSeconds <= 0) return;
@@ -190,6 +181,7 @@ export const CheckoutPage: React.FC = () => {
     };
   }, [isAuthenticated, items, couponCode, activeAddress, selectedLocation]);
 
+  const slotLab = validatedCart?.items[0]?.laboratoryId;
   // Load dynamic collection slots from MongoDB for selected address & date
   useEffect(() => {
     if (!isAuthenticated || !activeAddress?.pincode) {
@@ -199,13 +191,11 @@ export const CheckoutPage: React.FC = () => {
     let active = true;
     setSlotsLoading(true);
     void marketplaceService
-      .getCollectionSlotsByPincode(selectedDate, activeAddress.pincode)
+      .getCollectionSlotsByPincode(selectedDate, activeAddress.pincode, slotLab)
       .then((rows) => {
         if (!active) return;
         setSlots(rows);
-        if (rows.length > 0 && !rows.some((r) => r.id === selectedSlotId)) {
-          setSelectedSlotId(rows[0]!.id);
-        }
+        setSelectedSlotId(current => rows.some(row => row.id === current) ? current : rows[0]?.id ?? '');
       })
       .catch(() => {
         if (active) setSlots([]);
@@ -216,14 +206,14 @@ export const CheckoutPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [isAuthenticated, activeAddress?.pincode, selectedDate, selectedSlotId]);
+  }, [isAuthenticated, activeAddress?.pincode, selectedDate, slotLab]);
 
   const handleRequestOtp = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setOtpError('');
     setOtpBusy(true);
     try {
-      const res = await marketplaceService.requestCustomerOtp(phone.trim());
+      const res = await marketplaceService.requestCustomerOtp(phone.trim(), 'login', otpSent);
       setOtpSent(true);
       setResendSeconds(res.resendInSeconds);
       setOtp(['', '', '', '', '', '']);
@@ -505,11 +495,7 @@ export const CheckoutPage: React.FC = () => {
                           required
                         />
                       </div>
-                      {demoMode ? (
-                        <p className="mt-1.5 text-[11px] text-[#B8860B]">
-                          Isolated development testing mode active (use test OTP 123456).
-                        </p>
-                      ) : null}
+
                     </div>
                     <YellowButton type="submit" disabled={otpBusy} className="w-full sm:w-auto">
                       {otpBusy ? 'Sending OTP...' : 'Send Verification Code'}

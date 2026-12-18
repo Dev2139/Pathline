@@ -11,6 +11,8 @@ export interface IBooking extends Document {
   city: string;
   pincode: string;
   addressSummary: string;
+  collectionMethod?: 'HOME' | 'LAB_VISIT';
+  declinedAgentIds?: mongoose.Types.ObjectId[];
   collectionLocation?: { type: 'Point'; coordinates: [number, number] };
   laboratoryId?: mongoose.Types.ObjectId;
   laboratoryName: string;
@@ -68,6 +70,8 @@ const bookingSchema = new Schema<IBooking>(
     city: { type: String, required: true, index: true },
     pincode: { type: String, required: true, index: true },
     addressSummary: { type: String, required: true },
+    collectionMethod: { type: String, enum: ['HOME', 'LAB_VISIT'], default: 'HOME' },
+    declinedAgentIds: [{ type: Schema.Types.ObjectId, ref: 'CollectionAgent' }],
     collectionLocation: {
       type: {
         type: String,
@@ -136,7 +140,7 @@ const bookingSchema = new Schema<IBooking>(
       default: [],
     },
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true },
 );
 bookingSchema.index({ collectionLocation: '2dsphere' });
 
@@ -222,7 +226,7 @@ const sampleSchema = new Schema<ISample>(
       default: [],
     },
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 export const SampleModel = mongoose.model<ISample>('Sample', sampleSchema);
@@ -418,7 +422,7 @@ const reportSchema = new Schema<IMedicalReport>(
       default: [],
     },
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 export const MedicalReportModel = mongoose.model<IMedicalReport>('MedicalReport', reportSchema);

@@ -24,8 +24,9 @@ import {
   TestModel,
 } from '../../models/Catalogue.js';
 import { SupportTicketModel, TransactionModel } from '../../models/Finance.js';
-import { CollectionSlotModel } from '../../models/CustomerBooking.js';
+import { CustomerAccountModel, CollectionSlotModel } from '../../models/CustomerBooking.js';
 import {
+  CallbackRequestModel,
   CustomerReviewModel,
   EscalationModel,
   PartnerApplicationModel,
@@ -430,6 +431,48 @@ adminRouter.get(
   },
 );
 
+adminRouter.get('/collection-enquiries', requirePermission('bookings.manage'), async (req, res, next) => {
+  try {
+    const region = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+    const rows = await CallbackRequestModel.find({
+      ...region, source: 'WEBSITE_HOME_COLLECTION', status: { $in: ['PENDING','CONTACTED'] },
+    }).sort({createdAt: -1}).limit(100).lean();
+    sendSuccess(req, res, rows);
+  } catch (error) { next(error); }
+});
+
+adminRouter.patch('/collection-enquiries/:code', requirePermission('bookings.manage'), async (req, res, next) => {
+  try {
+    const body = z.discriminatedUnion('status', [
+      z.object({status: z.literal('CONTACTED')}),
+      z.object({status: z.literal('CONVERTED'), bookingNumber: z.string().trim().min(1).max(100)}),
+    ]).parse(req.body);
+    const filter = {
+      ...buildRegionQuery(req.principal), source: 'WEBSITE_HOME_COLLECTION', requestCode: req.params.code,
+      status: body.status === 'CONTACTED' ? 'PENDING' : 'CONTACTED',
+    };
+    const enquiry = await CallbackRequestModel.findOne(filter).lean();
+    if (!enquiry) throw new AppError('Enquiry unavailable or already processed.', 409, 'ENQUIRY_UNAVAILABLE');
+    if (body.status === 'CONVERTED') {
+      const account = await CustomerAccountModel.findOne({phone: enquiry.phone, status: 'ACTIVE', phoneVerifiedAt: {$ne:null}}).select('_id');
+      const booking = account && await BookingModel.findOne({
+        bookingNumber: body.bookingNumber, customerId: account._id, city: enquiry.city, state: enquiry.state,
+        collectionMethod: { $ne: 'LAB_VISIT' }, status: { $nin: ['DRAFT','CANCELLED','PAYMENT_FAILED'] },
+        ...(enquiry.packageId ? {packageId: enquiry.packageId} : {}),
+      }).lean();
+      if (!booking || !isResourceInRegion(req.principal, booking)) throw new AppError('Matching authorized booking required.', 409, 'BOOKING_MISMATCH');
+    }
+    const result = await CallbackRequestModel.findOneAndUpdate(filter, {$set: body}, {new:true});
+    if (!result) throw new AppError('Enquiry already processed.', 409, 'ENQUIRY_UNAVAILABLE');
+    await recordAuditLog(req, { action: 'ENQUIRY_' + body.status, resourceType: 'CallbackRequest', resourceId: String(result._id), summary: body.status });
+    sendSuccess(req,res,{requestCode:result.requestCode, status:result.status, bookingNumber:result.bookingNumber});
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 11000) {
+      next(new AppError('Booking already linked.', 409, 'ALREADY_LINKED'));
+    } else next(error);
+  }
+});
+
 adminRouter.get('/bookings', requirePermission('bookings.read'), async (req, res, next) => {
   try {
     const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query), { entityKind: 'BOOKING' });
@@ -569,6 +612,14 @@ adminRouter.post(
           'FORBIDDEN_REGION',
         );
       }
+      if (booking.collectionMethod === 'LAB_VISIT' || booking.acceptanceStatus !== 'ACCEPTED' ||
+        !(booking.status === 'AGENT_ASSIGNMENT_PENDING' || (allowReassign && booking.status === 'AGENT_ASSIGNED')) ||
+        !agent.kycVerified || agent.approvalStatus !== 'APPROVED' || agent.availability !== 'ONLINE' || agent.agentType !== 'PHLEBOTOMIST' ||
+        !agent.qualification?.trim() || (agent.pincodes.length ? !agent.pincodes.includes(booking.pincode) : agent.city !== booking.city) ||
+        (agent.authorizedLaboratoryIds?.length && !agent.authorizedLaboratoryIds.some(id => String(id) === String(booking.laboratoryId)))) {
+        throw new AppError('Ineligible booking or collection agent.', 409, 'AGENT_INELIGIBLE');
+      }
+      booking.$where = { status: booking.status, assignedAgentId: booking.assignedAgentId ?? null };
       if (booking.assignedAgentId && !allowReassign) {
         throw new AppError('Booking already has an assigned phlebotomist', 409, 'ALREADY_ASSIGNED');
       }
@@ -624,7 +675,9 @@ adminRouter.post(
         );
       }
 
-      if (!canTransitionBookingState(booking.status, nextStatus as BookingState)) {
+      if (!['CANCELLED','RESCHEDULED','AGENT_ASSIGNMENT_PENDING','COLLECTION_FAILED','RECOLLECTION_REQUIRED'].includes(nextStatus)
+        || (nextStatus === 'AGENT_ASSIGNMENT_PENDING' && (booking.collectionMethod === 'LAB_VISIT' || booking.acceptanceStatus !== 'ACCEPTED'))
+        || !canTransitionBookingState(booking.status, nextStatus as BookingState)) {
         throw new AppError(
           `Invalid booking transition from ${booking.status} to ${nextStatus}`,
           400,
@@ -784,6 +837,9 @@ adminRouter.post(
       if (!isResourceInRegion(req.principal, booking)) {
         throw new AppError('Booking is outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
       }
+      if (booking.collectionMethod === 'LAB_VISIT' || booking.acceptanceStatus !== 'ACCEPTED' || booking.status !== 'AGENT_ASSIGNMENT_PENDING') {
+        throw new AppError('Booking is not dispatchable.', 409, 'INVALID_STAGE');
+      }
       if (booking.assignedAgentId) {
         throw new AppError('Booking already has an assigned phlebotomist', 409, 'ALREADY_ASSIGNED');
       }
@@ -792,7 +848,13 @@ adminRouter.post(
         approvalStatus: 'APPROVED',
         availability: 'ONLINE',
         agentType: 'PHLEBOTOMIST',
-        $or: [{ pincodes: booking.pincode }, { city: booking.city }],
+        kycVerified: true,
+        _id: { $nin: booking.declinedAgentIds ?? [] },
+        qualification: { $regex: /\S/ },
+        $and: [
+          { $or: [{ pincodes: booking.pincode }, { city: booking.city, 'pincodes.0': { $exists: false } }] },
+          { $or: [{ authorizedLaboratoryIds: booking.laboratoryId }, { 'authorizedLaboratoryIds.0': { $exists: false } }] },
+        ],
       })
         .sort({ activeAssignments: 1, completedCollections: -1 })
         .limit(5);
@@ -809,7 +871,7 @@ adminRouter.post(
       }
 
       const updated = await BookingModel.findOneAndUpdate(
-        { _id: booking._id, assignedAgentId: null },
+        { _id: booking._id, assignedAgentId: null, status: 'AGENT_ASSIGNMENT_PENDING', acceptanceStatus: 'ACCEPTED' },
         {
           $set: {
             assignedAgentId: best._id,

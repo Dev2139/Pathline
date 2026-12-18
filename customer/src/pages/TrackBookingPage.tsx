@@ -5,27 +5,43 @@ import { io } from 'socket.io-client';
 import { CheckCircle2, Clock, MapPin, ShieldCheck, UserCheck } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { EmptyState, LoadingSkeleton, StatusBadge } from '../components/ui/Primitives';
-import { marketplaceService } from '../services/marketplaceService';
+import { customerApiClient, marketplaceService } from '../services/marketplaceService';
 
-const TIMELINE_STAGES = [
-  'Booking Confirmed',
-  'Collection Professional Assigned',
-  'On the Way',
-  'Arrived',
-  'Sample Collected',
-  'Sample in Transit',
-  'Received by Laboratory',
-  'Testing in Progress',
-  'Report Under Review',
-  'Report Available',
-];
+const stages = [
+  ['CONFIRMED','Booking confirmed'],
+  ['AGENT_ASSIGNMENT_PENDING','Awaiting collection professional'],
+  ['AGENT_ASSIGNED','Collection professional assigned'],
+  ['AGENT_EN_ROUTE','On the way'],
+  ['AGENT_ARRIVED','Arrived'],
+  ['PATIENT_VERIFIED','Patient verified'],
+  ['SAMPLE_COLLECTED','Sample collected'],
+  ['SAMPLE_IN_TRANSIT','Sample in transit'],
+  ['SAMPLE_RECEIVED','Received by laboratory'],
+  ['SAMPLE_ACCEPTED','Sample accepted'],
+  ['PROCESSING','Testing in progress'],
+  ['REPORT_UNDER_REVIEW','Report under review'],
+  ['REPORT_APPROVED','Report approved'],
+  ['REPORT_PUBLISHED','Report available'],
+  ['COMPLETED','Completed'],
+] as const;
 
 export const TrackBookingPage: React.FC = () => {
-  const { id = 'bk-101' } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const { data: booking, isLoading } = useQuery({
     queryKey: ['booking', id],
+    refetchInterval: 30000,
+    refetchOnMount: 'always',
     queryFn: () => marketplaceService.getBookingById(id),
   });
+  const [pin, setPin] = useState('');
+  useEffect(() => {
+    setPin('');
+  }, [id, booking?.status]);
+  useEffect(() => {
+    if (!pin) return;
+    const timeout = window.setTimeout(() => setPin(''), 30000);
+    return () => window.clearTimeout(timeout);
+  }, [pin]);
   const [agentLocation, setAgentLocation] = useState<{
     lat: number;
     lng: number;
@@ -34,6 +50,8 @@ export const TrackBookingPage: React.FC = () => {
   } | null>(null);
 
   useEffect(() => {
+    setAgentLocation(null);
+    if (!booking?.bookingNumber || booking.collectionMethod === 'LAB_VISIT' || booking.status !== 'AGENT_EN_ROUTE') return;
     const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
     const apiBase =
       import.meta.env.DEV
@@ -47,7 +65,7 @@ export const TrackBookingPage: React.FC = () => {
     socket.on(
       'location:updated',
       (payload: { bookingNumber?: string | null; lat: number; lng: number; agentName: string; updatedAt: string }) => {
-        if (!booking?.bookingNumber || !payload.bookingNumber || payload.bookingNumber === booking.bookingNumber) {
+        if (payload.bookingNumber === booking.bookingNumber) {
           setAgentLocation({
             lat: payload.lat,
             lng: payload.lng,
@@ -60,7 +78,7 @@ export const TrackBookingPage: React.FC = () => {
     return () => {
       socket.disconnect();
     };
-  }, [booking?.bookingNumber]);
+  }, [booking?.bookingNumber, booking?.collectionMethod, booking?.status]);
 
   if (isLoading) {
     return (
@@ -82,7 +100,9 @@ export const TrackBookingPage: React.FC = () => {
     );
   }
 
-  const activeStageIndex = booking.status === 'COMPLETED' ? 9 : 2;
+  const visit = booking.collectionMethod === 'LAB_VISIT';
+  const timeline = stages.filter(([key]) => !visit || (!key.startsWith('AGENT_') && key !== 'SAMPLE_IN_TRANSIT'));
+  const activeStageIndex = timeline.findIndex(([key]) => key === booking.status);
 
   return (
     <MainLayout>
@@ -106,7 +126,7 @@ export const TrackBookingPage: React.FC = () => {
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 lg:col-span-7">
             <h2 className="text-lg font-bold text-[#101828]">Collection & Lab Timeline</h2>
             <ol className="mt-6 space-y-5">
-              {TIMELINE_STAGES.map((stage, idx) => {
+              {timeline.map(([, stage], idx) => {
                 const done = idx < activeStageIndex;
                 const active = idx === activeStageIndex;
                 return (
@@ -146,15 +166,25 @@ export const TrackBookingPage: React.FC = () => {
             <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
               <h2 className="flex items-center gap-2 text-base font-bold text-[#101828]">
                 <UserCheck className="h-5 w-5 text-[#A16207]" />
-                Collection Professional
+                {visit ? 'Laboratory visit' : 'Collection Professional'}
               </h2>
               <p className="mt-3 text-sm font-semibold text-[#101828]">
-                {booking.agentName ?? 'Assignment in progress'}
+                {visit ? booking.labName : booking.agentName ?? 'Assignment in progress'}
               </p>
               <p className="mt-1 flex items-center gap-1.5 text-xs text-[#667085]">
                 <Clock className="h-3.5 w-3.5" />
-                Authorized live location is shared only during the active collection window.
+                {booking.appointmentDate} {booking.appointmentSlot}
               </p>
+              {!visit && booking.status === 'AGENT_ARRIVED' && (
+                <button type="button" className="mt-3 rounded-xl bg-[#FFC700] px-4 py-2 font-semibold"
+                  onClick={async () => {
+                    if (pin) { setPin(''); return; }
+                    try {
+                      const result = await customerApiClient.post<{pin:string}>('/customer/collection-pin/reveal');
+                      setPin(result.pin);
+                    } catch { setPin('Unable to load PIN. Tap to clear.'); }
+                  }}>{pin || 'Reveal collection PIN'}</button>
+              )}
               {agentLocation && (
                 <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E7EC]">
                   <div className="flex items-center justify-between bg-[#F8F9FB] px-3 py-2 text-[11px] font-semibold text-[#101828]">
@@ -180,12 +210,12 @@ export const TrackBookingPage: React.FC = () => {
             <div className="rounded-2xl border border-[#E4E7EC] bg-[#FFF9E5] p-6">
               <h3 className="flex items-center gap-2 text-base font-bold text-[#101828]">
                 <MapPin className="h-5 w-5 text-[#A16207]" />
-                Collection Address
+                {visit ? 'Laboratory' : 'Collection Address'}
               </h3>
-              <p className="mt-2 text-sm text-[#344054]">{booking.addressLabel}</p>
+              <p className="mt-2 text-sm text-[#344054]">{visit ? booking.labName : booking.addressLabel}</p>
               <p className="mt-3 flex items-center gap-1.5 text-xs text-[#15803D]">
                 <ShieldCheck className="h-4 w-4" />
-                OTP & specimen barcode verification enforced at doorstep.
+                {visit ? 'Check in at the laboratory.' : 'Confirm your collection PIN at the doorstep.'}
               </p>
             </div>
           </div>

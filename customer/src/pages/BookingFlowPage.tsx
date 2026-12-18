@@ -65,9 +65,7 @@ export const BookingFlowPage: React.FC = () => {
   const [working, setWorking] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [phone, setPhone] = useState('');
-  const [demoPhone, setDemoPhone] = useState<string | null>(null);
   const [otpSent, setOtpSent] = useState(false);
-  const [demoOtp, setDemoOtp] = useState(false);
   const [demoCompleted, setDemoCompleted] = useState(false);
   const [otp, setOtp] = useState(Array<string>(6).fill(''));
   const [resendSeconds, setResendSeconds] = useState(0);
@@ -132,29 +130,7 @@ export const BookingFlowPage: React.FC = () => {
     setStep(Math.max(0, Math.min(STEPS.length - 1, data.currentStep - 1)));
   };
 
-  useEffect(() => {
-    let active = true;
-    void marketplaceService
-      .getCustomerOtpMode()
-      .then((config) => {
-        if (active && config.demoMode && config.demoPhone) {
-          setDemoPhone(config.demoPhone);
-          setPhone(config.demoPhone);
-        }
-      })
-      .catch((configError: unknown) => {
-        if (active) {
-          setErrorMessage(
-            configError instanceof Error
-              ? `Unable to load sign-in configuration: ${configError.message}`
-              : 'Unable to load sign-in configuration.',
-          );
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+
 
   useEffect(() => {
     let active = true;
@@ -165,12 +141,8 @@ export const BookingFlowPage: React.FC = () => {
           profile = await marketplaceService.getCustomerProfile();
         } catch (error) {
           if (!(error instanceof ApiClientError) || error.status !== 401) throw error;
-          const config = await marketplaceService.getCustomerOtpMode();
-          if (!config.demoMode) {
-            if (active) setCustomer(null);
-            return;
-          }
-          profile = await marketplaceService.startCustomerDemoSession();
+          if (active) setCustomer(null);
+          return;
         }
         if (active) setCustomerSession(profile);
       } catch (error: unknown) {
@@ -259,10 +231,9 @@ export const BookingFlowPage: React.FC = () => {
     setWorking(true);
     setErrorMessage('');
     try {
-      const result = await marketplaceService.requestCustomerOtp(phone);
+      const result = await marketplaceService.requestCustomerOtp(phone, 'login', otpSent);
       setPhone(phone.replace(/\D/g, '').slice(-10));
       setOtpSent(true);
-      setDemoOtp(result.demoMode);
       setResendSeconds(result.resendInSeconds);
       setOtp(Array<string>(6).fill(''));
       window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
@@ -526,7 +497,6 @@ export const BookingFlowPage: React.FC = () => {
                     autoComplete="tel-national"
                     maxLength={10}
                     value={phone}
-                    readOnly={Boolean(demoPhone)}
                     onChange={(event) =>
                       setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))
                     }
@@ -534,11 +504,7 @@ export const BookingFlowPage: React.FC = () => {
                     aria-label="10 digit Indian mobile number"
                   />
                 </div>
-                {demoPhone ? (
-                  <p className="text-sm font-semibold text-[#A16207]">
-                    Demo account: +91 {demoPhone}. Use fictional details only.
-                  </p>
-                ) : null}
+
                 {errorMessage ? (
                   <p role="alert" className="text-sm text-red-600">
                     {errorMessage}
@@ -556,11 +522,7 @@ export const BookingFlowPage: React.FC = () => {
                 <p className="text-sm text-[#475467]">
                   Enter the 6-digit code sent to +91 {phone}.
                 </p>
-                {demoOtp ? (
-                  <p className="text-sm font-semibold text-[#A16207]">
-                    Demo mode: enter 123456.
-                  </p>
-                ) : null}
+
                 <div
                   className="flex justify-between gap-2"
                   aria-label="Six-digit verification code"

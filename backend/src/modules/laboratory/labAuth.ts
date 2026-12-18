@@ -103,7 +103,7 @@ export function authenticateLab(req: Request, _res: Response, next: NextFunction
       const lab = activeLabId && mongoose.isValidObjectId(activeLabId)
         ? await LaboratoryModel.findById(activeLabId).select('verificationStatus isActive name').lean()
         : null;
-      if (lab && (lab.verificationStatus !== 'APPROVED' || !lab.isActive)) {
+      if (!lab || lab.verificationStatus !== 'APPROVED' || !lab.isActive) {
         next(new AppError('Laboratory organization is suspended or pending approval.', 403, 'LAB_NOT_APPROVED'));
         return;
       }
@@ -155,7 +155,7 @@ export function buildLabScopeQuery(
     orConditions.push({ laboratoryId: new mongoose.Types.ObjectId(principal.laboratoryId) });
   }
   if (principal.laboratoryName?.trim()) {
-    orConditions.push({ laboratoryName: buildLabNameRegex(principal.laboratoryName) });
+    orConditions.push({ laboratoryId: null, laboratoryName: buildLabNameRegex(principal.laboratoryName) });
   }
   const query: Record<string, unknown> =
     orConditions.length > 0 ? { $or: orConditions } : { laboratoryName: '__UNMATCHED__' };

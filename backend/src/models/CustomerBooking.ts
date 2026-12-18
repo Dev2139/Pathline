@@ -169,8 +169,19 @@ export const CustomerAddressModel =
   (mongoose.models.CustomerAddress as Model<ICustomerAddress> | undefined) ??
   mongoose.model<ICustomerAddress>('CustomerAddress', customerAddressSchema);
 
+// Shared by all serverless instances. Only keyed, time-bucketed identifiers are retained.
+const otpLimitSchema = new Schema({
+  _id: { type: String, required: true },
+  count: { type: Number, required: true },
+  expiresAt: { type: Date, required: true, expires: 0 },
+});
+export const OtpLimitModel = mongoose.model('OtpLimit', otpLimitSchema);
+
 export interface IOtpChallenge extends Document {
   phone: string;
+  purpose: 'login' | 'register';
+  validUntil: Date;
+  accepted: boolean;
   codeHash: string;
   expiresAt: Date;
   sentAt: Date;
@@ -182,12 +193,15 @@ export interface IOtpChallenge extends Document {
 const otpChallengeSchema = new Schema<IOtpChallenge>(
   {
     phone: { type: String, required: true, unique: true, index: true },
+    purpose: { type: String, enum: ['login', 'register'], required: true },
+    validUntil: { type: Date, required: true },
+    accepted: { type: Boolean, default: false },
     codeHash: { type: String, required: true },
     expiresAt: { type: Date, required: true },
     sentAt: { type: Date, required: true },
     windowStartedAt: { type: Date, required: true },
     sendCount: { type: Number, default: 1, min: 1, max: 5 },
-    verificationAttempts: { type: Number, default: 0, min: 0, max: 5 },
+    verificationAttempts: { type: Number, default: 0, min: 0, max: 10 },
   },
   { timestamps: true },
 );

@@ -36,9 +36,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   // Patient OTP fallback toggle (preserved for existing mobile-OTP convenience)
   const [useMobileOtp, setUseMobileOtp] = useState(false);
   const [phone, setPhone] = useState('');
-  const [demoPhone, setDemoPhone] = useState<string | null>(null);
   const [otpSent, setOtpSent] = useState(false);
-  const [demoOtp, setDemoOtp] = useState(false);
   const [otp, setOtp] = useState(Array<string>(6).fill(''));
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [resendSeconds, setResendSeconds] = useState(0);
@@ -150,21 +148,9 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   }, [accessToken, isAuthenticated, mode, pkceChallenge, pkceNext, pkceRedirectUri, silentPrompt]);
 
   useEffect(() => {
-    if (!useMobileOtp) return undefined;
-    let active = true;
-    void marketplaceService
-      .getCustomerOtpMode()
-      .then((config) => {
-        if (active && config.demoMode && config.demoPhone) {
-          setDemoPhone(config.demoPhone);
-          setPhone(config.demoPhone);
-        }
-      })
-      .catch(() => null);
-    return () => {
-      active = false;
-    };
-  }, [useMobileOtp]);
+    setOtpSent(false);
+    setOtp(Array<string>(6).fill(''));
+  }, [mode, phone]);
 
   useEffect(() => {
     if (resendSeconds <= 0) return;
@@ -244,7 +230,12 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
 
     setWorking(true);
     try {
+      if (!otpSent) {
+        await handleRequestOtp();
+        return;
+      }
       const result = await marketplaceService.registerPatientAccount({
+        code: otp.join(''),
         fullName: fullName.trim(),
         email: email.trim(),
         phone: phone.trim(),
@@ -318,17 +309,16 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   const handleRequestOtp = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setError(null);
-    if (demoPhone ? phone !== demoPhone : !/^[6-9]\d{9}$/.test(phone.trim())) {
+    if (!/^[6-9]\d{9}$/.test(phone.trim())) {
       setError(
-        demoPhone ? 'Use the reserved demo account number.' : 'Enter a valid 10-digit Indian mobile number.',
+        'Enter a valid 10-digit Indian mobile number.',
       );
       return;
     }
     setWorking(true);
     try {
-      const result = await marketplaceService.requestCustomerOtp(phone.trim());
+      const result = await marketplaceService.requestCustomerOtp(phone.trim(), mode === 'register' ? 'register' : 'login', otpSent);
       setOtpSent(true);
-      setDemoOtp(result.demoMode);
       setResendSeconds(result.resendInSeconds);
       setOtp(Array<string>(6).fill(''));
       window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
@@ -375,6 +365,13 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
     setOtp((current) => current.map((item, position) => (position === index ? digit : item)));
     if (digit && index < 5) otpRefs.current[index + 1]?.focus();
   };
+
+  const resendButton = (
+    <button type="button" className="text-sm font-semibold text-[#946200] disabled:text-slate-500"
+      disabled={working || resendSeconds > 0} onClick={() => void handleRequestOtp()}>
+      {resendSeconds > 0 ? 'Resend in ' + resendSeconds + 's' : 'Resend OTP'}
+    </button>
+  );
 
   const destinationLabel =
     safeRedirect.includes('/reports')
@@ -446,7 +443,6 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                           type="tel"
                           maxLength={10}
                           value={phone}
-                          readOnly={Boolean(demoPhone)}
                           onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
                           placeholder="10-digit Indian mobile number"
                           className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-10 pr-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
@@ -478,7 +474,8 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                         />
                       ))}
                     </div>
-                    {demoOtp ? <p className="text-xs font-semibold text-[#A16207]">Demo OTP: 123456</p> : null}
+                    {resendButton}
+                    <button type="button" className="ml-3 text-sm" onClick={() => setOtpSent(false)}>Change number</button>
                     <button
                       type="submit"
                       disabled={working}
@@ -637,12 +634,20 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                       />
                     </div>
                   </div>
+                  {otpSent && <>
+                    <label className="block text-sm">Verification code
+                      <input autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} inputMode="numeric"
+                        value={otp.join('')} onChange={event => setOtp(event.target.value.replace(/[^0-9]/g, '').split(''))}
+                        className="mt-1 block h-11 w-full rounded-xl border px-3" />
+                    </label>
+                    {resendButton}
+                  </>}
                   <button
                     type="submit"
                     disabled={working}
                     className="h-11 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] shadow-sm hover:bg-[#EAB308] disabled:opacity-60"
                   >
-                    {working ? 'Creating Account...' : 'Create Patient Account'}
+                    {working ? 'Please wait...' : otpSent ? 'Create Patient Account' : 'Send OTP'}
                   </button>
                   <p className="text-center text-xs text-[#667085]">
                     Already registered?{' '}

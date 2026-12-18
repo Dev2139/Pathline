@@ -1,6 +1,7 @@
+import { mobile, otpCode, requestOtp, consumeOtp, limitOtpIp } from '../../services/customerOtp.js';
 import { Router, type Router as RouterType } from 'express';
 import argon2 from 'argon2';
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
@@ -31,7 +32,6 @@ import {
 import {
   CustomerAccountModel,
   CustomerPatientModel,
-  OtpChallengeModel,
 } from '../../models/CustomerBooking.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { CollectionPartnerApplicationModel } from '../../models/CollectionOnboarding.js';
@@ -62,6 +62,7 @@ import { dispatchNotification } from '../../services/notificationService.js';
 export const authRouter: RouterType = Router();
 
 const authAttemptRateLimit = rateLimit({
+  message: { success: false, error: { code: 'AUTH_RATE_LIMIT', message: 'Too many attempts. Try later.' } },
   windowMs: 15 * 60 * 1000,
   max: 30,
   standardHeaders: true,
@@ -69,6 +70,7 @@ const authAttemptRateLimit = rateLimit({
 });
 
 const otpRateLimit = rateLimit({
+  message: { success: false, error: { code: 'OTP_SEND_LIMIT', message: 'Please wait before requesting another code.' } },
   windowMs: 15 * 60 * 1000,
   max: 10,
   standardHeaders: true,
@@ -76,6 +78,7 @@ const otpRateLimit = rateLimit({
 });
 
 const otpVerificationRateLimit = rateLimit({
+  message: { success: false, error: { code: 'OTP_ATTEMPTS_EXCEEDED', message: 'Too many attempts. Try later.' } },
   windowMs: 15 * 60 * 1000,
   max: 20,
   standardHeaders: true,
@@ -88,9 +91,6 @@ const approvedOtpTestPhones = new Set(
     .filter(Boolean),
 );
 
-function hashOtp(phone: string, code: string): string {
-  return createHmac('sha256', env.JWT_ACCESS_SECRET).update(`${phone}:${code}`).digest('hex');
-}
 
 function normalizePhone(phone: string): string {
   return phone.replace(/^\+91/, '').replace(/\D/g, '');
@@ -384,7 +384,9 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
       );
     }
 
-    const body = patientRegisterSchema.parse(req.body);
+    const body = patientRegisterSchema.extend({ phone: mobile, code: otpCode }).parse(req.body);
+    await limitOtpIp(req.ip, 'verify');
+    await consumeOtp(body.phone, 'register', body.code);
     const normalizedEmail = body.email.toLowerCase();
     const normalizedPhone = normalizePhone(body.phone);
 
@@ -393,7 +395,7 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
     });
     if (existingUser) {
       throw new AppError(
-        'An account with this email address or mobile number already exists.',
+        'Unable to register. Try signing in.',
         409,
         'ACCOUNT_ALREADY_EXISTS',
       );
@@ -401,18 +403,19 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
 
     const dob = body.dateOfBirth
       ? new Date(`${body.dateOfBirth}T00:00:00.000Z`)
-      : new Date('1995-01-01T00:00:00.000Z');
-    if (dob.getTime() > Date.now()) {
+      : undefined;
+    if (dob && dob.getTime() > Date.now()) {
       throw new AppError('Date of birth cannot be in the future.', 400, 'INVALID_DATE_OF_BIRTH');
     }
 
     const passwordHash = await argon2.hash(body.password);
 
-    let customer = await CustomerAccountModel.findOne({
+    const conflict = await CustomerAccountModel.exists({
       $or: [{ phone: normalizedPhone }, { email: normalizedEmail }],
     });
-    if (!customer) {
-      customer = await CustomerAccountModel.create({
+    if (conflict) throw new AppError('Unable to register. Try signing in.', 409, 'ACCOUNT_ALREADY_EXISTS');
+    const customer = await CustomerAccountModel.create({
+        phoneVerifiedAt: new Date(),
         phone: normalizedPhone,
         email: normalizedEmail,
         fullName: body.fullName,
@@ -421,16 +424,6 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
         isDemoAccount: false,
         status: 'ACTIVE',
       });
-    } else {
-      if (customer.status !== 'ACTIVE') {
-        throw new AppError('This customer account is unavailable.', 403, 'ACCOUNT_INACTIVE');
-      }
-      customer.fullName = body.fullName;
-      customer.email = normalizedEmail;
-      customer.dateOfBirth = dob;
-      if (body.gender) customer.gender = body.gender;
-      await customer.save();
-    }
 
     const user = await UserModel.create({
       email: normalizedEmail,
@@ -451,7 +444,7 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
     customer.userId = user._id;
     await customer.save();
 
-    await CustomerPatientModel.findOneAndUpdate(
+    if (dob) await CustomerPatientModel.findOneAndUpdate(
       { customerId: customer._id, relationship: 'Self', isActive: true },
       {
         $set: {
@@ -477,7 +470,7 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
       action: 'PATIENT_REGISTERED',
       resourceType: 'User',
       resourceId: String(user._id),
-      summary: `Patient registered: ${normalizedEmail}`,
+      summary: 'Patient registered',
     });
 
     sendSuccess(req, res, sessionResult, 201);
@@ -914,193 +907,15 @@ authRouter.post('/pkce/token', authAttemptRateLimit, async (req, res, next) => {
 // LEGACY-COMPATIBLE CUSTOMER OTP & PORTAL AUTH ENDPOINTS (ROUTED THROUGH CENTRAL IAM)
 // =========================================================================
 
-async function requestCustomerOtp(
-  phoneInput: string,
-): Promise<{ phone: string; expiresInSeconds: number; demoMode: boolean }> {
-  const phone = normalizePhone(phoneInput);
-  const isDemoPhone = env.OTP_DEMO_MODE && phone === env.OTP_DEMO_PHONE;
-  if (env.OTP_DEMO_MODE && !isDemoPhone) {
-    throw new AppError(
-      `Demo sign-in is limited to +91 ${env.OTP_DEMO_PHONE}.`,
-      400,
-      'DEMO_PHONE_REQUIRED',
-    );
-  }
-  if (!isDemoPhone && !/^[6-9]\d{9}$/.test(phone)) {
-    throw new AppError('Enter a valid 10-digit Indian mobile number.', 400, 'INVALID_PHONE');
-  }
-
-  const isApprovedTestPhone = env.OTP_TEST_MODE && approvedOtpTestPhones.has(phone);
-  const usesTestOtp = isDemoPhone || isApprovedTestPhone;
-  if (!usesTestOtp && (!env.OTP_PROVIDER_URL || !env.OTP_PROVIDER_API_KEY)) {
-    throw new AppError(
-      'Mobile verification is temporarily unavailable.',
-      503,
-      'OTP_PROVIDER_NOT_CONFIGURED',
-    );
-  }
-
-  const now = new Date();
-  const existing = await OtpChallengeModel.findOne({ phone });
-  const withinWindow =
-    existing && now.getTime() - existing.windowStartedAt.getTime() < 15 * 60 * 1000;
-  if (existing && withinWindow && existing.sendCount >= 5) {
-    throw new AppError(
-      'Too many verification codes requested. Try again later.',
-      429,
-      'OTP_SEND_LIMIT',
-    );
-  }
-  if (existing && now.getTime() - existing.sentAt.getTime() < 30_000) {
-    throw new AppError(
-      'Wait before requesting another verification code.',
-      429,
-      'OTP_RESEND_TOO_SOON',
-    );
-  }
-
-  const code = isDemoPhone
-    ? '123456'
-    : isApprovedTestPhone
-      ? env.OTP_TEST_CODE
-      : String(randomInt(100_000, 1_000_000));
-  const challenge = existing ?? new OtpChallengeModel({ phone });
-  challenge.codeHash = hashOtp(phone, code);
-  challenge.expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
-  challenge.sentAt = now;
-  if (!withinWindow) {
-    challenge.windowStartedAt = now;
-    challenge.sendCount = 1;
-  } else {
-    challenge.sendCount += 1;
-  }
-  challenge.verificationAttempts = 0;
-  await challenge.save();
-
-  if (!usesTestOtp) {
-    try {
-      const delivery = await fetch(env.OTP_PROVIDER_URL!, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${env.OTP_PROVIDER_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        signal: AbortSignal.timeout(10_000),
-        body: JSON.stringify({
-          phone: `+91${phone}`,
-          message: `Your Pathline verification code is ${code}. It expires in 5 minutes.`,
-        }),
-      });
-      if (!delivery.ok) {
-        await OtpChallengeModel.deleteOne({ _id: challenge._id });
-        throw new AppError('Unable to deliver the verification code.', 502, 'OTP_DELIVERY_FAILED');
-      }
-    } catch (error) {
-      await OtpChallengeModel.deleteOne({ _id: challenge._id });
-      if (error instanceof AppError) throw error;
-      throw new AppError('Unable to deliver the verification code.', 502, 'OTP_DELIVERY_FAILED');
-    }
-  }
-
-  return { phone: `+91${phone}`, expiresInSeconds: 300, demoMode: isDemoPhone };
-}
-
-async function ensureDemoCustomer() {
-  const phone = env.OTP_DEMO_PHONE;
-  let customer = await CustomerAccountModel.findOne({ phone });
-  if (customer && !customer.isDemoAccount) {
-    throw new AppError(
-      'The reserved demo account number is unavailable.',
-      409,
-      'DEMO_ACCOUNT_CONFLICT',
-    );
-  }
-  if (!customer) {
-    customer = await CustomerAccountModel.create({
-      phone,
-      phoneVerifiedAt: new Date(),
-      isDemoAccount: true,
-      fullName: 'Demo Customer',
-      dateOfBirth: new Date('1990-01-01T00:00:00.000Z'),
-      gender: 'Other',
-    });
-  } else {
-    if (customer.status !== 'ACTIVE') {
-      throw new AppError('This customer account is unavailable.', 403, 'ACCOUNT_INACTIVE');
-    }
-    customer.phoneVerifiedAt = new Date();
-    await customer.save();
-  }
-  await CustomerPatientModel.findOneAndUpdate(
-    { customerId: customer._id, relationship: 'Self', isActive: true },
-    {
-      $setOnInsert: {
-        customerId: customer._id,
-        fullName: customer.fullName || 'Demo Customer',
-        relationship: 'Self',
-        dateOfBirth: customer.dateOfBirth || new Date('1990-01-01T00:00:00.000Z'),
-        gender: customer.gender || 'Other',
-        consentConfirmed: true,
-        isActive: true,
-      },
-    },
-    { upsert: true, new: true, runValidators: true },
-  );
-  return customer;
-}
-
-const requestOtpSchema = z.object({ phone: z.string().min(10).max(13) });
-const verifyOtpSchema = z.object({
-  phone: z.string().min(10).max(13),
-  code: z.string().regex(/^\d{6}$/),
+const requestOtpSchema = z.object({
+  phone: mobile, purpose: z.enum(['login', 'register']).default('login'),
 });
 
-authRouter.get('/otp-mode', (_req, res) => {
-  sendSuccess(_req, res, {
-    demoMode: env.OTP_DEMO_MODE,
-    demoPhone: env.OTP_DEMO_MODE ? env.OTP_DEMO_PHONE : null,
-  });
-});
-
-authRouter.post('/demo-session', async (req, res, next) => {
+authRouter.post(['/send-otp', '/resend-otp'], otpRateLimit, async (req, res, next) => {
   try {
-    if (!env.OTP_DEMO_MODE) {
-      throw new AppError('Demo mode is disabled.', 404, 'DEMO_MODE_DISABLED');
-    }
-    const customer = await ensureDemoCustomer();
-    await findOrProvisionCustomerUser(customer);
-    const accessToken = setCustomerSessionCookie(res, String(customer._id));
-    sendSuccess(req, res, { customer: toPublicCustomer(customer), accessToken });
-  } catch (error) {
-    next(error);
-  }
-});
-
-authRouter.post('/send-otp', otpRateLimit, async (req, res, next) => {
-  try {
-    const body = requestOtpSchema.parse(req.body);
-    const result = await requestCustomerOtp(body.phone);
-    sendSuccess(req, res, {
-      phone: result.phone.replace(/^(\+91)(\d{2})\d{4}(\d{4})$/, '$1$2••••$3'),
-      expiresInSeconds: result.expiresInSeconds,
-      resendInSeconds: 30,
-      demoMode: result.demoMode,
-    });
-  } catch (error) {
-    next(error);
-  }
-});
-
-authRouter.post('/resend-otp', otpRateLimit, async (req, res, next) => {
-  try {
-    const body = requestOtpSchema.parse(req.body);
-    const result = await requestCustomerOtp(body.phone);
-    sendSuccess(req, res, {
-      phone: result.phone.replace(/^(\+91)(\d{2})\d{4}(\d{4})$/, '$1$2••••$3'),
-      expiresInSeconds: result.expiresInSeconds,
-      resendInSeconds: 30,
-      demoMode: result.demoMode,
-    });
+    const { phone, purpose } = requestOtpSchema.parse(req.body);
+    await limitOtpIp(req.ip, 'send');
+    sendSuccess(req, res, await requestOtp(phone, purpose));
   } catch (error) {
     next(error);
   }
@@ -1108,77 +923,23 @@ authRouter.post('/resend-otp', otpRateLimit, async (req, res, next) => {
 
 authRouter.post('/verify-otp', otpVerificationRateLimit, async (req, res, next) => {
   try {
-    const body = verifyOtpSchema.parse(req.body);
-    const phone = normalizePhone(body.phone);
-    const isDemoPhone = env.OTP_DEMO_MODE && phone === env.OTP_DEMO_PHONE;
-    if (env.OTP_DEMO_MODE && !isDemoPhone) {
-      throw new AppError(
-        `Demo sign-in is limited to +91 ${env.OTP_DEMO_PHONE}.`,
-        400,
-        'DEMO_PHONE_REQUIRED',
-      );
-    }
-    if (!isDemoPhone && !/^[6-9]\d{9}$/.test(phone)) {
-      throw new AppError('Enter a valid 10-digit Indian mobile number.', 400, 'INVALID_PHONE');
-    }
-    const challenge = await OtpChallengeModel.findOne({ phone, expiresAt: { $gt: new Date() } });
-    if (!challenge) {
-      throw new AppError('The verification code expired or was not requested.', 400, 'OTP_EXPIRED');
-    }
-    if (challenge.verificationAttempts >= 5) {
-      throw new AppError(
-        'Too many incorrect verification attempts. Request a new code.',
-        429,
-        'OTP_ATTEMPTS_EXCEEDED',
-      );
-    }
-    const updated = await OtpChallengeModel.findOneAndUpdate(
-      { _id: challenge._id, verificationAttempts: { $lt: 5 }, expiresAt: { $gt: new Date() } },
-      { $inc: { verificationAttempts: 1 } },
-      { new: true },
+    const { phone, code } = z.object({ phone: mobile, code: otpCode }).strict().parse(req.body);
+    await limitOtpIp(req.ip, 'verify');
+    await consumeOtp(phone, 'login', code);
+    const customer = await CustomerAccountModel.findOneAndUpdate(
+      { phone }, { $setOnInsert: { phone, isDemoAccount: false } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
     );
-    if (!updated) {
-      throw new AppError('Request a new verification code.', 429, 'OTP_ATTEMPTS_EXCEEDED');
+    if (customer.status !== 'ACTIVE' || customer.isDemoAccount) {
+      throw new AppError('Customer sign-in unavailable.', 403, 'ACCOUNT_INACTIVE');
     }
-    const submittedHash = Buffer.from(hashOtp(phone, body.code), 'hex');
-    const storedHash = Buffer.from(updated.codeHash, 'hex');
-    if (submittedHash.length !== storedHash.length || !timingSafeEqual(submittedHash, storedHash)) {
-      throw new AppError('The verification code is incorrect.', 400, 'INVALID_OTP');
+    const user = await findOrProvisionCustomerUser(customer);
+    if (user.status !== 'ACTIVE' || user.mfaEnabled || String(user.customerAccountId) !== String(customer._id)) {
+      throw new AppError('Use account sign-in to continue.', 403, 'CUSTOMER_SIGN_IN_REQUIRED');
     }
-
-    const consumedChallenge = await OtpChallengeModel.findOneAndDelete({
-      _id: updated._id,
-      codeHash: updated.codeHash,
-      expiresAt: { $gt: new Date() },
-    });
-    if (!consumedChallenge) {
-      throw new AppError(
-        'This verification code is no longer valid. Request a new code.',
-        400,
-        'OTP_NOT_VALID',
-      );
-    }
-    let customer = isDemoPhone
-      ? await ensureDemoCustomer()
-      : await CustomerAccountModel.findOne({ phone });
-    if (!isDemoPhone && !customer) {
-      customer = await CustomerAccountModel.create({
-        phone,
-        phoneVerifiedAt: new Date(),
-        isDemoAccount: false,
-      });
-    } else if (customer) {
-      if (customer.status !== 'ACTIVE') {
-        throw new AppError('This customer account is unavailable.', 403, 'ACCOUNT_INACTIVE');
-      }
-      if (!isDemoPhone) {
-        customer.phoneVerifiedAt = new Date();
-        await customer.save();
-      }
-    }
-    if (!customer) throw new AppError('Unable to load customer account.', 500, 'CUSTOMER_NOT_READY');
-
-    await findOrProvisionCustomerUser(customer);
+    customer.userId = user._id;
+    customer.phoneVerifiedAt = new Date();
+    await customer.save();
     const accessToken = setCustomerSessionCookie(res, String(customer._id));
     sendSuccess(req, res, { customer: toPublicCustomer(customer), accessToken });
   } catch (error) {

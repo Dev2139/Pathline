@@ -1,3 +1,6 @@
+import { saveReportStage } from './reportLifecycle.js';
+import { dispatchBookingToAgents } from '../../services/dispatchService.js';
+import { generateEarningForBooking } from '../../services/earningsService.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import argon2 from 'argon2';
@@ -13,7 +16,7 @@ import { TestModel } from '../../models/Catalogue.js';
 import { SettlementModel, SupportTicketModel } from '../../models/Finance.js';
 import { EscalationModel } from '../../models/ControlTower.js';
 import { AuditLogModel } from '../../models/Governance.js';
-import { LaboratoryModel } from '../../models/Partner.js';
+import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { UserModel } from '../../models/User.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { recordAuditLog } from '../../middleware/auth.js';
@@ -840,7 +843,9 @@ laboratoryWorkspaceRouter.post(
       const principal = getPrincipal(req);
       const body = z
         .object({
-          decision: z.enum(['ACCEPT', 'REJECT', 'CLARIFY']),
+          decision: z.enum(['ACCEPT', 'REJECT', 'CLARIFY', 'CHECK_IN', 'COLLECT']),
+          sampleType: z.string().trim().min(2).max(100).optional(),
+          barcode: z.string().trim().min(3).max(100).optional(),
           reason: z.string().min(3).max(400).optional(),
         })
         .parse(req.body);
@@ -851,14 +856,48 @@ laboratoryWorkspaceRouter.post(
       });
       if (!booking) throw new AppError('Booking not found for this laboratory', 404, 'NOT_FOUND');
 
-      if (body.decision === 'ACCEPT') {
-        if (booking.acceptanceStatus === 'ACCEPTED') {
-          throw new AppError('Booking is already accepted by this laboratory.', 409, 'ALREADY_ACCEPTED');
+      const visit = booking.collectionMethod === 'LAB_VISIT';
+      const checkIn = body.decision === 'CHECK_IN';
+      if (checkIn || body.decision === 'COLLECT') {
+        if (!visit || booking.acceptanceStatus !== 'ACCEPTED' ||
+          booking.status !== (checkIn ? 'CONFIRMED' : 'PATIENT_VERIFIED')) {
+          throw new AppError('Invalid laboratory visit stage.', 409, 'INVALID_STAGE');
         }
+        const from = booking.status;
+        const to = checkIn ? 'PATIENT_VERIFIED' : 'SAMPLE_COLLECTED';
+        const event = { from, to, actorId: principal.userId, actorRole: principal.role, timestamp: new Date() };
+        const updated = await mongoose.connection.transaction(async session => {
+          const result = await BookingModel.findOneAndUpdate({
+            _id: booking._id, status: from, acceptanceStatus: 'ACCEPTED', ...buildLabScopeQuery(principal),
+          }, { $set: { status: to }, $push: { statusHistory: event } }, { session, new: true });
+          if (!result) throw new AppError('Booking changed.', 409, 'INVALID_STAGE');
+          if (!checkIn) {
+            if (!body.barcode || !body.sampleType) throw new AppError('Specimen and barcode required.', 400, 'SPECIMEN_REQUIRED');
+            await new SampleModel({
+              sampleCode: body.barcode, barcode: body.barcode, sampleType: body.sampleType,
+              bookingId: booking._id, bookingNumber: booking.bookingNumber, laboratoryId: booking.laboratoryId,
+              laboratoryName: booking.laboratoryName, collectedAt: event.timestamp, collectedByName: principal.fullName,
+              currentCustodyHolder: principal.fullName, status: 'COLLECTED',
+              custodyEvents: [{ eventType: to, actorName: principal.fullName, actorRole: principal.role, timestamp: event.timestamp }],
+            }).save({ session });
+          }
+          return result;
+        });
+        await recordAuditLog(req, { action: 'LAB_VISIT_' + body.decision, resourceType: 'Booking', resourceId: String(booking._id), summary: to });
+        emitSyncEvent('booking:updated', { bookingNumber: booking.bookingNumber, status: to });
+        sendSuccess(req, res, updated);
+        return;
+      }
+      if (!['CONFIRMED','AGENT_ASSIGNMENT_PENDING'].includes(booking.status) ||
+          booking.acceptanceStatus === 'REJECTED' || booking.acceptanceStatus === 'ACCEPTED') {
+        throw new AppError('Booking is no longer awaiting a decision.', 409, 'INVALID_STAGE');
+      }
+      booking.$where = { status: booking.status, acceptanceStatus: { $nin: ['ACCEPTED','REJECTED'] } };
+      if (body.decision === 'ACCEPT') {
         booking.acceptanceStatus = 'ACCEPTED';
         booking.acceptedAt = new Date();
         booking.acceptedByUserId = new mongoose.Types.ObjectId(principal.userId);
-        if (['DRAFT', 'CONFIRMED'].includes(booking.status)) {
+        if (!visit && booking.status === 'CONFIRMED') {
           const prevStatus = booking.status;
           booking.status = 'AGENT_ASSIGNMENT_PENDING';
           booking.statusHistory.push({
@@ -905,6 +944,9 @@ laboratoryWorkspaceRouter.post(
       }
 
       await booking.save();
+      if (!visit && body.decision === 'ACCEPT') {
+        await dispatchBookingToAgents(booking._id).catch(() => undefined);
+      }
       await recordAuditLog(req, {
         action: `LAB_BOOKING_${body.decision}`,
         resourceType: 'Booking',
@@ -920,7 +962,8 @@ laboratoryWorkspaceRouter.post(
 );
 
 // 5. ENHANCED SAMPLE MANAGEMENT (Condition, Department, Storage, Disposal & Non-cancelling Rejection)
-laboratoryWorkspaceRouter.post('/samples/:id/custody', async (req, res, next) => {
+laboratoryWorkspaceRouter.post(['/samples/:id/custody','/samples/:id/action'],
+  requireLabRoles(new Set(['LAB_OWNER','LAB_MANAGER','LAB_PARTNER','SAMPLE_RECEPTIONIST','LAB_TECHNICIAN','LAB_SIGNATORY'])), async (req, res, next) => {
   try {
     const principal = getPrincipal(req);
     const body = z
@@ -945,6 +988,17 @@ laboratoryWorkspaceRouter.post('/samples/:id/custody', async (req, res, next) =>
     });
     if (!sample) throw new AppError('Sample not found for this laboratory', 404, 'NOT_FOUND');
 
+    const booking = await BookingModel.findOne({ _id: sample.bookingId, bookingNumber: sample.bookingNumber, ...buildLabScopeQuery(principal) });
+    if (!booking || (body.barcode && body.barcode !== (sample.barcode || sample.sampleCode))) {
+      throw new AppError('Specimen does not match this booking.', 409, 'SAMPLE_MISMATCH');
+    }
+    const receiving = body.action === 'RECEIVE';
+    const onSite = booking.collectionMethod === 'LAB_VISIT';
+    if ((receiving && (sample.status !== (onSite ? 'COLLECTED' : 'IN_TRANSIT') ||
+      booking.status !== (onSite ? 'SAMPLE_COLLECTED' : 'SAMPLE_IN_TRANSIT'))) ||
+      (['ACCEPT','REJECT'].includes(body.action) && (sample.status !== 'RECEIVED' || booking.status !== 'SAMPLE_RECEIVED'))) {
+      throw new AppError('Invalid specimen stage.', 409, 'INVALID_STAGE');
+    }
     if (body.action === 'REJECT' && (!body.reason || body.reason.trim().length < 4)) {
       throw new AppError('A documented clinical rejection reason is required.', 400, 'REASON_REQUIRED');
     }
@@ -956,16 +1010,23 @@ laboratoryWorkspaceRouter.post('/samples/:id/custody', async (req, res, next) =>
     if (body.storageLocation) sample.storageLocation = body.storageLocation;
     if (body.storageTemp) sample.storageTemp = body.storageTemp;
 
+    const previous = booking.status;
+    const advance = (to: typeof booking.status) => {
+      booking.statusHistory.push({ from: booking.status, to, actorId: principal.userId, actorRole: principal.role, timestamp: new Date() });
+      booking.status = to;
+    };
+    await mongoose.connection.transaction(async session => {
     if (body.action === 'RECEIVE') {
       sample.status = 'RECEIVED';
       sample.receivedAt = new Date();
       sample.currentCustodyHolder = principal.laboratoryName;
-      await BookingModel.findByIdAndUpdate(sample.bookingId, { status: 'SAMPLE_RECEIVED' });
+      advance('SAMPLE_RECEIVED');
     } else if (body.action === 'ACCEPT') {
       sample.status = 'ACCEPTED';
       sample.receivedAt = sample.receivedAt ?? new Date();
       sample.currentCustodyHolder = principal.laboratoryName;
-      await BookingModel.findByIdAndUpdate(sample.bookingId, { status: 'PROCESSING' });
+      advance('SAMPLE_ACCEPTED');
+      advance('PROCESSING');
       await MedicalReportModel.findOneAndUpdate(
         { bookingNumber: sample.bookingNumber },
         {
@@ -975,8 +1036,9 @@ laboratoryWorkspaceRouter.post('/samples/:id/custody', async (req, res, next) =>
             bookingId: sample.bookingId,
             laboratoryId: sample.laboratoryId,
             laboratoryName: principal.laboratoryName,
-            testName: sample.sampleType,
-            patientReference: sample.bookingNumber,
+            testName: booking.testsSummary.join(', ') || sample.sampleType,
+            patientReference: booking.patientName,
+            customerId: booking.customerId,
             department: body.department ?? sample.department ?? deriveDepartment(sample.sampleType),
             status: 'PROCESSING',
             version: 1,
@@ -984,21 +1046,20 @@ laboratoryWorkspaceRouter.post('/samples/:id/custody', async (req, res, next) =>
             processingStartedAt: new Date(),
           },
         },
-        { upsert: true },
+        { upsert: true, session },
       );
     } else if (body.action === 'REJECT') {
       sample.status = 'REJECTED';
       sample.rejectionReason = body.reason!.trim();
-      await BookingModel.findByIdAndUpdate(sample.bookingId, {
-        status: 'RECOLLECTION_REQUIRED',
-      });
+      advance('SAMPLE_REJECTED');
+      advance('RECOLLECTION_REQUIRED');
       await EscalationModel.create({
         escalationCode: `ESC-SMP-${Date.now().toString().slice(-6)}`,
         bookingNumber: sample.bookingNumber,
         slaRuleKey: 'SAMPLE_REJECTED',
         uniqueEventKey: `SAMPLE_REJECT_${sample.sampleCode}`,
-        state: 'Uttarakhand',
-        city: principal.laboratoryName,
+        state: booking.state,
+        city: booking.city,
         category: 'Sample Rejection — Recollection Needed',
         priority: 'HIGH',
         description: `Specimen ${sample.sampleCode} rejected: ${body.reason!.trim()}`,
@@ -1017,7 +1078,18 @@ laboratoryWorkspaceRouter.post('/samples/:id/custody', async (req, res, next) =>
       notes: body.reason || body.storageLocation || body.disposalMethod || body.condition,
       timestamp: new Date(),
     });
-    await sample.save();
+    if (previous !== booking.status) {
+      booking.$where = { status: previous };
+      await booking.save({ session });
+    }
+    await sample.save({ session });
+    if (receiving && booking.assignedAgentId) {
+      await CollectionAgentModel.updateOne({_id: booking.assignedAgentId, activeAssignments: {$gt:0}},{$inc:{activeAssignments:-1}}, { session });
+    }
+    });
+    if (body.action === 'ACCEPT' && booking.assignedAgentId) {
+      await generateEarningForBooking({bookingId: sample.bookingId, agentId: booking.assignedAgentId}).catch(() => undefined);
+    }
 
     await recordAuditLog(req, {
       action: `SAMPLE_${body.action}`,
@@ -1160,14 +1232,7 @@ laboratoryWorkspaceRouter.post(
         actorName: principal.fullName,
         timestamp: new Date(),
       });
-      await report.save();
-
-      if (!body.saveDraft) {
-        await BookingModel.findOneAndUpdate(
-          { bookingNumber: report.bookingNumber },
-          { status: 'REPORT_UNDER_REVIEW' },
-        );
-      }
+      await saveReportStage(report, principal, body.saveDraft ? 'PROCESSING' : 'REPORT_UNDER_REVIEW');
 
       await recordAuditLog(req, {
         action: body.saveDraft ? 'SAVE_REPORT_DRAFT_RESULTS' : 'SUBMIT_RESULTS_FOR_REVIEW',
@@ -1205,6 +1270,9 @@ laboratoryWorkspaceRouter.post(
       });
       if (!report) throw new AppError('Report not found for this laboratory', 404, 'NOT_FOUND');
 
+      if (!['AWAITING_CLINICAL_REVIEW', 'APPROVED'].includes(report.status) || report.resultsIsDraft) {
+        throw new AppError('Submit a final report for review first.', 409, 'INVALID_REPORT_STAGE');
+      }
       if ((body.decision === 'APPROVE' || body.decision === 'PUBLISH') && body.reauthPassword) {
         const userDoc = await UserModel.findById(principal.userId).select('passwordHash').lean();
         if (!userDoc?.passwordHash || !(await argon2.verify(userDoc.passwordHash, body.reauthPassword))) {
@@ -1231,11 +1299,7 @@ laboratoryWorkspaceRouter.post(
           actorName: principal.fullName,
           timestamp: new Date(),
         });
-        await report.save();
-        await BookingModel.findOneAndUpdate(
-          { bookingNumber: report.bookingNumber },
-          { status: 'PROCESSING' },
-        );
+        await saveReportStage(report, principal, 'PROCESSING');
       } else {
         if (body.clinicalRemarks !== undefined) report.clinicalRemarks = body.clinicalRemarks;
         report.verifiedByUserId = new mongoose.Types.ObjectId(principal.userId);
@@ -1255,14 +1319,8 @@ laboratoryWorkspaceRouter.post(
           actorName: principal.fullName,
           timestamp: new Date(),
         });
-        await report.save();
-
-        const nextBookingStatus = body.decision === 'PUBLISH' ? 'REPORT_PUBLISHED' : 'REPORT_APPROVED';
-        const updatedBooking = await BookingModel.findOneAndUpdate(
-          { bookingNumber: report.bookingNumber },
-          { status: nextBookingStatus },
-          { new: true },
-        ).lean();
+        const updatedBooking = await saveReportStage(report, principal,
+          body.decision === 'PUBLISH' ? 'REPORT_PUBLISHED' : 'REPORT_APPROVED');
 
         if (body.decision === 'PUBLISH' && updatedBooking?.customerId) {
           const custUser = await UserModel.findOne({ customerAccountId: updatedBooking.customerId })
@@ -1315,8 +1373,12 @@ laboratoryWorkspaceRouter.post(
       });
       if (!report) throw new AppError('Report not found', 404, 'NOT_FOUND');
 
+      if (report.status !== 'PUBLISHED') throw new AppError('Only published reports can be amended.', 409, 'INVALID_STAGE');
       report.version = (report.version ?? 1) + 1;
-      report.status = 'CORRECTED';
+      report.status = 'PROCESSING';
+      report.resultsIsDraft = true;
+      report.publishedAt = undefined;
+      report.verifiedAt = undefined;
       report.returnedReason = body.correctionReason.trim();
       if (body.clinicalRemarks !== undefined) report.clinicalRemarks = body.clinicalRemarks;
       report.versions.push({
@@ -1327,7 +1389,7 @@ laboratoryWorkspaceRouter.post(
         actorName: principal.fullName,
         timestamp: new Date(),
       });
-      await report.save();
+      await saveReportStage(report, principal, 'PROCESSING');
 
       await recordAuditLog(req, {
         action: 'AMEND_MEDICAL_REPORT',

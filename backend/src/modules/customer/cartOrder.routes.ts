@@ -1,3 +1,4 @@
+import { publicCatalogueFilter } from '../../models/Catalogue.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { randomBytes } from 'node:crypto';
@@ -21,7 +22,6 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { getAuthenticatedCustomer } from '../../middleware/customerAuth.js';
 import { UserModel } from '../../models/User.js';
 import { dispatchNotification } from '../../services/notificationService.js';
-import { dispatchBookingToAgents } from '../../services/dispatchService.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { resolvePackageOffering } from '../../utils/catalogHelpers.js';
@@ -74,14 +74,14 @@ async function evaluateCartServerSide(
 
   const [packages, directTests, ownedPatients, dbCoupon] = await Promise.all([
     pkgIds.length
-      ? HealthPackageModel.find({
+      ? HealthPackageModel.find({ ...publicCatalogueFilter,
           _id: { $in: pkgIds },
           isActive: true,
           publicationStatus: { $in: PUBLISHED_STATUSES },
         }).lean()
       : Promise.resolve([]),
     testIds.length
-      ? TestModel.find({ _id: { $in: testIds }, isActive: true }).lean()
+      ? TestModel.find({ ...publicCatalogueFilter, _id: { $in: testIds }, isActive: true }).lean()
       : Promise.resolve([]),
     CustomerPatientModel.find({ customerId, isActive: true }).lean(),
     couponCode
@@ -98,7 +98,7 @@ async function evaluateCartServerSide(
     new Set(packages.flatMap((p) => (p.includedTestIds ?? []).map((id) => String(id)))),
   ).filter((id) => mongoose.isValidObjectId(id));
   const includedTestsDocs = allIncludedTestIds.length
-    ? await TestModel.find({ _id: { $in: allIncludedTestIds }, isActive: true })
+    ? await TestModel.find({ ...publicCatalogueFilter, _id: { $in: allIncludedTestIds }, isActive: true })
         .select('_id name')
         .lean()
     : [];
@@ -160,8 +160,8 @@ async function evaluateCartServerSide(
   >();
 
   for (const raw of rawItems) {
-    const effectiveCity = raw.city || location?.city;
-    const effectivePin = raw.pincode || location?.pincode;
+    const effectiveCity = location?.city || raw.city;
+    const effectivePin = location?.pincode || raw.pincode;
     const assignedIds = Array.from(new Set((raw.assignedPatientIds ?? []).filter((id) => patientMap.has(id))));
     const assignedPatients = assignedIds.map((id) => {
       const p = patientMap.get(id)!;
@@ -176,6 +176,8 @@ async function evaluateCartServerSide(
         city: effectiveCity,
         matchingLabs: labs as never,
       });
+      const chosenLab = labs.find(lab => offering.laboratoryId
+        ? String(lab._id) === String(offering.laboratoryId) : lab.name === offering.laboratoryName);
       const tiers = computeMemberPricingTiers(pkg, offering.pricePaise, offering.mrpPaise);
       const maxMembers = Math.max(1, Math.min(4, pkg.maxMembers ?? 4));
       const memberCount = Math.max(1, Math.min(maxMembers, raw.memberCount)) as 1 | 2 | 3 | 4;
@@ -190,7 +192,7 @@ async function evaluateCartServerSide(
       subtotalPaise += tier.totalPricePaise;
       originalSubtotalPaise += tier.originalPricePaise;
       groupDiscountPaise += itemGroupDiscount;
-      maxCollectionChargePaise = Math.max(maxCollectionChargePaise, offering.collectionChargesPaise ?? 0);
+      if (raw.collectionMethod !== 'LAB_VISIT') maxCollectionChargePaise = Math.max(maxCollectionChargePaise, offering.collectionChargesPaise ?? 0);
 
       const incTestIds = (pkg.includedTestIds ?? []).map((id) => String(id));
       const incTestNames =
@@ -220,7 +222,7 @@ async function evaluateCartServerSide(
         assignedPatientIds: assignedIds,
         assignedPatients,
         collectionMethod: raw.collectionMethod ?? 'HOME',
-        laboratoryId: labs[0]?._id ? String(labs[0]._id) : undefined,
+        laboratoryId: chosenLab ? String(chosenLab._id) : undefined,
         laboratoryName: offering.laboratoryName,
         unitPricePaise: offering.pricePaise,
         originalUnitPricePaise: offering.mrpPaise,
@@ -238,12 +240,15 @@ async function evaluateCartServerSide(
       const test = testMap.get(raw.itemId);
       if (!test) continue;
       const memberCount = Math.max(1, Math.min(4, raw.memberCount)) as 1 | 2 | 3 | 4;
+      const matching = await getLabsForCity(effectiveCity, effectivePin);
+      const chosenLab = matching.find(lab => test.laboratoryId
+        ? String(lab._id) === String(test.laboratoryId) : lab.name === test.laboratoryName);
       const lineTotal = test.pricePaise * memberCount;
       const origTotal = Math.max(test.pricePaise, test.mrpPaise ?? test.pricePaise) * memberCount;
 
       subtotalPaise += lineTotal;
       originalSubtotalPaise += origTotal;
-      maxCollectionChargePaise = Math.max(maxCollectionChargePaise, test.collectionChargesPaise ?? 0);
+      if (raw.collectionMethod !== 'LAB_VISIT') maxCollectionChargePaise = Math.max(maxCollectionChargePaise, test.collectionChargesPaise ?? 0);
 
       for (const pid of assignedIds) {
         if (!patientTestsSeen.has(pid)) patientTestsSeen.set(pid, new Map());
@@ -265,7 +270,7 @@ async function evaluateCartServerSide(
         assignedPatientIds: assignedIds,
         assignedPatients,
         collectionMethod: raw.collectionMethod ?? 'HOME',
-        laboratoryId: test.laboratoryId ? String(test.laboratoryId) : undefined,
+        laboratoryId: chosenLab ? String(chosenLab._id) : undefined,
         laboratoryName: test.laboratoryName,
         unitPricePaise: test.pricePaise,
         originalUnitPricePaise: Math.max(test.pricePaise, test.mrpPaise ?? test.pricePaise),
@@ -276,7 +281,8 @@ async function evaluateCartServerSide(
         preparation: test.preparation ?? 'No special preparation required.',
         includedTestNames: [test.name],
         includedTestIds: [String(test._id)],
-        available: true,
+        available: (!effectivePin || !!chosenLab) && (raw.collectionMethod === 'LAB_VISIT'
+          ? test.labVisitAvailable !== false : test.homeCollectionAvailable !== false),
         memberPricingTiers: computeMemberPricingTiers({
           pricePaise: test.pricePaise,
           mrpPaise: test.mrpPaise ?? test.pricePaise,
@@ -298,10 +304,6 @@ async function evaluateCartServerSide(
             ? Math.min(Math.round((subtotalPaise * dbCoupon.value) / 100), subtotalPaise)
             : Math.min(dbCoupon.value, subtotalPaise);
       }
-    } else if (normalizedCoupon === 'FIRSTCARE15') {
-      couponDiscountPaise = Math.min(Math.round(subtotalPaise * 0.15), 40000);
-    } else if (normalizedCoupon === 'FAMILY200' && subtotalPaise >= 149900) {
-      couponDiscountPaise = 20000;
     }
   }
 
@@ -416,7 +418,7 @@ cartOrderRouter.post('/cart/items', async (req, res, next) => {
     let name = '';
     let slug = '';
     if (body.itemType === 'PACKAGE') {
-      const pkg = await HealthPackageModel.findOne({
+      const pkg = await HealthPackageModel.findOne({ ...publicCatalogueFilter,
         _id: body.itemId,
         isActive: true,
         publicationStatus: { $in: PUBLISHED_STATUSES },
@@ -425,7 +427,7 @@ cartOrderRouter.post('/cart/items', async (req, res, next) => {
       name = pkg.name;
       slug = pkg.slug;
     } else {
-      const test = await TestModel.findOne({ _id: body.itemId, isActive: true }).lean();
+      const test = await TestModel.findOne({ ...publicCatalogueFilter, _id: body.itemId, isActive: true }).lean();
       if (!test) throw new AppError('Test not found or unavailable.', 404, 'TEST_NOT_FOUND');
       name = test.name;
       slug = test.slug;
@@ -739,6 +741,8 @@ cartOrderRouter.get('/collection-slots', async (req, res, next) => {
       return;
     }
     const lab = await LaboratoryModel.findOne({
+      ...(typeof req.query.laboratoryId === 'string' && mongoose.isValidObjectId(req.query.laboratoryId)
+        ? {_id: req.query.laboratoryId} : {}),
       pincodes: pincode,
       isActive: true,
       verificationStatus: 'APPROVED',
@@ -848,7 +852,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       idempotencyKey: body.idempotencyKey,
     }).lean();
     if (existingOrder) {
-      const bookings = await BookingModel.find({ _id: { $in: existingOrder.bookingIds } }).lean();
+      const bookings = await BookingModel.find({ customerId: customer._id, _id: { $in: existingOrder.bookingIds } }).lean();
       sendSuccess(req, res, { order: existingOrder, bookings, idempotentReplay: true });
       return;
     }
@@ -879,7 +883,12 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       name: new RegExp(`^${address.city.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
       isActive: true,
     }).lean();
-    const resolvedState = address.state || cityDoc?.state || 'Gujarat';
+    if (!cityDoc || !await ServiceAreaModel.exists({
+      pincode: address.pincode, isActive: true,
+      $or: [{ cityId: cityDoc._id }, { citySlug: cityDoc.slug }],
+      ...(body.items.some(item => item.collectionMethod === 'HOME') ? { homeCollectionAvailable: true } : {}),
+    })) throw new AppError('Address outside service area.', 409, 'LOCATION_UNAVAILABLE');
+    const resolvedState = cityDoc.state;
 
     const evaluated = await evaluateCartServerSide(
       customer._id,
@@ -888,7 +897,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       { city: address.city, pincode: address.pincode },
     );
 
-    if (evaluated.items.length === 0) {
+    if (evaluated.items.length !== body.items.length || !evaluated.items.length) {
       throw new AppError('Selected items are currently unavailable.', 400, 'CART_EMPTY');
     }
     if (evaluated.items.some((i) => !i.available)) {
@@ -919,14 +928,24 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       );
     }
 
+    const labId = evaluated.items[0]?.laboratoryId;
+    if (!labId || evaluated.items.some(item => item.laboratoryId !== labId)) {
+      throw new AppError('Choose a single available laboratory per checkout.', 409, 'LAB_UNAVAILABLE');
+    }
+    if (body.couponCode && !evaluated.summary.couponCode) {
+      throw new AppError('Coupon is unavailable.', 409, 'INVALID_COUPON');
+    }
+
+    const checkout = await mongoose.connection.transaction(async session => {
     const slot = await CollectionSlotModel.findOneAndUpdate(
       {
-        _id: body.slotId,
+        _id: body.slotId, laboratoryId: labId, pincode: address.pincode,
+        $or: [{ date: { $gt: todayIst() } }, { date: todayIst(), startTime: { $gt: nowTimeIst() } }],
         isActive: true,
         $expr: { $lt: [{ $add: ['$reservedCount', '$bookedCount'] }, '$capacity'] },
       },
       { $inc: { bookedCount: 1 } },
-      { new: true },
+      { new: true, session },
     );
     if (!slot) {
       throw new AppError('Selected collection slot is full or no longer available.', 409, 'SLOT_UNAVAILABLE');
@@ -998,7 +1017,13 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       status: 'CONFIRMED',
     });
 
+    if (evaluated.summary.couponCode) {
+      const coupon = await CouponModel.updateOne({code: evaluated.summary.couponCode, isActive: true}, {$inc: { usageCount: 1 }}, {session});
+      if (!coupon.matchedCount) throw new AppError('Coupon unavailable.',409,'INVALID_COUPON');
+    }
     const createdBookings = [];
+    let allocated = 0;
+    let cumulative = 0;
     for (const item of evaluated.items) {
       const bookingNumber = `PL-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
       const resolvedLabId = item.laboratoryId ? new mongoose.Types.ObjectId(item.laboratoryId) : slot.laboratoryId;
@@ -1021,7 +1046,14 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         managingAdminId = regionalAdmin?._id as mongoose.Types.ObjectId | undefined;
       }
 
-      const bk = await BookingModel.create({
+      cumulative += item.lineTotalPaise;
+      const target: number = createdBookings.length === evaluated.items.length - 1
+        ? evaluated.summary.totalPayablePaise
+        : Math.round(evaluated.summary.totalPayablePaise * cumulative / Math.max(1, evaluated.summary.subtotalPaise));
+      const amount = target - allocated;
+      allocated = target;
+      const bk = await new BookingModel({
+        collectionMethod: item.collectionMethod,
         bookingNumber,
         customerId: customer._id,
         orderId: orderDoc._id,
@@ -1038,54 +1070,66 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         testsSummary: item.includedTestNames.length > 0 ? item.includedTestNames : [item.name],
         appointmentDate: slot.date,
         appointmentSlot: `${slot.startTime} – ${slot.endTime}`,
-        status: 'AGENT_ASSIGNMENT_PENDING',
+        status: 'CONFIRMED',
         paymentStatus: 'PENDING',
-        totalPaise: item.lineTotalPaise,
+        totalPaise: amount,
         packageId: item.itemType === 'PACKAGE' ? item.itemId : undefined,
         memberCount: item.memberCount,
         statusHistory: [
           {
-            from: 'DRAFT',
-            to: 'AGENT_ASSIGNMENT_PENDING',
+            from: 'PENDING_PAYMENT',
+            to: 'CONFIRMED',
             actorId: String(customer._id),
             actorRole: 'PATIENT',
             timestamp: new Date(),
           },
         ],
-      });
+      }).save({ session });
 
       for (const pat of item.assignedPatients) {
         const doc = patientDocMap.get(pat.id);
-        if (!doc) continue;
-        await BookingPatientModel.create({
+        if (!doc) throw new AppError('Patient unavailable.', 409, 'PATIENT_UNAVAILABLE');
+        await new BookingPatientModel({
           bookingId: bk._id,
           patientId: doc._id,
           fullName: doc.fullName,
           relationship: doc.relationship,
           dateOfBirth: doc.dateOfBirth,
           gender: doc.gender,
-        });
+        }).save({ session });
       }
 
-      await CustomerPaymentModel.create({
+      await new CustomerPaymentModel({
         bookingId: bk._id,
         customerId: customer._id,
         method: body.paymentMethod,
-        amountPaise: item.lineTotalPaise,
+        amountPaise: amount,
         currency: 'INR',
         status: 'PENDING',
-      });
+      }).save({ session });
 
       createdBookings.push(bk);
     }
 
     orderDoc.bookingIds = createdBookings.map((b) => b._id as mongoose.Types.ObjectId);
-    await orderDoc.save();
+    await orderDoc.save({ session });
 
     await CustomerCartModel.findOneAndUpdate(
       { customerId: customer._id },
-      { $set: { items: [], couponCode: undefined } },
+      { $set: { items: [] }, $unset: { couponCode: 1 } }, { session },
     );
+    return { orderDoc, createdBookings, slot, orderNumber };
+    }).catch(async (error: unknown) => {
+      if (!(error instanceof Error && 'code' in error && error.code === 11000) &&
+          !(error instanceof AppError && error.code === 'SLOT_UNAVAILABLE')) throw error;
+      const order = await CustomerOrderModel.findOne({customerId:customer._id,idempotencyKey:body.idempotencyKey}).lean();
+      if (!order) throw error;
+      const bookings = await BookingModel.find({customerId:customer._id, _id:{$in:order.bookingIds}}).lean();
+      sendSuccess(req,res,{order,bookings,idempotentReplay:true});
+      return null;
+    });
+    if (!checkout) return;
+    const {orderDoc,createdBookings,slot,orderNumber} = checkout;
 
     if (createdBookings.length > 0) {
       const firstBk = createdBookings[0]!;
@@ -1097,24 +1141,18 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         message: `${createdBookings.length} booking(s) confirmed for ${slot.date} (${slot.startTime}–${slot.endTime}).`,
         entityType: 'CustomerOrder',
         entityId: String(orderDoc._id),
-        channels: ['IN_APP', 'EMAIL', 'SMS'],
-      });
+        channels: ['IN_APP', 'EMAIL'],
+      }).catch(() => undefined);
       await dispatchNotification({
         recipientUserId: firstBk.managingAdminId,
         recipientPortalScope: 'admin',
         type: 'NEW_BOOKING_DISPATCH',
-        title: `New Booking ${firstBk.bookingNumber} Ready for Dispatch`,
+        title: `New Booking ${firstBk.bookingNumber} Awaiting Laboratory Acceptance`,
         message: `${firstBk.city} (${firstBk.pincode}) • ${firstBk.laboratoryName}`,
         entityType: 'Booking',
         entityId: String(firstBk._id),
-      });
+      }).catch(() => undefined);
 
-      // Auto-dispatch each confirmed booking to nearby eligible agents.
-      for (const bk of createdBookings) {
-        void dispatchBookingToAgents(bk._id).catch((err) =>
-          console.error('Auto-dispatch failed for booking', bk.bookingNumber, err),
-        );
-      }
     }
 
     emitSyncEvent('booking:updated', { type: 'multi_order', orderNumber });
@@ -1149,7 +1187,7 @@ cartOrderRouter.get('/orders/:id', async (req, res, next) => {
       customerId: customer._id,
     }).lean();
     if (!order) throw new AppError('Order not found.', 404, 'ORDER_NOT_FOUND');
-    const bookings = await BookingModel.find({ _id: { $in: order.bookingIds } }).lean();
+    const bookings = await BookingModel.find({ customerId: customer._id, _id: { $in: order.bookingIds } }).lean();
     sendSuccess(req, res, { order, bookings });
   } catch (err) {
     next(err);

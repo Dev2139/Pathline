@@ -86,6 +86,7 @@ export function createApp(): Express {
     rateLimit({
       windowMs: 60 * 1000,
       max: 120,
+      message: { success: false, error: { code: 'RATE_LIMIT', message: 'Too many requests. Try again later.' } },
       standardHeaders: true,
       legacyHeaders: false,
     }),

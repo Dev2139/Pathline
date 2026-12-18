@@ -1,3 +1,4 @@
+import { publicCatalogueFilter } from '../../models/Catalogue.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
@@ -150,10 +151,10 @@ async function resolveTestOfferings(
 
 async function findTestByIdOrSlug(idOrSlug: string) {
   if (mongoose.isValidObjectId(idOrSlug)) {
-    const byId = await TestModel.findOne({ _id: idOrSlug, isActive: true }).lean();
+    const byId = await TestModel.findOne({ ...publicCatalogueFilter, _id: idOrSlug, isActive: true }).lean();
     if (byId) return byId;
   }
-  return TestModel.findOne({ slug: idOrSlug.toLowerCase(), isActive: true }).lean();
+  return TestModel.findOne({ ...publicCatalogueFilter, slug: idOrSlug.toLowerCase(), isActive: true }).lean();
 }
 
 catalogRouter.get('/categories', async (req, res, next) => {
@@ -214,11 +215,11 @@ catalogRouter.get('/health-categories/:slug', async (req, res, next) => {
       .lean();
 
     let tests = mappings.length > 0
-      ? await TestModel.find({
+      ? await TestModel.find({ ...publicCatalogueFilter,
           _id: { $in: mappings.map((m) => m.testId) },
           isActive: true,
         }).lean()
-      : await TestModel.find({
+      : await TestModel.find({ ...publicCatalogueFilter,
           isActive: true,
           $or: [{ categorySlug: category.slug }, { categorySlugs: category.slug }],
         }).lean();
@@ -272,8 +273,8 @@ catalogRouter.get('/health-categories/:slug/tests', async (req, res, next) => {
       .lean();
 
     const tests = mappings.length > 0
-      ? await TestModel.find({ _id: { $in: mappings.map((m) => m.testId) }, isActive: true }).lean()
-      : await TestModel.find({
+      ? await TestModel.find({ ...publicCatalogueFilter, _id: { $in: mappings.map((m) => m.testId) }, isActive: true }).lean()
+      : await TestModel.find({ ...publicCatalogueFilter,
           isActive: true,
           $or: [{ categorySlug: category.slug }, { categorySlugs: category.slug }],
         }).lean();
@@ -326,7 +327,7 @@ catalogRouter.get('/tests', async (req, res, next) => {
         filter.$or = searchCond;
       }
     }
-    const tests = await TestModel.find(filter).sort({ createdAt: -1 }).lean();
+    const tests = await TestModel.find({ ...filter, ...publicCatalogueFilter }).sort({ createdAt: -1 }).lean();
     sendSuccess(
       req,
       res,
@@ -362,7 +363,7 @@ catalogRouter.get('/tests/:slug', async (req, res, next) => {
         .sort({ displayOrder: 1 })
         .lean(),
       resolveTestOfferings(test, { city, pincode }),
-      TestModel.find({
+      TestModel.find({ ...publicCatalogueFilter,
         _id: { $ne: test._id },
         isActive: true,
         $or: [
@@ -465,7 +466,7 @@ catalogRouter.get('/tests/:id/related-tests', async (req, res, next) => {
     const categorySlugs = Array.from(
       new Set([test.categorySlug, ...(test.categorySlugs ?? [])].filter(Boolean)),
     );
-    const related = await TestModel.find({
+    const related = await TestModel.find({ ...publicCatalogueFilter,
       _id: { $ne: test._id },
       isActive: true,
       $or: [{ categorySlug: { $in: categorySlugs } }, { categorySlugs: { $in: categorySlugs } }],
@@ -506,7 +507,7 @@ catalogRouter.get('/search', async (req, res, next) => {
         .sort({ displayOrder: 1 })
         .limit(8)
         .lean(),
-      TestModel.find({
+      TestModel.find({ ...publicCatalogueFilter,
         isActive: true,
         $or: [
           { name: regex },
@@ -520,7 +521,7 @@ catalogRouter.get('/search', async (req, res, next) => {
       })
         .limit(12)
         .lean(),
-      HealthPackageModel.find({
+      HealthPackageModel.find({ ...publicCatalogueFilter,
         isActive: true,
         publicationStatus: { $in: ['APPROVED', 'PUBLISHED'] },
         $or: [
@@ -603,10 +604,10 @@ async function findPackageByIdOrSlug(idOrSlug: string) {
     publicationStatus: { $in: PUBLISHED_STATUSES },
   };
   if (mongoose.isValidObjectId(idOrSlug)) {
-    const byId = await HealthPackageModel.findOne({ _id: idOrSlug, ...baseFilter }).lean();
+    const byId = await HealthPackageModel.findOne({ ...publicCatalogueFilter, _id: idOrSlug, ...baseFilter }).lean();
     if (byId) return byId;
   }
-  return HealthPackageModel.findOne({ slug: idOrSlug.toLowerCase(), ...baseFilter }).lean();
+  return HealthPackageModel.findOne({ ...publicCatalogueFilter, slug: idOrSlug.toLowerCase(), ...baseFilter }).lean();
 }
 
 async function loadPackageIncludedTests(
@@ -617,10 +618,10 @@ async function loadPackageIncludedTests(
     .map((c) => c.testId);
   const queryIds = configIds.length > 0 ? configIds : (pkg.includedTestIds ?? []);
   if (queryIds.length > 0) {
-    return TestModel.find({ _id: { $in: queryIds }, isActive: true }).lean();
+    return TestModel.find({ ...publicCatalogueFilter, _id: { $in: queryIds }, isActive: true }).lean();
   }
   if (pkg.includedTestNames.length > 0) {
-    return TestModel.find({
+    return TestModel.find({ ...publicCatalogueFilter,
       isActive: true,
       $or: pkg.includedTestNames.map((name) => ({ name: new RegExp(`^${escapeRegex(name)}$`, 'i') })),
     }).lean();
@@ -710,7 +711,7 @@ catalogRouter.post('/bookings/quote', async (req, res, next) => {
       .parse(req.body);
 
     if (body.testId) {
-      const test = await TestModel.findOne({ _id: body.testId, isActive: true }).lean();
+      const test = await TestModel.findOne({ ...publicCatalogueFilter, _id: body.testId, isActive: true }).lean();
       if (!test) throw new AppError('Test not found', 404, 'NOT_FOUND');
       const offer = await resolveTestOfferings(test, {
         city: body.city,
@@ -737,7 +738,7 @@ catalogRouter.post('/bookings/quote', async (req, res, next) => {
       return;
     }
 
-    const pkg = await HealthPackageModel.findOne({
+    const pkg = await HealthPackageModel.findOne({ ...publicCatalogueFilter,
       _id: body.packageId,
       isActive: true,
       publicationStatus: { $in: PUBLISHED_STATUSES },
@@ -817,7 +818,7 @@ async function queryFilteredLocationPackages(opts: {
       filter.$or = searchOr;
     }
   }
-  let packages = await HealthPackageModel.find(filter)
+  let packages = await HealthPackageModel.find({ ...filter, ...publicCatalogueFilter })
     .sort({ featured: -1, displayOrder: 1, createdAt: -1 })
     .lean();
 
@@ -1003,7 +1004,7 @@ catalogRouter.get('/packages/:slug', async (req, res, next) => {
         findMatchingLabsForPackage(pkg, { city, pincode }),
         buildCityPricesForPackage(pkg),
         getPlatformSupportSettings(),
-        HealthPackageModel.find({
+        HealthPackageModel.find({ ...publicCatalogueFilter,
           _id: { $ne: pkg._id },
           isActive: true,
           publicationStatus: { $in: PUBLISHED_STATUSES },
@@ -1011,7 +1012,7 @@ catalogRouter.get('/packages/:slug', async (req, res, next) => {
           .sort({ featured: -1, displayOrder: 1 })
           .limit(6)
           .lean(),
-        TestModel.find({ isActive: true, clinicalReviewed: true })
+        TestModel.find({ ...publicCatalogueFilter, isActive: true, clinicalReviewed: true })
           .sort({ parameterCount: -1 })
           .limit(8)
           .lean(),
@@ -1229,7 +1230,7 @@ catalogRouter.get('/packages/:id/related', async (req, res, next) => {
   try {
     const pkg = await findPackageByIdOrSlug(req.params.id);
     if (!pkg) throw new AppError('Package not found', 404, 'NOT_FOUND');
-    const related = await HealthPackageModel.find({
+    const related = await HealthPackageModel.find({ ...publicCatalogueFilter,
       _id: { $ne: pkg._id },
       isActive: true,
       publicationStatus: { $in: PUBLISHED_STATUSES },

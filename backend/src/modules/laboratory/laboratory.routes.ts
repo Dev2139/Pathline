@@ -1,3 +1,4 @@
+import { saveReportStage } from './reportLifecycle.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import argon2 from 'argon2';
@@ -19,7 +20,6 @@ import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/cata
 import { recordAuditLog } from '../../middleware/auth.js';
 import { createAuthenticatedSession, normalizePhoneInput } from '../../services/identityService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
-import { generateEarningForBooking } from '../../services/earningsService.js';
 import { decryptDocumentBuffer, encryptDocumentBuffer } from '../../utils/documentSecurity.js';
 import { LaboratoryModel } from '../../models/Partner.js';
 import {
@@ -27,6 +27,7 @@ import {
   buildLabScopeQuery,
   LAB_FINANCE_ROLES,
   requireLabRoles,
+  LAB_CLINICAL_ENTRY_ROLES,
   type LabTokenPayload,
 } from './labAuth.js';
 import { laboratoryWorkspaceRouter } from './laboratoryWorkspace.routes.js';
@@ -68,7 +69,7 @@ laboratoryRouter.post('/auth/login', async (req, res, next) => {
         email: user.email,
         role: sessionResult.user.role,
         laboratoryId: sessionResult.user.laboratoryId,
-        laboratoryName: sessionResult.user.laboratoryName ?? 'Kaveri Pathology Lab (Demo)',
+        laboratoryName: sessionResult.user.laboratoryName,
       },
       user: sessionResult.user,
     });
@@ -208,85 +209,6 @@ laboratoryRouter.get('/samples', async (req, res, next) => {
   }
 });
 
-laboratoryRouter.post('/samples/:id/action', async (req, res, next) => {
-  try {
-    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
-    const { action, reason } = z
-      .object({
-        action: z.enum(['RECEIVE', 'ACCEPT', 'REJECT']),
-        reason: z.string().optional(),
-      })
-      .parse(req.body);
-
-    const sample = await SampleModel.findOne({
-      _id: req.params.id,
-      laboratoryName: principal.laboratoryName,
-    });
-    if (!sample) throw new AppError('Sample not found for this laboratory', 404, 'NOT_FOUND');
-
-    const statusMap = {
-      RECEIVE: 'RECEIVED',
-      ACCEPT: 'ACCEPTED',
-      REJECT: 'REJECTED',
-    } as const;
-    sample.status = statusMap[action];
-    sample.currentCustodyHolder = principal.laboratoryName;
-    sample.custodyEvents.push({
-      eventType: `LAB_${action}`,
-      actorName: principal.fullName,
-      actorRole: principal.role,
-      notes: reason,
-      timestamp: new Date(),
-    });
-    await sample.save();
-
-    const bookingStatusMap = {
-      RECEIVE: 'SAMPLE_RECEIVED',
-      ACCEPT: 'PROCESSING',
-      REJECT: 'RECOLLECTION_REQUIRED',
-    } as const;
-
-    await BookingModel.findByIdAndUpdate(sample.bookingId, {
-      status: bookingStatusMap[action],
-    });
-
-    if (action === 'ACCEPT') {
-      await MedicalReportModel.findOneAndUpdate(
-        { bookingNumber: sample.bookingNumber },
-        {
-          reportNumber: `REP-${Date.now().toString().slice(-6)}`,
-          bookingNumber: sample.bookingNumber,
-          laboratoryName: principal.laboratoryName,
-          testName: sample.sampleType,
-          patientReference: sample.bookingNumber,
-          status: 'AWAITING_CLINICAL_REVIEW',
-          version: 1,
-          storageKey: `private/reports/${sample.bookingNumber}.pdf`,
-        },
-        { upsert: true },
-      );
-
-      // Idempotently generate earning for the assigned collection agent.
-      try {
-        const booking = await BookingModel.findById(sample.bookingId).select('assignedAgentId').lean();
-        if (booking?.assignedAgentId) {
-          await generateEarningForBooking({
-            bookingId: sample.bookingId,
-            agentId: booking.assignedAgentId,
-          });
-        }
-      } catch (earnErr) {
-        console.error('Earning generation failed for booking', sample.bookingId, earnErr);
-      }
-    }
-
-    emitSyncEvent('booking:updated', { bookingNumber: sample.bookingNumber });
-    sendSuccess(req, res, sample);
-  } catch (err) {
-    next(err);
-  }
-});
-
 laboratoryRouter.get('/reports', async (req, res, next) => {
   try {
     const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
@@ -315,10 +237,13 @@ laboratoryRouter.post('/reports/:id/publish', async (req, res, next) => {
 
     const report = await MedicalReportModel.findOne({
       _id: req.params.id,
-      laboratoryName: principal.laboratoryName,
+      ...buildLabScopeQuery(principal, { excludeInternalTest: false }),
     });
     if (!report) throw new AppError('Report not found for this laboratory', 404, 'NOT_FOUND');
 
+    if (!['AWAITING_CLINICAL_REVIEW', 'APPROVED'].includes(report.status) || report.resultsIsDraft) {
+      throw new AppError('Submit a final report for review first.', 409, 'INVALID_REPORT_STAGE');
+    }
     report.status = 'PUBLISHED';
     report.verifiedByUserId = new mongoose.Types.ObjectId(principal.userId);
     report.verifiedAt = report.verifiedAt ?? new Date();
@@ -333,13 +258,7 @@ laboratoryRouter.post('/reports/:id/publish', async (req, res, next) => {
       actorName: principal.fullName,
       timestamp: new Date(),
     });
-    await report.save();
-
-    const updatedBooking = await BookingModel.findOneAndUpdate(
-      { bookingNumber: report.bookingNumber },
-      { status: 'REPORT_PUBLISHED' },
-      { new: true },
-    ).lean();
+    const updatedBooking = await saveReportStage(report, principal, 'REPORT_PUBLISHED');
 
     if (updatedBooking?.customerId) {
       const custUser = await UserModel.findOne({ customerAccountId: updatedBooking.customerId })
@@ -353,8 +272,8 @@ laboratoryRouter.post('/reports/:id/publish', async (req, res, next) => {
         message: `Your verified report for booking ${report.bookingNumber} has been published and is ready in My Reports.`,
         entityType: 'MedicalReport',
         entityId: String(report._id),
-        channels: ['IN_APP', 'EMAIL', 'SMS'],
-      });
+        channels: ['IN_APP', 'EMAIL'],
+      }).catch(() => undefined);
     }
 
     await recordAuditLog(req, {
@@ -364,14 +283,14 @@ laboratoryRouter.post('/reports/:id/publish', async (req, res, next) => {
       summary: `Published report ${report.reportNumber} v${report.version} by ${principal.fullName}`,
     });
 
-    emitSyncEvent('booking:updated', { bookingNumber: report.bookingNumber, status: 'REPORT_PUBLISHED' });
-    sendSuccess(req, res, report);
+    emitSyncEvent('booking:updated', { bookingNumber: report.bookingNumber, status: updatedBooking.status });
+    sendSuccess(req, res, { reportNumber: report.reportNumber, status: report.status, version: report.version });
   } catch (err) {
     next(err);
   }
 });
 
-laboratoryRouter.post('/reports/:id/upload', async (req, res, next) => {
+laboratoryRouter.post('/reports/:id/upload', requireLabRoles(LAB_CLINICAL_ENTRY_ROLES), async (req, res, next) => {
   try {
     const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
     const body = z
@@ -386,7 +305,7 @@ laboratoryRouter.post('/reports/:id/upload', async (req, res, next) => {
 
     const report = await MedicalReportModel.findOne({
       _id: req.params.id,
-      laboratoryName: principal.laboratoryName,
+      ...buildLabScopeQuery(principal, { excludeInternalTest: false }),
     });
     if (!report) throw new AppError('Report not found for this laboratory', 404, 'NOT_FOUND');
 
@@ -408,7 +327,10 @@ laboratoryRouter.post('/reports/:id/upload', async (req, res, next) => {
     report.sizeBytes = rawBuf.length;
     report.sha256 = sha256;
     report.uploadedByUserId = new mongoose.Types.ObjectId(principal.userId);
-    report.status = report.status === 'PUBLISHED' && body.isCorrection ? 'CORRECTED' : 'AWAITING_CLINICAL_REVIEW';
+    report.status = 'AWAITING_CLINICAL_REVIEW';
+    report.resultsIsDraft = false;
+    report.verifiedAt = undefined;
+    report.publishedAt = undefined;
     report.versions.push({
       version: report.version ?? 1,
       status: report.status,
@@ -418,7 +340,7 @@ laboratoryRouter.post('/reports/:id/upload', async (req, res, next) => {
       actorName: principal.fullName,
       timestamp: new Date(),
     });
-    await report.save();
+    await saveReportStage(report, principal, 'REPORT_UNDER_REVIEW');
 
     await recordAuditLog(req, {
       action: 'UPLOAD_MEDICAL_REPORT',
@@ -443,7 +365,7 @@ laboratoryRouter.get('/reports/:id/download', async (req, res, next) => {
     const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
     const report = await MedicalReportModel.findOne({
       _id: req.params.id,
-      laboratoryName: principal.laboratoryName,
+      ...buildLabScopeQuery(principal, { excludeInternalTest: false }),
     })
       .select('+encryptedPayload')
       .lean();

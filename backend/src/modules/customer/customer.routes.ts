@@ -1,3 +1,4 @@
+import { publicCatalogueFilter } from '../../models/Catalogue.js';
 import { rateLimit } from 'express-rate-limit';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
@@ -12,6 +13,7 @@ import { CityModel, ServiceAreaModel } from '../../models/Location.js';
 import {
   BookingPatientModel,
   CollectionSlotModel,
+  CustomerAccountModel,
   CustomerAddressModel,
   CustomerBookingDraftModel,
   CustomerPatientModel,
@@ -268,17 +270,10 @@ customerRouter.delete('/patients/:id', async (req, res, next) => {
 customerRouter.get('/collection-pin', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
-    if (!customer.collectionPinCiphertext) {
-      const pin = generateCollectionPin();
-      customer.collectionPinCiphertext = encryptCollectionPin(pin);
-      customer.collectionPinVerifier = collectionPinVerifier(pin);
-      customer.collectionPinUpdatedAt = new Date();
-      await customer.save();
-    }
     sendSuccess(req, res, {
-      configured: true,
-      maskedPin: '••••',
-      updatedAt: customer.collectionPinUpdatedAt ?? customer.updatedAt,
+      configured: !!customer.collectionPinUpdatedAt,
+      maskedPin: '****',
+      updatedAt: customer.collectionPinUpdatedAt,
     });
   } catch (error) {
     next(error);
@@ -288,14 +283,19 @@ customerRouter.get('/collection-pin', async (req, res, next) => {
 customerRouter.post('/collection-pin/reveal', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
-    if (!customer.collectionPinCiphertext) {
-      const pin = generateCollectionPin();
-      customer.collectionPinCiphertext = encryptCollectionPin(pin);
-      customer.collectionPinVerifier = collectionPinVerifier(pin);
-      customer.collectionPinUpdatedAt = new Date();
-      await customer.save();
-    }
-    const pin = decryptCollectionPin(customer.collectionPinCiphertext);
+    const booking = await BookingModel.exists({
+      customerId: customer._id, assignedAgentId: { $ne: null }, status: 'AGENT_ARRIVED',
+      collectionMethod: { $ne: 'LAB_VISIT' },
+    });
+    if (!booking) throw new AppError('Wait until the collection agent arrives.', 409, 'INVALID_STAGE');
+    const fresh = generateCollectionPin();
+    await CustomerAccountModel.updateOne({ _id: customer._id, collectionPinCiphertext: null }, {
+      $set: { collectionPinCiphertext: encryptCollectionPin(fresh), collectionPinVerifier: collectionPinVerifier(fresh), collectionPinUpdatedAt: new Date() },
+    });
+    const record = await CustomerAccountModel.findById(customer._id).select('+collectionPinCiphertext').orFail();
+    if (!record.collectionPinCiphertext) throw new AppError('PIN unavailable.', 409, 'PIN_UNAVAILABLE');
+    const pin = decryptCollectionPin(record.collectionPinCiphertext);
+    res.setHeader('Cache-Control','private, no-store');
     await recordAuditLog(req, {
       action: 'COLLECTION_PIN_REVEAL',
       resourceType: 'CustomerAccount',
@@ -323,6 +323,7 @@ customerRouter.post('/collection-pin/reset', async (req, res, next) => {
       resourceId: String(customer._id),
       summary: 'Customer reset collection verification PIN',
     });
+    res.setHeader('Cache-Control', 'private, no-store');
     sendSuccess(req, res, { pin, resetCount: customer.collectionPinResetCount });
   } catch (error) {
     next(error);
@@ -461,7 +462,7 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
       .parse(req.body);
 
     if (body.testId) {
-      const testInfo = await TestModel.findOne({
+      const testInfo = await TestModel.findOne({ ...publicCatalogueFilter,
         _id: body.testId,
         isActive: true,
       }).lean();
@@ -528,7 +529,7 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
       return;
     }
 
-    const packageInfo = await HealthPackageModel.findOne({
+    const packageInfo = await HealthPackageModel.findOne({ ...publicCatalogueFilter,
       _id: body.packageId,
       isActive: true,
       homeCollection: true,
@@ -1102,7 +1103,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
       const isTestDraft = draft.bookingKind === 'TEST' || Boolean(draft.testId);
       const packageInfo =
         !isTestDraft && draft.packageId
-          ? await HealthPackageModel.findOne({
+          ? await HealthPackageModel.findOne({ ...publicCatalogueFilter,
               _id: draft.packageId,
               isActive: true,
               homeCollection: true,
@@ -1111,7 +1112,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
           : null;
       const testInfo =
         isTestDraft && draft.testId
-          ? await TestModel.findOne({
+          ? await TestModel.findOne({ ...publicCatalogueFilter,
               _id: draft.testId,
               isActive: true,
             }).session(activeSession)
@@ -1226,7 +1227,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
             testsSummary: packageInfo ? packageInfo.includedTestNames : [testInfo!.name],
             appointmentDate: slot.date,
             appointmentSlot: `${slot.startTime}-${slot.endTime}`,
-            status: 'AGENT_ASSIGNMENT_PENDING',
+            status: 'CONFIRMED',
             paymentStatus: 'PENDING',
             totalPaise: currentTotalPaise,
             packageId: packageInfo ? String(packageInfo._id) : undefined,
@@ -1254,7 +1255,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
             statusHistory: [
               {
                 from: 'PENDING_PAYMENT',
-                to: 'AGENT_ASSIGNMENT_PENDING',
+                to: 'CONFIRMED',
                 actorId: String(customer._id),
                 actorRole: 'CUSTOMER',
                 reason: 'Customer confirmed package booking with pay-at-collection.',
@@ -1382,6 +1383,8 @@ customerRouter.get('/reports', async (req, res, next) => {
       .select('bookingNumber')
       .lean();
     const reports = await MedicalReportModel.find({
+      status: { $in: ['PUBLISHED', 'CORRECTED'] },
+      publishedAt: { $ne: null },
       bookingNumber: { $in: bookings.map((booking) => booking.bookingNumber) },
     })
       .sort({ createdAt: -1 })
@@ -1397,6 +1400,7 @@ customerRouter.get('/reports/:id', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
     const report = await MedicalReportModel.findOne({
+      status: { $in: ['PUBLISHED', 'CORRECTED'] }, publishedAt: { $ne: null },
       $or: [
         { reportNumber: req.params.id },
         { _id: req.params.id.match(/^[0-9a-fA-F]{24}$/) ? req.params.id : null },
@@ -1433,7 +1437,7 @@ customerRouter.get('/reports/:id/download', async (req, res, next) => {
     });
     if (!ownsBooking) throw new AppError('Report not found', 404, 'NOT_FOUND');
 
-    if (!['PUBLISHED', 'CORRECTED'].includes(report.status)) {
+    if (!report.publishedAt || !['PUBLISHED', 'CORRECTED'].includes(report.status)) {
       throw new AppError(
         'Report is awaiting clinical verification and cannot be downloaded yet.',
         403,
@@ -1642,7 +1646,7 @@ customerRouter.post('/callbacks', collectionLimit, async (req, res, next) => {
       })) throw new AppError('Choose a serviceable city.', 400, 'INVALID_CITY');
 
       const packageId = data.packageId === 'other' ? undefined : data.packageId;
-      const pkg = packageId && await HealthPackageModel.findOne({
+      const pkg = packageId && await HealthPackageModel.findOne({ ...publicCatalogueFilter,
         _id: packageId, isActive: true, publicationStatus: { $in: ['APPROVED', 'PUBLISHED'] },
         homeCollection: { $ne: false },
       }).select('name').lean();

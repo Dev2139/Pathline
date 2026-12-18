@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, scryptSync } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomInt, scryptSync } from 'node:crypto';
 import { env } from '../config/env.js';
 
 const ALGORITHM = 'aes-256-gcm';
@@ -12,7 +12,7 @@ function encryptionKey(): Buffer {
 }
 
 export function generateCollectionPin(): string {
-  return (randomBytes(2).readUInt16BE(0) % 10000)
+  return randomInt(10000)
     .toString()
     .padStart(4, '0');
 }

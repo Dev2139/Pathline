@@ -54,7 +54,7 @@ export function errorHandler(
     return;
   }
 
-  logger.error({ err, correlationId, path: req.originalUrl, method: req.method }, 'Unhandled error');
+  logger.error({ errorCode: err instanceof Error && 'code' in err && typeof err.code === 'number' ? err.code : undefined, errorType: err instanceof Error ? err.name : 'Unknown', correlationId, path: req.path, method: req.method }, 'Unhandled error');
   const body: ApiErrorResponse = {
     success: false,
     error: {

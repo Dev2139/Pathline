@@ -175,6 +175,7 @@ export interface LabReportDetailed {
 }
 
 export interface LabBookingDetailed {
+  collectionMethod?: 'HOME' | 'LAB_VISIT';
   _id: string;
   bookingNumber: string;
   patientName: string;
@@ -524,7 +525,7 @@ export function createLabApi(
       client.get<LabGlobalSearchResponse>(`/laboratory/global-search?q=${encodeURIComponent(q)}`),
     bookingDecision: (
       id: string,
-      payload: { decision: 'ACCEPT' | 'REJECT' | 'CLARIFY'; reason?: string },
+      payload: { decision: 'ACCEPT' | 'REJECT' | 'CLARIFY' | 'CHECK_IN' | 'COLLECT'; reason?: string; barcode?: string; sampleType?: string },
     ) => client.post(`/laboratory/bookings/${encodeURIComponent(id)}/decision`, payload),
     sampleCustody: (
       id: string,

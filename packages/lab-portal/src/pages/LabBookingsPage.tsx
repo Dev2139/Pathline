@@ -73,6 +73,21 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
     });
   }, [bookings, search, filterTab]);
 
+  const visitAction = async (booking: LabBookingDetailed, form?: HTMLFormElement) => {
+    const data = form && new FormData(form);
+    setBusyId(booking._id);
+    try {
+      await api.bookingDecision(booking._id, data ? {
+        decision: 'COLLECT', barcode: String(data.get('barcode')), sampleType: String(data.get('sampleType')),
+      } : { decision: 'CHECK_IN' });
+      setInspectBooking(null);
+      onRefresh();
+      toast.success(data ? 'Sample collection recorded' : 'Patient checked in');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to update visit.');
+    } finally { setBusyId(null); }
+  };
+
   const handleAccept = async (booking: LabBookingDetailed) => {
     setBusyId(booking._id);
     try {
@@ -190,7 +205,7 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
             </thead>
             <tbody className="divide-y divide-[#F1F5F9]">
               {filtered.map((b) => {
-                const isPendingAcceptance = !b.acceptanceStatus || b.acceptanceStatus === 'PENDING';
+                const isPendingAcceptance = !b.acceptanceStatus || ['PENDING','CLARIFICATION_REQUESTED'].includes(b.acceptanceStatus);
                 const elapsedMins = Math.max(
                   1,
                   Math.round((Date.now() - new Date(b.createdAt ?? Date.now()).getTime()) / 60_000),
@@ -262,6 +277,12 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
                         >
                           View
                         </button>
+                        {b.collectionMethod === 'LAB_VISIT' && b.acceptanceStatus === 'ACCEPTED' &&
+                          ['CONFIRMED', 'PATIENT_VERIFIED'].includes(b.status) && (
+                          <button type="button" className="text-xs font-bold" onClick={() => setInspectBooking(b)}>
+                            {b.status === 'CONFIRMED' ? 'Check in' : 'Collect sample'}
+                          </button>
+                        )}
                         {isPendingAcceptance ? (
                           <>
                             <button
@@ -369,7 +390,17 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
               <p><strong>Patient:</strong> {inspectBooking.patientName} ({inspectBooking.customerPhoneMasked ?? 'Masked'})</p>
               <p><strong>Location:</strong> {inspectBooking.city ?? '—'}, {inspectBooking.state ?? '—'} {inspectBooking.pincode ? `(${inspectBooking.pincode})` : ''}</p>
               <p><strong>Slot:</strong> {inspectBooking.appointmentDate} • {inspectBooking.appointmentSlot}</p>
-              <p><strong>Phlebotomist:</strong> {inspectBooking.assignedAgentName ?? 'Dispatch Pending'}</p>
+              {inspectBooking.collectionMethod === 'LAB_VISIT' ? <>
+                <p>Laboratory visit</p>
+                {inspectBooking.acceptanceStatus === 'ACCEPTED' && inspectBooking.status === 'CONFIRMED' &&
+                  <button disabled={!!busyId} className="rounded-lg bg-amber-400 p-2" onClick={() => void visitAction(inspectBooking)}>Confirm patient identity and check in</button>}
+                {inspectBooking.status === 'PATIENT_VERIFIED' &&
+                  <form className="grid gap-3" onSubmit={event => { event.preventDefault(); void visitAction(inspectBooking, event.currentTarget); }}>
+                    <label>Specimen type<input name="sampleType" className="block rounded border p-2" required minLength={2} maxLength={100}/></label>
+                    <label>Sample barcode<input name="barcode" className="block rounded border p-2" required minLength={3} maxLength={100}/></label>
+                    <button disabled={!!busyId} className="rounded-lg bg-amber-400 p-2">Record collection</button>
+                  </form>}
+              </> : <p><strong>Phlebotomist:</strong> {inspectBooking.assignedAgentName ?? 'Dispatch Pending'}</p>}
               <p><strong>Status:</strong> {formatLabStatus(inspectBooking.status).label}</p>
               {inspectBooking.rejectionReason ? (
                 <p className="text-[#DC2626]"><strong>Rejection Reason:</strong> {inspectBooking.rejectionReason}</p>

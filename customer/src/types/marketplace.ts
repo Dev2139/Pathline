@@ -462,6 +462,7 @@ export interface SavedAddress {
 }
 
 export interface CustomerBooking {
+  collectionMethod?: 'HOME' | 'LAB_VISIT';
   id: string;
   bookingNumber: string;
   status: BookingState;

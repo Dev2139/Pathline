@@ -187,6 +187,7 @@ interface BackendLab {
 }
 
 interface BackendBooking {
+  collectionMethod?: 'HOME' | 'LAB_VISIT';
   _id: string;
   bookingNumber: string;
   status: CustomerBooking['status'];
@@ -465,6 +466,7 @@ function mapBooking(b: BackendBooking): CustomerBooking {
     addressLabel: b.addressSummary,
     items: b.testsSummary.map((name) => ({ name, pricePaise: b.totalPaise })),
     totalPaise: b.totalPaise,
+    collectionMethod: b.collectionMethod,
     agentName: b.assignedAgentName,
   };
 }
@@ -757,36 +759,11 @@ export const marketplaceService = {
     return mapBooking(created);
   },
 
-  async requestCustomerOtp(
-    phone: string,
-  ): Promise<{
-    phone: string;
+  async requestCustomerOtp(phone: string, purpose: 'login' | 'register' = 'login', resend = false): Promise<{
     expiresInSeconds: number;
     resendInSeconds: number;
-    demoMode: boolean;
   }> {
-    return customerApiClient.post('/auth/send-otp', { phone });
-  },
-
-  async getCustomerOtpMode(): Promise<{ demoMode: boolean; demoPhone: string | null }> {
-    return customerApiClient.get('/auth/otp-mode');
-  },
-
-  async startCustomerDemoSession(): Promise<CustomerProfile> {
-    const result = await customerApiClient.post<{
-      customer: CustomerProfile;
-      accessToken?: string;
-    }>('/auth/demo-session');
-    useAuthStore.getState().setSession(
-      {
-        id: result.customer.id,
-        name: result.customer.fullName || 'Customer',
-        phone: result.customer.phone,
-        email: result.customer.email || undefined,
-      },
-      result.accessToken,
-    );
-    return result.customer;
+    return customerApiClient.post(resend ? '/auth/resend-otp' : '/auth/send-otp', { phone, purpose });
   },
 
   async verifyCustomerOtp(
@@ -903,9 +880,11 @@ export const marketplaceService = {
   async getCollectionSlotsByPincode(
     date: string,
     pincode: string,
+    laboratoryId?: string,
   ): Promise<Array<BookingSlotOption & { laboratoryName?: string }>> {
     return customerApiClient.get(
-      `/customer/collection-slots?date=${encodeURIComponent(date)}&pincode=${encodeURIComponent(pincode)}`,
+      `/customer/collection-slots?date=${encodeURIComponent(date)}&pincode=${encodeURIComponent(pincode)}` +
+        (laboratoryId ? '&laboratoryId=' + encodeURIComponent(laboratoryId) : ''),
     );
   },
 
@@ -978,6 +957,7 @@ export const marketplaceService = {
   },
 
   async registerPatientAccount(payload: {
+    code: string;
     fullName: string;
     email: string;
     phone: string;

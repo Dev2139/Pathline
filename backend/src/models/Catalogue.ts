@@ -663,3 +663,10 @@ packageSchema.index({ publicationStatus: 1, isActive: 1, displayOrder: 1 });
 packageSchema.index({ categorySlug: 1, publicationStatus: 1, isActive: 1 });
 
 export const HealthPackageModel = mongoose.model<IHealthPackage>('HealthPackage', packageSchema);
+
+// Apply only to public discovery and checkout. Historical and administrative records stay intact.
+export const publicCatalogueFilter = {
+  isFixture: { $ne: true }, isDevSeed: { $ne: true }, isInternalTest: { $ne: true },
+  isPublished: { $ne: false }, contentReviewStatus: { $ne: 'DRAFT' },
+  $nor: [{ slug: /^e2e[-_]/i }, { code: /^E2E[-_]/i }, { packageCode: /^E2E[-_]/i }],
+};

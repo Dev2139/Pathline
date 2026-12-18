@@ -75,16 +75,19 @@ export async function findEligibleAgents(
   configOverride?: Partial<DispatchConfig>,
 ): Promise<EligibleAgent[]> {
   const config = { ...getDispatchConfig(), ...configOverride };
+  const eligibilityFilter = {
+    availability: 'ONLINE', approvalStatus: 'APPROVED', kycVerified: true,
+    agentType: 'PHLEBOTOMIST', qualification: { $regex: /\S/ },
+    $and: [
+      { $or: [{ pincodes: booking.pincode }, { city: booking.city, 'pincodes.0': { $exists: false } }] },
+      { $or: [{ authorizedLaboratoryIds: booking.laboratoryId }, { 'authorizedLaboratoryIds.0': { $exists: false } }] },
+    ],
+  };
   const coords = booking.collectionLocation?.coordinates;
 
 if (!coords || coords.length < 2) {
     // Fallback to pincode/city matching when no GPS coordinates.
-    const agents = await CollectionAgentModel.find({
-      availability: 'ONLINE',
-      approvalStatus: 'APPROVED',
-      kycVerified: true,
-      $or: [{ pincodes: booking.pincode }, { city: { $regex: new RegExp(`^${booking.city}$`, 'i') } }],
-    })
+    const agents = await CollectionAgentModel.find(eligibilityFilter).sort({activeAssignments:1})
       .limit(config.maxAgents)
       .lean();
 
@@ -118,11 +121,7 @@ if (!coords || coords.length < 2) {
         distanceField: 'distanceMeters',
         maxDistance: primaryRadiusM,
         spherical: true,
-        query: {
-          availability: 'ONLINE',
-          approvalStatus: 'APPROVED',
-          kycVerified: true,
-        },
+        query: eligibilityFilter,
       },
     },
     { $limit: config.maxAgents },
@@ -145,10 +144,7 @@ if (!coords || coords.length < 2) {
           distanceField: 'distanceMeters',
           maxDistance: expandedRadiusM,
           spherical: true,
-          query: {
-            availability: 'ONLINE',
-            approvalStatus: 'APPROVED',
-          },
+          query: eligibilityFilter,
         },
       },
       { $limit: config.maxAgents },
@@ -188,10 +184,11 @@ export async function dispatchBookingToAgents(
 ): Promise<{ offeredAgents: number; agents: EligibleAgent[] }> {
   const booking = await BookingModel.findById(bookingId).lean();
   if (!booking) return { offeredAgents: 0, agents: [] };
-  if (booking.status !== 'AGENT_ASSIGNMENT_PENDING') return { offeredAgents: 0, agents: [] };
+  if (booking.collectionMethod === 'LAB_VISIT' || booking.acceptanceStatus !== 'ACCEPTED' || booking.status !== 'AGENT_ASSIGNMENT_PENDING') return { offeredAgents: 0, agents: [] };
 
   const config = getDispatchConfig();
-  const agents = await findEligibleAgents(booking);
+  const agents = (await findEligibleAgents(booking)).filter(agent =>
+    !booking.declinedAgentIds?.some(id => String(id) === String(agent._id)));
 
   const deadline = new Date(Date.now() + config.offerTtlSec * 1000);
   await BookingModel.findByIdAndUpdate(bookingId, {
@@ -216,7 +213,6 @@ export async function dispatchBookingToAgents(
         appointmentDate: booking.appointmentDate,
         appointmentSlot: booking.appointmentSlot,
         laboratoryName: booking.laboratoryName,
-        testsSummary: booking.testsSummary,
         expiresAt: deadline.toISOString(),
         offerTtlSec: config.offerTtlSec,
         distanceKm: agent.distanceKm,
@@ -257,14 +253,14 @@ export async function isOfferValid(
   agentId: mongoose.Types.ObjectId | string,
 ): Promise<{ valid: boolean; reason?: string; deadline?: Date }> {
   const booking = await BookingModel.findById(bookingId)
-    .select('status acceptanceDeadline assignedAgentId')
+    .select('status acceptanceDeadline assignedAgentId acceptanceStatus collectionMethod')
     .lean();
 
   if (!booking) {
     return { valid: false, reason: 'Booking not found' };
   }
 
-  if (booking.status !== 'AGENT_ASSIGNMENT_PENDING') {
+  if (booking.collectionMethod === 'LAB_VISIT' || booking.acceptanceStatus !== 'ACCEPTED' || booking.status !== 'AGENT_ASSIGNMENT_PENDING') {
     return { valid: false, reason: `Booking status is ${booking.status}, not assignable` };
   }
 
@@ -286,37 +282,14 @@ export async function redispatchBooking(
   const booking = await BookingModel.findById(bookingId).lean();
   if (!booking) return { offeredAgents: 0 };
 
-  if (booking.status !== 'AGENT_ASSIGNMENT_PENDING') {
+  if (booking.collectionMethod === 'LAB_VISIT' || booking.acceptanceStatus !== 'ACCEPTED' || booking.status !== 'AGENT_ASSIGNMENT_PENDING') {
     logger.warn({ bookingId, status: booking.status }, 'Attempted redispatch on non-assignable booking');
     return { offeredAgents: 0 };
   }
 
   const config = getDispatchConfig();
-  const excludeIds = excludeAgentIds.map((id) => new mongoose.Types.ObjectId(id));
-
-  const collectionPoint = booking.collectionLocation?.coordinates && booking.collectionLocation.coordinates.length >= 2
-    ? { type: 'Point' as const, coordinates: booking.collectionLocation.coordinates as [number, number] }
-    : undefined;
-
-  const agents = await CollectionAgentModel.find({
-    availability: 'ONLINE',
-    approvalStatus: 'APPROVED',
-    kycVerified: true,
-    _id: { $nin: excludeIds },
-    $or: [
-      ...(collectionPoint
-        ? [{
-            dispatchLocation: {
-              $near: {
-                $geometry: collectionPoint,
-                $maxDistance: config.expandRadiusKm * 1000,
-              },
-            },
-          }]
-        : []),
-      { pincodes: booking.pincode },
-    ],
-  }).limit(config.maxAgents).lean();
+  const excluded = new Set([...excludeAgentIds, ...(booking.declinedAgentIds ?? [])].map(String));
+  const agents = (await findEligibleAgents(booking)).filter(agent => !excluded.has(String(agent._id)));
 
   const deadline = new Date(Date.now() + config.offerTtlSec * 1000);
   await BookingModel.findByIdAndUpdate(bookingId, {
@@ -335,7 +308,6 @@ export async function redispatchBooking(
         appointmentDate: booking.appointmentDate,
         appointmentSlot: booking.appointmentSlot,
         laboratoryName: booking.laboratoryName,
-        testsSummary: booking.testsSummary,
         expiresAt: deadline.toISOString(),
         offerTtlSec: config.offerTtlSec,
       },

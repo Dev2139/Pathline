@@ -14,7 +14,7 @@ import { env } from '../config/env.js';
 import { UserModel, type IUser } from '../models/User.js';
 import { SessionModel } from '../models/Identity.js';
 import { CollectionAgentModel, LaboratoryModel } from '../models/Partner.js';
-import { CustomerAccountModel, CustomerPatientModel } from '../models/CustomerBooking.js';
+import { CustomerAccountModel } from '../models/CustomerBooking.js';
 import { setCustomerSessionCookie, clearCustomerSessionCookie } from '../middleware/customerAuth.js';
 import { AppError } from '../middleware/errorHandler.js';
 
@@ -150,8 +150,8 @@ export async function resolveUserOperationalContext(user: IUser) {
       }
       laboratoryId = String(lab._id);
       laboratoryName = lab.name;
-    } else if (!laboratoryName) {
-      laboratoryName = 'Kaveri Pathology Lab (Demo)';
+    } else if (user.portalScope === 'laboratory') {
+      throw new AppError('Laboratory assignment required.', 403, 'LAB_NOT_ASSIGNED');
     }
   }
 
@@ -192,24 +192,9 @@ export async function resolveUserOperationalContext(user: IUser) {
         phone: user.phone,
         email: user.email,
         fullName: user.fullName,
-        phoneVerifiedAt: new Date(),
         status: 'ACTIVE',
       });
-      await CustomerPatientModel.findOneAndUpdate(
-        { customerId: customer._id, relationship: 'Self', isActive: true },
-        {
-          $setOnInsert: {
-            customerId: customer._id,
-            fullName: user.fullName,
-            relationship: 'Self',
-            dateOfBirth: new Date('1995-01-01T00:00:00.000Z'),
-            gender: 'Other',
-            consentConfirmed: true,
-            isActive: true,
-          },
-        },
-        { upsert: true },
-      );
+
     }
 
     if (customer) {
@@ -317,7 +302,7 @@ export function signUnifiedAccessToken(
     agentId:
       extras?.collectionAgentId ??
       (user.collectionAgentId ? String(user.collectionAgentId) : String(user._id)),
-    city: extras?.agentCity ?? user.assignedCities?.[0] ?? 'Ahmedabad',
+    city: extras?.agentCity ?? user.assignedCities?.[0],
     customerAccountId:
       extras?.customerAccountId ??
       (user.customerAccountId ? String(user.customerAccountId) : undefined),

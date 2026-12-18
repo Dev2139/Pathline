@@ -10,13 +10,11 @@ const envSchema = z
     REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
     JWT_ACCESS_SECRET: z.string().min(16).default('dev-only-access-secret-key-change-me'),
     JWT_REFRESH_SECRET: z.string().min(16).default('dev-only-refresh-secret-key-change-me'),
-    OTP_DEMO_MODE: z
-      .enum(['true', 'false'])
-      .default(
-        process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'test' ? 'false' : 'true',
-      )
-      .transform((value) => value === 'true'),
-    OTP_DEMO_PHONE: z.literal('0000000000').default('0000000000'),
+    SMS_PROVIDER: z.enum(['smartping']).default('smartping'),
+    OTP_HASH_SECRET: z.string().min(32).optional(),
+    OTP_EXPIRY_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
+    OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(10).max(900).default(60),
+    OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
     OTP_TEST_MODE: z
       .enum(['true', 'false'])
       .default('false')
@@ -26,8 +24,6 @@ const envSchema = z
       .regex(/^\d{6}$/)
       .default('123456'),
     OTP_TEST_ALLOWED_PHONES: z.string().default(''),
-    OTP_PROVIDER_URL: z.string().url().optional(),
-    OTP_PROVIDER_API_KEY: z.string().optional(),
     COLLECTION_PIN_ENCRYPTION_KEY: z.string().min(32).optional(),
     PAY_AT_COLLECTION_ENABLED: z
       .enum(['true', 'false'])
@@ -44,18 +40,11 @@ const envSchema = z
       .map((phone) => phone.trim())
       .filter(Boolean);
 
-    if (config.OTP_TEST_MODE && config.NODE_ENV === 'production') {
+    if (config.OTP_TEST_MODE && (!['development', 'test'].includes(config.NODE_ENV) || process.env.VERCEL)) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['OTP_TEST_MODE'],
         message: 'OTP test mode cannot be enabled in production.',
-      });
-    }
-    if (config.OTP_DEMO_MODE && config.NODE_ENV === 'production') {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['OTP_DEMO_MODE'],
-        message: 'OTP demo mode cannot be enabled in production.',
       });
     }
     if (config.OTP_TEST_MODE && allowedTestPhones.length === 0) {
@@ -72,13 +61,7 @@ const envSchema = z
         message: 'Approved test phones must be comma-separated 10-digit Indian mobile numbers.',
       });
     }
-    if (config.OTP_PROVIDER_API_KEY && !config.OTP_PROVIDER_URL) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['OTP_PROVIDER_URL'],
-        message: 'OTP_PROVIDER_URL is required when OTP_PROVIDER_API_KEY is configured.',
-      });
-    }
+
   });
 
 export type EnvConfig = z.infer<typeof envSchema>;

@@ -217,9 +217,12 @@ export function resolvePackageOffering(
       (offer) => offer.city.toLowerCase() === cityQuery.toLowerCase(),
     );
     if (cityOffer) {
-      const lab = options.matchingLabs[0];
+      const lab = options.matchingLabs.find(candidate => cityOffer.laboratoryId
+        ? String(candidate._id) === String(cityOffer.laboratoryId)
+        : !cityOffer.laboratoryName || candidate.name === cityOffer.laboratoryName);
       return {
-        available: cityOffer.availabilityStatus === 'AVAILABLE' && (options.matchingLabs.length > 0 || Boolean(cityOffer.laboratoryId)),
+        laboratoryId: cityOffer.laboratoryId ?? lab?._id,
+        available: cityOffer.availabilityStatus === 'AVAILABLE' && !!lab,
         pricePaise: cityOffer.sellingPricePaise,
         mrpPaise: cityOffer.originalPricePaise ?? pkg.mrpPaise,
         collectionChargesPaise: cityOffer.collectionChargesPaise ?? pkg.collectionChargesPaise ?? 0,
@@ -229,7 +232,7 @@ export function resolvePackageOffering(
         fastingRequired: cityOffer.fastingRequired ?? pkg.fastingRequired,
         fastingHours: cityOffer.fastingHours ?? pkg.fastingHours,
         preparation: cityOffer.preparation ?? pkg.preparation,
-        laboratoryName: cityOffer.laboratoryName ?? lab?.name ?? pkg.laboratoryName,
+        laboratoryName: lab?.name ?? cityOffer.laboratoryName ?? pkg.laboratoryName,
         city: cityOffer.city,
         state: cityOffer.state ?? lab?.state,
       };
@@ -265,6 +268,7 @@ export function resolvePackageOffering(
       fastingRequired: pkg.fastingRequired,
       fastingHours: pkg.fastingHours,
       preparation: pkg.preparation,
+      laboratoryId: lab._id,
       laboratoryName: lab.name,
       city: lab.city,
       state: lab.state,

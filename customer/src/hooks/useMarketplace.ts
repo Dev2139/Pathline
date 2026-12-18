@@ -99,6 +99,8 @@ export function useLabBySlug(slug: string) {
 export function useBookings() {
   return useQuery({
     queryKey: ['bookings'],
+    refetchOnMount: 'always',
+    refetchInterval: 30000,
     queryFn: () => marketplaceService.getBookings(),
   });
 }
@@ -106,6 +108,7 @@ export function useBookings() {
 export function useReports() {
   return useQuery({
     queryKey: ['reports'],
+    refetchOnMount: 'always',
     queryFn: () => marketplaceService.getReports(),
   });
 }
