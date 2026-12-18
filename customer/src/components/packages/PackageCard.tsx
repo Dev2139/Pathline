@@ -23,7 +23,7 @@ import { marketplaceService } from '../../services/marketplaceService';
 
 interface PackageCardProps {
   pkg: HealthPackage;
-  variant?: 'carousel' | 'grid';
+  variant?: 'carousel' | 'grid' | 'menu';
   onAddedToCart?: (pkg: HealthPackage, memberCount: 1 | 2 | 3 | 4) => void;
 }
 
@@ -156,6 +156,41 @@ export const PackageCard: React.FC<PackageCardProps> = ({
       setBusyAction(null);
     }
   };
+
+  if (variant === 'menu') {
+    const count = pkg.testCount ?? pkg.includedTests.length;
+    const saving = discountPercent(activeTier.originalPricePaise, activeTier.totalPricePaise);
+    return (
+      <article className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#EFDFAB] bg-white text-xs shadow-sm">
+        <span aria-hidden className="absolute -right-6 top-2 h-3 w-20 rotate-45 bg-[#FFC700]" />
+        <div className="flex-1 space-y-3 p-5">
+          {(pkg.isBestValue || pkg.featured) && <span className="rounded-md bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-900">{pkg.isBestValue ? 'BEST VALUE' : 'RECOMMENDED'}</span>}
+          <h4 className="text-lg font-bold"><Link to={detailsUrl}>{pkg.name}</Link></h4>
+          <div className="flex items-center justify-between rounded-xl bg-[#FFFAE9] p-3 font-semibold">
+            <span>{count} {count === 1 ? 'test' : 'tests'}</span>
+            {pkg.parameterCount > 0 && <span className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-[#946200]">{pkg.parameterCount} {pkg.parameterCount === 1 ? 'parameter' : 'parameters'}</span>}
+          </div>
+          <p className="line-clamp-2 leading-5 text-slate-600">{topTests.join(', ') || pkg.shortDescriptionDetail}</p>
+          <Link className="block font-bold text-[#946200] hover:underline" to={detailsUrl}>View All Tests &amp; Details &rarr;</Link>
+          <div className="flex flex-wrap gap-3 border-t pt-3 text-slate-600">
+            {pkg.catalogueFasting != null && <span>{pkg.catalogueFasting ? 'Fasting required' : 'No fasting'}</span>}
+            {!!pkg.catalogueHours && <span>Reports in {formatTurnaround(pkg.catalogueHours)}</span>}
+            {pkg.collectionOffered != null && <span>{pkg.collectionOffered ? 'Home Collection' : 'Lab visit only'}</span>}
+          </div>
+        </div>
+        <div className="border-t border-amber-100 bg-[#FFFCF2] p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <strong className="text-2xl">{formatInr(activeTier.totalPricePaise)}</strong>
+            {saving > 0 && <><del>{formatInr(activeTier.originalPricePaise)}</del><strong className="text-green-700">{saving}% off</strong></>}
+          </div>
+          <div className="grid grid-cols-2 gap-2 font-bold">
+            <button disabled={!!busyAction || !!inCartItem} className="rounded-xl border border-[#FFC700] bg-white py-3" onClick={handleAddToCart}>{inCartItem ? 'Added' : 'Add to Cart'}</button>
+            <button disabled={!!busyAction} className="rounded-xl bg-[#FFC700] py-3 hover:bg-amber-400" onClick={handleBookNow}>Book Now</button>
+          </div>
+        </div>
+      </article>
+    );
+  }
 
   const widthClasses =
     variant === 'carousel'

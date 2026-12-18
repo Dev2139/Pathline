@@ -60,6 +60,9 @@ interface BackendCategory {
 }
 
 interface BackendTest {
+  isFixture?: boolean;
+  isDevSeed?: boolean;
+  isPublished?: boolean;
   _id: string;
   code: string;
   slug: string;
@@ -297,6 +300,9 @@ function mapTest(t: BackendTest): DiagnosticTest {
 
   return {
     id: t._id,
+    excludeFromMenu: t.isFixture || t.isDevSeed || t.isPublished === false || t.contentReviewStatus === 'DRAFT',
+    catalogueDescription: t.shortDescription || t.aboutTest,
+    collectionOffered: t.homeCollectionAvailable,
     code: t.code,
     slug: t.slug,
     name: t.name,
@@ -345,6 +351,9 @@ function mapPackage(p: BackendPackage): HealthPackage {
   return {
     id: p._id,
     packageCode: p.packageCode,
+    catalogueHours: p.reportTurnaroundHours,
+    catalogueFasting: p.fastingRequired,
+    collectionOffered: p.homeCollection,
     slug: p.slug,
     name: p.name,
     shortName: p.shortName,

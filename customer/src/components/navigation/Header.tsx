@@ -1,5 +1,6 @@
+import { CatalogueMenu } from './CatalogueMenu';
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   CalendarCheck,
   ChevronDown,
@@ -65,8 +66,13 @@ export const Header: React.FC = () => {
     }
     navigate(workspaceTargetPath);
   };
-  const { data: tests = [], isLoading: testsLoading } = useTests();
-  const { data: packages = [], isLoading: packagesLoading } = usePackages();
+  const route = useLocation();
+  useEffect(() => setDesktopMenu(null), [route]);
+  const location = useLocationStore(s => s.selectedLocation);
+  const { data: catalogue = [], isLoading: testsLoading } = useTests();
+  const tests = catalogue.filter(test => !test.excludeFromMenu);
+  const { data: packages = [], isLoading: packagesLoading } = usePackages(location
+    ? { city: location.cityName, pincode: location.pincode } : undefined);
 
   useEffect(() => {
     const onScroll = () => {
@@ -177,7 +183,7 @@ export const Header: React.FC = () => {
 
           <div className="hidden min-w-0 flex-1 justify-center px-6 lg:flex">
             <div className="w-full max-w-xl">
-              <SearchAutocomplete />
+              <SearchAutocomplete menuOpen={!!desktopMenu} onSearchOpen={() => setDesktopMenu(null)} />
             </div>
           </div>
 
@@ -215,7 +221,7 @@ export const Header: React.FC = () => {
         {/* Mobile location + search bar */}
         <div className="space-y-2 border-t border-[#E8E3D7] px-4 py-2.5 lg:hidden">
           <LocationSelector onOpen={() => setLocationOpen(true)} variant="mobile" />
-          <SearchAutocomplete />
+          <SearchAutocomplete menuOpen={!!desktopMenu} onSearchOpen={() => setDesktopMenu(null)} />
         </div>
 
         {/* Desktop Secondary Navigation Row */}
@@ -230,125 +236,25 @@ export const Header: React.FC = () => {
             }`}
           >
             <div className="flex items-center gap-1.5">
-              {/* 1. Popular Tests (Mega Menu) */}
-              <div
-                onMouseEnter={() => setDesktopMenu('tests')}
-                onMouseLeave={() => setDesktopMenu(null)}
-              >
-                <button
-                  type="button"
-                  aria-expanded={desktopMenu === 'tests'}
-                  onClick={() => setDesktopMenu((m) => (m === 'tests' ? null : 'tests'))}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition ${
-                    desktopMenu === 'tests'
-                      ? 'bg-[#FFF5CC] text-[#101828] ring-1 ring-[#FFC700]'
-                      : 'text-[#101828] hover:bg-[#FFF5CC]/60'
-                  }`}
-                >
-                  <span>Popular Tests</span>
-                  <ChevronDown className="h-3.5 w-3.5 text-[#946200]" />
-                </button>
-
-                {desktopMenu === 'tests' && (
-                  <div className="absolute left-6 right-6 top-full z-40 mx-auto max-w-[1280px] pt-1">
-                    <div className="rounded-2xl border border-[#E8E3D7] bg-white p-6 shadow-2xl">
-                      <div className="mb-3 flex items-center justify-between border-b border-[#E8E3D7] pb-2.5">
-                        <span className="text-[11px] font-bold uppercase tracking-widest text-[#946200]">
-                          POPULAR TESTS
-                        </span>
-                        <Link
-                          to="/tests"
-                          onClick={() => setDesktopMenu(null)}
-                          className="text-xs font-bold text-[#101828] hover:text-[#946200]"
-                        >
-                          View All Lab Tests →
-                        </Link>
-                      </div>
-                      {testsLoading ? (
-                        <p className="py-4 text-xs text-[#667085]">Loading available tests...</p>
-                      ) : tests.length === 0 ? (
-                        <p className="py-4 text-xs text-[#667085]">No diagnostic tests currently available.</p>
-                      ) : (
-                        <div className="grid max-h-[360px] grid-cols-3 gap-x-6 gap-y-2 overflow-y-auto pr-2">
-                          {tests.slice(0, 39).map((t) => (
-                            <Link
-                              key={t.id}
-                              to={`/tests/${t.slug}`}
-                              onClick={() => setDesktopMenu(null)}
-                              className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[#101828] transition hover:bg-[#FFFCF3] hover:text-[#946200]"
-                            >
-                              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFC700]" />
-                              <span className="truncate">{t.name}</span>
-                            </Link>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* 2. Health Packages (Dropdown) */}
-              <div
-                className="relative"
-                onMouseEnter={() => setDesktopMenu('packages')}
-                onMouseLeave={() => setDesktopMenu(null)}
-              >
-                <button
-                  type="button"
-                  aria-expanded={desktopMenu === 'packages'}
-                  onClick={() => setDesktopMenu((m) => (m === 'packages' ? null : 'packages'))}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition ${
-                    desktopMenu === 'packages'
-                      ? 'bg-[#FFF5CC] text-[#101828] ring-1 ring-[#FFC700]'
-                      : 'text-[#101828] hover:bg-[#FFF5CC]/60'
-                  }`}
-                >
-                  <span>Health Packages</span>
-                  <ChevronDown className="h-3.5 w-3.5 text-[#946200]" />
-                </button>
-
-                {desktopMenu === 'packages' && (
-                  <div className="absolute left-0 top-full z-40 w-80 pt-1">
-                    <div className="rounded-2xl border border-[#E8E3D7] bg-white p-4 shadow-2xl">
-                      <div className="mb-2.5 flex items-center justify-between border-b border-[#E8E3D7] pb-2">
-                        <span className="text-[11px] font-bold uppercase tracking-widest text-[#946200]">
-                          HEALTH PACKAGES
-                        </span>
-                        <Link
-                          to="/packages"
-                          onClick={() => setDesktopMenu(null)}
-                          className="text-xs font-bold text-[#101828] hover:text-[#946200]"
-                        >
-                          View All →
-                        </Link>
-                      </div>
-                      {packagesLoading ? (
-                        <p className="py-3 text-xs text-[#667085]">Loading packages...</p>
-                      ) : packages.length === 0 ? (
-                        <p className="py-3 text-xs text-[#667085]">No health packages available.</p>
-                      ) : (
-                        <div className="space-y-1">
-                          {packages.slice(0, 8).map((p) => (
-                            <Link
-                              key={p.id}
-                              to={`/packages/${p.slug}`}
-                              onClick={() => setDesktopMenu(null)}
-                              className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#101828] transition hover:bg-[#FFF5CC]/60"
-                            >
-                              <span className="flex items-center gap-2 truncate">
-                                <Package className="h-3.5 w-3.5 shrink-0 text-[#946200]" />
-                                <span className="truncate">{p.name}</span>
-                              </span>
-                              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#667085]" />
-                            </Link>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
+              {(['tests', 'packages'] as const).map(kind => (
+                <div key={kind} className="-my-2 py-2"
+                  onMouseEnter={() => setDesktopMenu(kind)}
+                  onMouseLeave={() => setDesktopMenu(null)}
+                  onBlur={event => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) setDesktopMenu(null);
+                  }}>
+                  <button type="button" aria-expanded={desktopMenu === kind}
+                    onClick={() => setDesktopMenu(kind)}
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold hover:bg-[#FFF5CC] aria-expanded:bg-[#FFF5CC] aria-expanded:ring-1 aria-expanded:ring-[#FFC700]">
+                    {kind === 'tests' ? 'Popular Tests' : 'Health Packages'}
+                    <ChevronDown className="h-3.5 w-3.5 text-[#946200]" />
+                  </button>
+                  {desktopMenu === kind && (
+                    <CatalogueMenu kind={kind} tests={tests} packages={packages}
+                      loading={kind === 'tests' ? testsLoading : packagesLoading} />
+                  )}
+                </div>
+              ))}
 
               {/* 3. Nearby Labs */}
               <NavLink

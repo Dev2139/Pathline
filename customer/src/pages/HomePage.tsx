@@ -1,3 +1,4 @@
+import { QuickActions } from '../components/homepage/QuickActions';
 import { useState } from 'react';
 import {
   ChevronDown,
@@ -68,6 +69,7 @@ export function HomePage() {
       <div className="bg-white">
         {/* 2. Search-Focused Hero */}
         <HeroSearchBanner />
+        <QuickActions />
 
         <ExplorePackagesSection />
 

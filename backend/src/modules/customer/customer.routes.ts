@@ -1,3 +1,4 @@
+import { rateLimit } from 'express-rate-limit';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { createHash, randomBytes } from 'node:crypto';
@@ -1600,8 +1601,63 @@ customerRouter.post('/partner-applications', async (req, res, next) => {
   }
 });
 
-customerRouter.post('/callbacks', async (req, res, next) => {
+const collectionSource = 'WEBSITE_HOME_COLLECTION';
+const objectId = z.string().regex(/^[a-f0-9]{24}$/i);
+const collectionRequest = z.object({
+  source: z.literal(collectionSource),
+  firstName: z.string().trim().min(1).max(70),
+  lastName: z.string().trim().max(70).optional(),
+  phone: z.string().max(20).transform(value => value.replace(/[ ()-]/g, '').replace(/^(?:\+91|91|0)(?=\d{10}$)/, ''))
+    .pipe(z.string().regex(/^[6-9]\d{9}$/)),
+  email: z.string().trim().email().max(254).optional(),
+  cityId: objectId,
+  address: z.string().trim().max(300).optional(),
+  preferredDate: z.string().date(),
+  preferredTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  packageId: z.union([objectId, z.literal('other')]).optional(),
+  otherRequirements: z.string().trim().max(1000).optional(),
+});
+
+const collectionLimit = rateLimit({
+  windowMs: 15 * 60_000, limit: 8,
+  skip: req => req.body?.source !== collectionSource,
+  message: { success: false, error: { message: 'Too many requests. Please try again later.' } },
+});
+
+customerRouter.post('/callbacks', collectionLimit, async (req, res, next) => {
   try {
+    if (req.body?.source === collectionSource) {
+      const data = collectionRequest.parse(req.body);
+      const when = Date.parse(data.preferredDate + 'T' + (data.preferredTime ?? '23:59') + ':59+05:30');
+      if (!Number.isFinite(when) || when < Date.now()) {
+        throw new AppError('Choose a future collection schedule.', 400, 'INVALID_SCHEDULE');
+      }
+      const city = await CityModel.findOne({ _id: data.cityId, isActive: true }).lean();
+      if (!city || !await ServiceAreaModel.exists({
+        isActive: { $ne: false },
+        $and: [
+          { $or: [{ cityId: city._id }, { citySlug: city.slug }] },
+          { $or: [{ homeCollectionAvailable: true }, { isServiceable: true }] },
+        ],
+      })) throw new AppError('Choose a serviceable city.', 400, 'INVALID_CITY');
+
+      const packageId = data.packageId === 'other' ? undefined : data.packageId;
+      const pkg = packageId && await HealthPackageModel.findOne({
+        _id: packageId, isActive: true, publicationStatus: { $in: ['APPROVED', 'PUBLISHED'] },
+        homeCollection: { $ne: false },
+      }).select('name').lean();
+      if (packageId && !pkg) throw new AppError('Package unavailable.', 400, 'INVALID_PACKAGE');
+
+      // Unique requestCode makes retries atomic even across serverless instances.
+      const requestCode = 'HC-' + createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, 32);
+      await CallbackRequestModel.updateOne({ requestCode }, { $setOnInsert: {
+        ...data, packageId, requestCode, status: 'PENDING', city: city.name, state: city.state,
+        fullName: [data.firstName, data.lastName].filter(Boolean).join(' '),
+        testOrPackage: pkg ? pkg.name : data.packageId === 'other' ? 'Other' : 'Home Collection',
+      } }, { upsert: true, runValidators: true });
+      sendSuccess(req, res, { submitted: true }, 201);
+      return;
+    }
     const body = z
       .object({
         fullName: z.string().min(2),
@@ -1621,6 +1677,7 @@ customerRouter.post('/callbacks', async (req, res, next) => {
       .parse(req.body);
 
     const existing = await CallbackRequestModel.findOne({
+      source: { $ne: collectionSource },
       phone: body.phone,
       testOrPackage: body.testOrPackage,
       city: body.city,

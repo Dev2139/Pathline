@@ -118,8 +118,18 @@ export const locationService = {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
       throw new Error('Invalid coordinates');
     }
-    // Check configured backend serviceability for Ahmedabad or Mumbai coordinates
-    const targetPin = lat >= 22.0 ? '380015' : '400050';
-    return this.checkServiceability(targetPin);
+    // Resolve only the postal code. Never send coordinates to the callback API.
+    const params = new URLSearchParams({
+      latitude: lat.toFixed(3), longitude: lng.toFixed(3), localityLanguage: 'en',
+    });
+    const response = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?' + params, {
+      signal: AbortSignal.timeout(8000), referrerPolicy: 'no-referrer',
+    });
+    if (!response.ok) throw new Error('Location unavailable');
+    const place: { countryCode?: string; postcode?: string } = await response.json();
+    if (place.countryCode !== 'IN' || !place.postcode || !/^[1-9][0-9]{5}$/.test(place.postcode)) {
+      throw new Error('PIN code unavailable');
+    }
+    return this.checkServiceability(place.postcode);
   },
 };

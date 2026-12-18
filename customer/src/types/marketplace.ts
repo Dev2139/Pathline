@@ -120,6 +120,9 @@ export interface MedicalReviewer {
 }
 
 export interface DiagnosticTest {
+  excludeFromMenu?: boolean;
+  catalogueDescription?: string;
+  collectionOffered?: boolean;
   id: string;
   code?: string;
   slug: string;
@@ -228,6 +231,9 @@ export interface PackageSupportConfig {
 }
 
 export interface HealthPackage {
+  catalogueHours?: number;
+  collectionOffered?: boolean;
+  catalogueFasting?: boolean;
   id: string;
   packageCode?: string;
   slug: string;

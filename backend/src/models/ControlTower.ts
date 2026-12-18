@@ -309,6 +309,14 @@ export const PartnerApplicationModel = mongoose.model<IPartnerApplication>(
 );
 
 export interface ICallbackRequest extends Document {
+  source?: 'WEBSITE_HOME_COLLECTION';
+  cityId?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  address?: string;
+  preferredDate?: string;
+  otherRequirements?: string;
   requestCode: string;
   fullName: string;
   organizationName?: string;
@@ -325,6 +333,14 @@ export interface ICallbackRequest extends Document {
 
 const callbackSchema = new Schema<ICallbackRequest>(
   {
+    source: { type: String, enum: ['WEBSITE_HOME_COLLECTION'] },
+    cityId: String,
+    firstName: String,
+    lastName: String,
+    email: String,
+    address: String,
+    preferredDate: String,
+    otherRequirements: String,
     requestCode: { type: String, required: true, unique: true },
     fullName: { type: String, required: true, trim: true },
     organizationName: { type: String, trim: true },

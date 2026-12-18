@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
+  ArrowRight,
   Building2,
   Droplets,
   FlaskConical,
@@ -25,7 +26,7 @@ import { useDiseaseCategories, useLabs, usePackages, useTests } from '../../hook
 import { useLocationStore } from '../../stores/locationStore';
 import { formatInr } from '../../utils/format';
 
-const ORGAN_CATEGORIES = [
+export const ORGAN_CATEGORIES = [
   { label: 'Thyroid', query: 'Thyroid', icon: Activity },
   { label: 'Liver', query: 'Liver', icon: Stethoscope },
   { label: 'Kidney', query: 'Kidney', icon: ShieldPlus },
@@ -40,7 +41,7 @@ const ORGAN_CATEGORIES = [
   { label: 'Infectious Diseases', query: 'Widal HIV HBsAg', icon: Bug },
 ];
 
-const AUDIENCE_CATEGORIES = [
+export const AUDIENCE_CATEGORIES = [
   { label: "Men's Health", query: 'Men', icon: UserRound },
   { label: "Women's Health", query: 'Women', icon: UserRound },
   { label: 'Senior Citizens', query: 'Senior', icon: Users },
@@ -52,8 +53,11 @@ const AUDIENCE_CATEGORIES = [
 export const SearchAutocomplete: React.FC<{
   className?: string;
   inputClassName?: string;
+  menuOpen?: boolean;
+  onSearchOpen?: () => void;
   placeholder?: string;
 }> = ({
+  menuOpen, onSearchOpen,
   className = '',
   inputClassName = '',
   placeholder = 'Search tests, packages or laboratories',
@@ -63,7 +67,9 @@ export const SearchAutocomplete: React.FC<{
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [open, setOpen] = useState(false);
+  useEffect(() => { if (menuOpen) setOpen(false); }, [menuOpen]);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const showSearch = () => { onSearchOpen?.(); setOpen(true); };
   const mobileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -132,7 +138,7 @@ export const SearchAutocomplete: React.FC<{
   const submitSearch = (value: string) => {
     const trimmed = value.trim();
     if (!trimmed) {
-      setOpen(true);
+      showSearch();
       return;
     }
     setOpen(false);
@@ -143,9 +149,13 @@ export const SearchAutocomplete: React.FC<{
     <div className="space-y-5">
       {/* A. Popular Packages */}
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">
-          Popular Packages
-        </p>
+        <div className="flex items-center justify-between gap-1">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">Popular Packages</p>
+          <button type="button" className="flex items-center gap-1 text-xs font-semibold text-[#946200] hover:underline"
+            aria-label="View all Popular Packages" onClick={() => { setOpen(false); navigate('/packages'); }}>
+            View All <ArrowRight size={14} />
+          </button>
+        </div>
         <div className="mt-2 flex flex-wrap gap-2">
           {popularPackages.length > 0 ? (
             popularPackages.map((pkg) => (
@@ -170,9 +180,13 @@ export const SearchAutocomplete: React.FC<{
 
       {/* B. Organ Wise */}
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">
-          Organ Wise
-        </p>
+        <div className="flex items-center justify-between gap-1">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">Organ Wise</p>
+          <button type="button" className="flex items-center gap-1 text-xs font-semibold text-[#946200] hover:underline"
+            aria-label="View all Organ Wise" onClick={() => { setOpen(false); navigate('/tests?browse=organ'); }}>
+            View All <ArrowRight size={14} />
+          </button>
+        </div>
         <div className={`mt-2 grid gap-2 ${isMobile ? 'grid-cols-2' : 'grid-cols-4'}`}>
           {ORGAN_CATEGORIES.map((cat) => {
             const Icon = cat.icon;
@@ -198,9 +212,13 @@ export const SearchAutocomplete: React.FC<{
 
       {/* C. Audience Wise */}
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">
-          Audience Wise
-        </p>
+        <div className="flex items-center justify-between gap-1">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">Audience Wise</p>
+          <button type="button" className="flex items-center gap-1 text-xs font-semibold text-[#946200] hover:underline"
+            aria-label="View all Audience Wise" onClick={() => { setOpen(false); navigate('/packages?browse=audience'); }}>
+            View All <ArrowRight size={14} />
+          </button>
+        </div>
         <div className={`mt-2 ${isMobile ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap gap-2'}`}>
           {AUDIENCE_CATEGORIES.map((aud) => {
             const Icon = aud.icon;
@@ -373,10 +391,11 @@ export const SearchAutocomplete: React.FC<{
         <input
           type="search"
           value={query}
-          onFocus={() => setOpen(true)}
+          onFocus={showSearch}
+          onClick={showSearch}
           onChange={(e) => {
             setQuery(e.target.value);
-            setOpen(true);
+            showSearch();
           }}
           placeholder={placeholder}
           aria-label="Search diagnostic tests, packages, and laboratories"
@@ -387,7 +406,7 @@ export const SearchAutocomplete: React.FC<{
             type="button"
             onClick={() => {
               setQuery('');
-              setOpen(true);
+              showSearch();
             }}
             aria-label="Clear search"
             className="absolute right-20 rounded-md p-1 text-[#667085] hover:text-[#101828]"
@@ -406,7 +425,7 @@ export const SearchAutocomplete: React.FC<{
       {/* Desktop Floating Discovery & Results Dropdown */}
       {open && (
         <div className="hidden lg:block">
-          <div className="absolute left-0 top-full z-50 mt-2 max-h-[75vh] w-[min(720px,85vw)] overflow-y-auto rounded-2xl border border-[#E8E3D7] bg-white p-5 shadow-2xl">
+          <div className="absolute left-1/2 -translate-x-1/2 top-full z-50 mt-2 max-h-[75vh] w-[min(720px,56vw)] overflow-y-auto rounded-2xl border border-[#E8E3D7] bg-white p-5 shadow-2xl">
             {!debounced ? renderDiscoveryPanel(false) : renderLiveResults()}
           </div>
         </div>

@@ -1,5 +1,6 @@
+import { AUDIENCE_CATEGORIES } from '../components/navigation/SearchAutocomplete';
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, MapPin, ShoppingCart, SlidersHorizontal, X } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { EmptyState, LoadingSkeleton, YellowButton } from '../components/ui/Primitives';
@@ -20,6 +21,8 @@ const SORT_OPTIONS: Array<{ value: PackageSortOption; label: string }> = [
 ];
 
 export const PackagesPage: React.FC = () => {
+  const [params, setParams] = useSearchParams();
+  const audience = AUDIENCE_CATEGORIES.find(item => item.query === params.get('q'))?.query ?? '';
   const navigate = useNavigate();
   const [category, setCategory] = useState('ALL');
   const [sortBy, setSortBy] = useState<PackageSortOption>('recommended');
@@ -31,6 +34,7 @@ export const PackagesPage: React.FC = () => {
 
   const { data: discovery, isLoading } = usePackageDiscovery({
     category,
+    audience: audience || undefined,
     sort: sortBy,
     city: selectedLocation?.cityName,
     pincode: selectedLocation?.pincode,
@@ -75,6 +79,15 @@ export const PackagesPage: React.FC = () => {
           </div>
 
           <div className="mt-6 flex flex-col gap-3">
+            {(params.get('browse') === 'audience' || audience) && (
+              <label className="text-sm font-semibold">Audience Wise
+                <select className="ml-2 rounded-lg border bg-white p-2" value={audience}
+                  onChange={event => setParams({ browse: 'audience', q: event.target.value })}>
+                  <option value="">All audiences</option>
+                  {AUDIENCE_CATEGORIES.map(item => <option key={item.query} value={item.query}>{item.label}</option>)}
+                </select>
+              </label>
+            )}
             <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {filterTabs.map((tab) => (
                 <button
@@ -160,7 +173,7 @@ export const PackagesPage: React.FC = () => {
               <EmptyState
                 title="No packages in this category"
                 description="Explore all preventive health checkups across partner laboratories."
-                action={<YellowButton onClick={() => setCategory('ALL')}>Show All Packages</YellowButton>}
+                action={<YellowButton onClick={() => { setCategory('ALL'); if (audience) setParams({ browse: 'audience' }); }}>Show All Packages</YellowButton>}
               />
             ) : (
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">

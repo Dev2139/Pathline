@@ -59,6 +59,35 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
     };
   }, [open, onClose]);
 
+  useEffect(() => {
+    const key = 'pathline-location-attempt-v1';
+    const canDetect = () => {
+      const state = useLocationStore.getState();
+      return !state.selectedLocation?.cityId && !state.selectedLocation?.pincode && !state.modalOpen;
+    };
+    async function detect() {
+      if (!navigator.geolocation || !canDetect() || localStorage.getItem(key)) return;
+      const permission = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
+      if (!canDetect() || localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+      if (permission?.state === 'denied') return;
+      navigator.geolocation.getCurrentPosition(({ coords }) => {
+        if (!canDetect()) return;
+        void locationService.reverseGeocode(coords.latitude, coords.longitude).then(result => {
+          if (!canDetect() || !result.serviceable || !result.cityId) return;
+          setSelectedLocation({
+            cityId: result.cityId, cityName: result.cityName, state: result.state ?? '',
+            pincode: result.pincode, locality: result.locality, serviceabilityStatus: 'available',
+          });
+          for (const name of ['labs', 'tests', 'packages', 'package-discovery']) {
+            void queryClient.invalidateQueries({ queryKey: [name] });
+          }
+        }).catch(() => undefined);
+      }, () => undefined, { timeout: 8000, maximumAge: 60000 });
+    }
+    void detect().catch(() => undefined);
+  }, [queryClient, setSelectedLocation]);
+
   const applyConfirmedLocation = (nextLoc: SelectedLocation) => {
     setSelectedLocation(nextLoc);
     void queryClient.invalidateQueries({ queryKey: ['labs'] });

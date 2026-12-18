@@ -1,5 +1,6 @@
+import { ORGAN_CATEGORIES } from '../components/navigation/SearchAutocomplete';
 import React, { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Filter, SlidersHorizontal } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { EmptyState, LoadingSkeleton, Modal, YellowButton } from '../components/ui/Primitives';
@@ -7,6 +8,8 @@ import { TestCard } from '../components/tests/TestCard';
 import { useCategories, useLabs, useTests } from '../hooks/useMarketplace';
 
 export const TestsPage: React.FC = () => {
+  const [params, setParams] = useSearchParams();
+  const organ = ORGAN_CATEGORIES.find(item => item.query === params.get('q'))?.query;
   const { slug: categoryParam } = useParams<{ slug?: string }>();
   const [selectedCategory, setSelectedCategory] = useState<string>(categoryParam ?? '');
   const [selectedLab, setSelectedLab] = useState<string>('');
@@ -23,6 +26,8 @@ export const TestsPage: React.FC = () => {
 
   const filtered = useMemo(() => {
     const list = tests.filter((t) => {
+      if (organ && !organ.toLowerCase().split(' ').some(word =>
+        [t.name, t.shortName, t.categorySlug, ...(t.aliases ?? [])].join(' ').toLowerCase().includes(word))) return false;
       if (fastingFilter === 'fasting') return t.fastingRequired;
       if (fastingFilter === 'no-fasting') return !t.fastingRequired;
       return true;
@@ -30,10 +35,19 @@ export const TestsPage: React.FC = () => {
     if (sortBy === 'price-asc') return [...list].sort((a, b) => a.pricePaise - b.pricePaise);
     if (sortBy === 'price-desc') return [...list].sort((a, b) => b.pricePaise - a.pricePaise);
     return list;
-  }, [tests, fastingFilter, sortBy]);
+  }, [tests, fastingFilter, sortBy, organ]);
 
   const filterPanel = (
     <div className="space-y-6">
+      {(params.get('browse') === 'organ' || organ) && (
+        <label className="block text-sm font-bold">Organ Wise
+          <select className="mt-2 w-full rounded-lg border p-2 text-xs" value={organ ?? ''}
+            onChange={event => setParams({ browse: 'organ', q: event.target.value })}>
+            <option value="">All organs</option>
+            {ORGAN_CATEGORIES.map(item => <option key={item.query} value={item.query}>{item.label}</option>)}
+          </select>
+        </label>
+      )}
       <div>
         <h3 className="text-sm font-bold text-[#101828]">Health Category</h3>
         <div className="mt-2.5 space-y-1.5">
