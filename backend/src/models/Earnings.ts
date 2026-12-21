@@ -114,6 +114,10 @@ export interface IPayout extends Document {
   periodEnd: Date;
   totalPaise: number;
   status: PayoutStatus;
+  payoutMethod?: 'BANK_TRANSFER' | 'UPI';
+  destinationMasked?: string;
+  requestedByAgentId?: mongoose.Types.ObjectId;
+  requestedAt?: Date;
   initiatedAt?: Date;
   completedAt?: Date;
   utr?: string;
@@ -135,6 +139,10 @@ const payoutSchema = new Schema<IPayout>(
       default: 'PENDING',
       index: true,
     },
+    payoutMethod: { type: String, enum: ['BANK_TRANSFER', 'UPI'], default: 'UPI' },
+    destinationMasked: { type: String, trim: true },
+    requestedByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent' },
+    requestedAt: { type: Date },
     initiatedAt: { type: Date },
     completedAt: { type: Date },
     utr: { type: String, trim: true },

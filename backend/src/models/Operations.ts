@@ -1,5 +1,10 @@
 import mongoose, { Schema, type Document } from 'mongoose';
-import type { BookingState } from '@pathline/shared-types';
+import type {
+  BookingState,
+  DoorstepPaymentMode,
+  LeadSource,
+  SpecimenCondition,
+} from '@pathline/shared-types';
 
 export interface IBooking extends Document {
   bookingNumber: string;
@@ -48,6 +53,25 @@ export interface IBooking extends Document {
   clarificationNote?: string;
   pinVerifiedAt?: Date;
   pinVerifiedByAgentId?: mongoose.Types.ObjectId;
+  createdByAgentId?: mongoose.Types.ObjectId;
+  createdByAgentName?: string;
+  leadSource?: LeadSource;
+  paymentCollectedByAgentId?: mongoose.Types.ObjectId;
+  paymentCollectionMode?: DoorstepPaymentMode;
+  paymentCollectionRef?: string;
+  paymentCollectedAt?: Date;
+  collectionFailureReason?: string;
+  handover?: {
+    receiverName: string;
+    receiverStaffId?: string;
+    sealIntact: boolean;
+    coldChainConfirmed: boolean;
+    specimenCondition: SpecimenCondition;
+    signatureDataUrl?: string;
+    notes?: string;
+    handedOverAt: Date;
+    handedOverByAgentId: mongoose.Types.ObjectId;
+  };
   statusHistory: Array<{
     from: string;
     to: string;
@@ -125,6 +149,37 @@ const bookingSchema = new Schema<IBooking>(
     clarificationNote: { type: String },
     pinVerifiedAt: { type: Date },
     pinVerifiedByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent', index: true },
+    createdByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent', index: true },
+    createdByAgentName: { type: String, trim: true },
+    leadSource: {
+      type: String,
+      enum: ['CUSTOMER_DIRECT', 'AGENT_SELF_COLLECT', 'AGENT_LEAD_ONLY'],
+      default: 'CUSTOMER_DIRECT',
+      index: true,
+    },
+    paymentCollectedByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent' },
+    paymentCollectionMode: { type: String, enum: ['CASH', 'UPI'] },
+    paymentCollectionRef: { type: String, trim: true },
+    paymentCollectedAt: { type: Date },
+    collectionFailureReason: { type: String, trim: true },
+    handover: {
+      type: {
+        receiverName: { type: String, required: true },
+        receiverStaffId: { type: String },
+        sealIntact: { type: Boolean, default: true },
+        coldChainConfirmed: { type: Boolean, default: true },
+        specimenCondition: {
+          type: String,
+          enum: ['GOOD', 'HEMOLYZED', 'CLOTTED', 'INSUFFICIENT', 'LEAKAGE', 'WRONG_TUBE', 'UNLABELLED'],
+          default: 'GOOD',
+        },
+        signatureDataUrl: { type: String },
+        notes: { type: String },
+        handedOverAt: { type: Date, required: true },
+        handedOverByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent', required: true },
+      },
+      _id: false,
+    },
     statusHistory: {
       type: [
         {

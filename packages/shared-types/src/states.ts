@@ -119,3 +119,31 @@ export const PARTNER_APPLICATION_STATES = [
   'REJECTED',
 ] as const;
 export type PartnerApplicationState = (typeof PARTNER_APPLICATION_STATES)[number];
+
+export const LEAD_SOURCES = [
+  'CUSTOMER_DIRECT',
+  'AGENT_SELF_COLLECT',
+  'AGENT_LEAD_ONLY',
+] as const;
+export type LeadSource = (typeof LEAD_SOURCES)[number];
+
+export const DOORSTEP_PAYMENT_MODES = ['CASH', 'UPI'] as const;
+export type DoorstepPaymentMode = (typeof DOORSTEP_PAYMENT_MODES)[number];
+
+export const SPECIMEN_CONDITIONS = [
+  'GOOD',
+  'HEMOLYZED',
+  'CLOTTED',
+  'INSUFFICIENT',
+  'LEAKAGE',
+  'WRONG_TUBE',
+  'UNLABELLED',
+] as const;
+export type SpecimenCondition = (typeof SPECIMEN_CONDITIONS)[number];
+
+export const MILESTONE_TIER_KEYS = [
+  'GOLD_CHAMPION',
+  'SILVER_SPECIALIST',
+  'BUSINESS_CATALYST',
+] as const;
+export type MilestoneTierKey = (typeof MILESTONE_TIER_KEYS)[number];

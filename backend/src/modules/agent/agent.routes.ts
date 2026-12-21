@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { canTransitionBookingState, type BookingState } from '@pathline/shared-types';
 import { env } from '../../config/env.js';
 import { UserModel } from '../../models/User.js';
-import { CollectionAgentModel, type ICollectionAgent } from '../../models/Partner.js';
+import { CollectionAgentModel } from '../../models/Partner.js';
 import { CollectionPartnerApplicationModel } from '../../models/CollectionOnboarding.js';
 import { BookingModel, SampleModel } from '../../models/Operations.js';
 import { CustomerAccountModel } from '../../models/CustomerBooking.js';
@@ -17,49 +17,33 @@ import { NotificationModel } from '../../models/Identity.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
-
 import { extractBearerOrCookieToken, recordAuditLog } from '../../middleware/auth.js';
 import { createAuthenticatedSession, normalizePhoneInput } from '../../services/identityService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
 import {
-  generateEarningForBooking,
+  getAgentWalletSummary,
   getDailyEarningsSummary,
   getWeeklyEarningsSummary,
   getMonthlyEarningsSummary,
   getPayoutHistory,
   generateEarningsCsv,
   getEarningsOverview,
-  approveEarningsForPayout,
-  completePayout
 } from '../../services/earningsService.js';
-import { dispatchBookingToAgents, isOfferValid, redispatchBooking } from '../../services/dispatchService.js';
+import { isOfferValid } from '../../services/dispatchService.js';
 import { getDrivingRoute } from '../../services/routingService.js';
 import { collectionPinVerifier } from '../../utils/collectionPin.js';
+import {
+  ACTIVE_QUEUE_STATUSES,
+  COMPLETED_COLLECTION_STATUSES,
+  DELIVERED_TO_LAB_STATUSES,
+  pendingOfferScope,
+  type AgentTokenPayload,
+} from './agentAuthContext.js';
+import { agentClinicalRouter } from './agentClinical.routes.js';
+import { agentRegisterOrderRouter } from './agentRegisterOrder.routes.js';
+import { agentErpMetaRouter } from './agentErpMeta.routes.js';
 
 export const agentRouter: RouterType = Router();
-
-interface AgentTokenPayload {
-  userId: string;
-  email: string;
-  fullName: string;
-  portalScope: 'agent';
-  agentId: string;
-  city: string;
-  tokenVersion?: number;
-}
-
-function pendingOfferScope(agent: Pick<ICollectionAgent, 'approvalStatus'|'kycVerified'|'availability'|'agentType'|'qualification'|'authorizedLaboratoryIds'|'pincodes'|'city'> | null, agentId: string) {
-  if (!agent?.kycVerified || agent.approvalStatus !== 'APPROVED' || agent.availability !== 'ONLINE' ||
-      agent.agentType !== 'PHLEBOTOMIST' || !agent.qualification?.trim()) return { _id: null };
-  return {
-    status: 'AGENT_ASSIGNMENT_PENDING', acceptanceStatus: 'ACCEPTED', assignedAgentId: null,
-    declinedAgentIds: { $ne: agentId }, collectionMethod: { $ne: 'LAB_VISIT' },
-    ...(agent.authorizedLaboratoryIds?.length ? { laboratoryId: { $in: agent.authorizedLaboratoryIds } } : {}),
-    ...(agent.pincodes?.length ? { pincode: { $in: agent.pincodes } } : { city: agent.city }),
-    appointmentDate: { $gte: new Date(Date.now() + 330 * 60000).toISOString().slice(0,10) },
-    $or: [{ acceptanceDeadline: { $gt: new Date() } }, { acceptanceDeadline: null }],
-  };
-}
 
 function authenticateAgent(req: Request, _res: Response, next: NextFunction): void {
   const token = extractBearerOrCookieToken(req);
@@ -182,11 +166,14 @@ agentRouter.use(authenticateAgent as never);
 agentRouter.get('/profile', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
-    const [user, agent] = await Promise.all([
+    const [user, agent, onboardingApp] = await Promise.all([
       UserModel.findById(principal.userId).select('-passwordHash -mfaSecret').lean(),
       CollectionAgentModel.findById(principal.agentId).lean(),
+      CollectionPartnerApplicationModel.findOne({ linkedAgentId: principal.agentId })
+        .select('applicationReference status documents kycStatus reviewNotes createdAt')
+        .lean(),
     ]);
-    sendSuccess(req, res, { user, agent });
+    sendSuccess(req, res, { user, agent, onboardingApp });
   } catch (err) {
     next(err);
   }
@@ -197,7 +184,7 @@ agentRouter.get('/dashboard', async (req, res, next) => {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
     const agent = await CollectionAgentModel.findById(principal.agentId).lean();
     const pendingAreaFilter = pendingOfferScope(agent, principal.agentId);
-    const [bookings, samples] = await Promise.all([
+    const [bookings, samples, wallet, earningsOverview, recentTxs] = await Promise.all([
       BookingModel.find({
         $or: [
           { assignedAgentId: principal.agentId },
@@ -205,6 +192,12 @@ agentRouter.get('/dashboard', async (req, res, next) => {
         ],
       }).lean(),
       SampleModel.find({ collectedByAgentId: principal.agentId }).lean(),
+      getAgentWalletSummary(principal.agentId),
+      getEarningsOverview(principal.agentId),
+      EarningTransactionModel.find({ agentId: principal.agentId })
+        .sort({ generatedAt: -1 })
+        .limit(180)
+        .lean(),
     ]);
 
     const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
@@ -213,24 +206,16 @@ agentRouter.get('/dashboard', async (req, res, next) => {
       String(booking.assignedAgentId ?? '') === principal.agentId,
     );
     const todayAssigned = owned.filter((booking) => booking.appointmentDate === today);
-    const completedStatuses = new Set([
-      'SAMPLE_COLLECTED',
-      'SAMPLE_IN_TRANSIT',
-      'SAMPLE_RECEIVED',
-      'SAMPLE_ACCEPTED',
-      'PROCESSING',
-      'REPORT_PUBLISHED',
-      'COMPLETED',
-    ]);
-    const todayCompleted = todayAssigned.filter((booking) => completedStatuses.has(booking.status));
-    const pendingStatuses = new Set([
-      'AGENT_ASSIGNMENT_PENDING',
-      'AGENT_ASSIGNED',
-      'AGENT_EN_ROUTE',
-      'AGENT_ARRIVED',
-      'PATIENT_VERIFIED',
-    ]);
-    const pending = todayAssigned.filter((booking) => pendingStatuses.has(booking.status));
+    const todayCompleted = todayAssigned.filter((booking) =>
+      COMPLETED_COLLECTION_STATUSES.has(booking.status),
+    );
+    const pending = todayAssigned.filter((booking) =>
+      ACTIVE_QUEUE_STATUSES.has(booking.status) &&
+      !COMPLETED_COLLECTION_STATUSES.has(booking.status),
+    );
+    const lifetimeDelivered = owned.filter((booking) =>
+      DELIVERED_TO_LAB_STATUSES.has(booking.status),
+    );
     const actionable = bookings
       .filter((booking) => booking.appointmentDate >= today)
       .sort((a, b) => {
@@ -241,9 +226,39 @@ agentRouter.get('/dashboard', async (req, res, next) => {
       ['AGENT_ASSIGNMENT_PENDING', 'AGENT_ASSIGNED', 'AGENT_EN_ROUTE', 'AGENT_ARRIVED', 'PATIENT_VERIFIED'].includes(booking.status),
     );
 
+    const goldDone = owned.filter(
+      (b) => b.leadSource === 'AGENT_SELF_COLLECT' && DELIVERED_TO_LAB_STATUSES.has(b.status),
+    ).length;
+
+    const buildSeries = (days: number) => {
+      const points: Array<{ date: string; label: string; collections: number; earningsInr: number }> = [];
+      for (let offset = days - 1; offset >= 0; offset--) {
+        const d = new Date(istNow.getTime() - offset * 86400000);
+        const key = d.toISOString().slice(0, 10);
+        const label = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+        const dayCols = owned.filter(
+          (b) => b.appointmentDate === key && COMPLETED_COLLECTION_STATUSES.has(b.status),
+        ).length;
+        const dayPaise = recentTxs
+          .filter((tx) => tx.generatedAt.toISOString().slice(0, 10) === key)
+          .reduce((s, tx) => s + tx.totalPaise, 0);
+        points.push({
+          date: key,
+          label,
+          collections: dayCols,
+          earningsInr: Math.round(dayPaise / 100),
+        });
+      }
+      return points;
+    };
+
+    const dailySeries7d = buildSeries(7);
+    const dailySeries30d = buildSeries(30);
+
     sendSuccess(req, res, {
       profile: {
         id: String(agent?._id ?? principal.agentId),
+        employeeCode: agent?.employeeCode ?? `AG-${principal.agentId.slice(-4).toUpperCase()}`,
         name: agent?.fullName ?? principal.fullName,
         city: agent?.city ?? principal.city,
         state: agent?.state ?? 'India',
@@ -251,11 +266,21 @@ agentRouter.get('/dashboard', async (req, res, next) => {
         availability: agent?.availability ?? 'OFFLINE',
         agentType: agent?.agentType ?? 'PHLEBOTOMIST',
         qualification: agent?.qualification ?? '',
+        walletBalancePaise: wallet.walletBalancePaise,
       },
       summary: {
+        todayTarget: 10,
         todayAssigned: todayAssigned.length,
         todayCompleted: todayCompleted.length,
         pending: pending.length,
+        todayEarningPaise: earningsOverview.today.totalPaise,
+        expectedTodayPaise: pending.length * wallet.baseFeePaise,
+        lifetimeDeliveries: lifetimeDelivered.length,
+        totalAssignedLifetime: owned.length,
+        lastWeekReceivedPaise: wallet.lastWeekReceivedPaise,
+        currentWeekExpectedPaise:
+          earningsOverview.week.totalPaise + pending.length * wallet.baseFeePaise,
+        baseFeePaise: wallet.baseFeePaise,
         awaitingHandover: samples.filter((sample) =>
           ['COLLECTED', 'IN_TRANSIT'].includes(sample.status),
         ).length,
@@ -263,6 +288,17 @@ agentRouter.get('/dashboard', async (req, res, next) => {
           booking.appointmentDate < today &&
           !['COMPLETED', 'CANCELLED', 'REPORT_PUBLISHED'].includes(booking.status),
         ).length,
+      },
+      activeMilestone: {
+        tierName: 'Gold Champion Goal: Complete 100 Deliveries in 180 Days',
+        current: goldDone,
+        target: 100,
+        progressPercent: Math.min(100, Math.round((goldDone / 100) * 100)),
+        unlockCopy: 'Unlocks ₹30 Lakhs Term Insurance + Mobile Recharge + Silver Coins & +₹100/order bonus.',
+      },
+      charts: {
+        dailySeries7d,
+        dailySeries30d,
       },
       nextAssignment: nextAssignment
         ? {
@@ -301,9 +337,16 @@ agentRouter.get('/assignments', async (req, res, next) => {
         pendingAreaFilter,
       ],
     })
-      .sort({ createdAt: -1 })
-      .limit(30)
+      .sort({ appointmentDate: -1, createdAt: -1 })
+      .limit(100)
       .lean();
+
+    const samples = await SampleModel.find({
+      bookingId: { $in: bookings.map((b) => b._id) },
+    })
+      .select('bookingId barcode containerType condition status')
+      .lean();
+    const sampleByBooking = new Map(samples.map((s) => [String(s.bookingId), s]));
 
     // Hide full address & patient name before assignment acceptance, and exclude expired offers
     const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -314,6 +357,7 @@ agentRouter.get('/assignments', async (req, res, next) => {
       })
       .map((b) => {
         const isPendingOffer = b.status === 'AGENT_ASSIGNMENT_PENDING';
+        const sample = sampleByBooking.get(String(b._id));
         return {
           _id: b._id,
           bookingNumber: b.bookingNumber,
@@ -323,11 +367,27 @@ agentRouter.get('/assignments', async (req, res, next) => {
           appointmentDate: b.appointmentDate,
           appointmentSlot: b.appointmentSlot,
           laboratoryName: b.laboratoryName,
+          laboratoryId: b.laboratoryId,
           testsSummary: isPendingOffer ? [] : b.testsSummary,
           addressSummary: isPendingOffer ? `${b.city} • PIN ${b.pincode}` : b.addressSummary,
           patientName: isPendingOffer ? 'Verified Patient (Shown after accept)' : b.patientName,
           collectionLocation: isPendingOffer ? null : b.collectionLocation ?? null,
           payoutPaise: b.packageSnapshot?.collectionChargesPaise ?? 0,
+          totalPaise: b.totalPaise,
+          paymentStatus: b.paymentStatus,
+          paymentCollectionMode: b.paymentCollectionMode,
+          paymentCollectionRef: b.paymentCollectionRef,
+          leadSource: b.leadSource ?? 'CUSTOMER_DIRECT',
+          pinVerifiedAt: b.pinVerifiedAt ?? null,
+          handover: b.handover ?? null,
+          sample: sample
+            ? {
+                barcode: sample.barcode,
+                containerType: sample.containerType,
+                condition: sample.condition,
+                status: sample.status,
+              }
+            : null,
         };
       });
 
@@ -371,9 +431,12 @@ agentRouter.get('/offers', async (req, res, next) => {
       locality: `${booking.city} · PIN ${booking.pincode}`,
       appointmentDate: booking.appointmentDate,
       appointmentSlot: booking.appointmentSlot,
-      testsSummary: [],
+      testsSummary: booking.testsSummary?.slice(0, 3) ?? [],
+      testCount: booking.testsSummary?.length ?? 1,
       laboratoryName: booking.laboratoryName,
       paymentStatus: booking.paymentStatus,
+      totalPaise: booking.totalPaise,
+      leadSource: booking.leadSource ?? 'CUSTOMER_DIRECT',
       distanceKm: distanceKm(booking),
       expiresAt: booking.acceptanceDeadline ?? null,
     })));
@@ -666,6 +729,9 @@ agentRouter.post('/assignments/:id/status', async (req, res, next) => {
     const prev = booking.status;
     booking.$where = { status: prev, assignedAgentId: booking.assignedAgentId };
     booking.status = nextStatus as BookingState;
+    if (nextStatus === 'COLLECTION_FAILED' && notes) {
+      booking.collectionFailureReason = notes;
+    }
     booking.statusHistory.push({
       from: prev,
       to: nextStatus,
@@ -674,9 +740,15 @@ agentRouter.post('/assignments/:id/status', async (req, res, next) => {
       reason: notes ?? `Updated by ${principal.fullName}`,
       timestamp: new Date(),
     });
-    await mongoose.connection.transaction(async session => {
-    await booking.save({session});
-    if (nextStatus === 'SAMPLE_COLLECTED') {
+    await mongoose.connection.transaction(async (session) => {
+      await booking.save({ session });
+      if (nextStatus === 'COLLECTION_FAILED') {
+        await CollectionAgentModel.findOneAndUpdate(
+          { _id: principal.agentId, activeAssignments: { $gt: 0 } },
+          { $inc: { activeAssignments: -1 } },
+          { session },
+        );
+      } else if (nextStatus === 'SAMPLE_COLLECTED') {
       const sampleCode = barcode?.trim() || 'SMP-' + new mongoose.Types.ObjectId().toString();
       await SampleModel.findOneAndUpdate(
         { bookingId: booking._id },
@@ -739,15 +811,15 @@ agentRouter.post('/assignments/:id/status', async (req, res, next) => {
           channels: ['IN_APP', 'SMS'],
         });
       }
-      if (nextStatus === 'SAMPLE_RECEIVED') {
+      if (nextStatus === 'COLLECTION_FAILED') {
         await dispatchNotification({
-          recipientPortalScope: 'laboratory',
-          type: 'SAMPLE_DELIVERED_TO_LAB',
-          title: `Sample Delivered (#${booking.bookingNumber})`,
-          message: `Collected specimen handed over to ${booking.laboratoryName} by ${principal.fullName}.`,
+          recipientPortalScope: 'admin',
+          type: 'COLLECTION_FAILED',
+          title: `Collection Failed (#${booking.bookingNumber})`,
+          message: `${principal.fullName}: ${notes || 'Specimen collection could not be completed'}.`,
           entityType: 'Booking',
           entityId: String(booking._id),
-        });
+        }).catch(() => undefined);
       }
     }
 
@@ -912,86 +984,6 @@ agentRouter.get('/samples', async (req, res, next) => {
   }
 });
 
-agentRouter.post('/assignments/:id/collect', async (req, res, next) => {
-  try {
-    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
-    const { id } = req.params;
-    const body = z
-      .object({
-        containerType: z.string().min(1).max(80),
-        fastingConfirmed: z.boolean(),
-        quantityMl: z.number().min(0).max(5000),
-        notes: z.string().max(500).optional(),
-      })
-      .parse(req.body);
-
-    const booking = await BookingModel.findById(id);
-    if (!booking) throw new AppError('Assignment not found', 404, 'NOT_FOUND');
-    if (
-      booking.assignedAgentId?.toString() !== principal.agentId
-    ) {
-      throw new AppError('Not assigned to this agent', 403, 'FORBIDDEN');
-    }
-
-    if (!booking.pinVerifiedAt || String(booking.pinVerifiedByAgentId) !== principal.agentId ||
-      (booking.status !== 'PATIENT_VERIFIED' && booking.status !== 'SAMPLE_COLLECTED')) {
-      throw new AppError(
-        'Patient verification is required before collection can be recorded',
-        409,
-        'PATIENT_VERIFICATION_REQUIRED',
-      );
-    }
-
-    await mongoose.connection.transaction(async session => {
-    await SampleModel.findOneAndUpdate(
-      { bookingId: booking._id, status: { $in: ['LABEL_GENERATED', 'COLLECTED'] } },
-      {
-        $setOnInsert: {
-          bookingNumber: booking.bookingNumber, sampleCode: 'SMP-' + new mongoose.Types.ObjectId().toString(),
-          laboratoryId: booking.laboratoryId, laboratoryName: booking.laboratoryName,
-          sampleType: body.containerType,
-        },
-        containerType: body.containerType,
-        fastingConfirmed: body.fastingConfirmed,
-        quantityMl: body.quantityMl,
-        collectedByName: principal.fullName,
-        collectedByAgentId: principal.agentId,
-        status: 'COLLECTED',
-        collectedAt: new Date(),
-        currentCustodyHolder: principal.fullName,
-        $push: {
-          custodyEvents: {
-            eventType: 'SAMPLE_COLLECTED',
-            actorName: principal.fullName,
-            actorRole: 'COLLECTION_AGENT',
-            notes: body.notes,
-            timestamp: new Date(),
-          },
-        },
-      },
-      { upsert: true, new: true, session },
-    );
-
-    if (booking.status !== 'SAMPLE_COLLECTED') {
-      booking.status = 'SAMPLE_COLLECTED';
-      booking.statusHistory.push({
-        from: 'PATIENT_VERIFIED',
-        to: 'SAMPLE_COLLECTED',
-        actorId: principal.userId,
-        actorName: principal.fullName,
-        actorRole: 'COLLECTION_AGENT',
-        timestamp: new Date(),
-      });
-      await booking.save({session});
-    }
-    });
-    emitSyncEvent('booking:updated', { bookingNumber: booking.bookingNumber });
-    sendSuccess(req, res, { collected: true });
-  } catch (err) {
-    next(err);
-  }
-});
-
 agentRouter.post('/heartbeat', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
@@ -1002,24 +994,27 @@ agentRouter.post('/heartbeat', async (req, res, next) => {
         accuracyMeters: z.number().min(0).optional(),
       })
       .parse(req.body);
+    const now = new Date();
     const $set: Record<string, unknown> = {
-      'lastLocation.updatedAt': new Date(),
+      lastSeenAt: now,
     };
     if (typeof body.lat === 'number' && typeof body.lng === 'number') {
       $set.lastLocation = {
         lat: body.lat,
         lng: body.lng,
         accuracyMeters: body.accuracyMeters,
-        updatedAt: new Date(),
+        updatedAt: now,
       };
       $set.dispatchLocation = {
         type: 'Point',
         coordinates: [body.lng, body.lat],
-        updatedAt: new Date(),
+        updatedAt: now,
       };
+    } else {
+      $set['lastLocation.updatedAt'] = now;
     }
     await CollectionAgentModel.findByIdAndUpdate(principal.agentId, { $set });
-    sendSuccess(req, res, { heartbeatAt: new Date().toISOString() });
+    sendSuccess(req, res, { heartbeatAt: now.toISOString() });
   } catch (err) {
     next(err);
   }
@@ -1029,24 +1024,16 @@ agentRouter.get('/performance', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
     const [owned, samples] = await Promise.all([
-      BookingModel.find({
-        assignedAgentId: principal.agentId,
-      }).lean(),
+      BookingModel.find({ assignedAgentId: principal.agentId }).lean(),
       SampleModel.find({ collectedByAgentId: principal.agentId }).lean(),
     ]);
-    const completedStatuses = new Set([
-      'SAMPLE_COLLECTED',
-      'SAMPLE_IN_TRANSIT',
-      'SAMPLE_RECEIVED',
-      'SAMPLE_ACCEPTED',
-      'PROCESSING',
-      'REPORT_PUBLISHED',
-      'COMPLETED',
-    ]);
-    const accepted = owned.filter((booking) =>
-      !['AGENT_ASSIGNMENT_PENDING', 'ASSIGNMENT_FAILED', 'CANCELLED'].includes(booking.status),
+    const accepted = owned.filter(
+      (booking) =>
+        !['AGENT_ASSIGNMENT_PENDING', 'ASSIGNMENT_FAILED', 'CANCELLED'].includes(booking.status),
     );
-    const completed = owned.filter((booking) => completedStatuses.has(booking.status));
+    const completed = owned.filter((booking) =>
+      COMPLETED_COLLECTION_STATUSES.has(booking.status),
+    );
     const rejected = samples.filter((sample) => sample.status === 'REJECTED').length;
     sendSuccess(req, res, {
       timezone: 'Asia/Kolkata',
@@ -1058,26 +1045,10 @@ agentRouter.get('/performance', async (req, res, next) => {
           accepted.length > 0 ? Math.round((completed.length / accepted.length) * 100) : null,
         acceptanceRate:
           owned.length > 0 ? Math.round((accepted.length / owned.length) * 100) : null,
-        onTimeArrivalRate: null,
-        averageCollectionDurationMinutes: null,
-        sampleHandoverCompliance: null,
         sampleRejectionRate:
           samples.length > 0 ? Math.round((rejected / samples.length) * 100) : null,
-        recollectionCount: owned.filter((booking) => booking.status === 'RECOLLECTION_REQUIRED').length,
-        verifiedRatings: null,
-        totalDistanceKm: null,
-      },
-      outcomes: {
-        completed: completed.length,
-        pending: accepted.filter((booking) => !completedStatuses.has(booking.status)).length,
-        failed: owned.filter((booking) => ['COLLECTION_FAILED', 'ASSIGNMENT_FAILED'].includes(booking.status)).length,
-        cancelled: owned.filter((booking) => booking.status === 'CANCELLED').length,
-      },
-      samples: {
-        collected: samples.filter((sample) => sample.status === 'COLLECTED').length,
-        inTransit: samples.filter((sample) => sample.status === 'IN_TRANSIT').length,
-        accepted: samples.filter((sample) => sample.status === 'ACCEPTED').length,
-        rejected,
+        recollectionCount: owned.filter((booking) => booking.status === 'RECOLLECTION_REQUIRED')
+          .length,
       },
     });
   } catch (err) {
@@ -1129,7 +1100,11 @@ agentRouter.get('/history', async (req, res, next) => {
       if (to) (filter.appointmentDate as Record<string, string>).$lte = to;
     }
     const [items, total] = await Promise.all([
-      BookingModel.find(filter).sort({ appointmentDate: -1, updatedAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      BookingModel.find(filter)
+        .sort({ appointmentDate: -1, updatedAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
       BookingModel.countDocuments(filter),
     ]);
     sendSuccess(req, res, { items, page, limit, total, pages: Math.ceil(total / limit) });
@@ -1141,19 +1116,35 @@ agentRouter.get('/history', async (req, res, next) => {
 agentRouter.get('/earnings', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
-    const overview = await getEarningsOverview(principal.agentId);
+    const [overview, wallet, transactions, payouts] = await Promise.all([
+      getEarningsOverview(principal.agentId),
+      getAgentWalletSummary(principal.agentId),
+      EarningTransactionModel.find({ agentId: principal.agentId })
+        .sort({ generatedAt: -1 })
+        .limit(60)
+        .lean(),
+      getPayoutHistory(principal.agentId, { limit: 25, offset: 0 }),
+    ]);
+
     sendSuccess(req, res, {
       integrationStatus: 'ACTIVE',
       summary: {
         todayPaise: overview.today.totalPaise,
         weekPaise: overview.week.totalPaise,
         monthPaise: overview.month.totalPaise,
-        pendingPaise: overview.pendingPaise,
-        paidPaise: 0, // will be calculated from history
+        pendingPaise: wallet.pendingApprovalPaise,
+        paidPaise: wallet.paidPaise,
+        walletBalancePaise: wallet.walletBalancePaise,
+        withdrawablePaise: wallet.withdrawablePaise,
+        lastWeekReceivedPaise: wallet.lastWeekReceivedPaise,
+        baseFeePaise: wallet.baseFeePaise,
+        perKmPaise: wallet.perKmPaise,
       },
       today: { totalPaise: overview.today.totalPaise, completedCount: overview.today.completedCount },
       week: { totalPaise: overview.week.totalPaise, completedCount: overview.week.completedCount },
       month: { totalPaise: overview.month.totalPaise, completedCount: overview.month.completedCount },
+      transactions,
+      payouts: payouts.payouts,
     });
   } catch (err) {
     next(err);
@@ -1377,3 +1368,7 @@ agentRouter.post('/location', async (req, res, next) => {
     next(err);
   }
 });
+
+agentRouter.use(agentClinicalRouter);
+agentRouter.use(agentRegisterOrderRouter);
+agentRouter.use(agentErpMetaRouter);

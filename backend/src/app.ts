@@ -1,4 +1,4 @@
-﻿import express, { type Express, type RequestHandler } from 'express';
+import express, { type Express, type RequestHandler } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -85,7 +85,7 @@ export function createApp(): Express {
   app.use(
     rateLimit({
       windowMs: 60 * 1000,
-      max: 120,
+      max: env.NODE_ENV === 'production' ? 300 : 1000,
       message: { success: false, error: { code: 'RATE_LIMIT', message: 'Too many requests. Try again later.' } },
       standardHeaders: true,
       legacyHeaders: false,

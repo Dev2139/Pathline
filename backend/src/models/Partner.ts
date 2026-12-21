@@ -140,6 +140,20 @@ export interface ICollectionAgent extends Document {
   lastSeenAt?: Date;
   kycVerified: boolean;
   suspensionReason?: string;
+  employeeCode?: string;
+  experienceYears?: number;
+  languagesKnown?: string[];
+  residentialAddress?: string;
+  vehicleType?: string;
+  vehicleNumber?: string;
+  payoutAccount?: {
+    mode: 'UPI' | 'BANK';
+    upiId?: string;
+    bankName?: string;
+    accountHolderName?: string;
+    accountNumberMasked?: string;
+    ifscCode?: string;
+  };
 }
 
 const agentSchema = new Schema<ICollectionAgent>(
@@ -182,17 +196,32 @@ const agentSchema = new Schema<ICollectionAgent>(
       _id: false,
     },
     dispatchLocation: {
-      type: {
-        type: { type: String, enum: ['Point'] },
-        coordinates: { type: [Number] },
-        updatedAt: Date,
-      },
+      type: { type: String, enum: ['Point'] },
+      coordinates: { type: [Number], default: undefined },
+      updatedAt: Date,
       _id: false,
     },
     currentDutyStartedAt: { type: Date },
     lastSeenAt: { type: Date },
     kycVerified: { type: Boolean, default: false },
     suspensionReason: { type: String },
+    employeeCode: { type: String, trim: true },
+    experienceYears: { type: Number, min: 0, max: 60 },
+    languagesKnown: { type: [String], default: [] },
+    residentialAddress: { type: String, trim: true },
+    vehicleType: { type: String, trim: true },
+    vehicleNumber: { type: String, trim: true },
+    payoutAccount: {
+      type: {
+        mode: { type: String, enum: ['UPI', 'BANK'], default: 'UPI' },
+        upiId: { type: String, trim: true },
+        bankName: { type: String, trim: true },
+        accountHolderName: { type: String, trim: true },
+        accountNumberMasked: { type: String, trim: true },
+        ifscCode: { type: String, uppercase: true, trim: true },
+      },
+      _id: false,
+    },
   },
   { timestamps: true },
 );
