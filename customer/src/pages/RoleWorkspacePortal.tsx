@@ -3,11 +3,17 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
+  Award,
   BadgeIndianRupee,
   Bell,
+  BookOpen,
+  FileText,
+  Headset,
+  HelpCircle,
   History,
   LayoutDashboard,
   PackageCheck,
+  PlusCircle,
   Route,
   ShieldCheck,
   Truck,
@@ -47,7 +53,9 @@ import { resolveDashboardPath, type PortalAudience } from '@pathline/shared-type
 import { toast } from 'sonner';
 import { useAuthStore } from '../stores/authStore';
 import { customerApiClient, marketplaceService } from '../services/marketplaceService';
+import { agentPortalService, formatInr } from '../services/agentPortalService';
 import { getPortalOrigin } from '../config/portals';
+import { PATHLINE_LOGO_URL } from '../components/common/BrandMark';
 import { CollectionAgentPortal } from './CollectionAgentPortal';
 
 export const RoleWorkspacePortal: React.FC<{
@@ -66,6 +74,13 @@ export const RoleWorkspacePortal: React.FC<{
   regionFilterRef.current = { state: selectedStateFilter, city: selectedCityFilter };
 
   const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+  const activeScope = user?.portalScope ?? 'customer';
+  const entityId =
+    expectedScope === 'laboratory'
+      ? (user?.laboratoryId ?? user?.id ?? '')
+      : expectedScope === 'agent'
+        ? (user?.collectionAgentId ?? user?.id ?? '')
+        : (user?.id ?? '');
 
   const { data: notifData } = useQuery({
     queryKey: ['workspace-notifications', user?.id],
@@ -74,17 +89,23 @@ export const RoleWorkspacePortal: React.FC<{
         items: Array<{ _id: string; title: string; message: string; isRead: boolean; createdAt: string }>;
         unreadCount: number;
       }>('/notifications'),
-    enabled: Boolean(isAuthenticated && accessToken),
+    enabled: Boolean(isAuthenticated && accessToken && activeScope !== 'agent'),
     refetchInterval: 30_000,
   });
 
-  const activeScope = user?.portalScope ?? 'customer';
-  const entityId =
-    expectedScope === 'laboratory'
-      ? (user?.laboratoryId ?? user?.id ?? '')
-      : expectedScope === 'agent'
-        ? (user?.collectionAgentId ?? user?.id ?? '')
-        : (user?.id ?? '');
+  const agentHeaderDashQ = useQuery({
+    queryKey: ['agent-dashboard'],
+    queryFn: () => agentPortalService.getDashboard(),
+    enabled: Boolean(isAuthenticated && accessToken && activeScope === 'agent' && expectedScope === 'agent'),
+    staleTime: 25_000,
+  });
+
+  const agentHeaderNotifQ = useQuery({
+    queryKey: ['agent-notifications'],
+    queryFn: () => agentPortalService.getNotifications(),
+    enabled: Boolean(isAuthenticated && accessToken && activeScope === 'agent' && expectedScope === 'agent'),
+    staleTime: 25_000,
+  });
 
   const normalizedSection = useMemo(() => {
     const clean = location.pathname.replace(/\/+$/, '');
@@ -234,19 +255,58 @@ export const RoleWorkspacePortal: React.FC<{
         : expectedScope === 'agent'
           ? [
               {
-                  label: 'OPERATIONS',
+                label: 'FIELD OPERATIONS',
                 items: [
-                  { key: 'dashboard', label: 'Field Overview', icon: LayoutDashboard },
-                  { key: 'assignments', label: 'Assignments', icon: Truck },
-                    { key: 'routes', label: 'Route Planner', icon: Route },
-                    { key: 'samples', label: 'Sample Tracking', icon: PackageCheck },
-                    { key: 'handover', label: 'Lab Handover', icon: ShieldCheck },
-                    { key: 'earnings', label: 'My Earnings', icon: BadgeIndianRupee },
-                    { key: 'performance', label: 'Performance', icon: Activity },
-                    { key: 'history', label: 'Collection History', icon: History },
-                    { key: 'notifications', label: 'Notifications', icon: Bell },
-                    { key: 'profile', label: 'My Profile', icon: UserRound },
-                    { key: 'support', label: 'Support', icon: Wallet },
+                  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+                  {
+                    key: 'assignments',
+                    label: 'Patient Queue',
+                    icon: Truck,
+                    badge: agentHeaderDashQ.data?.summary.pending || undefined,
+                  },
+                  { key: 'routes', label: 'Live Route & Map', icon: Route },
+                  { key: 'register-order', label: 'Register & Book Order', icon: PlusCircle },
+                ],
+              },
+              {
+                label: 'SAMPLES & LAB',
+                items: [
+                  { key: 'samples', label: 'Sample Custody', icon: PackageCheck },
+                  {
+                    key: 'handover',
+                    label: 'Lab Handover (CoC)',
+                    icon: ShieldCheck,
+                    badge: agentHeaderDashQ.data?.summary.awaitingHandover || undefined,
+                  },
+                  { key: 'history', label: 'Collection History', icon: History },
+                ],
+              },
+              {
+                label: 'REWARDS & WALLET',
+                items: [
+                  { key: 'earnings', label: 'Earnings & Payouts', icon: BadgeIndianRupee },
+                  { key: 'awards', label: 'Awards & 3-Tier Milestones', icon: Award },
+                ],
+              },
+              {
+                label: 'GUIDELINES & ACCOUNT',
+                items: [
+                  { key: 'documents', label: 'SOP Documents', icon: FileText },
+                  { key: 'profile', label: 'Profile & Coverage PINs', icon: UserRound },
+                ],
+              },
+              {
+                label: 'QUICK RESOURCES',
+                items: [
+                  { key: 'faq', label: 'FAQ Guide', icon: HelpCircle },
+                  {
+                    key: 'notifications',
+                    label: 'Notifications',
+                    icon: Bell,
+                    badge:
+                      (agentHeaderNotifQ.data ?? []).filter((n) => !n.isRead).length || undefined,
+                  },
+                  { key: 'support', label: 'Live Support Desk', icon: Headset },
                 ],
               },
             ]
@@ -361,6 +421,13 @@ export const RoleWorkspacePortal: React.FC<{
   const shellContent = (
     <EnterpriseShell
       portalTitle={portalSubtitle}
+      brandLogo={
+        <img
+          src={PATHLINE_LOGO_URL}
+          alt="Pathline Diagnostics"
+          className="h-7 w-auto max-w-[138px] rounded-md bg-white px-1.5 py-0.5 object-contain"
+        />
+      }
       userName={user.name}
       userRole={
         expectedScope === 'admin'
@@ -377,9 +444,15 @@ export const RoleWorkspacePortal: React.FC<{
           ? labTab
           : expectedScope === 'super-admin'
             ? saActiveKey
-            : normalizedSection.startsWith('labs/')
-              ? 'labs'
-              : normalizedSection
+            : expectedScope === 'agent'
+              ? normalizedSection.startsWith('assignments/')
+                ? 'assignments'
+                : normalizedSection === 'performance'
+                  ? 'awards'
+                  : normalizedSection
+              : normalizedSection.startsWith('labs/')
+                ? 'labs'
+                : normalizedSection
       }
       onSelectNav={(key) => {
         if (isAdminScope) {
@@ -400,7 +473,71 @@ export const RoleWorkspacePortal: React.FC<{
         });
       }}
       headerRight={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {expectedScope === 'agent' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate(`${basePrefix}/register-order`)}
+                className="hidden items-center gap-1.5 rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] sm:inline-flex"
+              >
+                <PlusCircle className="h-3.5 w-3.5" /> Book Test / Order
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const currentAvail = agentHeaderDashQ.data?.profile.availability ?? 'OFFLINE';
+                  const nextAvail = currentAvail === 'ONLINE' ? 'OFFLINE' : 'ONLINE';
+                  void agentPortalService
+                    .setAvailability(nextAvail)
+                    .then(() => {
+                      toast.success(
+                        nextAvail === 'ONLINE'
+                          ? 'You are Online & Ready for Pickups'
+                          : 'Switched status to Offline',
+                      );
+                      void qc.invalidateQueries({ queryKey: ['agent-dashboard'] });
+                      void qc.invalidateQueries({ queryKey: ['agent-offers'] });
+                      void qc.invalidateQueries({ queryKey: ['agent-profile'] });
+                    })
+                    .catch((err) =>
+                      toast.error(err instanceof Error ? err.message : 'Unable to update status'),
+                    );
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold ${
+                  agentHeaderDashQ.data?.profile.availability === 'ONLINE'
+                    ? 'bg-[#DCFCE7] text-[#15803D]'
+                    : 'border border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    agentHeaderDashQ.data?.profile.availability === 'ONLINE'
+                      ? 'bg-[#16A34A]'
+                      : 'bg-[#94A3B8]'
+                  }`}
+                />
+                {agentHeaderDashQ.data?.profile.availability === 'ONLINE'
+                  ? 'Ready for Pickups'
+                  : 'Go Online'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`${basePrefix}/earnings`)}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] bg-[#FFCC00] px-3 py-1.5 text-xs font-extrabold text-[#101828]"
+              >
+                <Wallet className="h-3.5 w-3.5" />
+                {formatInr(agentHeaderDashQ.data?.profile.walletBalancePaise ?? 0)}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`${basePrefix}/documents`)}
+                className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FFCC00] md:inline-flex"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-[#0F766E]" /> SOP Guide
+              </button>
+            </>
+          ) : null}
           {expectedScope === 'laboratory' ? (
             <span className="hidden items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-[#F6F8FA] px-2.5 py-1 text-[11px] font-semibold text-[#101828] sm:inline-flex">
               <Activity
@@ -412,14 +549,40 @@ export const RoleWorkspacePortal: React.FC<{
             </span>
           ) : null}
           <NotificationCenter
-            items={notifData?.items ?? []}
-            unreadCount={notifData?.unreadCount ?? 0}
+            items={
+              expectedScope === 'agent'
+                ? (agentHeaderNotifQ.data ?? []).map((n) => ({
+                    _id: n.id,
+                    title: n.title,
+                    message: n.message,
+                    isRead: n.isRead,
+                    createdAt: n.timestamp,
+                  }))
+                : (notifData?.items ?? [])
+            }
+            unreadCount={
+              expectedScope === 'agent'
+                ? (agentHeaderNotifQ.data ?? []).filter((n) => !n.isRead).length
+                : (notifData?.unreadCount ?? 0)
+            }
             onMarkRead={(id) => {
+              if (expectedScope === 'agent') {
+                void agentPortalService.markNotificationRead(id).then(() => {
+                  void qc.invalidateQueries({ queryKey: ['agent-notifications'] });
+                });
+                return;
+              }
               void customerApiClient.patch(`/notifications/${id}/read`).then(() => {
                 void qc.invalidateQueries({ queryKey: ['workspace-notifications'] });
               });
             }}
             onMarkAllRead={() => {
+              if (expectedScope === 'agent') {
+                void agentPortalService.markAllNotificationsRead().then(() => {
+                  void qc.invalidateQueries({ queryKey: ['agent-notifications'] });
+                });
+                return;
+              }
               void customerApiClient.patch('/notifications/read-all').then(() => {
                 void qc.invalidateQueries({ queryKey: ['workspace-notifications'] });
               });
