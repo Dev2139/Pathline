@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   Send,
+  Star,
   Trash2,
 } from 'lucide-react';
 import { Button, EnterpriseBadge } from '@pathline/shared-ui';
@@ -71,6 +72,8 @@ function emptyDraftPackage(): Partial<PackageRecord> {
     laboratoryName: 'Pathline Franchise Network',
     mrpPaise: 299900,
     pricePaise: 149900,
+    b2bCostPaise: 75000,
+    isRecommended: false,
     twoMemberPricePaise: 279900,
     collectionChargesPaise: 0,
     fastingRequired: false,
@@ -105,9 +108,12 @@ function emptyDraftPackage(): Partial<PackageRecord> {
   };
 }
 
-export const PackageManagementPage: React.FC = () => {
+export const PackageManagementPage: React.FC<{ initialOpenNew?: boolean }> = ({
+  initialOpenNew,
+}) => {
   const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
+  const didOpenNewRef = useRef(false);
   const { data: packages = [], isLoading } = useQuery({
     queryKey: ['admin', 'packages'],
     queryFn: adminApi.getPackages,
@@ -176,6 +182,34 @@ export const PackageManagementPage: React.FC = () => {
     setSelectedPkgId('NEW');
     setActiveTab('Basic Info');
   };
+
+  useEffect(() => {
+    if (initialOpenNew && !didOpenNewRef.current) {
+      didOpenNewRef.current = true;
+      openNewPackage();
+    }
+  }, [initialOpenNew]);
+
+  const toggleRecommendedMutation = useMutation({
+    mutationFn: ({ id, isRecommended }: { id: string; isRecommended: boolean }) =>
+      adminApi.togglePackageRecommended(id, isRecommended),
+    onSuccess: (updated) => {
+      toast.success(
+        `${updated.name} ${updated.isRecommended ? 'marked Recommended' : 'removed from Recommended'}`,
+      );
+      void qc.invalidateQueries({ queryKey: ['admin', 'packages'] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Unable to toggle status'),
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: (id: string) => adminApi.archivePackage(id),
+    onSuccess: () => {
+      toast.success('Package archived');
+      void qc.invalidateQueries({ queryKey: ['admin', 'packages'] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Archive failed'),
+  });
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -420,6 +454,14 @@ export const PackageManagementPage: React.FC = () => {
                   onChange={(e) => setDraft((d) => ({ ...d, featured: e.target.checked }))}
                 />
                 Featured Package (Shows Featured badge)
+              </label>
+              <label className="flex items-center gap-2 font-semibold text-[#344054]">
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.isRecommended)}
+                  onChange={(e) => setDraft((d) => ({ ...d, isRecommended: e.target.checked }))}
+                />
+                Recommended Package (Homepage &amp; Partner Priority)
               </label>
               <label className="flex items-center gap-2 font-semibold text-[#344054]">
                 <input
@@ -857,6 +899,21 @@ export const PackageManagementPage: React.FC = () => {
                     type="number"
                     value={draft.pricePaise ?? 0}
                     onChange={(e) => setDraft((d) => ({ ...d, pricePaise: Number(e.target.value) }))}
+                    className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#344054]">B2B Lab Cost (Paise)</label>
+                  <input
+                    type="number"
+                    value={draft.b2bCostPaise ?? ''}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        b2bCostPaise: e.target.value ? Number(e.target.value) : undefined,
+                      }))
+                    }
+                    placeholder="Lab procurement / settlement rate"
                     className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
                   />
                 </div>
@@ -1364,11 +1421,11 @@ export const PackageManagementPage: React.FC = () => {
           <thead className="bg-[#F8FAFC] text-[11px] uppercase text-[#667085]">
             <tr>
               <th className="p-3.5">Package</th>
-              <th className="p-3.5">Tests & Params</th>
-              <th className="p-3.5">Business Model</th>
+              <th className="p-3.5">Tests &amp; Params</th>
+              <th className="p-3.5">Priority</th>
               <th className="p-3.5">Publication</th>
               <th className="p-3.5">Medical Review</th>
-              <th className="p-3.5 text-right">Price</th>
+              <th className="p-3.5 text-right">Selling / B2B</th>
               <th className="p-3.5 text-right">Actions</th>
             </tr>
           </thead>
@@ -1385,13 +1442,32 @@ export const PackageManagementPage: React.FC = () => {
                   <td className="p-3.5">
                     <p className="font-bold text-[#101828]">{p.name}</p>
                     <p className="text-[11px] text-[#667085]">
-                      {p.packageCode || p.slug}
+                      {p.packageCode || p.slug} • {p.businessModel ?? 'FRANCHISE'}
                     </p>
                   </td>
                   <td className="p-3.5 font-semibold text-[#344054]">
                     {p.testCount ?? p.includedTestNames.length} Tests • {p.parameterCount} Params
                   </td>
-                  <td className="p-3.5">{p.businessModel ?? 'FRANCHISE'}</td>
+                  <td className="p-3.5">
+                    <button
+                      type="button"
+                      disabled={toggleRecommendedMutation.isPending}
+                      onClick={() =>
+                        toggleRecommendedMutation.mutate({
+                          id: p._id,
+                          isRecommended: !p.isRecommended,
+                        })
+                      }
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                        p.isRecommended
+                          ? 'bg-[#FEF3C7] text-[#B45309] ring-1 ring-[#F59E0B]/40'
+                          : 'bg-[#F1F5F9] text-[#64748B] hover:bg-[#FFF9E5]'
+                      }`}
+                    >
+                      <Star className="h-3 w-3" />
+                      {p.isRecommended ? 'Recommended' : 'Standard'}
+                    </button>
+                  </td>
                   <td className="p-3.5">
                     <EnterpriseBadge
                       tone={
@@ -1410,8 +1486,11 @@ export const PackageManagementPage: React.FC = () => {
                       {p.medicalReviewStatus}
                     </EnterpriseBadge>
                   </td>
-                  <td className="p-3.5 text-right font-bold tabular-nums">
-                    {formatInr(p.pricePaise)}
+                  <td className="p-3.5 text-right tabular-nums">
+                    <p className="font-bold text-[#101828]">{formatInr(p.pricePaise)}</p>
+                    <p className="text-[10px] text-[#667085]">
+                      B2B {formatInr(p.b2bCostPaise ?? Math.round(p.pricePaise * 0.55))}
+                    </p>
                   </td>
                   <td className="p-3.5 text-right">
                     <div className="inline-flex items-center gap-1.5">
@@ -1429,6 +1508,14 @@ export const PackageManagementPage: React.FC = () => {
                         className="rounded-lg border border-[#E4E7EC] p-1 text-[#667085] hover:border-[#FFCC00] hover:text-[#101828]"
                       >
                         <Copy className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => archiveMutation.mutate(p._id)}
+                        title="Archive package"
+                        className="rounded-lg border border-[#FECACA] p-1 text-[#DC2626] hover:bg-[#FEF2F2]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </td>

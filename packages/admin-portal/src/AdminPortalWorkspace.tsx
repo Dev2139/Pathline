@@ -1,31 +1,16 @@
 import React from 'react';
 import { useAdminPortal } from './context/AdminPortalContext.js';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.js';
-import {
-  AdminBookingsView,
-  AdminCatalogueTestsView,
-  AdminGenericListView,
-  AdminReportsMetadataView,
-} from './pages/AdminOperationsPages.js';
+import { AdminGenericListView } from './pages/AdminOperationsPages.js';
 import { CollectionApplicationsPage } from './pages/CollectionApplicationsPage.js';
-import {
-  EscalationsAndExtrasView,
-  ManualBookingView,
-  PhleboAreaRequestsView,
-  PricingSlabsView,
-} from './pages/ControlTowerModulesPage.js';
+import { EscalationsAndExtrasView } from './pages/ControlTowerModulesPage.js';
 import { PackageManagementPage } from './pages/PackageManagementPage.js';
 import {
   PaginatedBookingsDirectoryView,
-  StateActivityLogsPage,
-  StateAgentsManagementView,
   StateAnalyticsPage,
   StateControlTowerPage,
   StateLaboratoryDetailPage,
-  StateLabsListView,
   StateSettlementsPage,
-  StateSupportTicketsView,
-  StateTerritoriesPage,
 } from './pages/StateAdminWorkspacePages.js';
 import { SuperAdminCatalogGovernancePage } from './pages/SuperAdminCatalogGovernancePage.js';
 import { SuperAdminDashboardPage } from './pages/SuperAdminDashboardPage.js';
@@ -44,10 +29,7 @@ import {
   SuperAdminSystemView,
 } from './pages/SuperAdminGovernancePages.js';
 import {
-  SuperAdminAuditLogsSearchPage,
-  SuperAdminAgentsNetworkPage,
   SuperAdminPlatformSettingsPage,
-  SuperAdminReportsQualityPage,
   SuperAdminRolesPermissionsPage,
 } from './pages/SuperAdminPlatformPages.js';
 import {
@@ -58,11 +40,42 @@ import {
   SuperAdminStateDetailPage,
   SuperAdminStatesPage,
 } from './pages/SuperAdminStatesControlPages.js';
+import {
+  CategoriesErpPage,
+  LabsErpPage,
+  PricingProfitMasterPage,
+  ServicePinsErpPage,
+  TestsErpPage,
+} from './pages/erp/AdminCatalogErpPages.js';
+import {
+  ActivityLogsErpPage,
+  BookPatientOrderErpPage,
+  PatientBookingsErpPage,
+  PrescriptionsAppointmentsPage,
+  ReportVaultErpPage,
+} from './pages/erp/AdminOrdersAndEnquiriesPages.js';
+import {
+  FieldTroubleshootingErpPage,
+  PhleboAreaRequestsErpPage,
+  RewardsWalletsErpPage,
+  TechniciansErpPage,
+} from './pages/erp/AdminPhleboAndRewardsPages.js';
+import {
+  HealthBlogsCmsErpPage,
+  InquiriesAndComplaintsErpPage,
+  PatientsDirectoryErpPage,
+  PoliciesCmsErpPage,
+  SupportSettingsErpPage,
+  TestimonialsErpPage,
+  WebsiteSlidersErpPage,
+} from './pages/erp/AdminUsersAndCmsPages.js';
 
 export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePath }) => {
   const { user, onNavigate } = useAdminPortal();
   const isSuperAdmin = user.portalScope === 'super-admin';
-  const clean = routePath.replace(/\/+$/, '').replace(/^\//, '');
+  const [rawPath, rawQuery = ''] = routePath.split('?');
+  const clean = (rawPath ?? '').replace(/\/+$/, '').replace(/^\//, '');
+  const initialOpenNew = new URLSearchParams(rawQuery).get('new') === '1';
 
   if (isSuperAdmin) {
     if (clean.startsWith('super/states/')) {
@@ -93,8 +106,11 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
       case 'super-admin/bi':
       case 'super/bi':
         return <SuperAdminBiAnalyticsPage />;
+      case 'bookings':
       case 'super-admin/bookings':
       case 'super/bookings':
+        return <PatientBookingsErpPage />;
+      case 'super-admin/bookings-inspector':
         return <SuperAdminBookingsWorkspacePage />;
       case 'super-admin/reconciliation':
       case 'super-admin/refunds':
@@ -104,9 +120,14 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
       case 'super-admin/grievances':
       case 'super/grievances':
         return <SuperAdminGrievancesPage />;
+      case 'super-admin/inquiries':
+      case 'super/inquiries':
+      case 'inquiries':
+        return <InquiriesAndComplaintsErpPage mode="INQUIRIES" />;
+      case 'labs':
       case 'super-admin/labs':
       case 'super/labs':
-        return <SuperAdminGovernanceDirectoryPage mode="labs" />;
+        return <LabsErpPage />;
       case 'super-admin/security':
       case 'super/security':
         return <SuperAdminGovernanceDirectoryPage mode="security" />;
@@ -129,10 +150,84 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
       case 'super/payouts':
       case 'super-admin/payouts':
         return <SuperAdminPayoutsPage />;
+      case 'categories':
+      case 'super/categories':
+      case 'super-admin/categories':
+        return <CategoriesErpPage />;
+      case 'tests':
+      case 'super/tests':
+      case 'super-admin/tests':
+        return <TestsErpPage initialOpenNew={initialOpenNew} />;
+      case 'packages':
+      case 'super/packages':
+      case 'super-admin/packages':
+        return <PackageManagementPage initialOpenNew={initialOpenNew} />;
+      case 'territories':
+      case 'super/territories':
+      case 'super-admin/territories':
+        return <ServicePinsErpPage />;
+      case 'pricing-slabs':
+      case 'super/pricing-slabs':
+      case 'super-admin/pricing-slabs':
+        return <PricingProfitMasterPage />;
       case 'super/catalog-governance':
       case 'super-admin/catalog-governance':
-      case 'tests':
         return <SuperAdminCatalogGovernancePage />;
+      case 'book-order':
+      case 'super-admin/book-order':
+      case 'super/book-order':
+        return <BookPatientOrderErpPage />;
+      case 'prescriptions':
+      case 'super-admin/prescriptions':
+      case 'super/prescriptions':
+        return <PrescriptionsAppointmentsPage />;
+      case 'agents':
+      case 'super/agents':
+      case 'super-admin/agents':
+        return <TechniciansErpPage />;
+      case 'area-requests':
+      case 'super/area-requests':
+      case 'super-admin/area-requests':
+        return <PhleboAreaRequestsErpPage />;
+      case 'rewards':
+      case 'super/rewards':
+      case 'super-admin/rewards':
+        return <RewardsWalletsErpPage />;
+      case 'activity-logs':
+      case 'super/activity-logs':
+      case 'super-admin/activity-logs':
+      case 'super/audit-logs':
+      case 'super-admin/audit-logs':
+        return <ActivityLogsErpPage />;
+      case 'troubleshooting':
+      case 'super/troubleshooting':
+      case 'super-admin/troubleshooting':
+        return <FieldTroubleshootingErpPage />;
+      case 'reports':
+      case 'super/reports':
+      case 'super-admin/reports':
+      case 'super/reports-quality':
+      case 'super-admin/reports-quality':
+        return <ReportVaultErpPage />;
+      case 'patients':
+      case 'super-admin/patients':
+      case 'super/patients':
+        return <PatientsDirectoryErpPage />;
+      case 'super-admin/website-sliders':
+      case 'super/website-sliders':
+        return <WebsiteSlidersErpPage />;
+      case 'super-admin/testimonials':
+      case 'super/testimonials':
+        return <TestimonialsErpPage />;
+      case 'super-admin/support-settings':
+      case 'super/support-settings':
+        return <SupportSettingsErpPage />;
+      case 'super-admin/policies':
+      case 'super/policies':
+        return <PoliciesCmsErpPage />;
+      case 'super-admin/blogs':
+      case 'super/blogs':
+        return <HealthBlogsCmsErpPage />;
       case 'super/admins':
       case 'super-admin/admins':
         return <SuperAdminAdminsView />;
@@ -145,15 +240,6 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
       case 'super/finance':
       case 'super-admin/finance':
         return <SuperAdminLocationsFinanceView tab="finance" />;
-      case 'super/audit-logs':
-      case 'super-admin/audit-logs':
-        return <SuperAdminAuditLogsSearchPage />;
-      case 'super/agents':
-      case 'super-admin/agents':
-        return <SuperAdminAgentsNetworkPage />;
-      case 'super/reports-quality':
-      case 'super-admin/reports-quality':
-        return <SuperAdminReportsQualityPage />;
       case 'super/roles':
       case 'super-admin/roles':
         return <SuperAdminRolesPermissionsPage />;
@@ -165,14 +251,6 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
         return <SuperAdminSystemView mode="flags" />;
       case 'super/system-health':
         return <SuperAdminSystemView mode="health" />;
-      case 'book-order':
-      case 'super-admin/book-order':
-      case 'super/book-order':
-        return <ManualBookingView />;
-      case 'packages':
-        return <PackageManagementPage />;
-      case 'pricing-slabs':
-        return <PricingSlabsView />;
       default:
         return <SuperAdminDashboardPage onNavigate={onNavigate} />;
     }
@@ -193,46 +271,54 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
       return <StateAnalyticsPage />;
     case 'control-tower':
       return <StateControlTowerPage />;
-    case 'territories':
-      return <StateTerritoriesPage />;
+    case 'categories':
+      return <CategoriesErpPage />;
+    case 'tests':
+      return <TestsErpPage initialOpenNew={initialOpenNew} />;
+    case 'packages':
+      return <PackageManagementPage initialOpenNew={initialOpenNew} />;
     case 'labs':
-      return <StateLabsListView />;
-    case 'agents':
-      return <StateAgentsManagementView />;
+      return <LabsErpPage />;
+    case 'territories':
+      return <ServicePinsErpPage />;
+    case 'pricing-slabs':
+      return <PricingProfitMasterPage />;
     case 'bookings':
-      return <AdminBookingsView />;
+      return <PatientBookingsErpPage />;
     case 'bookings-directory':
       return <PaginatedBookingsDirectoryView />;
     case 'book-order':
-      return <ManualBookingView />;
+      return <BookPatientOrderErpPage />;
+    case 'prescriptions':
+      return <PrescriptionsAppointmentsPage />;
+    case 'agents':
+      return <TechniciansErpPage />;
     case 'collection-applications':
       return <CollectionApplicationsPage />;
     case 'area-requests':
-      return <PhleboAreaRequestsView />;
+      return <PhleboAreaRequestsErpPage />;
+    case 'rewards':
+      return <RewardsWalletsErpPage />;
+    case 'activity-logs':
+      return <ActivityLogsErpPage />;
+    case 'troubleshooting':
+      return <FieldTroubleshootingErpPage />;
+    case 'reports':
+      return <ReportVaultErpPage />;
     case 'samples':
       return <AdminGenericListView section="samples" />;
-    case 'tests':
-      return <AdminCatalogueTestsView />;
-    case 'packages':
-      return <PackageManagementPage />;
-    case 'pricing-slabs':
-      return <PricingSlabsView />;
-    case 'reports':
-      return <AdminReportsMetadataView />;
+    case 'support':
+      return <InquiriesAndComplaintsErpPage mode="COMPLAINTS" />;
+    case 'inquiries':
+      return <InquiriesAndComplaintsErpPage mode="INQUIRIES" />;
+    case 'patients':
+      return <PatientsDirectoryErpPage />;
     case 'settlements':
       return <StateSettlementsPage />;
     case 'finance':
       return <AdminGenericListView section="finance" />;
-    case 'support':
-      return <StateSupportTicketsView />;
-    case 'activity-logs':
-      return <StateActivityLogsPage />;
     case 'escalations':
       return <EscalationsAndExtrasView mode="escalations" />;
-    case 'troubleshooting':
-      return <EscalationsAndExtrasView mode="troubleshooting" />;
-    case 'rewards':
-      return <EscalationsAndExtrasView mode="rewards" />;
     default:
       return <AdminDashboardPage onNavigate={onNavigate} />;
   }

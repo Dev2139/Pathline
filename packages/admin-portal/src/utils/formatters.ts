@@ -2,31 +2,42 @@ import type { PortalAudience } from '@pathline/shared-types';
 import type { NavGroup } from '@pathline/shared-ui';
 import {
   Activity,
+  Award,
   BarChart3,
   BookOpen,
   Building2,
   Calculator,
   CalendarCheck,
   CreditCard,
+  FilePlus2,
   FileText,
   FlaskConical,
+  FolderKanban,
   Globe2,
+  Headphones,
   HelpCircle,
+  Images,
   KeyRound,
   LayoutDashboard,
   MapPin,
+  MessageSquareQuote,
+  Newspaper,
   Package,
   PlusCircle,
   Radar,
+  Scale,
   Server,
   Settings,
-  ShieldAlert,
+  Stethoscope,
   TestTube,
   Truck,
   UserCheck,
   Users,
   Wallet,
 } from 'lucide-react';
+
+export const PATHLINE_LOGO_URL =
+  'https://res.cloudinary.com/urzka7oz/image/upload/v1797189535/WhatsApp_Image_2026-12-13_at_8.18.15_PM.jpg';
 
 export function formatInr(paise: number | undefined | null): string {
   const value = Number(paise ?? 0) / 100;
@@ -35,6 +46,15 @@ export function formatInr(paise: number | undefined | null): string {
     currency: 'INR',
     maximumFractionDigits: value % 1 === 0 ? 0 : 2,
   }).format(value);
+}
+
+/**
+ * Neutralize spreadsheet formula triggers (`=`, `+`, `-`, `@`, `\t`, `\r`) and quote CSV cells cleanly (CWE-1236).
+ */
+export function escapeCsvCell(value: unknown): string {
+  const raw = String(value ?? '');
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralized.replace(/"/g, '""')}"`;
 }
 
 export function formatCompactNumber(value: number | undefined | null): string {
@@ -185,38 +205,47 @@ export interface SuperAdminNavBadges {
 
 export const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
-    label: 'OVERVIEW',
-    items: [{ key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }],
-  },
-  {
-    label: 'OPERATIONS',
+    label: 'CONTROL TOWER',
     items: [
-      { key: 'bookings', label: 'Bookings', icon: CalendarCheck },
-      { key: 'patients', label: 'Patients', icon: Users },
-      { key: 'reports', label: 'Reports', icon: FileText },
-      { key: 'support', label: 'Complaints', icon: HelpCircle },
+      { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { key: 'control-tower', label: 'Live SLA Tower', icon: Radar },
+      { key: 'analytics', label: 'Analytics & BI', icon: BarChart3 },
     ],
   },
   {
-    label: 'PARTNERS',
+    label: 'DIAGNOSTIC CATALOG',
     items: [
-      { key: 'labs', label: 'Laboratories', icon: Building2 },
-      { key: 'agents', label: 'Collection Agents', icon: Truck },
-      { key: 'collection-applications', label: 'Approvals', icon: UserCheck },
-      { key: 'territories', label: 'Service Locations', icon: MapPin },
+      { key: 'categories', label: 'Categories', icon: FolderKanban },
+      { key: 'tests', label: 'Pathology Tests', icon: TestTube },
+      { key: 'packages', label: 'Health Packages', icon: Package },
+      { key: 'labs', label: 'Partner Labs', icon: Building2 },
+      { key: 'territories', label: 'Service PIN Zones', icon: MapPin },
+      { key: 'pricing-slabs', label: 'Pricing Slabs & Profits', icon: Calculator },
     ],
   },
   {
-    label: 'FINANCE',
+    label: 'LOGISTICS & ORDERS',
     items: [
-      { key: 'finance', label: 'Payments', icon: CreditCard },
-      { key: 'settlements', label: 'Settlements', icon: Wallet },
+      { key: 'bookings', label: 'Patient Bookings', icon: CalendarCheck },
+      { key: 'book-order', label: 'Book Patient Order', icon: PlusCircle },
+      { key: 'prescriptions', label: 'Prescriptions & Appts', icon: FilePlus2 },
+      { key: 'agents', label: 'Technicians (Phlebo)', icon: Truck },
+      { key: 'area-requests', label: 'Phlebo Area Requests', icon: UserCheck },
+      { key: 'rewards', label: 'Rewards, Wallets & Gifts', icon: Award },
+      { key: 'activity-logs', label: 'Activity & Audit Logs', icon: Activity },
+      { key: 'troubleshooting', label: 'Field Troubleshooting', icon: BookOpen },
+      { key: 'reports', label: 'Diagnostic Report Vault', icon: FileText },
+      { key: 'samples', label: 'Sample Custody', icon: FlaskConical },
+      { key: 'support', label: 'Patient Complaints', icon: HelpCircle },
+      { key: 'inquiries', label: 'Support & Inquiries', icon: Headphones },
     ],
   },
   {
-    label: 'SETTINGS',
+    label: 'USERS & FINANCE',
     items: [
-      { key: 'activity-logs', label: 'Activity Logs', icon: Activity },
+      { key: 'patients', label: 'Registered Patients', icon: Users },
+      { key: 'finance', label: 'Transactions & Payments', icon: CreditCard },
+      { key: 'settlements', label: 'Lab Settlements', icon: Wallet },
     ],
   },
 ];
@@ -224,9 +253,9 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
 export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup[] {
   return [
     {
-      label: 'OVERVIEW',
+      label: 'CONTROL TOWER',
       items: [
-        { key: 'super-admin/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard },
+        { key: 'super-admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
         {
           key: 'super/control-tower',
           label: 'Live SLA Control Tower',
@@ -237,50 +266,68 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
       ],
     },
     {
-      label: 'NETWORK & GOVERNANCE',
+      label: 'DIAGNOSTIC CATALOG',
       items: [
-        { key: 'super/states', label: 'States & Territories', icon: Globe2 },
-        { key: 'super/admins', label: 'State Administrators', icon: Users },
-        { key: 'super-admin/labs', label: 'Laboratory Network', icon: Building2 },
-        { key: 'super/agents', label: 'Collection Agents', icon: Truck },
-        {
-          key: 'super/approvals',
-          label: 'Lab Approvals',
-          icon: UserCheck,
-          badge: counts?.approvals && counts.approvals > 0 ? counts.approvals : undefined,
-        },
+        { key: 'super/categories', label: 'Categories', icon: FolderKanban },
+        { key: 'super/tests', label: 'Pathology Tests', icon: TestTube },
+        { key: 'super/packages', label: 'Health Packages', icon: Package },
+        { key: 'super-admin/labs', label: 'Partner Labs', icon: Building2 },
+        { key: 'super/territories', label: 'Service PIN Zones', icon: MapPin },
+        { key: 'super/pricing-slabs', label: 'Pricing Slabs & Profits', icon: Calculator },
+        { key: 'super/catalog-governance', label: 'Catalog Governance', icon: Stethoscope },
       ],
     },
     {
-      label: 'OPERATIONS',
+      label: 'LOGISTICS & ORDERS',
       items: [
-        { key: 'super-admin/bookings', label: 'All Bookings', icon: CalendarCheck },
-        { key: 'super/reports-quality', label: 'Reports & Quality', icon: FileText },
+        { key: 'super-admin/bookings', label: 'Patient Bookings', icon: CalendarCheck },
+        { key: 'super/book-order', label: 'Book Patient Order', icon: PlusCircle },
+        { key: 'super/prescriptions', label: 'Prescriptions & Appts', icon: FilePlus2 },
+        { key: 'super/agents', label: 'Technicians (Phlebo)', icon: Truck },
+        { key: 'super/area-requests', label: 'Phlebo Area Requests', icon: MapPin },
+        { key: 'super/rewards', label: 'Rewards, Wallets & Gifts', icon: Award },
+        { key: 'super/audit-logs', label: 'Activity & Audit Logs', icon: Activity },
+        { key: 'super/troubleshooting', label: 'Field Troubleshooting', icon: BookOpen },
+        { key: 'super/reports-quality', label: 'Diagnostic Report Vault', icon: FileText },
         {
           key: 'super-admin/grievances',
-          label: 'Patient Grievances',
+          label: 'Patient Complaints',
           icon: HelpCircle,
           badge: counts?.grievances && counts.grievances > 0 ? counts.grievances : undefined,
         },
+        { key: 'super-admin/inquiries', label: 'Support & Inquiries', icon: Headphones },
       ],
     },
     {
-      label: 'FINANCE',
+      label: 'USERS & WEBSITE CMS',
       items: [
-        { key: 'super/payouts', label: 'Revenue & Finance', icon: Calculator },
+        { key: 'super-admin/patients', label: 'Registered Patients', icon: Users },
+        { key: 'super-admin/website-sliders', label: 'Home Page Sliders', icon: Images },
+        { key: 'super-admin/testimonials', label: 'Patient Testimonials', icon: MessageSquareQuote },
+        { key: 'super-admin/support-settings', label: 'Support & WhatsApp', icon: Headphones },
+        { key: 'super-admin/policies', label: 'Policy & Legal CMS', icon: Scale },
+        { key: 'super-admin/blogs', label: 'Health News & Blogs', icon: Newspaper },
+      ],
+    },
+    {
+      label: 'PLATFORM GOVERNANCE',
+      items: [
+        { key: 'super/states', label: 'States & Territories', icon: Globe2 },
+        { key: 'super/admins', label: 'State Administrators', icon: Users },
+        {
+          key: 'super/approvals',
+          label: 'Lab & KYC Approvals',
+          icon: UserCheck,
+          badge: counts?.approvals && counts.approvals > 0 ? counts.approvals : undefined,
+        },
+        { key: 'super/payouts', label: 'Agent Payouts', icon: Wallet },
         {
           key: 'super-admin/reconciliation',
           label: 'Settlements & Refunds',
           icon: CreditCard,
           badge: counts?.settlements && counts.settlements > 0 ? counts.settlements : undefined,
         },
-      ],
-    },
-    {
-      label: 'PLATFORM MANAGEMENT',
-      items: [
         { key: 'super/roles', label: 'Roles & Permissions', icon: KeyRound },
-        { key: 'super/audit-logs', label: 'Audit Logs', icon: ShieldAlert },
         { key: 'super-admin/system-health', label: 'System Health', icon: Server },
         { key: 'super/settings', label: 'Platform Settings', icon: Settings },
       ],
@@ -289,7 +336,8 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
 }
 
 export function resolveSuperAdminActiveKey(pathname: string): string {
-  const clean = pathname.replace(/\/+$/, '').replace(/^\//, '');
+  const pathOnly = pathname.split('?')[0] ?? pathname;
+  const clean = pathOnly.replace(/\/+$/, '').replace(/^\//, '');
   if (!clean || clean === 'super-admin' || clean === 'super-admin/dashboard' || clean === 'super/dashboard') {
     return 'super-admin/dashboard';
   }
@@ -298,6 +346,21 @@ export function resolveSuperAdminActiveKey(pathname: string): string {
   if (clean === 'super/control-tower' || clean === 'super-admin/control-tower') {
     return 'super/control-tower';
   }
+  if (clean === 'tests') return 'super/tests';
+  if (clean === 'packages') return 'super/packages';
+  if (clean === 'book-order' || clean === 'super-admin/book-order') return 'super/book-order';
+  if (clean === 'pricing-slabs' || clean === 'super-admin/pricing-slabs') return 'super/pricing-slabs';
+  if (clean === 'super-admin/categories') return 'super/categories';
+  if (clean === 'super-admin/tests') return 'super/tests';
+  if (clean === 'super-admin/packages') return 'super/packages';
+  if (clean === 'super-admin/territories') return 'super/territories';
+  if (clean === 'super-admin/prescriptions') return 'super/prescriptions';
+  if (clean === 'super-admin/area-requests') return 'super/area-requests';
+  if (clean === 'super-admin/rewards') return 'super/rewards';
+  if (clean === 'super-admin/troubleshooting') return 'super/troubleshooting';
+  if (clean === 'super-admin/agents') return 'super/agents';
+  if (clean === 'super-admin/audit-logs') return 'super/audit-logs';
+  if (clean === 'super-admin/reports-quality') return 'super/reports-quality';
   if (clean.startsWith('super-admin/labs/') || clean.startsWith('labs/')) {
     return 'super-admin/labs';
   }

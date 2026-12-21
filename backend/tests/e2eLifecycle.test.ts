@@ -1,14 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
+import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
-import { BookingModel } from '../src/models/Operations.js';
+import { BookingModel, MedicalReportModel, SampleModel } from '../src/models/Operations.js';
+import { CustomerAccountModel } from '../src/models/CustomerBooking.js';
+import { CollectionAgentModel, LaboratoryModel } from '../src/models/Partner.js';
+import { collectionPinVerifier } from '../src/utils/collectionPin.js';
 
 describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', () => {
   const app = createApp();
   let agentToken = '';
   let labToken = '';
+  const cleanup: Array<() => Promise<unknown>> = [];
 
   beforeAll(async () => {
     await mongoose.connect(env.MONGO_URI);
@@ -29,6 +34,7 @@ describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', 
   });
 
   afterAll(async () => {
+    for (const fn of cleanup) await fn();
     await mongoose.disconnect();
   });
 
@@ -53,8 +59,43 @@ describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', 
 
     // The remaining assertions cover the existing operations lifecycle, not customer checkout.
     const bookingNumber = `PL-E2E-${Date.now()}`;
+    const collectionPin = '4826';
+    // Collection dates are validated against IST "today", so book for tomorrow.
+    const appointmentDate = new Date(Date.now() + 330 * 60000 + 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const laboratory = await LaboratoryModel.findOne({ name: 'Kaveri Pathology Lab (Demo)' }).lean();
+    expect(laboratory).toBeTruthy();
+    const customer = await CustomerAccountModel.create({
+      phone: `+9190${String(Date.now()).slice(-8)}`,
+      fullName: 'E2E Patient',
+      collectionPinVerifier: collectionPinVerifier(collectionPin),
+    });
+    const { agentId } = jwt.decode(agentToken) as { agentId: string };
+    const agentBefore = await CollectionAgentModel.findById(agentId)
+      .select('availability activeAssignments completedCollections')
+      .lean();
+    cleanup.push(() =>
+      CollectionAgentModel.updateOne(
+        { _id: agentId },
+        {
+          $set: {
+            availability: agentBefore?.availability,
+            activeAssignments: agentBefore?.activeAssignments ?? 0,
+            completedCollections: agentBefore?.completedCollections ?? 0,
+          },
+        },
+      ),
+    );
+    const agentAvailabilityRes = await request(app)
+      .patch('/api/v1/agent/availability')
+      .set('Authorization', `Bearer ${agentToken}`)
+      .send({ availability: 'ONLINE' });
+    expect(agentAvailabilityRes.status, JSON.stringify(agentAvailabilityRes.body)).toBe(200);
+
     const fixture = await BookingModel.create({
       bookingNumber,
+      customerId: customer._id,
       customerName: 'E2E Patient',
       customerPhoneMasked: '+91-98****0000',
       patientName: 'E2E Patient',
@@ -62,38 +103,56 @@ describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', 
       city: 'Ahmedabad',
       pincode: '380015',
       addressSummary: 'Satellite Road, Ahmedabad',
+      laboratoryId: laboratory!._id,
       laboratoryName: 'Kaveri Pathology Lab (Demo)',
       testsSummary: ['HbA1c (Glycated Hemoglobin)'],
-      appointmentDate: '2026-12-12',
+      appointmentDate,
       appointmentSlot: '7:30 AM - 8:30 AM',
       status: 'AGENT_ASSIGNMENT_PENDING',
+      acceptanceStatus: 'ACCEPTED',
       paymentStatus: 'PENDING',
       totalPaise: 44900,
       memberCount: 1,
       statusHistory: [],
     });
     const bookingId = String(fixture._id);
+    cleanup.push(async () => {
+      await Promise.all([
+        BookingModel.deleteOne({ _id: fixture._id }),
+        SampleModel.deleteMany({ bookingId: fixture._id }),
+        MedicalReportModel.deleteMany({ bookingNumber }),
+        CustomerAccountModel.deleteOne({ _id: customer._id }),
+      ]);
+    });
 
-    // 2. Agent accepts and executes guided workflow
+    // 2. Agent accepts and executes guided workflow (PIN verification gates collection)
     const acceptRes = await request(app)
       .post(`/api/v1/agent/assignments/${bookingId}/accept`)
       .set('Authorization', `Bearer ${agentToken}`);
-    expect(acceptRes.status).toBe(200);
+    expect(acceptRes.status, JSON.stringify(acceptRes.body)).toBe(200);
 
-    for (const nextStatus of [
-      'AGENT_EN_ROUTE',
-      'AGENT_ARRIVED',
-      'PATIENT_VERIFIED',
-      'SAMPLE_COLLECTED',
-      'SAMPLE_IN_TRANSIT',
-      'SAMPLE_RECEIVED',
-    ]) {
+    const barcode = `SMP-E2E-${bookingNumber}`;
+    const advanceAgent = async (nextStatus: string) => {
       const stepRes = await request(app)
         .post(`/api/v1/agent/assignments/${bookingId}/status`)
         .set('Authorization', `Bearer ${agentToken}`)
-        .send({ nextStatus, barcode: `SMP-E2E-${bookingNumber}` });
-      expect(stepRes.status).toBe(200);
-    }
+        .send({ nextStatus, barcode });
+      expect(stepRes.status, `${nextStatus}: ${JSON.stringify(stepRes.body)}`).toBe(200);
+    };
+    await advanceAgent('AGENT_EN_ROUTE');
+    await advanceAgent('AGENT_ARRIVED');
+    const pinRes = await request(app)
+      .post(`/api/v1/agent/assignments/${bookingId}/verify-pin`)
+      .set('Authorization', `Bearer ${agentToken}`)
+      .send({ pin: collectionPin });
+    expect(pinRes.status, JSON.stringify(pinRes.body)).toBe(200);
+    await advanceAgent('SAMPLE_COLLECTED');
+    await advanceAgent('SAMPLE_IN_TRANSIT');
+    const handoverRes = await request(app)
+      .post(`/api/v1/agent/assignments/${bookingId}/handover`)
+      .set('Authorization', `Bearer ${agentToken}`)
+      .send({ receiverName: 'E2E Lab Reception', sealIntact: true, coldChainConfirmed: true });
+    expect(handoverRes.status, JSON.stringify(handoverRes.body)).toBe(200);
 
     // 3. Laboratory receives & accepts sample
     const samplesRes = await request(app)
@@ -109,7 +168,7 @@ describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', 
       .post(`/api/v1/laboratory/samples/${sample!._id}/action`)
       .set('Authorization', `Bearer ${labToken}`)
       .send({ action: 'ACCEPT' });
-    expect(acceptSample.status).toBe(200);
+    expect(acceptSample.status, JSON.stringify(acceptSample.body)).toBe(200);
 
     // 4. Signatory publishes report
     const reportsRes = await request(app)
@@ -120,10 +179,20 @@ describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', 
     );
     expect(report).toBeTruthy();
 
+    const uploadRes = await request(app)
+      .post(`/api/v1/laboratory/reports/${report!._id}/upload`)
+      .set('Authorization', `Bearer ${labToken}`)
+      .send({
+        fileName: `${bookingNumber}.txt`,
+        mimeType: 'text/plain',
+        contentBase64: Buffer.from('HbA1c: 5.4%').toString('base64'),
+      });
+    expect(uploadRes.status, JSON.stringify(uploadRes.body)).toBe(200);
+
     const pubRes = await request(app)
       .post(`/api/v1/laboratory/reports/${report!._id}/publish`)
       .set('Authorization', `Bearer ${labToken}`);
-    expect(pubRes.status).toBe(200);
+    expect(pubRes.status, JSON.stringify(pubRes.body)).toBe(200);
     expect(pubRes.body.data.status).toBe('PUBLISHED');
   });
 

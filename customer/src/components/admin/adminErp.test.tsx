@@ -1,0 +1,325 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  ADMIN_NAV_GROUPS,
+  AdminPortalProvider,
+  AdminPortalWorkspace,
+  PatientsDirectoryErpPage,
+  RewardsWalletsErpPage,
+  SLABreachPanel,
+  buildSuperAdminNavGroups,
+  resolveSuperAdminActiveKey,
+  type AdminApi,
+  type AdminUserSummary,
+  type SuperAdminApi,
+} from '@pathline/admin-portal';
+
+const superUser: AdminUserSummary = {
+  id: 'sa-1',
+  email: 'superadmin@pathlinehealth.in',
+  fullName: 'Hardik Patel',
+  role: 'SUPER_ADMIN',
+  portalScope: 'super-admin',
+  scopeType: 'GLOBAL',
+  assignedStates: [],
+  assignedCities: [],
+  assignedPincodes: [],
+  permissions: ['*'],
+  assignedRegions: [],
+};
+
+const stateUser: AdminUserSummary = {
+  id: 'adm-1',
+  email: 'delhi.admin@pathlinehealth.in',
+  fullName: 'Aarav Sharma',
+  role: 'STATE_ADMIN',
+  portalScope: 'admin',
+  scopeType: 'REGIONAL',
+  assignedStates: ['Delhi'],
+  assignedCities: ['New Delhi'],
+  assignedPincodes: ['110059'],
+  permissions: ['bookings.read', 'bookings.manage', 'customers.read', 'payments.read'],
+  assignedRegions: ['Delhi'],
+};
+
+const noopAsync = vi.fn().mockResolvedValue([]);
+const mockAdminApi = new Proxy({} as AdminApi, {
+  get: (_target, prop) => {
+    if (prop === 'exportStateCsv' || prop === 'downloadAuthorizedCsv') {
+      return vi.fn().mockResolvedValue(undefined);
+    }
+    return noopAsync;
+  },
+});
+
+const mockSuperAdminApi = new Proxy({} as SuperAdminApi, {
+  get: () => noopAsync,
+});
+
+function renderInPortal(
+  node: React.ReactElement,
+  user: AdminUserSummary = superUser,
+  qc?: QueryClient,
+): string {
+  const queryClient =
+    qc ??
+    new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+
+  return renderToStaticMarkup(
+    <QueryClientProvider client={queryClient}>
+      <AdminPortalProvider
+        value={{
+          adminApi: mockAdminApi,
+          superAdminApi: mockSuperAdminApi,
+          user,
+          selectedStateFilter: 'ALL',
+          selectedCityFilter: 'ALL',
+          setRegionFilter: vi.fn(),
+          hasPermission: () => true,
+          onNavigate: vi.fn(),
+        }}
+      >
+        {node}
+      </AdminPortalProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe('Admin & Super Admin ERP navigation & views', () => {
+  it('exposes complete ERP sidebar groups and normalizes query strings in active key resolution', () => {
+    const adminKeys = ADMIN_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.key));
+    expect(adminKeys).toEqual(
+      expect.arrayContaining([
+        'dashboard',
+        'categories',
+        'tests',
+        'packages',
+        'labs',
+        'territories',
+        'pricing-slabs',
+        'bookings',
+        'book-order',
+        'prescriptions',
+        'agents',
+        'area-requests',
+        'rewards',
+        'activity-logs',
+        'troubleshooting',
+        'reports',
+        'patients',
+        'inquiries',
+      ]),
+    );
+
+    const superKeys = buildSuperAdminNavGroups({ escalations: 2 }).flatMap((g) =>
+      g.items.map((i) => i.key),
+    );
+    expect(superKeys).toEqual(
+      expect.arrayContaining([
+        'super-admin/dashboard',
+        'super/categories',
+        'super/tests',
+        'super/packages',
+        'super/rewards',
+        'super/troubleshooting',
+        'super-admin/patients',
+        'super-admin/website-sliders',
+        'super-admin/testimonials',
+        'super-admin/support-settings',
+        'super-admin/policies',
+        'super-admin/blogs',
+      ]),
+    );
+
+    expect(resolveSuperAdminActiveKey('/super/tests?new=1')).toBe('super/tests');
+    expect(resolveSuperAdminActiveKey('/packages?new=1')).toBe('super/packages');
+    expect(resolveSuperAdminActiveKey('/super-admin/patients')).toBe('super-admin/patients');
+  });
+
+  it('routes Super Admin ERP sections cleanly through AdminPortalWorkspace', () => {
+    expect(renderInPortal(<AdminPortalWorkspace routePath="super-admin/patients" />)).toContain(
+      'Registered Patients Directory',
+    );
+    expect(renderInPortal(<AdminPortalWorkspace routePath="super/categories" />)).toContain(
+      'Test &amp; Package Categories',
+    );
+    const rewardsHtml = renderInPortal(<AdminPortalWorkspace routePath="super/rewards" />);
+    expect(rewardsHtml).toContain('Rewards, Wallets &amp; 3-Tier Awards Center');
+    expect(rewardsHtml).toContain('Payout Requests');
+    expect(rewardsHtml).toContain('Disburse Cashback &amp; Slips');
+    expect(rewardsHtml).toContain('Payout Rates &amp; 3-Tier Policy');
+
+    const agentsHtml = renderInPortal(<AdminPortalWorkspace routePath="super/agents" />);
+    expect(agentsHtml).toContain('Field Technicians &amp; Onboarding Hub');
+    expect(agentsHtml).toContain('Onboarding Applications &amp; KYC');
+    expect(agentsHtml).toContain('Copy Onboarding Link');
+
+    const sopHtml = renderInPortal(<AdminPortalWorkspace routePath="super/troubleshooting" />);
+    expect(sopHtml).toContain('Quick Field Troubleshooting Guides');
+    expect(sopHtml).toContain('Live Phlebotomist View Preview');
+
+    expect(renderInPortal(<AdminPortalWorkspace routePath="super/tests?new=1" />)).toContain(
+      'Individual Pathology Tests',
+    );
+    expect(renderInPortal(<AdminPortalWorkspace routePath="super-admin/activity-logs" />)).toContain(
+      'All Activity &amp; Audit Logs',
+    );
+    expect(renderInPortal(<AdminPortalWorkspace routePath="super-admin/reports" />)).toContain(
+      'Diagnostic Report Vault',
+    );
+
+    expect(renderInPortal(<AdminPortalWorkspace routePath="super-admin/website-sliders" />)).toContain(
+      'Homepage Hero Sliders CMS',
+    );
+  });
+
+  it('routes State Admin ERP sections cleanly including previously missing patients route', () => {
+    expect(renderInPortal(<AdminPortalWorkspace routePath="patients" />, stateUser)).toContain(
+      'Registered Patients Directory',
+    );
+    expect(renderInPortal(<AdminPortalWorkspace routePath="book-order" />, stateUser)).toContain(
+      'Book Patient Diagnostic Order',
+    );
+    expect(renderInPortal(<AdminPortalWorkspace routePath="prescriptions" />, stateUser)).toContain(
+      'Prescriptions &amp; Health Advisor Callbacks',
+    );
+    expect(renderInPortal(<AdminPortalWorkspace routePath="pricing-slabs" />, stateUser)).toContain(
+      'Pricing Slabs &amp; Live Unit Margin Engine',
+    );
+  });
+
+  it('renders SLABreachPanel with inline PIN dispatch selector and all-phlebo toggle', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(
+      ['admin', 'sla-breaches'],
+      [
+        {
+          _id: 'b-1',
+          bookingNumber: 'QRX-20261123-44E4',
+          customerName: 'Mohit Rathore',
+          customerPhoneMasked: '81XXXXXX34',
+          patientName: 'Mohit Rathore',
+          state: 'Delhi',
+          city: 'New Delhi',
+          pincode: '110059',
+          addressSummary: 'Uttam Nagar West',
+          laboratoryName: 'Medcom Path Lab',
+          testsSummary: ['MEDCOM IMMUNITY PROFILE'],
+          appointmentDate: '2026-12-21',
+          appointmentSlot: '12:00 PM',
+          status: 'AGENT_ASSIGNMENT_PENDING',
+          paymentStatus: 'PREPAID',
+          totalPaise: 139900,
+          elapsedMinutes: 42,
+          severity: 'CRITICAL',
+          matchingPhlebotomistCount: 2,
+        },
+      ],
+    );
+    qc.setQueryData(
+      ['admin', 'agents', 'sla-inline'],
+      [
+        {
+          _id: 'ag-1',
+          fullName: 'Hardik Patel',
+          phone: '9876543210',
+          agentType: 'PHLEBOTOMIST',
+          qualification: 'DMLT',
+          state: 'Delhi',
+          city: 'New Delhi',
+          zone: 'West',
+          pincodes: ['110059'],
+          approvalStatus: 'APPROVED',
+          availability: 'ONLINE',
+          activeAssignments: 1,
+          completedCollections: 18,
+        },
+      ],
+    );
+
+    const html = renderInPortal(<SLABreachPanel />, superUser, qc);
+    expect(html).toContain('SLA Breach: Unaccepted Requests');
+    expect(html).toContain('QRX-20261123-44E4');
+    expect(html).toContain('Filter Technicians by State');
+    expect(html).toContain('Select Phlebotomist for PIN 110059');
+    expect(html).toContain('Hardik Patel');
+    expect(html).toContain('Escalate to Super Admin');
+  });
+
+  it('renders RewardsWalletsErpPage payout withdrawal queue actions for Super Admin', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(['admin', 'rewards-workspace'], {
+      payouts: [
+        {
+          _id: 'pay-1',
+          agentId: 'ag-1',
+          agentName: 'Hardik Patel',
+          agentPhone: '6354236105',
+          employeeCode: 'PHL-01',
+          state: 'Delhi',
+          city: 'New Delhi',
+          periodLabel: 'Wallet Withdrawal (2026-12-21)',
+          totalPaise: 45000,
+          status: 'PENDING',
+          payoutMethod: 'UPI',
+          destinationMasked: 'hardik@okaxis',
+        },
+      ],
+      rewardsLedger: [],
+      compensationRule: null,
+      awardsProgress: [],
+    });
+
+    const html = renderInPortal(<RewardsWalletsErpPage />, superUser, qc);
+    expect(html).toContain('Hardik Patel');
+    expect(html).toContain('hardik@okaxis');
+    expect(html).toContain('Approve');
+    expect(html).toContain('Mark Paid (UTR)');
+    expect(html).toContain('Reject');
+  });
+
+  it('renders PatientsDirectoryErpPage with Pay at Home Authorised & Prepaid Only toggles', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(['admin', 'patients', ''], [
+      {
+        _id: 'cust-1',
+        phone: '8178607034',
+        fullName: 'Mohit Rathore',
+        email: 'mohit@example.com',
+        gender: 'Male',
+        status: 'ACTIVE',
+        payAtHomeAuthorized: true,
+        primaryPincode: '110059',
+        city: 'New Delhi',
+        state: 'Delhi',
+        totalOrders: 3,
+        completedOrders: 2,
+        pendingOrders: 1,
+        totalSpentPaise: 419700,
+      },
+      {
+        _id: 'cust-2',
+        phone: '9876543219',
+        fullName: 'Neha Verma',
+        status: 'ACTIVE',
+        payAtHomeAuthorized: false,
+        primaryPincode: '110043',
+        city: 'New Delhi',
+        state: 'Delhi',
+        totalOrders: 1,
+        completedOrders: 0,
+        pendingOrders: 1,
+        totalSpentPaise: 99900,
+      },
+    ]);
+
+    const html = renderInPortal(<PatientsDirectoryErpPage />, stateUser, qc);
+    expect(html).toContain('Mohit Rathore');
+    expect(html).toContain('Pay at Home Authorised');
+    expect(html).toContain('Neha Verma');
+    expect(html).toContain('Prepaid Only');
+  });
+});

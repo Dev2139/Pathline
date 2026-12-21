@@ -14,6 +14,7 @@ import {
   AdminGlobalSearchDrawer,
   AdminPortalProvider,
   AdminPortalWorkspace,
+  PATHLINE_LOGO_URL,
   buildSuperAdminNavGroups,
   resolveSuperAdminActiveKey,
 } from '@pathline/admin-portal';
@@ -132,11 +133,11 @@ function UnifiedAdminShellLayout() {
   const navigateByKey = (key: string) => {
     const clean = key.replace(/^\//, '');
     if (isSuperAdmin) {
-      if (clean === 'tests') {
-        navigate('/super/catalog-governance');
+      if (clean.startsWith('labs/')) {
+        navigate(`/super-admin/${clean}`);
         return;
       }
-      if (clean.startsWith('labs/')) {
+      if (!clean.startsWith('super/') && !clean.startsWith('super-admin/')) {
         navigate(`/super-admin/${clean}`);
         return;
       }
@@ -180,6 +181,13 @@ function UnifiedAdminShellLayout() {
     >
       <EnterpriseShell
         portalTitle={isSuperAdmin ? 'SUPER ADMIN' : `STATE ADMIN · ${assignedPrimaryState.toUpperCase()}`}
+        brandLogo={
+          <img
+            src={PATHLINE_LOGO_URL}
+            alt="Pathline Diagnostics"
+            className="h-7 w-auto max-w-[138px] rounded-md bg-white px-1.5 py-0.5 object-contain"
+          />
+        }
         userName={user.fullName}
         userRole={regionBadge}
         navGroups={navGroups}
@@ -258,15 +266,38 @@ function UnifiedAdminShellLayout() {
             )}
             <button
               type="button"
+              onClick={() => navigateByKey('tests?new=1')}
+              className="hidden items-center gap-1 rounded-xl bg-[#0F766E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0D655E] lg:inline-flex"
+            >
+              + Add Test
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateByKey('packages?new=1')}
+              className="hidden items-center gap-1 rounded-xl bg-[#FFCC00] px-3 py-1.5 text-xs font-bold text-[#101828] hover:bg-[#F5B800] md:inline-flex"
+            >
+              + Add Package
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateByKey(isSuperAdmin ? 'reports-quality' : 'reports')}
+              className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FFCC00] xl:inline-flex"
+            >
+              Reports Vault
+            </button>
+            <button
+              type="button"
               onClick={() => navigateByKey('book-order')}
-              className="hidden rounded-xl bg-[#FFCC00] px-3 py-1.5 text-xs font-bold text-[#101828] hover:bg-[#F5B800] md:inline-block"
+              className="hidden rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-bold text-[#FFCC00] hover:bg-[#1F2937] sm:inline-block"
             >
               + Book Order
             </button>
           </div>
         }
       >
-        <AdminPortalWorkspace routePath={isSuperAdmin ? location.pathname : adminRelativePath} />
+        <AdminPortalWorkspace
+          routePath={`${isSuperAdmin ? location.pathname : adminRelativePath}${location.search}`}
+        />
       </EnterpriseShell>
 
       <AdminGlobalSearchDrawer open={cmdOpen} onClose={() => setCmdOpen(false)} />

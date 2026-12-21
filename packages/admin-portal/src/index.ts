@@ -19,3 +19,7 @@ export * from './pages/SuperAdminEnterprisePages.js';
 export * from './pages/SuperAdminGovernancePages.js';
 export * from './pages/SuperAdminPlatformPages.js';
 export * from './pages/SuperAdminStatesControlPages.js';
+export * from './pages/erp/AdminCatalogErpPages.js';
+export * from './pages/erp/AdminOrdersAndEnquiriesPages.js';
+export * from './pages/erp/AdminPhleboAndRewardsPages.js';
+export * from './pages/erp/AdminUsersAndCmsPages.js';

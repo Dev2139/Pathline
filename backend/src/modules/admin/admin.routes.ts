@@ -12,11 +12,19 @@ import {
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { stateOperationsExtRouter } from './stateOperationsExt.routes.js';
+import { adminErpExtRouter } from './adminErpExt.routes.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
+import { dispatchNotification } from '../../services/notificationService.js';
 import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/catalogHelpers.js';
+import {
+  collectionPinVerifier,
+  encryptCollectionPin,
+  generateCollectionPin,
+} from '../../utils/collectionPin.js';
 import { computeRealPackageAnalytics } from '../../utils/packageRankingEngine.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
+import { UserModel } from '../../models/User.js';
 import {
   DiseaseCategoryTestMapModel,
   HealthCategoryModel,
@@ -373,62 +381,73 @@ adminRouter.get(
 adminRouter.get(
   '/lab-performance',
   requirePermission('laboratories.read'),
-  async (req, res, next) => {
-    try {
-      const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
-      const [labs, bookingStats] = await Promise.all([
-        LaboratoryModel.find(rFilter).lean(),
-        BookingModel.aggregate([
-          { $match: rFilter },
-          {
-            $group: {
-              _id: '$laboratoryName',
-              bookings: { $sum: 1 },
-              grossPaise: { $sum: '$totalPaise' },
-              testsSold: { $sum: { $size: '$testsSummary' } },
+    async (req, res, next) => {
+      try {
+        const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
+        const [labs, bookingStats, testCounts, pkgCounts] = await Promise.all([
+          LaboratoryModel.find(rFilter).lean(),
+          BookingModel.aggregate([
+            { $match: rFilter },
+            {
+              $group: {
+                _id: '$laboratoryName',
+                bookings: { $sum: 1 },
+                grossPaise: { $sum: '$totalPaise' },
+                testsSold: { $sum: { $size: '$testsSummary' } },
+              },
             },
-          },
-        ]),
-      ]);
+          ]),
+          TestModel.aggregate([{ $match: { isActive: true } }, { $group: { _id: '$laboratoryName', count: { $sum: 1 } } }]),
+          HealthPackageModel.aggregate([{ $match: { isActive: true } }, { $group: { _id: '$laboratoryName', count: { $sum: 1 } } }]),
+        ]);
 
-      const totalGross = bookingStats.reduce(
-        (sum: number, s: { grossPaise: number }) => sum + s.grossPaise,
-        0,
-      );
+        const totalGross = bookingStats.reduce(
+          (sum: number, s: { grossPaise: number }) => sum + s.grossPaise,
+          0,
+        );
+        const testCountMap = new Map(testCounts.map((t: { _id: string; count: number }) => [t._id, t.count]));
+        const pkgCountMap = new Map(pkgCounts.map((p: { _id: string; count: number }) => [p._id, p.count]));
 
-      const rows = labs.map((lab) => {
-        const stat = bookingStats.find((s: { _id: string }) => s._id === lab.name) ?? {
-          bookings: 0,
-          grossPaise: 0,
-          testsSold: 0,
-        };
-        const commissionPaise = Math.round((stat.grossPaise * (lab.commissionBps ?? 1500)) / 10000);
-        const labPayablePaise = Math.max(0, stat.grossPaise - commissionPaise);
-        const contributionPct =
-          totalGross > 0 ? Math.round((stat.grossPaise / totalGross) * 100) : 0;
+        const rows = labs.map((lab) => {
+          const stat = bookingStats.find((s: { _id: string }) => s._id === lab.name) ?? {
+            bookings: 0,
+            grossPaise: 0,
+            testsSold: 0,
+          };
+          const commissionPaise = Math.round((stat.grossPaise * (lab.commissionBps ?? 1500)) / 10000);
+          const labPayablePaise = Math.max(0, stat.grossPaise - commissionPaise);
+          const contributionPct =
+            totalGross > 0 ? Math.round((stat.grossPaise / totalGross) * 100) : 0;
 
-        return {
-          _id: lab._id,
-          name: lab.name,
-          state: lab.state,
-          city: lab.city,
-          branchArea: lab.branchArea,
-          verificationStatus: lab.verificationStatus,
-          reportTurnaroundHours: lab.reportTurnaroundHours,
-          testsSold: stat.testsSold,
-          bookings: stat.bookings,
-          grossPaise: stat.grossPaise,
-          commissionPaise,
-          labPayablePaise,
-          contributionPct,
-        };
-      });
+          return {
+            _id: lab._id,
+            name: lab.name,
+            brandName: lab.brandName,
+            laboratoryCode: lab.laboratoryCode,
+            state: lab.state,
+            city: lab.city,
+            branchArea: lab.branchArea,
+            primaryPincode: lab.primaryPincode,
+            pincodes: lab.pincodes,
+            accreditations: lab.accreditations,
+            verificationStatus: lab.verificationStatus,
+            reportTurnaroundHours: lab.reportTurnaroundHours,
+            testsSold: stat.testsSold,
+            testsCatalogCount: testCountMap.get(lab.name) ?? 0,
+            packagesCatalogCount: pkgCountMap.get(lab.name) ?? 0,
+            bookings: stat.bookings,
+            grossPaise: stat.grossPaise,
+            commissionPaise,
+            labPayablePaise,
+            contributionPct,
+          };
+        });
 
-      sendSuccess(req, res, rows);
-    } catch (err) {
-      next(err);
-    }
-  },
+        sendSuccess(req, res, rows);
+      } catch (err) {
+        next(err);
+      }
+    },
 );
 
 adminRouter.get('/collection-enquiries', requirePermission('bookings.manage'), async (req, res, next) => {
@@ -516,6 +535,7 @@ adminRouter.get('/bookings/:id', requirePermission('bookings.read'), async (req,
 
 const manualBookingSchema = z.object({
   customerName: z.string().min(2),
+  customerPhone: z.string().trim().regex(/^[6-9]\d{9}$/).optional(),
   customerPhoneMasked: z.string().min(4),
   patientName: z.string().min(2),
   state: z.string().min(2),
@@ -523,10 +543,14 @@ const manualBookingSchema = z.object({
   pincode: z.string().regex(/^[1-9][0-9]{5}$/),
   addressSummary: z.string().min(4),
   laboratoryName: z.string().min(2),
-  testsSummary: z.array(z.string()).min(1),
+  testsSummary: z.array(z.string()).default([]),
+  testIds: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/)).default([]),
+  packageIds: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/)).default([]),
   appointmentDate: z.string().min(4),
   appointmentSlot: z.string().min(3),
-  totalPaise: z.coerce.number().int().min(100),
+  totalPaise: z.coerce.number().int().min(100).optional(),
+  paymentMode: z.enum(['PREPAID', 'PAY_AT_COLLECTION']).default('PREPAID'),
+  assignedAgentId: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
 });
 
 adminRouter.post(
@@ -542,31 +566,175 @@ adminRouter.post(
           'FORBIDDEN_REGION',
         );
       }
+
+      const [selectedTests, selectedPackages, lab] = await Promise.all([
+        body.testIds.length > 0
+          ? TestModel.find({ _id: { $in: body.testIds }, isActive: true }).lean()
+          : [],
+        body.packageIds.length > 0
+          ? HealthPackageModel.find({ _id: { $in: body.packageIds }, isActive: true }).lean()
+          : [],
+        LaboratoryModel.findOne({ name: body.laboratoryName }).lean(),
+      ]);
+
+      if (lab && !isResourceInRegion(req.principal, lab)) {
+        throw new AppError(
+          'Cannot route manual order to a laboratory outside your regional scope',
+          403,
+          'FORBIDDEN_REGION',
+        );
+      }
+
+      const derivedNames = [
+        ...selectedPackages.map((p) => p.name),
+        ...selectedTests.map((t) => t.name),
+      ];
+      const testsSummary =
+        body.testsSummary.length > 0 ? body.testsSummary : derivedNames;
+      if (testsSummary.length === 0) {
+        throw new AppError('Select at least one test or package', 400, 'EMPTY_ORDER');
+      }
+
+      const rawPhone =
+        body.customerPhone ??
+        (/^[6-9]\d{9}$/.test(body.customerPhoneMasked.trim())
+          ? body.customerPhoneMasked.trim()
+          : undefined);
+
+      let customerAccount = rawPhone
+        ? await CustomerAccountModel.findOne({ phone: rawPhone })
+        : null;
+
+      if (!customerAccount && rawPhone) {
+        const freshPin = generateCollectionPin();
+        customerAccount = await CustomerAccountModel.create({
+          phone: rawPhone,
+          fullName: body.customerName.trim(),
+          status: 'ACTIVE',
+          payAtHomeAuthorized: false,
+          collectionPinCiphertext: encryptCollectionPin(freshPin),
+          collectionPinVerifier: collectionPinVerifier(freshPin),
+          collectionPinUpdatedAt: new Date(),
+        });
+      }
+
+      if (body.paymentMode === 'PAY_AT_COLLECTION' && !customerAccount?.payAtHomeAuthorized) {
+        throw new AppError(
+          'Pay at Home is not authorized for this patient account. Authorize in Registered Patients first or select Prepaid.',
+          403,
+          'PAY_AT_HOME_NOT_AUTHORIZED',
+        );
+      }
+
+      const catalogTotal =
+        selectedTests.reduce((sum, t) => sum + t.pricePaise, 0) +
+        selectedPackages.reduce((sum, p) => sum + p.pricePaise, 0);
+      const finalTotalPaise =
+        catalogTotal > 0 ? catalogTotal : (body.totalPaise ?? 49900);
+
+      let assignedAgent: {
+        _id: mongoose.Types.ObjectId;
+        fullName: string;
+        userId?: mongoose.Types.ObjectId;
+        state: string;
+        city: string;
+        pincodes?: string[];
+      } | null = null;
+      if (body.assignedAgentId) {
+        assignedAgent = await CollectionAgentModel.findOne({
+          _id: body.assignedAgentId,
+          approvalStatus: 'APPROVED',
+          agentType: 'PHLEBOTOMIST',
+          kycVerified: true,
+        })
+          .select('_id fullName userId state city pincodes')
+          .lean();
+
+        if (!assignedAgent) {
+          throw new AppError(
+            'Selected phlebotomist is unavailable, unverified, or not qualified for doorstep collection.',
+            400,
+            'AGENT_NOT_ELIGIBLE',
+          );
+        }
+        if (!isResourceInRegion(req.principal, assignedAgent)) {
+          throw new AppError(
+            'Cannot dispatch phlebotomist outside your assigned regional scope',
+            403,
+            'FORBIDDEN_REGION',
+          );
+        }
+      }
+
       const bookingNumber = `PL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const initialStatus = assignedAgent ? 'AGENT_ASSIGNED' : 'AGENT_ASSIGNMENT_PENDING';
+      const maskedDisplay = rawPhone
+        ? `${rawPhone.slice(0, 2)}XXXX${rawPhone.slice(-4)}`
+        : body.customerPhoneMasked;
+
       const created = await BookingModel.create({
-        ...body,
+        customerId: customerAccount?._id,
+        customerName: body.customerName,
+        customerPhoneMasked: maskedDisplay,
+        patientName: body.patientName,
+        state: body.state,
+        city: body.city,
+        pincode: body.pincode,
+        addressSummary: body.addressSummary,
+        laboratoryId: lab?._id,
+        laboratoryName: body.laboratoryName,
+        testsSummary,
+        packageId: selectedPackages[0] ? String(selectedPackages[0]._id) : undefined,
+        appointmentDate: body.appointmentDate,
+        appointmentSlot: body.appointmentSlot,
+        totalPaise: finalTotalPaise,
         bookingNumber,
-        status: 'AGENT_ASSIGNMENT_PENDING',
-        paymentStatus: 'PENDING',
+        acceptanceStatus: 'ACCEPTED',
+        status: initialStatus,
+        paymentStatus: body.paymentMode === 'PREPAID' ? 'PAID' : 'PENDING',
+        paymentCollectionMode: body.paymentMode === 'PREPAID' ? undefined : 'CASH',
+        assignedAgentId: assignedAgent?._id,
+        assignedAgentName: assignedAgent?.fullName,
         dispatchEligibleAt: new Date(),
         createdByAdminId: req.principal?.userId,
         statusHistory: [
           {
             from: 'DRAFT',
-            to: 'AGENT_ASSIGNMENT_PENDING',
+            to: initialStatus,
             actorId: req.principal!.userId,
             actorRole: req.principal!.role,
-            reason: 'Manual administrative booking',
+            reason: assignedAgent
+              ? `Manual administrative booking assigned to ${assignedAgent.fullName}`
+              : 'Manual administrative booking',
             timestamp: new Date(),
           },
         ],
       });
+
+      if (assignedAgent) {
+        await CollectionAgentModel.findByIdAndUpdate(assignedAgent._id, {
+          $inc: { activeAssignments: 1 },
+        });
+        await dispatchNotification({
+          recipientUserId: assignedAgent.userId ?? undefined,
+          recipientPortalScope: 'agent',
+          type: 'ASSIGNMENT_DISPATCHED',
+          title: `New Booking Assigned (${created.bookingNumber})`,
+          message: `${created.patientName} • PIN ${created.pincode} • ${created.appointmentDate} ${created.appointmentSlot}`,
+          entityType: 'Booking',
+          entityId: String(created._id),
+        });
+      }
 
       await recordAuditLog(req, {
         action: 'CREATE_MANUAL_BOOKING',
         resourceType: 'Booking',
         resourceId: String(created._id),
         summary: `Manual booking ${created.bookingNumber} created for ${created.city}`,
+      });
+      emitSyncEvent('booking:updated', {
+        bookingNumber: created.bookingNumber,
+        status: created.status,
       });
       sendSuccess(req, res, created, 201);
     } catch (err) {
@@ -950,6 +1118,31 @@ adminRouter.post(
       areaReq.reviewNote = note;
       await areaReq.save();
 
+      if (decision === 'APPROVED' && areaReq.requestedPincodes.length > 0) {
+        const matchedAgent = await CollectionAgentModel.findOneAndUpdate(
+          {
+            fullName: areaReq.phlebotomistName,
+            state: areaReq.state,
+          },
+          { $addToSet: { pincodes: { $each: areaReq.requestedPincodes } } },
+          { new: true },
+        ).lean();
+        if (matchedAgent?.userId) {
+          await UserModel.findByIdAndUpdate(matchedAgent.userId, {
+            $addToSet: { assignedPincodes: { $each: areaReq.requestedPincodes } },
+          });
+          await dispatchNotification({
+            recipientUserId: matchedAgent.userId,
+            recipientPortalScope: 'agent',
+            type: 'AREA_REQUEST_APPROVED',
+            title: `Area PIN Request Approved (${areaReq.requestCode})`,
+            message: `PINs added to your coverage: ${areaReq.requestedPincodes.join(', ')}.`,
+            entityType: 'PhleboAreaRequest',
+            entityId: String(areaReq._id),
+          });
+        }
+      }
+
       await recordAuditLog(req, {
         action: 'REVIEW_PHLEBO_AREA_REQUEST',
         resourceType: 'PhleboAreaRequest',
@@ -1143,6 +1336,9 @@ const createTestSchema = z.object({
   labVisitAvailable: z.boolean().default(true),
   mrpPaise: z.coerce.number().int().min(100),
   pricePaise: z.coerce.number().int().min(100),
+  b2bCostPaise: z.coerce.number().int().min(0).optional(),
+  isRecommended: z.boolean().optional(),
+  coveredPincodes: z.array(z.string()).optional(),
   laboratoryName: z.string().min(2),
   contentReviewStatus: z.enum(['DRAFT', 'PENDING_REVIEW', 'REVIEWED']).default('REVIEWED'),
   parameters: z.array(testParameterSchema).optional(),
@@ -1278,6 +1474,9 @@ adminRouter.patch(
       if (body.labVisitAvailable !== undefined) existing.labVisitAvailable = body.labVisitAvailable;
       if (body.mrpPaise !== undefined) existing.mrpPaise = body.mrpPaise;
       if (body.pricePaise !== undefined) existing.pricePaise = body.pricePaise;
+      if (body.b2bCostPaise !== undefined) existing.b2bCostPaise = body.b2bCostPaise;
+      if (body.isRecommended !== undefined) existing.isRecommended = body.isRecommended;
+      if (body.coveredPincodes !== undefined) existing.coveredPincodes = body.coveredPincodes;
       if (body.laboratoryName !== undefined) existing.laboratoryName = body.laboratoryName;
       if (body.parameters !== undefined) {
         existing.parameters = body.parameters;
@@ -1542,6 +1741,9 @@ const upsertPackageSchema = z.object({
   laboratoryName: z.string().min(2).default('Pathline Franchise Network'),
   mrpPaise: z.coerce.number().int().min(100),
   pricePaise: z.coerce.number().int().min(100),
+  b2bCostPaise: z.coerce.number().int().min(0).optional(),
+  isRecommended: z.boolean().optional(),
+  coveredPincodes: z.array(z.string()).optional(),
   twoMemberPricePaise: z.coerce.number().int().min(100).optional(),
   collectionChargesPaise: z.coerce.number().int().min(0).default(0),
   fastingRequired: z.boolean().default(false),
@@ -1713,6 +1915,9 @@ adminRouter.patch(
       if (body.laboratoryName !== undefined) existing.laboratoryName = body.laboratoryName;
       if (body.mrpPaise !== undefined) existing.mrpPaise = body.mrpPaise;
       if (body.pricePaise !== undefined) existing.pricePaise = body.pricePaise;
+      if (body.b2bCostPaise !== undefined) existing.b2bCostPaise = body.b2bCostPaise;
+      if (body.isRecommended !== undefined) existing.isRecommended = body.isRecommended;
+      if (body.coveredPincodes !== undefined) existing.coveredPincodes = body.coveredPincodes;
       if (body.twoMemberPricePaise !== undefined) existing.twoMemberPricePaise = body.twoMemberPricePaise;
       if (body.collectionChargesPaise !== undefined) existing.collectionChargesPaise = body.collectionChargesPaise;
       if (body.fastingRequired !== undefined) existing.fastingRequired = body.fastingRequired;
@@ -2176,3 +2381,4 @@ adminRouter.patch(
 );
 
 adminRouter.use(stateOperationsExtRouter);
+adminRouter.use(adminErpExtRouter);

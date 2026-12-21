@@ -13,6 +13,14 @@ export interface ICompensationRule extends Document {
     condition: 'ON_TIME' | 'RUSH_HOUR' | 'NIGHT' | 'WEEKEND' | 'BULK';
   }>;
   cancellationCompensationPaise: number;
+  tierPolicies?: {
+    goldTarget180d?: number;
+    goldReward?: string;
+    silverTarget90d?: number;
+    silverReward?: string;
+    leadTarget?: number;
+    leadReward?: string;
+  };
   effectiveFrom: Date;
   effectiveTo?: Date;
   isActive: boolean;
@@ -42,6 +50,17 @@ const compensationRuleSchema = new Schema<ICompensationRule>(
       default: [],
     },
     cancellationCompensationPaise: { type: Number, default: 0, min: 0 },
+    tierPolicies: {
+      type: {
+        goldTarget180d: { type: Number, min: 1 },
+        goldReward: { type: String },
+        silverTarget90d: { type: Number, min: 1 },
+        silverReward: { type: String },
+        leadTarget: { type: Number, min: 1 },
+        leadReward: { type: String },
+      },
+      _id: false,
+    },
     effectiveFrom: { type: Date, required: true, default: () => new Date() },
     effectiveTo: { type: Date },
     isActive: { type: Boolean, default: true, index: true },

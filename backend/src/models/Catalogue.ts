@@ -105,6 +105,9 @@ export interface ITest extends Document {
   collectionChargesPaise: number;
   mrpPaise: number;
   pricePaise: number;
+  b2bCostPaise?: number;
+  isRecommended?: boolean;
+  coveredPincodes?: string[];
   laboratoryId?: mongoose.Types.ObjectId;
   laboratoryName: string;
   clinicalReviewed: boolean;
@@ -192,6 +195,9 @@ const testSchema = new Schema<ITest>(
     collectionChargesPaise: { type: Number, default: 0, min: 0 },
     mrpPaise: { type: Number, required: true, min: 0 },
     pricePaise: { type: Number, required: true, min: 0 },
+    b2bCostPaise: { type: Number, min: 0 },
+    isRecommended: { type: Boolean, default: false },
+    coveredPincodes: { type: [String], default: [] },
     laboratoryId: { type: Schema.Types.ObjectId, ref: 'Laboratory', index: true },
     laboratoryName: { type: String, required: true },
     clinicalReviewed: { type: Boolean, default: true },
@@ -380,6 +386,9 @@ export interface IHealthPackage extends Document {
   laboratoryName: string;
   mrpPaise: number;
   pricePaise: number;
+  b2bCostPaise?: number;
+  isRecommended?: boolean;
+  coveredPincodes?: string[];
   fastingRequired: boolean;
   fastingHours?: number;
   preparation: string;
@@ -475,6 +484,9 @@ const packageSchema = new Schema<IHealthPackage>(
     laboratoryName: { type: String, required: true },
     mrpPaise: { type: Number, required: true },
     pricePaise: { type: Number, required: true },
+    b2bCostPaise: { type: Number, min: 0 },
+    isRecommended: { type: Boolean, default: false },
+    coveredPincodes: { type: [String], default: [] },
     fastingRequired: { type: Boolean, default: false },
     fastingHours: { type: Number, min: 1 },
     preparation: { type: String, default: 'No special preparation details provided.' },

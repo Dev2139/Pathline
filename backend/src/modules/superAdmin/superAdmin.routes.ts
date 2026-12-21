@@ -8,6 +8,7 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { superAdminGovernanceExtRouter } from './superAdminGovernanceExt.routes.js';
 import { superAdminCommandExtRouter } from './superAdminCommandExt.routes.js';
+import { superAdminErpExtRouter } from './superAdminErpExt.routes.js';
 import {
   ACTIVE_LAB_QUERY,
   PRODUCTION_BOOKING_FILTER,
@@ -1373,3 +1374,4 @@ superAdminRouter.post('/pricing-slabs', requirePermission('settings.manage'), as
 
 superAdminRouter.use(superAdminGovernanceExtRouter);
 superAdminRouter.use(superAdminCommandExtRouter);
+superAdminRouter.use(superAdminErpExtRouter);

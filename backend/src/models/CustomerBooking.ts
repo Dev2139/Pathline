@@ -10,6 +10,7 @@ export interface ICustomerAccount extends Document {
   gender?: 'Male' | 'Female' | 'Other';
   isDemoAccount: boolean;
   status: 'ACTIVE' | 'SUSPENDED';
+  payAtHomeAuthorized?: boolean;
   collectionPinCiphertext?: string;
   collectionPinVerifier?: string;
   collectionPinUpdatedAt?: Date;
@@ -31,6 +32,7 @@ const customerAccountSchema = new Schema<ICustomerAccount>(
     gender: { type: String, enum: ['Male', 'Female', 'Other'] },
     isDemoAccount: { type: Boolean, default: false, index: true },
     status: { type: String, enum: ['ACTIVE', 'SUSPENDED'], default: 'ACTIVE', index: true },
+    payAtHomeAuthorized: { type: Boolean, default: false },
     collectionPinCiphertext: { type: String, select: false },
     collectionPinVerifier: { type: String, select: false },
     collectionPinUpdatedAt: { type: Date },

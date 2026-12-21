@@ -6,6 +6,7 @@ import { CollectionAgentModel } from '../../models/Partner.js';
 import { CollectionPartnerApplicationModel } from '../../models/CollectionOnboarding.js';
 import { BookingModel } from '../../models/Operations.js';
 import { RewardLedgerModel, TroubleshootingArticleModel } from '../../models/ControlTower.js';
+import { CompensationRuleModel } from '../../models/Earnings.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { recordAuditLog } from '../../middleware/auth.js';
 import {
@@ -294,7 +295,7 @@ agentErpMetaRouter.get('/awards', async (req, res, next) => {
     const days180Ago = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
     const days90Ago = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
 
-    const [bookings, personalRewards, wallet] = await Promise.all([
+    const [bookings, personalRewards, wallet, activeRule] = await Promise.all([
       BookingModel.find({
         $or: [{ assignedAgentId: agentObjId }, { createdByAgentId: agentObjId }],
       })
@@ -305,7 +306,13 @@ agentErpMetaRouter.get('/awards', async (req, res, next) => {
         .limit(20)
         .lean(),
       getAgentWalletSummary(principal.agentId),
+      CompensationRuleModel.findOne({ isActive: true }).sort({ effectiveFrom: -1 }).lean(),
     ]);
+
+    const tierPolicies = activeRule?.tierPolicies;
+    const goldTarget = tierPolicies?.goldTarget180d ?? 100;
+    const silverTarget = tierPolicies?.silverTarget90d ?? 125;
+    const leadTarget = tierPolicies?.leadTarget ?? 10;
 
     const deliveredCheck = (b: { status: string }) => DELIVERED_TO_LAB_STATUSES.has(b.status);
 
@@ -343,19 +350,20 @@ agentErpMetaRouter.get('/awards', async (req, res, next) => {
         subtitle: 'Lead Generation + Doorstep Collection Completed',
         windowLabel: 'Target (180 Days)',
         current: goldCount,
-        target: 100,
+        target: goldTarget,
         unitLabel: 'Orders',
-        progressPercent: Math.min(100, Math.round((goldCount / 100) * 100)),
+        progressPercent: Math.min(100, Math.round((goldCount / Math.max(1, goldTarget)) * 100)),
         perks: [
-          '₹30,00,000 (30 Lakhs) Term Insurance on reaching 100 orders',
+          tierPolicies?.goldReward ||
+            '₹30,00,000 (30 Lakhs) Term Insurance on reaching target orders',
           'Up to ₹1,000 Mobile Recharge Voucher (3 months active streak)',
           'Physical Silver Coins Reward on reaching milestone',
           'Top-tier per-order commission & priority payout rate',
         ],
         ctaHint:
-          goldCount >= 100
+          goldCount >= goldTarget
             ? 'Gold Champion milestone unlocked!'
-            : `${Math.max(0, 100 - goldCount)} more orders to achieve Gold`,
+            : `${Math.max(0, goldTarget - goldCount)} more orders to achieve Gold`,
       },
       {
         key: 'SILVER_SPECIALIST' as const,
@@ -364,19 +372,19 @@ agentErpMetaRouter.get('/awards', async (req, res, next) => {
         subtitle: 'Doorstep Phlebotomy & Lab Delivery',
         windowLabel: 'Target (90 Days)',
         current: silverCount,
-        target: 125,
+        target: silverTarget,
         unitLabel: 'Collections',
-        progressPercent: Math.min(100, Math.round((silverCount / 125) * 100)),
+        progressPercent: Math.min(100, Math.round((silverCount / Math.max(1, silverTarget)) * 100)),
         perks: [
-          '₹10,00,000 (10 Lakhs) Accidental & Term Cover',
+          tierPolicies?.silverReward || '₹10,00,000 (10 Lakhs) Accidental & Term Cover',
           'Up to ₹1,000 Mobile Recharge Voucher for active service streak',
-          'Silver Coins Incentive awarded at 125 deliveries',
+          'Silver Coins Incentive awarded at target deliveries',
           `Active Base Rate: ₹${Math.round(wallet.baseFeePaise / 100)} per doorstep collection`,
         ],
         ctaHint:
-          silverCount >= 125
+          silverCount >= silverTarget
             ? 'Silver Specialist milestone unlocked!'
-            : `${Math.max(0, 125 - silverCount)} more collections to unlock`,
+            : `${Math.max(0, silverTarget - silverCount)} more collections to unlock`,
       },
       {
         key: 'BUSINESS_CATALYST' as const,
@@ -385,16 +393,17 @@ agentErpMetaRouter.get('/awards', async (req, res, next) => {
         subtitle: 'Patient Package Booking (Collected by Pool)',
         windowLabel: 'Target (Active Leads)',
         current: catalystCount,
-        target: 10,
+        target: leadTarget,
         unitLabel: 'Leads',
-        progressPercent: Math.min(100, Math.round((catalystCount / 10) * 100)),
+        progressPercent: Math.min(100, Math.round((catalystCount / Math.max(1, leadTarget)) * 100)),
         perks: [
-          '25% Direct Lead Credit / ₹500 Bonus on qualified full-body panels',
+          tierPolicies?.leadReward ||
+            '25% Direct Lead Credit / ₹500 Bonus on qualified full-body panels',
           'Instant Wallet Credit once pool specimen reaches laboratory',
           'Zero driving required — doorstep pool handles physical pickup',
         ],
         ctaHint:
-          catalystCount >= 10
+          catalystCount >= leadTarget
             ? 'Business Catalyst target achieved!'
             : `${catalystCount} qualified leads delivered so far`,
       },
@@ -414,16 +423,18 @@ agentErpMetaRouter.get('/awards', async (req, res, next) => {
 agentErpMetaRouter.get('/documents', async (req, res, next) => {
   try {
     const dbArticles = await TroubleshootingArticleModel.find({ published: true })
-      .sort({ createdAt: -1 })
+      .sort({ displayOrder: 1, createdAt: -1 })
       .lean();
 
     const mappedDb = dbArticles.map((art) => {
       const lower = `${art.title} ${art.category} ${art.summary}`.toLowerCase();
-      const season: 'ALL' | 'SUMMER' | 'WINTER' = lower.includes('summer')
+      const computedSeason: 'ALL' | 'SUMMER' | 'WINTER' = lower.includes('summer')
         ? 'SUMMER'
         : lower.includes('winter') || lower.includes('hemolysis')
           ? 'WINTER'
           : 'ALL';
+      const season =
+        (art as { season?: 'ALL' | 'SUMMER' | 'WINTER' }).season ?? computedSeason;
       return {
         id: String(art._id),
         title: art.title,
