@@ -192,15 +192,207 @@ export const PackageCard: React.FC<PackageCardProps> = ({
     );
   }
 
-  const widthClasses =
-    variant === 'carousel'
-      ? 'w-[86%] shrink-0 snap-start sm:w-[48%] lg:w-[calc((100%-40px)/3)]'
-      : 'w-full';
+  if (variant === 'carousel') {
+    const nextTier = tiers.find((t) => t.memberCount === memberCount + 1);
+    const audience = pkg.recommendedAudiences?.[0] || pkg.recommendedPatientGroup || 'Everyone';
+    const fastingText = pkg.fastingRequired
+      ? pkg.fastingHours
+        ? `${pkg.fastingHours} hrs Fasting Required`
+        : 'Fasting Required'
+      : 'No Fasting Required';
+    return (
+      <article
+        data-package-card
+        className="group/card flex w-[86%] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-[#EFE6CC] bg-white shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:w-[48%] lg:w-[calc((100%-40px)/3)]"
+      >
+        {/* Title + test-count corner badge */}
+        <div className="flex items-stretch">
+          <div className="min-w-0 flex-1 px-5 pb-3 pt-4">
+            <div className="flex min-h-[22px] flex-wrap items-center gap-1.5">
+              {pkg.isMostBooked ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#101828] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#FFC700]">
+                  <Flame className="h-3 w-3" /> Most Booked
+                </span>
+              ) : null}
+              {pkg.isBestValue ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#15803D]">
+                  <Award className="h-3 w-3" /> Best Value
+                </span>
+              ) : null}
+              {pkg.featured && !pkg.isMostBooked && !pkg.isBestValue ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF1C2] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#92400E]">
+                  <Sparkles className="h-3 w-3" /> Recommended
+                </span>
+              ) : null}
+            </div>
+            <h3 className="mt-1.5 line-clamp-2 font-heading text-[17px] font-bold leading-[1.3] text-[#101828]">
+              <Link to={detailsUrl} className="hover:text-[#A16207] focus:outline-none">
+                {pkg.name}
+              </Link>
+            </h3>
+          </div>
+          <div className="flex w-[86px] shrink-0 flex-col items-center justify-center rounded-bl-[20px] bg-gradient-to-b from-[#FFE380] via-[#FFF1C2] to-[#FFFCF2] px-2 text-center">
+            <strong className="font-heading text-[28px] font-extrabold leading-none text-[#101828]">
+              {testCount}
+            </strong>
+            <span className="mt-1 text-[12px] font-bold text-[#8A5A00]">
+              {testCount === 1 ? 'Test' : 'Tests'}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-1 flex-col px-5">
+          {/* Included tests */}
+          <div className="border-t border-dashed border-[#E4D9B8] pt-3">
+            <p className="line-clamp-3 min-h-[56px] text-[12.5px] leading-[1.5] text-[#475467]">
+              {pkg.includedTests.length > 0 ? (
+                <>
+                  <strong className="font-semibold text-[#101828]">Tests Included:</strong>{' '}
+                  {topTests.join(', ')}
+                  {remainingTests > 0 ? (
+                    <>
+                      {' '}
+                      <Link
+                        to={detailsUrl}
+                        className="font-bold text-[#101828] underline underline-offset-2"
+                      >
+                        ...more
+                      </Link>
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                pkg.shortDescription || 'Comprehensive diagnostic health panel.'
+              )}
+            </p>
+          </div>
+
+          {/* Know more + members */}
+          <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+            <Link
+              to={detailsUrl}
+              className="text-[13px] font-bold text-[#A16207] hover:text-[#101828]"
+            >
+              + Know More
+            </Link>
+            <select
+              aria-label={`Select members for ${pkg.name}`}
+              value={memberCount}
+              onChange={(e) => setMemberCount(Number(e.target.value) as 1 | 2 | 3 | 4)}
+              className="h-10 cursor-pointer rounded-xl border border-[#F0D98A] bg-[#FFF6D6] px-3 text-[13px] font-semibold text-[#101828] outline-none focus:border-[#FFC700]"
+            >
+              {tiers.map((t) => (
+                <option key={t.memberCount} value={t.memberCount}>
+                  {t.memberCount} {t.memberCount === 1 ? 'Member' : 'Members'}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Add-one-more nudge */}
+          {nextTier ? (
+            <button
+              type="button"
+              onClick={() => setMemberCount(nextTier.memberCount)}
+              className="mt-3 w-full border-y border-dashed border-[#E4D9B8] py-2 text-[11.5px] font-semibold text-[#344054] transition hover:bg-[#FFFCF2] hover:text-[#A16207]"
+            >
+              + Add 1 more → Pay {formatInr(nextTier.perPersonPaise)}/person!
+            </button>
+          ) : (
+            <div className="mt-3 border-t border-dashed border-[#E4D9B8]" />
+          )}
+
+          {/* Quick facts */}
+          <div className="grid grid-cols-3 gap-2 py-3 text-[10.5px] leading-tight text-[#667085]">
+            <span className="flex items-start gap-1.5">
+              <Droplet className="mt-px h-3.5 w-3.5 shrink-0 text-[#A16207]" />
+              {fastingText}
+            </span>
+            <span className="flex items-start gap-1.5">
+              <Users className="mt-px h-3.5 w-3.5 shrink-0 text-[#A16207]" />
+              <span className="line-clamp-2">Recommended for {audience}</span>
+            </span>
+            <span className="flex items-start gap-1.5">
+              <Clock3 className="mt-px h-3.5 w-3.5 shrink-0 text-[#A16207]" />
+              Reports within {formatTurnaround(pkg.reportTurnaroundHours)}
+            </span>
+          </div>
+        </div>
+
+        {/* Price bar */}
+        <div className="flex items-center justify-between gap-3 border-t border-[#F3DC9A] bg-[#FFF8E1] px-5 py-3.5">
+          <div className="min-w-0">
+            {memberCount > 1 ? (
+              <>
+                <p className="leading-tight">
+                  <strong className="text-[19px] font-extrabold text-[#101828]">
+                    {formatInr(activeTier.perPersonPaise)}
+                  </strong>{' '}
+                  <span className="text-[12px] font-medium text-[#8A5A00]">per person</span>
+                </p>
+                <p className="text-[13px] font-semibold text-[#475467]">
+                  {formatInr(activeTier.totalPricePaise)}{' '}
+                  {activeTier.originalPricePaise > activeTier.totalPricePaise ? (
+                    <del className="font-normal text-[#98A2B3]">
+                      {formatInr(activeTier.originalPricePaise)}
+                    </del>
+                  ) : null}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="leading-tight">
+                  <strong className="text-[19px] font-extrabold text-[#101828]">
+                    {formatInr(activeTier.totalPricePaise)}
+                  </strong>{' '}
+                  {activeTier.originalPricePaise > activeTier.totalPricePaise ? (
+                    <del className="text-[13px] text-[#98A2B3]">
+                      {formatInr(activeTier.originalPricePaise)}
+                    </del>
+                  ) : null}
+                </p>
+                {activeTier.discountPercent > 0 ? (
+                  <p className="text-[12px] font-bold text-[#15803D]">
+                    {activeTier.discountPercent}% OFF
+                  </p>
+                ) : null}
+              </>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              aria-label={inCartItem ? `${pkg.name} is in your cart` : `Add ${pkg.name} to cart`}
+              title={inCartItem ? 'Added to cart' : 'Add to cart'}
+              disabled={busyAction !== null}
+              onClick={handleAddToCart}
+              className={`flex h-11 w-11 items-center justify-center rounded-xl border transition disabled:opacity-60 ${
+                inCartItem
+                  ? 'border-[#15803D]/30 bg-emerald-50 text-[#15803D]'
+                  : 'border-[#E7E5DF] bg-white text-[#101828] hover:border-[#FFC700]'
+              }`}
+            >
+              {inCartItem ? <Check className="h-4 w-4" /> : <ShoppingCart className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={handleBookNow}
+              className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-[#FFC700] px-4 text-[14px] font-extrabold text-[#101828] shadow-[0_6px_16px_rgba(255,199,0,0.35)] transition hover:bg-[#FFD000] focus:outline-none focus:ring-2 focus:ring-[#101828]/20 disabled:opacity-60"
+            >
+              {busyAction === 'book' ? 'Opening...' : 'Book Now'}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article
       data-package-card
-      className={`flex h-full min-h-[430px] flex-col rounded-[14px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_2px_10px_rgba(16,24,40,0.05)] transition-all duration-200 hover:border-[#FACC15] ${widthClasses}`}
+      className={`flex h-full min-h-[430px] flex-col rounded-[14px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_2px_10px_rgba(16,24,40,0.05)] transition-all duration-200 hover:border-[#FACC15] w-full`}
     >
       {/* Top Body */}
       <div className="flex flex-1 flex-col p-5">

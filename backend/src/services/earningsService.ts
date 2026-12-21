@@ -470,20 +470,178 @@ export async function generateEarningsCsv(
     'Remarks',
   ];
 
+function csvCell(raw: string | number | undefined): string {
+  const str = String(raw ?? '');
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  if (safe.includes(',') || safe.includes('"') || safe.includes('\n')) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
   const rows = transactions.map((tx) => [
-    tx.generatedAt.toISOString().split('T')[0],
-    tx.bookingNumber ?? 'Unknown',
-    tx.status,
-    (tx.baseFeePaise / 100).toFixed(2),
-    (tx.distanceFeePaise / 100).toFixed(2),
-    (tx.distanceKm ?? 0).toFixed(1),
-    (tx.incentivesPaise / 100).toFixed(2),
-    (tx.adjustmentsPaise / 100).toFixed(2),
-    (tx.totalPaise / 100).toFixed(2),
-    tx.remarks || '',
+    csvCell(tx.generatedAt.toISOString().split('T')[0]),
+    csvCell(tx.bookingNumber ?? 'Unknown'),
+    csvCell(tx.status),
+    csvCell((tx.baseFeePaise / 100).toFixed(2)),
+    csvCell((tx.distanceFeePaise / 100).toFixed(2)),
+    csvCell((tx.distanceKm ?? 0).toFixed(1)),
+    csvCell((tx.incentivesPaise / 100).toFixed(2)),
+    csvCell((tx.adjustmentsPaise / 100).toFixed(2)),
+    csvCell((tx.totalPaise / 100).toFixed(2)),
+    csvCell(tx.remarks || ''),
   ]);
 
-  return [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+  return [headers.map((h) => csvCell(h)).join(','), ...rows.map((r) => r.join(','))].join('\n');
+}
+
+export async function getAgentWalletSummary(
+  agentId: string | mongoose.Types.ObjectId,
+): Promise<{
+  walletBalancePaise: number;
+  withdrawablePaise: number;
+  pendingApprovalPaise: number;
+  paidPaise: number;
+  lastWeekReceivedPaise: number;
+  baseFeePaise: number;
+  perKmPaise: number;
+}> {
+  const agentObjId =
+    typeof agentId === 'string' ? new mongoose.Types.ObjectId(agentId) : agentId;
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  const [txBuckets, lastWeekPayouts, rule] = await Promise.all([
+    EarningTransactionModel.aggregate<{ _id: string; total: number }>([
+      {
+        $match: {
+          agentId: agentObjId,
+          status: { $in: ['PENDING', 'APPROVED', 'PAID'] },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            $cond: [
+              {
+                $and: [
+                  { $eq: ['$status', 'APPROVED'] },
+                  { $ne: [{ $ifNull: ['$payoutId', null] }, null] },
+                ],
+              },
+              'WITHDRAWAL_PENDING',
+              '$status',
+            ],
+          },
+          total: { $sum: '$totalPaise' },
+        },
+      },
+    ]),
+    PayoutModel.aggregate<{ _id: null; total: number }>([
+      {
+        $match: {
+          agentId: agentObjId,
+          status: 'COMPLETED',
+          completedAt: { $gte: sevenDaysAgo },
+        },
+      },
+      { $group: { _id: null, total: { $sum: '$totalPaise' } } },
+    ]),
+    getActiveCompensationRule(),
+  ]);
+
+  const bucketMap = new Map(txBuckets.map((b) => [b._id, b.total]));
+  const withdrawablePaise = bucketMap.get('APPROVED') ?? 0;
+  const pendingApprovalPaise =
+    (bucketMap.get('PENDING') ?? 0) + (bucketMap.get('WITHDRAWAL_PENDING') ?? 0);
+  const paidPaise = bucketMap.get('PAID') ?? 0;
+
+  return {
+    walletBalancePaise: withdrawablePaise,
+    withdrawablePaise,
+    pendingApprovalPaise,
+    paidPaise,
+    lastWeekReceivedPaise: lastWeekPayouts[0]?.total ?? 0,
+    baseFeePaise: rule?.baseFeePaise ?? 15000,
+    perKmPaise: rule?.perKmPaise ?? 1000,
+  };
+}
+
+/**
+ * Atomically claim unclaimed APPROVED earnings into a PENDING withdrawal payout request.
+ */
+export async function requestAgentWithdrawal(input: {
+  agentId: string | mongoose.Types.ObjectId;
+  requestedByUserId: string | mongoose.Types.ObjectId;
+  method: 'BANK_TRANSFER' | 'UPI';
+  destinationMasked: string;
+}): Promise<IPayout | null> {
+  const agentObjId =
+    typeof input.agentId === 'string' ? new mongoose.Types.ObjectId(input.agentId) : input.agentId;
+  const userObjId =
+    typeof input.requestedByUserId === 'string'
+      ? new mongoose.Types.ObjectId(input.requestedByUserId)
+      : input.requestedByUserId;
+
+  const eligible = await EarningTransactionModel.find({
+    agentId: agentObjId,
+    status: 'APPROVED',
+    $or: [{ payoutId: null }, { payoutId: { $exists: false } }],
+  })
+    .sort({ generatedAt: 1 })
+    .lean();
+
+  if (eligible.length === 0) return null;
+
+  const now = new Date();
+  const payoutId = new mongoose.Types.ObjectId();
+
+  // Claim rows atomically BEFORE creating the Payout record to avoid orphaned payouts
+  const claimed = await EarningTransactionModel.updateMany(
+    {
+      _id: { $in: eligible.map((e) => e._id) },
+      status: 'APPROVED',
+      $or: [{ payoutId: null }, { payoutId: { $exists: false } }],
+    },
+    { $set: { payoutId } },
+  );
+
+  if (claimed.modifiedCount === 0) {
+    return null;
+  }
+
+  const claimedDocs = await EarningTransactionModel.find({ payoutId })
+    .select('_id totalPaise generatedAt')
+    .lean();
+  const claimedList = claimedDocs.length > 0 ? claimedDocs : eligible;
+  const finalTotalPaise = claimedList.reduce((sum, tx) => sum + tx.totalPaise, 0);
+  if (finalTotalPaise <= 0) {
+    await EarningTransactionModel.updateMany({ payoutId }, { $unset: { payoutId: 1 } });
+    return null;
+  }
+
+  try {
+    const payout = await PayoutModel.create({
+      _id: payoutId,
+      agentId: agentObjId,
+      periodLabel: `Withdrawal ${now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`,
+      periodStart: claimedList[0]!.generatedAt ?? eligible[0]!.generatedAt,
+      periodEnd: now,
+      totalPaise: finalTotalPaise,
+      status: 'PENDING',
+      payoutMethod: input.method,
+      destinationMasked: input.destinationMasked,
+      requestedByAgentId: agentObjId,
+      requestedAt: now,
+      earningIds: claimedList.map((e) => e._id),
+      createdBy: userObjId,
+    });
+    return payout;
+  } catch (err) {
+    await EarningTransactionModel.updateMany({ payoutId }, { $unset: { payoutId: 1 } }).catch(
+      () => undefined,
+    );
+    throw err;
+  }
 }
 
 /**
@@ -500,11 +658,12 @@ export async function approveEarningsForPayout(
   const adminObjId =
     typeof adminId === 'string' ? new mongoose.Types.ObjectId(adminId) : adminId;
 
-  // Get all approved earnings in period
+  // Exclude earnings already claimed by a pending agent withdrawal
   const earnings = await EarningTransactionModel.find({
     agentId: agentObjId,
     status: 'APPROVED',
     generatedAt: { $gte: periodStart, $lte: periodEnd },
+    $or: [{ payoutId: null }, { payoutId: { $exists: false } }],
   }).lean();
 
   if (earnings.length === 0) {
@@ -525,10 +684,14 @@ export async function approveEarningsForPayout(
     createdBy: adminObjId,
   });
 
-  // Update earnings to reference payout
+  // Update unclaimed earnings atomically to reference payout
   await EarningTransactionModel.updateMany(
-    { _id: { $in: earnings.map((e) => e._id) } },
-    { $set: { payoutId: payout._id, status: 'PAID' } },
+    {
+      _id: { $in: earnings.map((e) => e._id) },
+      status: 'APPROVED',
+      $or: [{ payoutId: null }, { payoutId: { $exists: false } }],
+    },
+    { $set: { payoutId: payout._id, status: 'PAID', paidAt: new Date() } },
   );
 
   return payout;
@@ -547,18 +710,29 @@ export async function completePayout(
   const adminObjId =
     typeof adminId === 'string' ? new mongoose.Types.ObjectId(adminId) : adminId;
 
+  const completedAt = new Date();
   const payout = await PayoutModel.findByIdAndUpdate(
     payoutObjId,
     {
       $set: {
         status: 'COMPLETED',
         utr,
-        completedAt: new Date(),
+        completedAt,
         updatedBy: adminObjId,
       },
     },
     { new: true },
   ).lean();
+
+  if (payout) {
+    await EarningTransactionModel.updateMany(
+      {
+        $or: [{ payoutId: payoutObjId }, { _id: { $in: payout.earningIds ?? [] } }],
+        status: { $in: ['PENDING', 'APPROVED'] },
+      },
+      { $set: { status: 'PAID', paidAt: completedAt } },
+    );
+  }
 
   return payout as unknown as IPayout | null;
 }

@@ -11,7 +11,7 @@ export function JourneySectionHeader({
   headingId = 'how-pathline-works-heading',
   heading = 'How Pathline Works',
   description = 'From booking your test to receiving your digital report, every step is coordinated in one place.',
-  pillText = '6-Step Health Journey',
+  pillText = '4-Step Health Journey',
 }: JourneySectionHeaderProps) {
   return (
     <div className="mx-auto max-w-2xl text-center">

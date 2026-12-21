@@ -1,18 +1,9 @@
-import {
-  CalendarCheck,
-  FileCheck2,
-  FlaskConical,
-  MapPin,
-  Navigation,
-  PackageCheck,
-} from 'lucide-react';
+import { CalendarCheck, FileCheck2, FlaskConical, MapPin } from 'lucide-react';
 import type { JourneyStepConfig, JourneyIconKey } from './journeyConfig';
 
 const STEP_FEATURE_ICONS: Record<JourneyIconKey, typeof CalendarCheck> = {
   book: CalendarCheck,
-  track: Navigation,
   collect: MapPin,
-  handover: PackageCheck,
   test: FlaskConical,
   report: FileCheck2,
 };

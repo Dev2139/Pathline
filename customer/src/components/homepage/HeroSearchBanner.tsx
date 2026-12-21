@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useLocationStore } from '../../stores/locationStore';
 import { useAuthStore } from '../../stores/authStore';
+import { QuickActions } from './QuickActions';
 
 const AUTOPLAY_INTERVAL = 5500;
 const MOBILE_BREAKPOINT = '(max-width: 1023px)';
@@ -197,8 +198,8 @@ export function HeroSearchBanner() {
 
   useEffect(() => {
     if (!reducedMotion) return;
-    if (trackPosition === 0) setTrackPosition(HERO_SLIDES.length);
-    if (trackPosition === HERO_SLIDES.length + 1) setTrackPosition(1);
+    if (trackPosition <= 0) setTrackPosition(HERO_SLIDES.length);
+    if (trackPosition >= HERO_SLIDES.length + 1) setTrackPosition(1);
   }, [reducedMotion, trackPosition]);
 
   useEffect(() => {
@@ -214,10 +215,15 @@ export function HeroSearchBanner() {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
+  const stepSlide = (delta: 1 | -1) =>
+    setTrackPosition((position) =>
+      Math.max(0, Math.min(HERO_SLIDES.length + 1, position + delta)),
+    );
+
   useEffect(() => {
     if (reducedMotion || userPaused || hovered || focused || interacting || !tabVisible) return;
     const timer = window.setInterval(() => {
-      setTrackPosition((position) => position + 1);
+      stepSlide(1);
     }, AUTOPLAY_INTERVAL);
     return () => window.clearInterval(timer);
   }, [reducedMotion, userPaused, hovered, focused, interacting, tabVisible]);
@@ -225,9 +231,9 @@ export function HeroSearchBanner() {
   const moveToSlide = (index: number) => setTrackPosition(index + 1);
 
   const handleTrackTransitionEnd = () => {
-    if (trackPosition !== 0 && trackPosition !== HERO_SLIDES.length + 1) return;
+    if (trackPosition > 0 && trackPosition <= HERO_SLIDES.length) return;
     setTransitionEnabled(false);
-    setTrackPosition(trackPosition === 0 ? HERO_SLIDES.length : 1);
+    setTrackPosition(trackPosition <= 0 ? HERO_SLIDES.length : 1);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => setTransitionEnabled(true));
     });
@@ -245,7 +251,7 @@ export function HeroSearchBanner() {
     touchStart.current = null;
     setInteracting(false);
     if (Math.abs(delta) <= 45) return;
-    setTrackPosition((position) => position + (delta < 0 ? 1 : -1));
+    stepSlide(delta < 0 ? 1 : -1);
     suppressClick.current = true;
     window.setTimeout(() => {
       suppressClick.current = false;
@@ -302,114 +308,136 @@ export function HeroSearchBanner() {
   };
 
   return isMobileLayout ? (
-    <section
-      {...commonProps}
-      className="overflow-hidden border-b border-[#F3DC9A]/60 bg-white py-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
-      style={{ touchAction: 'pan-y' }}
-    >
-      <div className="overflow-hidden">
-        <div
-          className={`flex items-stretch ${transitionEnabled && !reducedMotion ? 'transition-transform duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
-          style={{
-            gap: `${mobileGap}px`,
-            transform: `translate3d(${mobileOffset}px, 0, 0)`,
-          }}
-          onTransitionEnd={(event) => {
-            if (event.target === event.currentTarget) handleTrackTransitionEnd();
-          }}
-        >
-          {TRACK_SLIDES.map((slide, physicalIndex) => {
-            const slideIndex = (physicalIndex + HERO_SLIDES.length - 1) % HERO_SLIDES.length;
-            const isClone = physicalIndex === 0 || physicalIndex === TRACK_SLIDES.length - 1;
-            const isActive = physicalIndex === trackPosition && !isClone;
-            const shouldLoadImage = Math.abs(physicalIndex - trackPosition) <= 1;
-            return (
-              <article
-                key={`${physicalIndex}-${slide.id}`}
-                role="group"
-                aria-hidden={!isActive || undefined}
-                aria-roledescription="slide"
-                aria-label={`${slideIndex + 1} of ${HERO_SLIDES.length}`}
-                className="flex shrink-0 flex-col"
-                style={{
-                  width: `${mobileCardWidth}px`,
-                  pointerEvents: isActive ? 'auto' : 'none',
-                }}
-              >
-                <MobileHeroSlide
-                  slide={slide}
-                  slideIndex={slideIndex}
-                  onSelectSlide={setTrackPositionForDot}
-                  locationLabel={locationLabel}
-                  cityName={cityName}
-                  active={isActive}
-                  interactive={isActive}
-                  showImage={shouldLoadImage}
-                  uploadDestination={uploadDestination}
-                />
-              </article>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  ) : (
-    <section
-      {...commonProps}
-      className="relative overflow-hidden border-b border-[#F3DC9A]/60 bg-white outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
-    >
-      <div className="relative mx-auto min-h-[640px] max-w-[1440px] overflow-hidden sm:min-h-[610px] lg:h-[520px] lg:min-h-0 xl:h-[540px]">
-        <div
-          className={`flex h-full w-[600%] ${transitionEnabled && !reducedMotion ? 'transition-transform duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
-          style={{
-            transform: `translate3d(-${(trackPosition * 100) / TRACK_SLIDES.length}%, 0, 0)`,
-          }}
-          onTransitionEnd={(event) => {
-            if (event.target === event.currentTarget) handleTrackTransitionEnd();
-          }}
-        >
-          {TRACK_SLIDES.map((slide, physicalIndex) => {
-            const slideIndex = (physicalIndex + HERO_SLIDES.length - 1) % HERO_SLIDES.length;
-            const isClone = physicalIndex === 0 || physicalIndex === TRACK_SLIDES.length - 1;
-            const isActive = physicalIndex === trackPosition && !isClone;
-            const shouldLoadImage = Math.abs(physicalIndex - trackPosition) <= 1;
-            return (
-              <div
-                key={`${physicalIndex}-${slide.id}`}
-                role="group"
-                aria-hidden={!isActive || undefined}
-                aria-roledescription="slide"
-                aria-label={`${slideIndex + 1} of ${HERO_SLIDES.length}`}
-                className="relative h-full min-h-[640px] sm:min-h-[610px] lg:min-h-0"
-                style={{ flex: `0 0 calc(100% / ${TRACK_SLIDES.length})` }}
-              >
-                {shouldLoadImage ? (
-                  <img
-                    src={slide.imageSrc}
-                    alt=""
-                    aria-hidden="true"
-                    loading={isActive ? 'eager' : 'lazy'}
-                    className="absolute inset-0 h-full w-full object-cover object-[64%_50%] lg:object-[50%_50%]"
+    <div className="border-b border-[#F3DC9A]/60 bg-gradient-to-b from-white to-[#FFFCF2] pb-5">
+      <section
+        {...commonProps}
+        className="overflow-hidden bg-transparent py-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
+        style={{ touchAction: 'pan-y' }}
+      >
+        <div className="overflow-hidden">
+          <div
+            className={`flex items-stretch ${transitionEnabled && !reducedMotion ? 'transition-transform duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
+            style={{
+              gap: `${mobileGap}px`,
+              transform: `translate3d(${mobileOffset}px, 0, 0)`,
+            }}
+            onTransitionEnd={(event) => {
+              if (event.target === event.currentTarget) handleTrackTransitionEnd();
+            }}
+          >
+            {TRACK_SLIDES.map((slide, physicalIndex) => {
+              const slideIndex = (physicalIndex + HERO_SLIDES.length - 1) % HERO_SLIDES.length;
+              const isClone = physicalIndex === 0 || physicalIndex === TRACK_SLIDES.length - 1;
+              const isActive = physicalIndex === trackPosition && !isClone;
+              const shouldLoadImage = Math.abs(physicalIndex - trackPosition) <= 1;
+              return (
+                <article
+                  key={`${physicalIndex}-${slide.id}`}
+                  role="group"
+                  aria-hidden={!isActive || undefined}
+                  aria-roledescription="slide"
+                  aria-label={`${slideIndex + 1} of ${HERO_SLIDES.length}`}
+                  className="flex shrink-0 flex-col"
+                  style={{
+                    width: `${mobileCardWidth}px`,
+                    pointerEvents: isActive ? 'auto' : 'none',
+                  }}
+                >
+                  <MobileHeroSlide
+                    slide={slide}
+                    slideIndex={slideIndex}
+                    onSelectSlide={setTrackPositionForDot}
+                    locationLabel={locationLabel}
+                    cityName={cityName}
+                    active={isActive}
+                    interactive={isActive}
+                    showImage={shouldLoadImage}
+                    uploadDestination={uploadDestination}
                   />
-                ) : null}
-                <div className="absolute inset-0 bg-gradient-to-b from-[#FCF9ED]/98 via-[#FCF9ED]/90 to-[#FCF9ED]/35 lg:bg-gradient-to-r lg:from-[#FCF9ED] lg:from-[32%] lg:via-[#FCF9ED]/80 lg:to-transparent lg:to-[58%]" />
-                <DesktopSlideContent
-                  slide={slide}
-                  cityName={cityName}
-                  locationLabel={locationLabel}
-                  active={isActive}
-                  uploadDestination={uploadDestination}
-                />
-              </div>
-            );
-          })}
+                </article>
+              );
+            })}
+          </div>
         </div>
-        <HeroPagination activeIndex={activeSlideIndex} onSelect={setTrackPositionForDot} />
-      </div>
-      <span className="sr-only">
-        Focus the carousel and press Space to stop or resume automatic slide changes.
-      </span>
-    </section>
+      </section>
+      <QuickActions className="mx-4 sm:mx-6" />
+    </div>
+  ) : (
+    <div className="relative h-[620px] overflow-hidden bg-[radial-gradient(ellipse_at_top_right,#FFF6D6_0%,#FFFFFF_55%)]">
+      {/* Tapered brand band sweeping up under the slider (behind it) */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-[320px] bg-gradient-to-r from-[#101828] via-[#7A4D00] to-[#FFC700]"
+        style={{ clipPath: 'polygon(0 86%, 100% 0, 100% 56%, 0 100%)' }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-[320px] bg-[radial-gradient(rgba(255,255,255,0.18)_1px,transparent_1px)] [background-size:14px_14px]"
+        style={{ clipPath: 'polygon(0 86%, 100% 0, 100% 56%, 0 100%)' }}
+      />
+        <section
+          {...commonProps}
+          className="absolute inset-y-0 left-0 right-[calc(max(1.5rem,calc((100vw-1360px)/2+1.5rem))+200px)] overflow-hidden bg-white outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
+          style={{ clipPath: 'polygon(0 0, 100% 0, 100% 78%, 0 93%)' }}
+        >
+          <div className="relative h-full overflow-hidden">
+            <div
+              className={`flex h-full w-[600%] ${transitionEnabled && !reducedMotion ? 'transition-transform duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
+              style={{
+                transform: `translate3d(-${(trackPosition * 100) / TRACK_SLIDES.length}%, 0, 0)`,
+              }}
+              onTransitionEnd={(event) => {
+                if (event.target === event.currentTarget) handleTrackTransitionEnd();
+              }}
+            >
+              {TRACK_SLIDES.map((slide, physicalIndex) => {
+                const slideIndex = (physicalIndex + HERO_SLIDES.length - 1) % HERO_SLIDES.length;
+                const isClone = physicalIndex === 0 || physicalIndex === TRACK_SLIDES.length - 1;
+                const isActive = physicalIndex === trackPosition && !isClone;
+                const shouldLoadImage = Math.abs(physicalIndex - trackPosition) <= 1;
+                return (
+                  <div
+                    key={`${physicalIndex}-${slide.id}`}
+                    role="group"
+                    aria-hidden={!isActive || undefined}
+                    aria-roledescription="slide"
+                    aria-label={`${slideIndex + 1} of ${HERO_SLIDES.length}`}
+                    className="relative h-full"
+                    style={{ flex: `0 0 calc(100% / ${TRACK_SLIDES.length})` }}
+                  >
+                    {shouldLoadImage ? (
+                      <img
+                        src={slide.imageSrc}
+                        alt=""
+                        aria-hidden="true"
+                        loading={isActive ? 'eager' : 'lazy'}
+                        className="absolute inset-0 h-full w-full object-cover object-[64%_50%] lg:object-[50%_50%]"
+                      />
+                    ) : null}
+                    <div className="absolute inset-0 bg-gradient-to-b from-[#FCF9ED]/98 via-[#FCF9ED]/90 to-[#FCF9ED]/35 lg:bg-gradient-to-r lg:from-[#FCF9ED] lg:from-[48%] lg:via-[#FCF9ED]/85 lg:via-[64%] lg:to-transparent lg:to-[80%] xl:from-[42%] xl:via-[#FCF9ED]/80 xl:via-[58%] xl:to-transparent xl:to-[76%]" />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-[#FFF9E4] via-[#FFF9E4]/55 to-transparent"
+                    />
+                    <DesktopSlideContent
+                      slide={slide}
+                      cityName={cityName}
+                      locationLabel={locationLabel}
+                      active={isActive}
+                      uploadDestination={uploadDestination}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <HeroPagination activeIndex={activeSlideIndex} onSelect={setTrackPositionForDot} />
+          </div>
+          <span className="sr-only">
+            Focus the carousel and press Space to stop or resume automatic slide changes.
+          </span>
+        </section>
+        <QuickActions className="absolute right-[max(1.5rem,calc((100vw-1360px)/2+1.5rem))] top-1/2 z-20 w-[350px] -translate-y-1/2 xl:w-[380px]" />
+    </div>
   );
 }
 
@@ -442,112 +470,116 @@ function DesktopSlideContent({
         : '• Pathline Diagnostics Labs •';
 
   return (
-    <div className="relative z-10 flex h-full min-h-[640px] flex-col px-4 pb-20 pt-7 sm:px-6 sm:pt-9 lg:min-h-0 lg:max-w-[48%] lg:justify-center lg:px-12 lg:pb-16 lg:pt-10 xl:px-16">
-      <Badge icon={isOrganPanels ? <MapPin className="h-3.5 w-3.5" /> : undefined}>
-        {badgeText}
-      </Badge>
-      <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.08] text-[#101828] sm:text-[38px] lg:text-[46px] xl:text-[48px]">
-        {slide.title.map((line) => (
-          <span key={line} className="block">
-            {line}
-          </span>
-        ))}
-      </h1>
-      <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
-        {slide.description}
-      </p>
-
-      {isDoorstepCare ? (
-        <div className="mt-4 space-y-2 text-[13px] font-medium text-[#344054] sm:text-[14px]">
-          {slide.desktopHighlights(locationLabel).map((item) => (
-            <div key={item} className="flex items-start gap-2">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 fill-[#FFC700] text-[#9A6700]" />
-              <span>{item}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {isOrganPanels ? (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {slide.desktopHighlights(locationLabel).map((item) => (
-            <span
-              key={item}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white bg-white/95 px-3 text-[11px] font-semibold text-[#344054] shadow-sm"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#16835D]" />
-              {item}
+    <div className="relative z-10 flex h-full flex-col justify-center pb-[112px] pl-[max(2.5rem,calc((100vw-1360px)/2+2.5rem))] pr-[190px] pt-5 xl:pr-[210px]">
+      <div className="w-full max-w-[600px]">
+        <Badge icon={isOrganPanels ? <MapPin className="h-3.5 w-3.5" /> : undefined}>
+          {badgeText}
+        </Badge>
+        <h1 className="mt-4 max-w-[620px] font-heading text-[40px] font-extrabold leading-[1.05] tracking-tight text-[#101828] xl:text-[48px]">
+          {slide.title.map((line) => (
+            <span key={line} className="block">
+              {line}
             </span>
           ))}
-        </div>
-      ) : null}
+        </h1>
+        <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
+          {slide.description}
+        </p>
 
-      {isHealthProgress ? (
-        <div className="mt-4 flex flex-wrap rounded-[10px] bg-white px-3 py-3 shadow-[0_4px_16px_rgba(16,24,40,0.08)]">
-          {slide.desktopHighlights(locationLabel).map((item) => (
-            <span
-              key={item}
-              className="flex items-center gap-1.5 px-2 text-[12px] font-semibold text-[#344054] sm:text-[13px]"
-            >
-              <Check className="h-4 w-4 text-[#16835D]" />
-              {item}
-            </span>
-          ))}
-        </div>
-      ) : null}
+        {isDoorstepCare ? (
+          <div className="mt-4 space-y-2 text-[13px] font-medium text-[#344054] sm:text-[14px]">
+            {slide.desktopHighlights(locationLabel).map((item) => (
+              <div key={item} className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 fill-[#FFC700] text-[#9A6700]" />
+                <span>{item}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
 
-      {isPreventiveScreening ? (
-        <div className="mt-4 max-w-[520px] rounded-[10px] border border-[#E5E7EB] bg-white p-4 shadow-[0_4px_16px_rgba(16,24,40,0.06)]">
-          <h2 className="text-[15px] font-bold text-[#101828]">Essential Preventive Screenings</h2>
-          <div className="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-[12px] font-medium text-[#344054] sm:text-[13px]">
-            {slide.desktopHighlights(locationLabel).map((item, index) => (
+        {isOrganPanels ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {slide.desktopHighlights(locationLabel).map((item) => (
               <span
                 key={item}
-                className={`flex items-center gap-1.5 ${index === 2 ? 'col-start-1' : ''}`}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white bg-white/95 px-3 text-[11px] font-semibold text-[#344054] shadow-sm"
               >
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16835D]" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#16835D]" />
                 {item}
               </span>
             ))}
           </div>
-        </div>
-      ) : null}
+        ) : null}
 
-      <HeroButtons
-        primary={slide.primaryLabel}
-        primaryTo={resolveSlideDestination(slide.primaryTo, uploadDestination)}
-        secondary={slide.secondaryLabel}
-        secondaryTo={resolveSlideDestination(slide.secondaryTo, uploadDestination)}
-        interactive={active}
-      />
+        {isHealthProgress ? (
+          <div className="mt-4 flex flex-wrap rounded-[10px] bg-white px-3 py-3 shadow-[0_4px_16px_rgba(16,24,40,0.08)]">
+            {slide.desktopHighlights(locationLabel).map((item) => (
+              <span
+                key={item}
+                className="flex items-center gap-1.5 px-2 text-[12px] font-semibold text-[#344054] sm:text-[13px]"
+              >
+                <Check className="h-4 w-4 text-[#16835D]" />
+                {item}
+              </span>
+            ))}
+          </div>
+        ) : null}
 
-      {slide.phoneNote && isOrganPanels ? (
-        <a
-          href="tel:+918755245919"
-          tabIndex={active ? undefined : -1}
-          className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#475467]"
-        >
-          <Phone className="h-3.5 w-3.5" /> {slide.phoneNote}
-        </a>
-      ) : null}
-      {slide.phoneNote && isHealthProgress ? (
-        <p className="mt-4 text-[12px] font-medium text-[#475467]">
-          NABL-aligned testing • Doorstep collection in Haldwani •{' '}
-          <a href="tel:+918755245919" tabIndex={active ? undefined : -1} className="underline">
-            Ph: +91 87552 45919
+        {isPreventiveScreening ? (
+          <div className="mt-3 max-w-[520px] rounded-[10px] border border-[#E5E7EB] bg-white p-3.5 shadow-[0_4px_16px_rgba(16,24,40,0.06)]">
+            <h2 className="text-[15px] font-bold text-[#101828]">
+              Essential Preventive Screenings
+            </h2>
+            <div className="mt-2.5 grid grid-cols-2 gap-x-5 gap-y-1.5 text-[12px] font-medium text-[#344054] sm:text-[13px]">
+              {slide.desktopHighlights(locationLabel).map((item, index) => (
+                <span
+                  key={item}
+                  className={`flex items-center gap-1.5 ${index === 2 ? 'col-start-1' : ''}`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16835D]" />
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <HeroButtons
+          primary={slide.primaryLabel}
+          primaryTo={resolveSlideDestination(slide.primaryTo, uploadDestination)}
+          secondary={slide.secondaryLabel}
+          secondaryTo={resolveSlideDestination(slide.secondaryTo, uploadDestination)}
+          interactive={active}
+        />
+
+        {slide.phoneNote && isOrganPanels ? (
+          <a
+            href="tel:+918755245919"
+            tabIndex={active ? undefined : -1}
+            className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#475467]"
+          >
+            <Phone className="h-3.5 w-3.5" /> {slide.phoneNote}
           </a>
-        </p>
-      ) : null}
-      {slide.phoneNote && isPreventiveScreening ? (
-        <p className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-medium text-[#475467]">
-          <span>✓ Doorstep Sample Pickup in Haldwani</span>
-          <span>✓ NABL-Aligned Lab Process</span>
-          <span>✓ Reports in 12 Hours</span>
-          <a href="tel:+918755245919" tabIndex={active ? undefined : -1}>
-            Ph: +91 87552 45919
-          </a>
-        </p>
-      ) : null}
+        ) : null}
+        {slide.phoneNote && isHealthProgress ? (
+          <p className="mt-4 text-[12px] font-medium text-[#475467]">
+            NABL-aligned testing • Doorstep collection in Haldwani •{' '}
+            <a href="tel:+918755245919" tabIndex={active ? undefined : -1} className="underline">
+              Ph: +91 87552 45919
+            </a>
+          </p>
+        ) : null}
+        {slide.phoneNote && isPreventiveScreening ? (
+          <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-medium text-[#475467]">
+            <span>✓ Doorstep Sample Pickup in Haldwani</span>
+            <span>✓ NABL-Aligned Lab Process</span>
+            <span>✓ Reports in 12 Hours</span>
+            <a href="tel:+918755245919" tabIndex={active ? undefined : -1}>
+              Ph: +91 87552 45919
+            </a>
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -656,7 +688,9 @@ function MobileHeroSlide({
           >
             <span
               className={`block h-2 rounded-full transition-all ${
-                idx === slideIndex ? 'w-4 bg-[#FFC700]' : 'w-2 border border-[#98A2B3] bg-transparent'
+                idx === slideIndex
+                  ? 'w-4 bg-[#FFC700]'
+                  : 'w-2 border border-[#98A2B3] bg-transparent'
               }`}
             />
           </button>
@@ -682,7 +716,6 @@ function MobileHeroSlide({
             width={2336}
             height={1752}
             loading={active ? 'eager' : 'lazy'}
-            fetchPriority={active ? 'high' : 'auto'}
             className="block h-auto w-full object-contain"
           />
         ) : (
@@ -802,7 +835,7 @@ function HeroPagination({
       className={
         mobile
           ? 'mt-2 flex items-center justify-center'
-          : 'absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2'
+          : 'absolute bottom-[86px] left-[max(2.5rem,calc((100vw-1360px)/2+2.5rem))] z-20 flex items-center gap-2'
       }
     >
       {HERO_SLIDES.map((slide, index) => (

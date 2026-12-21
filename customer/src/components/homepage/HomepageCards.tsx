@@ -14,7 +14,6 @@ import { formatInr, formatTurnaround } from '../../utils/format';
 import {
   ALL_ILLUSTRATIONS_BY_KEY,
   lifeStageImages,
-  partnerImages,
   quickServiceImages,
 } from '../../config/illustrationRegistry';
 
@@ -425,45 +424,5 @@ export function LabTestCard({ test }: { test: DiagnosticTest }) {
         </Link>
       </div>
     </article>
-  );
-}
-
-interface PartnerOpportunityCardProps {
-  type: 'lab' | 'agent';
-  title: string;
-  description: string;
-  ctaLabel: string;
-  href: string;
-}
-
-export function PartnerOpportunityCard({
-  type,
-  title,
-  description,
-  ctaLabel,
-  href,
-}: PartnerOpportunityCardProps) {
-  const thumb = type === 'lab' ? partnerImages.laboratoryPartner : partnerImages.collectionPartner;
-
-  return (
-    <div className="flex flex-col justify-between rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] p-6 shadow-[0_1px_4px_rgba(17,24,39,0.04)] transition-all hover:border-[#FACC15] sm:flex-row sm:items-center sm:gap-6">
-      <div className="flex items-start gap-4">
-        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#FFFBEB] ring-1 ring-[#FEF3C7]">
-          <img src={thumb} alt={title} loading="lazy" className="h-full w-full object-cover" />
-        </div>
-        <div>
-          <h3 className="font-heading text-lg font-bold text-[#111827]">{title}</h3>
-          <p className="mt-1 text-sm leading-relaxed text-[#64748B]">{description}</p>
-        </div>
-      </div>
-
-      <Link
-        to={href}
-        className="mt-4 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[10px] bg-[#FACC15] px-5 text-sm font-bold text-[#111827] transition-colors hover:bg-[#EAB308] sm:mt-0"
-      >
-        <span>{ctaLabel}</span>
-        <ArrowRight className="h-4 w-4" />
-      </Link>
-    </div>
   );
 }

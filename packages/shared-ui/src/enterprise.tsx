@@ -30,6 +30,7 @@ export interface BreadcrumbItem {
 
 export interface EnterpriseShellProps {
   portalTitle: string;
+  brandLogo?: React.ReactNode;
   userName: string;
   userRole: string;
   navGroups: NavGroup[];
@@ -45,6 +46,7 @@ export interface EnterpriseShellProps {
 
 export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
   portalTitle,
+  brandLogo,
   userName,
   userRole,
   navGroups,
@@ -117,18 +119,35 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
 
   const sidebarContent = (isMobile: boolean) => (
     <div className="flex h-full flex-col bg-[#111827] text-[#D0D5DD]">
-      <div className="flex h-16 items-center justify-between border-b border-[#1F2937] px-4">
+      <div className="flex h-16 items-center justify-between border-b border-[#1F2937] px-3.5">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFCC00] font-extrabold text-[#101828]">
-            +
-          </span>
-          {(!collapsed || isMobile) && (
-            <div className="truncate leading-tight">
-              <p className="text-sm font-extrabold text-white">Pathline</p>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#FFCC00]">
-                {portalTitle}
-              </p>
-            </div>
+          {brandLogo ? (
+            collapsed && !isMobile ? (
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFCC00] font-extrabold text-[#101828]">
+                P
+              </span>
+            ) : (
+              <div className="flex min-w-0 flex-col justify-center">
+                {brandLogo}
+                <p className="mt-0.5 truncate text-[9px] font-bold uppercase tracking-wider text-[#FFCC00]">
+                  {portalTitle}
+                </p>
+              </div>
+            )
+          ) : (
+            <>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFCC00] font-extrabold text-[#101828]">
+                +
+              </span>
+              {(!collapsed || isMobile) && (
+                <div className="truncate leading-tight">
+                  <p className="text-sm font-extrabold text-white">Pathline</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#FFCC00]">
+                    {portalTitle}
+                  </p>
+                </div>
+              )}
+            </>
           )}
         </div>
         {isMobile ? (

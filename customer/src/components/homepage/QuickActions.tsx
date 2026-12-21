@@ -1,40 +1,175 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, FlaskConical, HousePlus, MapPin } from 'lucide-react';
+import {
+  ArrowRight,
+  FileText,
+  FlaskConical,
+  HousePlus,
+  MapPin,
+  ShieldCheck,
+  ShoppingCart,
+} from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
+import { useCartStore } from '../../stores/cartStore';
 import { CollectionQuery } from './CollectionQuery';
 
-export function QuickActions() {
+interface Action {
+  label: string;
+  hint: string;
+  icon: ComponentType<{ className?: string }>;
+  to?: string;
+}
+
+export function QuickActions({ className = '' }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const signedIn = useAuthStore((s) => s.isAuthenticated && !!s.user);
-  const card =
-    'flex min-w-0 items-center gap-2 rounded-xl bg-[#073F60] px-3 py-4 text-left text-xs font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#065474] hover:shadow-lg sm:gap-4 sm:px-6 sm:py-5 sm:text-base';
-  const icon = 'size-6 shrink-0 sm:size-9';
+  const cartCount = useCartStore((s) => s.items.length);
+  const cardRef = useRef<HTMLElement>(null);
+  const [docked, setDocked] = useState(false);
+
+  // Once the hero card scrolls away, dock the same actions as a rail on the right edge.
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) setDocked(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const actions: Action[] = [
+    { label: 'Popular Tests', hint: 'Browse & book lab tests', icon: FlaskConical, to: '/tests' },
+    { label: 'Home Collection', hint: 'Sample pickup at your door', icon: HousePlus },
+    {
+      label: 'My Reports',
+      hint: 'View & download reports',
+      icon: FileText,
+      to: signedIn ? '/account/reports' : '/login?redirect=%2Faccount%2Freports',
+    },
+    { label: 'Nearby Labs', hint: 'Verified partner labs', icon: MapPin, to: '/labs' },
+  ];
+
+  const railItems = [
+    { label: 'My Cart', icon: ShoppingCart, to: '/cart', badge: cartCount },
+    ...actions.map((a) => ({ ...a, badge: 0 })),
+  ];
+
   return (
-    <section
-      aria-label="Quick actions"
-      className="mx-auto grid max-w-[1360px] grid-cols-2 gap-2 px-4 pt-5 sm:gap-4 sm:px-6 lg:grid-cols-4 lg:px-10"
-    >
-      <Link className={card} to="/tests">
-        <FlaskConical className={icon} />
-        Popular Tests
-      </Link>
-      <button type="button" className={card} onClick={() => setOpen(true)}>
-        <HousePlus className={icon} />
-        Home Collection
-      </button>
-      <Link
-        className={card}
-        to={signedIn ? '/account/reports' : '/login?redirect=%2Faccount%2Freports'}
+    <>
+      <section
+        ref={cardRef}
+        aria-label="Quick actions"
+        className={`rounded-[24px] border border-[#EFE6CC] bg-white p-4 shadow-[0_24px_60px_rgba(16,24,40,0.18)] sm:p-6 ${className}`}
       >
-        <FileText className={icon} />
-        My Reports
-      </Link>
-      <Link className={card} to="/labs">
-        <MapPin className={icon} />
-        Nearby Labs
-      </Link>
-      {open && <CollectionQuery close={() => setOpen(false)} />}
-    </section>
+        <p className="font-heading text-[16px] font-medium leading-snug text-[#344054] sm:text-[19px]">
+          Your Trusted Partner for Diagnostic Tests at Home
+        </p>
+        <h2 className="mt-1.5 flex items-center gap-1.5 font-heading text-[15px] font-extrabold text-[#A16207] sm:text-[18px]">
+          <ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5" /> Verified Partner Labs Network
+        </h2>
+
+        <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-1 lg:gap-3">
+          {actions.map((action, index) => {
+            const Icon = action.icon;
+            const primary = index === 0;
+            const tile = `group relative flex min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700] sm:gap-3 sm:px-4 ${
+              primary
+                ? 'bg-gradient-to-r from-[#101828] via-[#3B2F0B] to-[#A16207] text-white shadow-[0_10px_24px_rgba(16,24,40,0.3)] [clip-path:polygon(0_0,100%_0,100%_calc(100%-14px),calc(100%-14px)_100%,0_100%)]'
+                : 'border-2 border-dotted border-[#101828]/35 bg-white text-[#101828] hover:border-solid hover:border-[#FFC700] hover:bg-[#FFF6D6]'
+            }`;
+            const body = (
+              <>
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 ${
+                    primary ? 'bg-[#FFC700] text-[#101828]' : 'bg-[#FFF1C2] text-[#A16207]'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12.5px] font-extrabold leading-tight sm:truncate sm:text-sm sm:uppercase sm:tracking-wide">
+                    {action.label}
+                  </span>
+                  <span
+                    className={`hidden truncate text-[11.5px] font-medium sm:block ${
+                      primary ? 'text-white/70' : 'text-[#667085]'
+                    }`}
+                  >
+                    {action.hint}
+                  </span>
+                </span>
+                <ArrowRight className="hidden h-4 w-4 shrink-0 transition-transform group-hover:translate-x-1 sm:block" />
+              </>
+            );
+            return action.to ? (
+              <Link key={action.label} to={action.to} className={tile}>
+                {body}
+              </Link>
+            ) : (
+              <button
+                key={action.label}
+                type="button"
+                className={tile}
+                onClick={() => setOpen(true)}
+              >
+                {body}
+              </button>
+            );
+          })}
+        </div>
+        {open && <CollectionQuery close={() => setOpen(false)} />}
+      </section>
+
+      {/* Docked quick-action rail (desktop) */}
+      <nav
+        aria-label="Quick links"
+        aria-hidden={!docked || undefined}
+        className={`fixed right-0 top-1/2 z-[33] hidden -translate-y-1/2 flex-col gap-2 rounded-l-2xl border border-r-0 border-[#F3DC9A] bg-white/95 p-2 shadow-[0_12px_36px_rgba(16,24,40,0.16)] backdrop-blur transition-all duration-300 lg:flex ${
+          docked ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-full opacity-0'
+        }`}
+      >
+        {railItems.map((item) => {
+          const Icon = item.icon;
+          const tile =
+            'group relative flex h-12 w-12 items-center justify-center rounded-xl border-2 border-dashed border-[#F0D98A] bg-[#FFFCF2] text-[#A16207] transition hover:border-solid hover:border-[#FFC700] hover:bg-[#FFC700] hover:text-[#101828] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700]';
+          const inner = (
+            <>
+              <Icon className="h-5 w-5" />
+              {item.badge > 0 ? (
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
+                  {item.badge}
+                </span>
+              ) : null}
+              <span className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-lg bg-[#101828] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg transition group-hover:opacity-100 group-focus-visible:opacity-100">
+                {item.label}
+              </span>
+            </>
+          );
+          return item.to ? (
+            <Link
+              key={item.label}
+              to={item.to}
+              aria-label={item.label}
+              tabIndex={docked ? undefined : -1}
+              className={tile}
+            >
+              {inner}
+            </Link>
+          ) : (
+            <button
+              key={item.label}
+              type="button"
+              aria-label={item.label}
+              tabIndex={docked ? undefined : -1}
+              onClick={() => setOpen(true)}
+              className={tile}
+            >
+              {inner}
+            </button>
+          );
+        })}
+      </nav>
+    </>
   );
 }

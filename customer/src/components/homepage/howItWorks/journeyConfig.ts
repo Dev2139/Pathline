@@ -1,6 +1,6 @@
 import { bookingJourneyImages } from '../../../config/illustrationRegistry';
 
-export type JourneyIconKey = 'book' | 'track' | 'collect' | 'handover' | 'test' | 'report';
+export type JourneyIconKey = 'book' | 'collect' | 'test' | 'report';
 
 export interface JourneyStepConfig {
   id: string;
@@ -30,21 +30,8 @@ export const PATHLINE_JOURNEY_STEPS: readonly JourneyStepConfig[] = [
     displayOrder: 1,
   },
   {
-    id: 'track-your-collection',
-    stepNumber: '02',
-    label: 'TRACK',
-    title: 'Track Your Collection',
-    description:
-      'Follow your booking confirmation and live collection partner updates from dispatch to doorstep.',
-    imageSrc: bookingJourneyImages.stepTrackCollection,
-    imageAlt: 'Customer viewing live collection partner status and arrival updates on mobile',
-    featureLabel: 'Live tracker',
-    iconKey: 'track',
-    displayOrder: 2,
-  },
-  {
     id: 'home-sample-collection',
-    stepNumber: '03',
+    stepNumber: '02',
     label: 'COLLECT',
     title: 'Home Sample Collection',
     description:
@@ -53,24 +40,11 @@ export const PATHLINE_JOURNEY_STEPS: readonly JourneyStepConfig[] = [
     imageAlt: 'Verified phlebotomist preparing sterile blood sample collection at patient home',
     featureLabel: 'Verified home visit',
     iconKey: 'collect',
-    displayOrder: 3,
-  },
-  {
-    id: 'deliver-sample-to-lab',
-    stepNumber: '04',
-    label: 'HANDOVER',
-    title: 'Deliver Sample to Lab',
-    description:
-      'Your sealed, barcoded sample container is transported safely to the selected laboratory.',
-    imageSrc: bookingJourneyImages.stepLabDelivery,
-    imageAlt: 'Collection specialist placing barcoded sample tubes into an insulated transport carrier',
-    featureLabel: 'Safe sample transportation',
-    iconKey: 'handover',
-    displayOrder: 4,
+    displayOrder: 2,
   },
   {
     id: 'laboratory-testing',
-    stepNumber: '05',
+    stepNumber: '03',
     label: 'TEST',
     title: 'Laboratory Testing',
     description:
@@ -79,11 +53,11 @@ export const PATHLINE_JOURNEY_STEPS: readonly JourneyStepConfig[] = [
     imageAlt: 'Laboratory technologist processing barcoded blood samples on automated analyzer',
     featureLabel: 'Laboratory quality processing',
     iconKey: 'test',
-    displayOrder: 5,
+    displayOrder: 3,
   },
   {
     id: 'receive-digital-reports',
-    stepNumber: '06',
+    stepNumber: '04',
     label: 'REPORT',
     title: 'Receive Digital Reports',
     description:
@@ -92,6 +66,6 @@ export const PATHLINE_JOURNEY_STEPS: readonly JourneyStepConfig[] = [
     imageAlt: 'Patient viewing verified digital medical lab report summary on smartphone',
     featureLabel: 'Clinically verified PDF',
     iconKey: 'report',
-    displayOrder: 6,
+    displayOrder: 4,
   },
 ];

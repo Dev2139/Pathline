@@ -172,9 +172,9 @@ export const FloatingContactWidget: React.FC = () => {
     }
   };
 
-  const hasElevatedMobileBar = ELEVATED_MOBILE_PREFIXES.some((prefix) =>
-    pathname.startsWith(prefix),
-  );
+  // Home page has the sticky callback bar above the bottom navigation.
+  const hasElevatedMobileBar =
+    pathname === '/' || ELEVATED_MOBILE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   const bannerVisible = Boolean(consentCtx?.bannerVisible && !consentCtx?.preferencesOpen);
 
   // Offset widget cleanly above mobile bottom navigation, detail-page sticky bars, or cookie banner

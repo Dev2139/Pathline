@@ -18,6 +18,7 @@ export function setSocketServer(io: SocketIOServer): void {
           portalScope?: string;
           laboratoryId?: string;
           agentId?: string;
+          collectionAgentId?: string;
         };
         if (decoded.portalScope) {
           void socket.join(`portal:${decoded.portalScope}`);
@@ -28,8 +29,9 @@ export function setSocketServer(io: SocketIOServer): void {
         if (decoded.laboratoryId) {
           void socket.join(`lab:${decoded.laboratoryId}`);
         }
-        if (decoded.agentId) {
-          void socket.join(`agent:${decoded.agentId}`);
+        const resolvedAgentId = decoded.collectionAgentId ?? decoded.agentId;
+        if (resolvedAgentId) {
+          void socket.join(`agent:${resolvedAgentId}`);
         }
       } catch {
         // Unauthenticated sockets only receive public catalog/location updates

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, HeartPulse, RefreshCw } from 'lucide-react';
+import { formatInr } from '../../utils/format';
 import { useDiseaseCategories, usePackages } from '../../hooks/useMarketplace';
 import { getDiseaseCategoryIcon } from '../health/diseaseCategoryIcons';
 import { paginateCategories, sortCategoriesByDisplayOrder } from './categoryPagination';
@@ -21,6 +22,8 @@ export const ExplorePackagesSection: React.FC = () => {
   const [mobileTransitioning, setMobileTransitioning] = useState(false);
 
   const hasFeaturedMerchandising = packages.some((pkg) => pkg.featured);
+  const startingPricePaise =
+    packages.length > 0 ? Math.min(...packages.map((pkg) => pkg.pricePaise)) : undefined;
 
   // Desktop: 8 items per page (4 cols x 2 rows) -> 1-8 of 15, 9-15 of 15
   const desktopSlice = paginateCategories(categories, desktopPage, 8);
@@ -78,15 +81,20 @@ export const ExplorePackagesSection: React.FC = () => {
   };
 
   return (
-    <section className="bg-white py-6 lg:py-10">
+    <section className="bg-gradient-to-b from-white via-[#FFFCF2] to-white py-8 lg:py-14">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
         {/* ==================== MOBILE & TABLET LAYOUT (< lg) ==================== */}
         <div className="lg:hidden">
           {/* 1. Heading + Top Pagination Controls */}
           <div className="flex items-center justify-between gap-2">
-            <h2 className="min-w-0 flex-1 text-[17px] font-bold leading-[1.22] tracking-[-0.01em] text-[#101828] min-[360px]:text-[18px] sm:text-xl">
-              Explore Health Checkup Packages
-            </h2>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#A16207]">
+                Health Concerns
+              </p>
+              <h2 className="mt-0.5 font-heading text-[18px] font-extrabold leading-[1.22] tracking-[-0.01em] text-[#101828] sm:text-xl">
+                Find Tests by Health Concern
+              </h2>
+            </div>
 
             {!isLoading && !isError && categories.length > 0 ? (
               <div className="flex shrink-0 items-center gap-1 min-[360px]:gap-1.5">
@@ -121,20 +129,24 @@ export const ExplorePackagesSection: React.FC = () => {
           {/* 2. Fixed Full Body Checkups Featured Card */}
           <Link
             to="/packages?category=full-body-checkup"
-            className="group mt-3.5 block rounded-[12px] border border-[#F3DC9A] bg-[#FFFCF2] p-4 shadow-[0_1px_3px_rgba(16,24,40,0.04)] transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5] active:scale-[0.995] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+            className="group relative mt-3.5 block overflow-hidden rounded-[18px] bg-gradient-to-br from-[#101828] via-[#1D2939] to-[#3B2F0B] p-5 text-white shadow-[0_12px_30px_rgba(16,24,40,0.22)] transition-all active:scale-[0.995] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
           >
-            <span className="inline-block rounded-[6px] bg-[#FFC700] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#101828]">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#FFC700]/25 blur-2xl"
+            />
+            <span className="relative inline-block rounded-[6px] bg-[#FFC700] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#101828]">
               MOST POPULAR
             </span>
-            <h3 className="mt-2.5 text-[16px] font-bold leading-snug text-[#101828]">
+            <h3 className="relative mt-2.5 font-heading text-[18px] font-extrabold leading-snug text-white">
               Full Body Checkups
             </h3>
-            <p className="mt-1 text-[12.5px] leading-[1.45] text-[#667085]">
+            <p className="relative mt-1 text-[12.5px] leading-[1.45] text-white/70">
               Explore comprehensive health checkup packages designed to assess key aspects of your
               overall health.
             </p>
-            <div className="mt-3.5">
-              <span className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#FFD000] px-3.5 text-[12px] font-bold text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.06)] transition group-hover:bg-[#FFC700]">
+            <div className="relative mt-4">
+              <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FFC700] px-4 text-[12px] font-extrabold text-[#101828] shadow-[0_6px_16px_rgba(255,199,0,0.35)] transition group-hover:bg-[#FFD000]">
                 Explore Packages <ArrowRight className="h-3.5 w-3.5" />
               </span>
             </div>
@@ -183,14 +195,19 @@ export const ExplorePackagesSection: React.FC = () => {
                       <Link
                         key={cat.id}
                         to={`/health-categories/${cat.slug}`}
-                        className="group flex min-h-[104px] flex-col items-start justify-start rounded-[10px] border border-[#F3DC9A] bg-[#FFFCF2] p-3 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-all duration-200 hover:border-[#FACC15] hover:bg-[#FFF9E5] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+                        className="group flex min-h-[104px] flex-col items-start justify-start rounded-[14px] border border-[#EFE6CC] bg-white p-3 shadow-[0_2px_8px_rgba(16,24,40,0.04)] transition-all duration-200 hover:border-[#FFC700] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
                       >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FFF1C2] text-[#C99612] transition group-hover:bg-[#FFC700] group-hover:text-[#101828]">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FFF4C2] to-[#FFE380] text-[#8A5A00] transition group-hover:from-[#FFC700] group-hover:to-[#FFC700] group-hover:text-[#101828]">
                           <Icon className="h-[21px] w-[21px]" />
                         </div>
                         <p className="mt-2.5 break-words text-left text-[12.5px] font-semibold leading-[1.3] text-[#101828] sm:text-[13px]">
                           {cat.name}
                         </p>
+                        {cat.testCount ? (
+                          <p className="mt-1 text-[11px] font-semibold text-[#A16207]">
+                            {cat.testCount} {cat.testCount === 1 ? 'test' : 'tests'} →
+                          </p>
+                        ) : null}
                       </Link>
                     );
                   })}
@@ -252,43 +269,85 @@ export const ExplorePackagesSection: React.FC = () => {
         <div className="hidden lg:block">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-xl font-bold text-[#101828] sm:text-2xl">
-                Explore Health Checkup Packages
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#A16207]">
+                Health Concerns
+              </p>
+              <h2 className="mt-1 font-heading text-[30px] font-extrabold tracking-tight text-[#101828]">
+                Find Tests by Health Concern
               </h2>
-              <p className="mt-0.5 text-xs text-[#475467] sm:text-sm">
+              <p className="mt-1 text-sm text-[#475467]">
                 Browse preventive full-body screenings and disease-wise laboratory tests.
               </p>
             </div>
             <Link
               to="/packages"
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#F3DC9A] bg-[#FFFCF2] px-3.5 py-2 text-xs font-bold text-[#101828] transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#101828] bg-white px-5 py-2.5 text-xs font-bold text-[#101828] transition-all hover:bg-[#101828] hover:text-white"
             >
               View All <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="mt-5 grid gap-4 lg:grid-cols-12">
+          <div className="mt-7 grid gap-5 lg:grid-cols-12">
             {/* Left Side — Fixed Featured Full Body Checkups Card */}
             <Link
               to="/packages?category=full-body-checkup"
-              className="group flex flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-6 transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5] focus:outline-none focus:ring-2 focus:ring-[#FFC700] lg:col-span-4"
+              className="group relative flex flex-col justify-between overflow-hidden rounded-[28px] bg-gradient-to-br from-[#101828] via-[#1D2939] to-[#3B2F0B] p-8 text-white shadow-[0_20px_50px_rgba(16,24,40,0.25)] transition-all hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#FFC700] lg:col-span-4"
             >
-              <div>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#FFC700]/25 blur-3xl transition-opacity group-hover:opacity-80"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-20 -left-10 h-48 w-48 rounded-full bg-[#FFE380]/10 blur-3xl"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_bottom_left,black,transparent_70%)]"
+              />
+              <HeartPulse
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-8 -right-8 h-48 w-48 text-white/[0.05] transition-transform duration-500 group-hover:scale-110"
+                strokeWidth={1.25}
+              />
+              <div className="relative">
                 {hasFeaturedMerchandising ? (
                   <span className="inline-block rounded-full bg-[#FFC700] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#101828]">
                     MOST POPULAR
                   </span>
                 ) : null}
-                <h3 className="mt-3 text-xl font-extrabold text-[#101828]">Full Body Checkups</h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#475467]">
+                <h3 className="mt-4 font-heading text-[28px] font-extrabold leading-tight text-white">
+                  Full Body Checkups
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-white/70">
                   Explore comprehensive health checkup packages designed to assess key aspects of
                   your overall health across verified partner laboratories.
                 </p>
+                <ul className="mt-5 space-y-2 text-[13px] font-medium text-white/85">
+                  {['Home sample collection', 'Secure digital reports', 'Verified partner labs'].map(
+                    (item) => (
+                      <li key={item} className="flex items-center gap-2">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FFC700] text-[#101828]">
+                          <Check className="h-3 w-3" strokeWidth={3} />
+                        </span>
+                        {item}
+                      </li>
+                    ),
+                  )}
+                </ul>
               </div>
-              <div className="mt-6">
-                <span className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#FFC700] px-4 text-xs font-bold text-[#101828] transition group-hover:bg-[#FFD000]">
+              <div className="relative mt-8 flex flex-wrap items-center gap-4">
+                <span className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#FFC700] px-5 text-sm font-extrabold text-[#101828] shadow-[0_8px_20px_rgba(255,199,0,0.35)] transition group-hover:bg-[#FFD000]">
                   Explore Packages <ArrowRight className="h-4 w-4" />
                 </span>
+                {startingPricePaise !== undefined ? (
+                  <span className="text-[12px] leading-tight text-white/60">
+                    Packages from
+                    <strong className="block text-[17px] font-extrabold text-white">
+                      {formatInr(startingPricePaise)}
+                    </strong>
+                  </span>
+                ) : null}
               </div>
             </Link>
 
@@ -351,21 +410,37 @@ export const ExplorePackagesSection: React.FC = () => {
                   No disease categories available at the moment.
                 </div>
               ) : (
-                <div className="grid grid-cols-4 grid-rows-2 gap-3">
+                <div className="grid grid-cols-4 grid-rows-2 gap-4">
                   {desktopItems.map((cat) => {
                     const Icon = getDiseaseCategoryIcon(cat.illustrationKey, cat.slug);
                     return (
                       <Link
                         key={cat.id}
                         to={`/health-categories/${cat.slug}`}
-                        className="group flex min-h-[112px] flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 transition-all hover:-translate-y-0.5 hover:border-[#FACC15] hover:bg-[#FFF9E5] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+                        title={cat.shortDescription}
+                        className="group relative flex min-h-[150px] flex-col overflow-hidden rounded-[20px] border border-[#EFE6CC] bg-gradient-to-b from-white to-[#FFFCF2] p-5 shadow-[0_2px_10px_rgba(16,24,40,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_36px_rgba(161,98,7,0.14)] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
                       >
-                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207] transition group-hover:bg-[#FFC700] group-hover:text-[#101828]">
-                          <Icon className="h-5 w-5" />
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-[#FFE380]/30 transition-transform duration-500 group-hover:scale-[1.6]"
+                        />
+                        <div className="relative flex items-start justify-between gap-2">
+                          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFF4C2] to-[#FFD54A] text-[#7A4D00] shadow-[0_6px_14px_rgba(255,199,0,0.30)] ring-4 ring-white transition group-hover:rotate-[-6deg] group-hover:from-[#FFC700] group-hover:to-[#FFC700] group-hover:text-[#101828]">
+                            <Icon className="h-5 w-5" />
+                          </div>
+                          {cat.testCount ? (
+                            <span className="rounded-full border border-[#F0D98A] bg-white/90 px-2 py-0.5 text-[10.5px] font-bold text-[#8A5A00]">
+                              {cat.testCount} {cat.testCount === 1 ? 'test' : 'tests'}
+                            </span>
+                          ) : null}
                         </div>
-                        <p className="mt-3 text-[13px] font-bold leading-snug text-[#101828]">
+                        <p className="relative mt-auto pt-4 text-[14px] font-bold leading-snug text-[#101828]">
                           {cat.name}
                         </p>
+                        <span className="relative mt-1.5 inline-flex items-center gap-1 text-[12px] font-bold text-[#98A2B3] transition-colors group-hover:text-[#A16207]">
+                          View tests
+                          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                        </span>
                       </Link>
                     );
                   })}

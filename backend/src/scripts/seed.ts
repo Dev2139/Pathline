@@ -18,6 +18,14 @@ import {
   RewardLedgerModel,
   TroubleshootingArticleModel,
 } from '../models/ControlTower.js';
+import {
+  CompensationRuleModel,
+  EarningTransactionModel,
+  PayoutModel,
+} from '../models/Earnings.js';
+import { CustomerAccountModel } from '../models/CustomerBooking.js';
+import { NotificationModel } from '../models/Identity.js';
+import { collectionPinVerifier, encryptCollectionPin } from '../utils/collectionPin.js';
 
 export async function runSeed(): Promise<void> {
   if (env.NODE_ENV === 'production') {
@@ -127,7 +135,7 @@ export async function runSeed(): Promise<void> {
   );
 
   const agentPass = await argon2.hash('Agent#2026');
-  await UserModel.findOneAndUpdate(
+  const agentUser = await UserModel.findOneAndUpdate(
     { email: 'phlebo.demo@pathlinehealth.in' },
     {
       email: 'phlebo.demo@pathlinehealth.in',
@@ -140,7 +148,7 @@ export async function runSeed(): Promise<void> {
       mfaEnabled: false,
       status: 'ACTIVE',
     },
-    { upsert: true },
+    { upsert: true, new: true },
   );
 
   const labPass = await argon2.hash('Lab#2026');
@@ -187,12 +195,12 @@ export async function runSeed(): Promise<void> {
   if (amdCity) {
     await ServiceAreaModel.findOneAndUpdate(
       { cityId: amdCity._id, pincode: '380015' },
-      { cityId: amdCity._id, locality: 'Satellite', pincode: '380015', isActive: true, homeCollectionAvailable: true },
+      { cityId: amdCity._id, citySlug: 'ahmedabad', cityName: 'Ahmedabad', state: 'Gujarat', locality: 'Satellite', pincode: '380015', isActive: true, homeCollectionAvailable: true },
       { upsert: true },
     );
     await ServiceAreaModel.findOneAndUpdate(
       { cityId: amdCity._id, pincode: '380009' },
-      { cityId: amdCity._id, locality: 'Navrangpura', pincode: '380009', isActive: true, homeCollectionAvailable: true },
+      { cityId: amdCity._id, citySlug: 'ahmedabad', cityName: 'Ahmedabad', state: 'Gujarat', locality: 'Navrangpura', pincode: '380009', isActive: true, homeCollectionAvailable: true },
       { upsert: true },
     );
   }
@@ -206,15 +214,64 @@ export async function runSeed(): Promise<void> {
   for (const l of labs) {
     await LaboratoryModel.findOneAndUpdate({ slug: l.slug }, l, { upsert: true });
   }
+  const kaveriLab = await LaboratoryModel.findOne({ slug: 'kaveri-pathology-lab' }).lean();
+  const arogyaLab = await LaboratoryModel.findOne({ slug: 'arogya-central-diagnostics' }).lean();
 
   const agents = [
-    { fullName: 'Rohan Deshmukh (Demo)', phone: '9876500001', agentType: 'PHLEBOTOMIST', qualification: 'DMLT Certified Phlebotomist', state: 'Maharashtra', city: 'Mumbai', zone: 'Bandra-Khar', pincodes: ['400050', '400001'], approvalStatus: 'APPROVED', availability: 'ONLINE', activeAssignments: 1, completedCollections: 142 },
-    { fullName: 'Prakash Patel (Demo)', phone: '9876500002', agentType: 'PHLEBOTOMIST', qualification: 'B.Sc MLT Phlebotomist', state: 'Gujarat', city: 'Ahmedabad', zone: 'Satellite-Vastrapur', pincodes: ['380015', '380009'], approvalStatus: 'APPROVED', availability: 'ONLINE', activeAssignments: 0, completedCollections: 96 },
+    { fullName: 'Rohan Deshmukh (Demo)', phone: '9876500001', agentType: 'PHLEBOTOMIST', qualification: 'DMLT Certified Phlebotomist', state: 'Maharashtra', city: 'Mumbai', zone: 'Bandra-Khar', pincodes: ['400050', '400001'], approvalStatus: 'APPROVED', availability: 'ONLINE', kycVerified: true, activeAssignments: 1, completedCollections: 142 },
+    {
+      userId: agentUser._id,
+      fullName: 'Prakash Patel (Demo)',
+      phone: '9876500002',
+      employeeCode: 'TECH-0032',
+      agentType: 'PHLEBOTOMIST',
+      qualification: 'B.Sc MLT Phlebotomist',
+      state: 'Gujarat',
+      city: 'Ahmedabad',
+      zone: 'Satellite-Vastrapur',
+      pincodes: ['380015', '380009'],
+      authorizedLaboratoryIds: kaveriLab ? [kaveriLab._id] : [],
+      approvalStatus: 'APPROVED',
+      availability: 'ONLINE',
+      kycVerified: true,
+      experienceYears: 4,
+      languagesKnown: ['English', 'Hindi', 'Gujarati'],
+      residentialAddress: '12 Satellite Road, Jodhpur Cross Road, Ahmedabad',
+      vehicleType: 'Two-Wheeler',
+      vehicleNumber: 'GJ01KL4082',
+      payoutAccount: {
+        mode: 'UPI',
+        upiId: 'prakash.patel@okhdfc',
+        bankName: 'HDFC Bank',
+        accountHolderName: 'Prakash Patel',
+        accountNumberMasked: '•••• 4821',
+        ifscCode: 'HDFC0000123',
+      },
+      lastLocation: {
+        lat: 23.0258,
+        lng: 72.5174,
+        accuracyMeters: 15,
+        updatedAt: new Date(),
+      },
+      dispatchLocation: {
+        type: 'Point',
+        coordinates: [72.5174, 23.0258],
+        updatedAt: new Date(),
+      },
+      activeAssignments: 2,
+      completedCollections: 96,
+    },
     { fullName: 'Suresh Parmar (Demo)', phone: '9876500003', agentType: 'COURIER', qualification: 'Specimen Logistics Courier', state: 'Gujarat', city: 'Ahmedabad', zone: 'Central Transit', pincodes: ['380009'], approvalStatus: 'APPROVED', availability: 'BUSY', activeAssignments: 2, completedCollections: 210 },
     { fullName: 'Neha Joshi (Demo)', phone: '9876500004', agentType: 'PHLEBOTOMIST', qualification: 'DMLT Certified Phlebotomist', state: 'Karnataka', city: 'Bengaluru', zone: 'Koramangala', pincodes: ['560034'], approvalStatus: 'PENDING', availability: 'OFFLINE', activeAssignments: 0, completedCollections: 0 },
   ];
   for (const a of agents) {
     await CollectionAgentModel.findOneAndUpdate({ phone: a.phone }, a, { upsert: true });
+  }
+  const prakashAgent = await CollectionAgentModel.findOne({ phone: '9876500002' }).lean();
+  if (prakashAgent) {
+    await UserModel.findByIdAndUpdate(agentUser._id, {
+      $set: { collectionAgentId: prakashAgent._id },
+    });
   }
 
   const categories = [
@@ -240,9 +297,9 @@ export async function runSeed(): Promise<void> {
   }
 
   const tests = [
-    { code: 'CBC-01', name: 'Complete Blood Count (CBC)', slug: 'complete-blood-count-cbc', categorySlug: 'full-body-checkup', sampleType: 'EDTA Whole Blood', parameterCount: 24, fastingRequired: false, reportTurnaroundHours: 8, mrpPaise: 45000, pricePaise: 29900, laboratoryName: 'Arogya Central Diagnostics (Demo)' },
-    { code: 'HBA1C-01', name: 'HbA1c (Glycated Hemoglobin)', slug: 'hba1c-glycated-hemoglobin', categorySlug: 'diabetes', sampleType: 'EDTA Whole Blood', parameterCount: 2, fastingRequired: false, reportTurnaroundHours: 12, mrpPaise: 65000, pricePaise: 44900, laboratoryName: 'Kaveri Pathology Lab (Demo)' },
-    { code: 'LIPID-01', name: 'Lipid Profile', slug: 'lipid-profile', categorySlug: 'heart-health', sampleType: 'Serum', parameterCount: 8, fastingRequired: true, reportTurnaroundHours: 12, mrpPaise: 90000, pricePaise: 54900, laboratoryName: 'Arogya Central Diagnostics (Demo)' },
+    { code: 'CBC-01', name: 'Complete Blood Count (CBC)', slug: 'complete-blood-count-cbc', categorySlug: 'full-body-checkup', sampleType: 'EDTA Whole Blood', parameterCount: 24, fastingRequired: false, reportTurnaroundHours: 8, mrpPaise: 45000, pricePaise: 29900, collectionChargesPaise: 5000, homeCollectionAvailable: true, contentReviewStatus: 'REVIEWED', laboratoryId: arogyaLab?._id, laboratoryName: 'Arogya Central Diagnostics (Demo)' },
+    { code: 'HBA1C-01', name: 'HbA1c (Glycated Hemoglobin)', slug: 'hba1c-glycated-hemoglobin', categorySlug: 'diabetes', sampleType: 'EDTA Whole Blood', parameterCount: 2, fastingRequired: false, reportTurnaroundHours: 12, mrpPaise: 65000, pricePaise: 44900, collectionChargesPaise: 5000, homeCollectionAvailable: true, contentReviewStatus: 'REVIEWED', laboratoryId: kaveriLab?._id, laboratoryName: 'Kaveri Pathology Lab (Demo)' },
+    { code: 'LIPID-01', name: 'Lipid Profile', slug: 'lipid-profile', categorySlug: 'heart-health', sampleType: 'Serum', parameterCount: 8, fastingRequired: true, reportTurnaroundHours: 12, mrpPaise: 90000, pricePaise: 54900, collectionChargesPaise: 5000, homeCollectionAvailable: true, contentReviewStatus: 'REVIEWED', laboratoryId: kaveriLab?._id, laboratoryName: 'Kaveri Pathology Lab (Demo)' },
   ];
   for (const t of tests) {
     await TestModel.findOneAndUpdate({ code: t.code }, t, { upsert: true });
@@ -258,6 +315,11 @@ export async function runSeed(): Promise<void> {
       laboratoryName: 'Kaveri Pathology Lab (Demo)',
       mrpPaise: 399900,
       pricePaise: 179900,
+      collectionChargesPaise: 5000,
+      homeCollection: true,
+      fastingRequired: true,
+      fastingHours: 10,
+      publicationStatus: 'APPROVED',
       isActive: true,
     },
     {
@@ -266,9 +328,14 @@ export async function runSeed(): Promise<void> {
       categorySlug: 'diabetes',
       parameterCount: 38,
       includedTestNames: ['HbA1c', 'Fasting Glucose', 'Lipid Profile', 'KFT'],
-      laboratoryName: 'Arogya Central Diagnostics (Demo)',
+      laboratoryName: 'Kaveri Pathology Lab (Demo)',
       mrpPaise: 249900,
       pricePaise: 119900,
+      collectionChargesPaise: 5000,
+      homeCollection: true,
+      fastingRequired: true,
+      fastingHours: 10,
+      publicationStatus: 'APPROVED',
       isActive: true,
     },
     {
@@ -280,6 +347,10 @@ export async function runSeed(): Promise<void> {
       laboratoryName: 'Kaveri Pathology Lab (Demo)',
       mrpPaise: 349900,
       pricePaise: 159900,
+      collectionChargesPaise: 0,
+      homeCollection: true,
+      fastingRequired: false,
+      publicationStatus: 'APPROVED',
       isActive: true,
     },
     {
@@ -291,6 +362,10 @@ export async function runSeed(): Promise<void> {
       laboratoryName: 'Tapi Diagnostic Centre (Demo)',
       mrpPaise: 499900,
       pricePaise: 219900,
+      collectionChargesPaise: 0,
+      homeCollection: true,
+      fastingRequired: false,
+      publicationStatus: 'APPROVED',
       isActive: true,
     },
   ];
@@ -514,6 +589,376 @@ export async function runSeed(): Promise<void> {
         'If no phlebotomist is available, escalate to Super Admin or coordinate rescheduling.',
       ],
       published: true,
+    },
+    { upsert: true },
+  );
+
+  // Seed active Collection Agent ERP workflow data (today offers, doorstep queue, wallet, awards)
+  await CompensationRuleModel.findOneAndUpdate(
+    { name: 'Standard Phlebotomy Payout Rule (Demo)' },
+    {
+      name: 'Standard Phlebotomy Payout Rule (Demo)',
+      baseFeePaise: 15000,
+      perKmPaise: 1000,
+      minDistanceKm: 2,
+      cancellationCompensationPaise: 5000,
+      effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+      isActive: true,
+    },
+    { upsert: true },
+  );
+
+  const demoCust = await CustomerAccountModel.findOneAndUpdate(
+    { phone: '9898011223' },
+    {
+      phone: '9898011223',
+      fullName: 'Mohit Rathore',
+      gender: 'Male',
+      isDemoAccount: true,
+      status: 'ACTIVE',
+      collectionPinCiphertext: encryptCollectionPin('4242'),
+      collectionPinVerifier: collectionPinVerifier('4242'),
+      collectionPinUpdatedAt: new Date(),
+    },
+    { upsert: true, new: true },
+  );
+
+  const istNow = new Date(Date.now() + 5.5 * 3600 * 1000);
+  const todayIst = istNow.toISOString().slice(0, 10);
+  const yesterdayIst = new Date(istNow.getTime() - 86400000).toISOString().slice(0, 10);
+  const twoDaysAgoIst = new Date(istNow.getTime() - 2 * 86400000).toISOString().slice(0, 10);
+  const fifteenMinsFromNow = new Date(Date.now() + 15 * 60_000);
+
+  if (prakashAgent && kaveriLab && demoCust) {
+    // 1. Live Dispatch Pool Offer in Satellite PIN 380015
+    await BookingModel.findOneAndUpdate(
+      { bookingNumber: 'PL-2026-44E4' },
+      {
+        $set: {
+          bookingNumber: 'PL-2026-44E4',
+          customerId: demoCust._id,
+          customerName: 'Mohit Rathore',
+          customerPhoneMasked: '98••••23',
+          patientName: 'Mohit Rathore',
+          state: 'Gujarat',
+          city: 'Ahmedabad',
+          pincode: '380015',
+          addressSummary: '402 Titanium City Center, Satellite, Ahmedabad',
+          collectionMethod: 'HOME',
+          collectionLocation: { type: 'Point', coordinates: [72.5234, 23.0305] },
+          laboratoryId: kaveriLab._id,
+          laboratoryName: kaveriLab.name,
+          testsSummary: ['Comprehensive Full Body Checkup', 'Vitamin D'],
+          appointmentDate: todayIst,
+          appointmentSlot: '11:00 – 12:00',
+          acceptanceStatus: 'ACCEPTED',
+          acceptanceDeadline: fifteenMinsFromNow,
+          status: 'AGENT_ASSIGNMENT_PENDING',
+          paymentStatus: 'PAID',
+          totalPaise: 139900,
+          leadSource: 'CUSTOMER_DIRECT',
+        },
+        $unset: {
+          assignedAgentId: 1,
+          assignedAgentName: 1,
+          declinedAgentIds: 1,
+          pinVerifiedAt: 1,
+          pinVerifiedByAgentId: 1,
+          handover: 1,
+        },
+      },
+      { upsert: true },
+    );
+
+    // 2. Arrived Doorstep Visit Today (ready for 4-digit PIN 4242 + Cash/UPI + Collect)
+    await BookingModel.findOneAndUpdate(
+      { bookingNumber: 'PL-2026-2001' },
+      {
+        $set: {
+          bookingNumber: 'PL-2026-2001',
+          customerId: demoCust._id,
+          customerName: 'Siddharth Joshi',
+          customerPhoneMasked: '98••••23',
+          patientName: 'Siddharth Joshi',
+          state: 'Gujarat',
+          city: 'Ahmedabad',
+          pincode: '380015',
+          addressSummary: 'B-204 Venus Atlantis, Prahlad Nagar, Ahmedabad',
+          collectionMethod: 'HOME',
+          collectionLocation: { type: 'Point', coordinates: [72.5112, 23.0128] },
+          laboratoryId: kaveriLab._id,
+          laboratoryName: kaveriLab.name,
+          assignedAgentId: prakashAgent._id,
+          assignedAgentName: prakashAgent.fullName,
+          createdByAgentId: prakashAgent._id,
+          createdByAgentName: prakashAgent.fullName,
+          leadSource: 'AGENT_SELF_COLLECT',
+          testsSummary: ['Diabetes & Heart Care Panel', 'CBC'],
+          appointmentDate: todayIst,
+          appointmentSlot: '08:00 – 09:00',
+          acceptanceStatus: 'ACCEPTED',
+          status: 'AGENT_ARRIVED',
+          paymentStatus: 'PENDING',
+          totalPaise: 119900,
+        },
+        $unset: {
+          pinVerifiedAt: 1,
+          pinVerifiedByAgentId: 1,
+          paymentCollectedByAgentId: 1,
+          paymentCollectionMode: 1,
+          paymentCollectionRef: 1,
+          paymentCollectedAt: 1,
+          handover: 1,
+        },
+      },
+      { upsert: true },
+    );
+
+    // 3. In-Transit Specimen Today (ready for Lab Handover CoC)
+    const transitBk = await BookingModel.findOneAndUpdate(
+      { bookingNumber: 'PL-2026-2002' },
+      {
+        bookingNumber: 'PL-2026-2002',
+        customerId: demoCust._id,
+        customerName: 'Meera Desai',
+        customerPhoneMasked: '98••••23',
+        patientName: 'Meera Desai',
+        state: 'Gujarat',
+        city: 'Ahmedabad',
+        pincode: '380009',
+        addressSummary: '18 Swastik Society, Navrangpura, Ahmedabad',
+        collectionMethod: 'HOME',
+        collectionLocation: { type: 'Point', coordinates: [72.5592, 23.0372] },
+        laboratoryId: kaveriLab._id,
+        laboratoryName: kaveriLab.name,
+        assignedAgentId: prakashAgent._id,
+        assignedAgentName: prakashAgent.fullName,
+        createdByAgentId: prakashAgent._id,
+        createdByAgentName: prakashAgent.fullName,
+        leadSource: 'AGENT_SELF_COLLECT',
+        testsSummary: ['Thyroid Profile', 'Complete Blood Count (CBC)'],
+        appointmentDate: todayIst,
+        appointmentSlot: '07:00 – 08:00',
+        acceptanceStatus: 'ACCEPTED',
+        pinVerifiedAt: new Date(Date.now() - 45 * 60_000),
+        pinVerifiedByAgentId: prakashAgent._id,
+        status: 'SAMPLE_IN_TRANSIT',
+        paymentStatus: 'PAID',
+        totalPaise: 89900,
+      },
+      { upsert: true, new: true },
+    );
+
+    if (transitBk) {
+      await SampleModel.findOneAndUpdate(
+        { sampleCode: 'SMP-2026-9002' },
+        {
+          sampleCode: 'SMP-2026-9002',
+          bookingId: transitBk._id,
+          bookingNumber: transitBk.bookingNumber,
+          barcode: 'BAR-2002-EDTA',
+          sampleType: 'EDTA Purple Top (CBC / HbA1c)',
+          containerType: 'EDTA Purple Top (CBC / HbA1c)',
+          fastingConfirmed: true,
+          quantityMl: 4.5,
+          condition: 'GOOD',
+          laboratoryId: kaveriLab._id,
+          laboratoryName: kaveriLab.name,
+          collectedByAgentId: prakashAgent._id,
+          collectedByName: prakashAgent.fullName,
+          currentCustodyHolder: prakashAgent.fullName,
+          status: 'IN_TRANSIT',
+          collectedAt: new Date(Date.now() - 35 * 60_000),
+          custodyEvents: [
+            {
+              eventType: 'SAMPLE_COLLECTED_AND_IN_TRANSIT',
+              actorName: prakashAgent.fullName,
+              actorRole: 'COLLECTION_AGENT',
+              notes: 'BAR-2002-EDTA • 4.5mL • Cold-chain pouch at 4°C',
+              timestamp: new Date(Date.now() - 35 * 60_000),
+            },
+          ],
+        },
+        { upsert: true },
+      );
+    }
+
+    // 4. Delivered Self-Collect (counts toward Gold Champion & Wallet)
+    const doneBk = await BookingModel.findOneAndUpdate(
+      { bookingNumber: 'PL-2026-2003' },
+      {
+        bookingNumber: 'PL-2026-2003',
+        customerId: demoCust._id,
+        customerName: 'Kiranbhai Parekh',
+        customerPhoneMasked: '98••••23',
+        patientName: 'Kiranbhai Parekh',
+        state: 'Gujarat',
+        city: 'Ahmedabad',
+        pincode: '380015',
+        addressSummary: '7 Goyal Intercity, Drive-In Road, Ahmedabad',
+        collectionMethod: 'HOME',
+        laboratoryId: kaveriLab._id,
+        laboratoryName: kaveriLab.name,
+        assignedAgentId: prakashAgent._id,
+        assignedAgentName: prakashAgent.fullName,
+        createdByAgentId: prakashAgent._id,
+        createdByAgentName: prakashAgent.fullName,
+        leadSource: 'AGENT_SELF_COLLECT',
+        testsSummary: ["Women's Wellness Advance Package"],
+        appointmentDate: yesterdayIst,
+        appointmentSlot: '08:00 – 09:00',
+        acceptanceStatus: 'ACCEPTED',
+        status: 'SAMPLE_ACCEPTED',
+        paymentStatus: 'PAID',
+        totalPaise: 159900,
+      },
+      { upsert: true, new: true },
+    );
+
+    // 5. Completed Lead-Only Referral (counts toward Business Catalyst tier)
+    const leadBk = await BookingModel.findOneAndUpdate(
+      { bookingNumber: 'PL-2026-2004' },
+      {
+        bookingNumber: 'PL-2026-2004',
+        customerId: demoCust._id,
+        customerName: 'Hetalben Shah',
+        customerPhoneMasked: '98••••23',
+        patientName: 'Hetalben Shah',
+        state: 'Gujarat',
+        city: 'Ahmedabad',
+        pincode: '380009',
+        addressSummary: '104 Commerce Six Road, Navrangpura, Ahmedabad',
+        collectionMethod: 'HOME',
+        laboratoryId: kaveriLab._id,
+        laboratoryName: kaveriLab.name,
+        createdByAgentId: prakashAgent._id,
+        createdByAgentName: prakashAgent.fullName,
+        assignedAgentName: 'Pool Partner (Demo)',
+        leadSource: 'AGENT_LEAD_ONLY',
+        testsSummary: ['Comprehensive Full Body Checkup'],
+        appointmentDate: twoDaysAgoIst,
+        appointmentSlot: '09:00 – 10:00',
+        acceptanceStatus: 'ACCEPTED',
+        status: 'COMPLETED',
+        paymentStatus: 'PAID',
+        totalPaise: 179900,
+      },
+      { upsert: true, new: true },
+    );
+
+    // 6. Seed Wallet Earnings + Completed Payout History
+    const threeDaysAgo = new Date(Date.now() - 3 * 86400000);
+    const pastPayout = await PayoutModel.findOneAndUpdate(
+      { agentId: prakashAgent._id, utr: 'UTR2026HDFC8812' },
+      {
+        agentId: prakashAgent._id,
+        periodLabel: 'Weekly Settlement (Dec W3)',
+        periodStart: new Date(Date.now() - 10 * 86400000),
+        periodEnd: threeDaysAgo,
+        totalPaise: 30000,
+        status: 'COMPLETED',
+        payoutMethod: 'UPI',
+        destinationMasked: 'prakash.patel@okhdfc',
+        utr: 'UTR2026HDFC8812',
+        completedAt: threeDaysAgo,
+        createdBy: agentUser._id,
+      },
+      { upsert: true, new: true },
+    );
+
+    if (doneBk) {
+      await EarningTransactionModel.findOneAndUpdate(
+        { agentId: prakashAgent._id, bookingId: doneBk._id },
+        {
+          $set: {
+            agentId: prakashAgent._id,
+            bookingId: doneBk._id,
+            bookingNumber: doneBk.bookingNumber,
+            baseFeePaise: 15000,
+            distanceFeePaise: 2500,
+            distanceKm: 4.5,
+            incentivesPaise: 0,
+            adjustmentsPaise: 0,
+            totalPaise: 17500,
+            status: 'APPROVED',
+            approvedAt: new Date(Date.now() - 12 * 3600 * 1000),
+            remarks: 'Approved collection fee ready for withdrawal',
+          },
+          $unset: { payoutId: 1, paidAt: 1 },
+        },
+        { upsert: true },
+      );
+    }
+
+    if (transitBk) {
+      await EarningTransactionModel.findOneAndUpdate(
+        { agentId: prakashAgent._id, bookingId: transitBk._id },
+        {
+          agentId: prakashAgent._id,
+          bookingId: transitBk._id,
+          bookingNumber: transitBk.bookingNumber,
+          baseFeePaise: 15000,
+          distanceFeePaise: 0,
+          distanceKm: 1.8,
+          incentivesPaise: 0,
+          adjustmentsPaise: 0,
+          totalPaise: 15000,
+          status: 'PENDING',
+          generatedAt: new Date(),
+          remarks: 'Today collection — pending Lab QC acceptance',
+        },
+        { upsert: true },
+      );
+    }
+
+    if (leadBk && pastPayout) {
+      await EarningTransactionModel.findOneAndUpdate(
+        { agentId: prakashAgent._id, bookingId: leadBk._id },
+        {
+          agentId: prakashAgent._id,
+          bookingId: leadBk._id,
+          bookingNumber: leadBk.bookingNumber,
+          baseFeePaise: 30000,
+          distanceFeePaise: 0,
+          distanceKm: 0,
+          incentivesPaise: 0,
+          adjustmentsPaise: 0,
+          totalPaise: 30000,
+          status: 'PAID',
+          payoutId: pastPayout._id,
+          paidAt: threeDaysAgo,
+          generatedAt: threeDaysAgo,
+          remarks: 'Lead referral payout disbursed via UPI',
+        },
+        { upsert: true },
+      );
+    }
+
+    await NotificationModel.findOneAndUpdate(
+      { recipientUserId: agentUser._id, type: 'DISPATCH_OFFER' },
+      {
+        recipientUserId: agentUser._id,
+        recipientPortalScope: 'agent',
+        type: 'DISPATCH_OFFER',
+        title: 'New Pickup Request in PIN 380015 (PL-2026-44E4)',
+        message: 'Prepaid ₹1,399 Comprehensive Full Body Checkup ready to accept.',
+        entityType: 'Booking',
+        isRead: false,
+      },
+      { upsert: true },
+    );
+  }
+
+  await RewardLedgerModel.findOneAndUpdate(
+    { entryCode: 'RWD-2026-201' },
+    {
+      entryCode: 'RWD-2026-201',
+      customerName: 'Prakash Patel (Demo)',
+      type: 'REWARD_POINTS',
+      amountPaise: 25000,
+      points: 250,
+      reason: 'Zero Hemolysis Weekly Hygiene Streak Bonus (Demo)',
+      createdBy: 'system',
     },
     { upsert: true },
   );

@@ -90,15 +90,18 @@ export function PackageDiscoveryTabs({
   return (
     <div className="bg-white">
       {/* Header + Location & View All */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="flex flex-col items-center text-center">
         <div className="max-w-3xl">
-          <h2 className="font-heading text-[22px] font-bold leading-tight text-[#101828] sm:text-[30px]">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#A16207]">
+            Health Checkups
+          </p>
+          <h2 className="mt-1 font-heading text-[24px] font-extrabold leading-tight tracking-tight text-[#101828] sm:text-[32px]">
             Popular Health Checkup Packages
           </h2>
           <p className="mt-1.5 text-sm text-[#667085]">
             Explore health checkup packages available in your area.
           </p>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium text-[#344054]">
+          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-[#344054]">
             <MapPin className="h-3.5 w-3.5 text-[#B8860B]" />
             <span>
               {cityName
@@ -116,14 +119,6 @@ export function PackageDiscoveryTabs({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 self-start sm:self-end">
-          <Link
-            to="/packages"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border border-[#E7E5DF] bg-white px-4 text-xs font-bold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF9E5]"
-          >
-            View All Packages <ArrowRight className="h-4 w-4 text-[#B8860B]" />
-          </Link>
-        </div>
       </div>
 
       {/* Category Filter Pills + Count & Sort Bar */}
@@ -132,7 +127,7 @@ export function PackageDiscoveryTabs({
           <div
             role="tablist"
             aria-label="Filter health packages by category"
-            className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:justify-center [&::-webkit-scrollbar]:hidden"
           >
             {filterTabs.map((tab) => {
               const active = activeSlug === tab.slug;
@@ -302,7 +297,7 @@ export function PackageDiscoveryTabs({
 
           <div
             ref={carouselRef}
-            className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex snap-x snap-mandatory gap-5 overflow-x-auto px-0.5 pb-5 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {packages.map((pkg) => (
               <PackageCard
@@ -317,6 +312,15 @@ export function PackageDiscoveryTabs({
           </div>
         </div>
       )}
+
+      <div className="mt-4 flex justify-center">
+        <Link
+          to="/packages"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#101828] px-6 text-sm font-bold text-white transition hover:bg-[#1D2939]"
+        >
+          View All Health Packages <ArrowRight className="h-4 w-4 text-[#FFC700]" />
+        </Link>
+      </div>
     </div>
   );
 }

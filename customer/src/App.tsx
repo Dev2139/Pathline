@@ -122,7 +122,21 @@ const FaqPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 60_000, retry: 1 },
+    queries: {
+      staleTime: 60_000,
+      retry: (failureCount, error) => {
+        if (
+          error instanceof ApiClientError &&
+          (error.status === 401 ||
+            error.status === 403 ||
+            error.status === 404 ||
+            error.status === 429)
+        ) {
+          return false;
+        }
+        return failureCount < 1;
+      },
+    },
   },
 });
 
@@ -145,11 +159,12 @@ export function App() {
   const setSession = useAuthStore((state) => state.setSession);
   const logout = useAuthStore((state) => state.logout);
   const accessToken = useAuthStore((state) => state.accessToken);
-  const storedUser = useAuthStore((state) => state.user);
+  const hasStoredUser = useAuthStore((state) => Boolean(state.user));
 
   useEffect(() => {
-    // Skip unauthenticated profile ping when no saved session exists to avoid 401 console errors
-    if (!accessToken && !storedUser) return undefined;
+    // Skip unauthenticated profile ping when no saved session exists; never depend on the full
+    // user object reference here because setSession() creates a new object each time and loops.
+    if (!accessToken && !hasStoredUser) return undefined;
     let active = true;
     void marketplaceService
       .getUnifiedMe()
@@ -178,6 +193,15 @@ export function App() {
       })
       .catch(async (error: unknown) => {
         if (!active) return;
+        if (error instanceof ApiClientError && error.status === 429) {
+          return;
+        }
+        if (useAuthStore.getState().user?.portalScope && useAuthStore.getState().user?.portalScope !== 'customer') {
+          if (error instanceof ApiClientError && (error.status === 401 || error.status === 403)) {
+            logout();
+          }
+          return;
+        }
         try {
           const profile = await marketplaceService.getCustomerProfile();
           if (active) {
@@ -200,7 +224,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [accessToken, logout, setSession, storedUser]);
+  }, [accessToken, hasStoredUser, logout, setSession]);
 
   useEffect(() => {
     const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
