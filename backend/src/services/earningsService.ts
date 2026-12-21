@@ -711,8 +711,8 @@ export async function completePayout(
     typeof adminId === 'string' ? new mongoose.Types.ObjectId(adminId) : adminId;
 
   const completedAt = new Date();
-  const payout = await PayoutModel.findByIdAndUpdate(
-    payoutObjId,
+  const payout = await PayoutModel.findOneAndUpdate(
+    { _id: payoutObjId, status: { $in: ['PENDING', 'PROCESSING'] } },
     {
       $set: {
         status: 'COMPLETED',

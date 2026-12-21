@@ -1,0 +1,1255 @@
+import { Router, type Request, type Router as RouterType } from 'express';
+import mongoose from 'mongoose';
+import { z } from 'zod';
+import {
+  buildRegionQuery,
+  isResourceInRegion,
+  recordAuditLog,
+  requirePermission,
+} from '../../middleware/auth.js';
+import { AppError } from '../../middleware/errorHandler.js';
+import { sendSuccess } from '../../utils/response.js';
+import { emitSyncEvent } from '../../sockets/realtime.js';
+import { dispatchNotification } from '../../services/notificationService.js';
+import { generateOpaqueToken, sha256Hex } from '../../services/identityService.js';
+import {
+  HealthCategoryModel,
+  HealthPackageModel,
+  TestModel,
+} from '../../models/Catalogue.js';
+import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
+import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
+import { CityModel, ServiceAreaModel } from '../../models/Location.js';
+import { CustomerAccountModel, CustomerAddressModel } from '../../models/CustomerBooking.js';
+import { ContactEnquiryModel } from '../../models/Website.js';
+import { SupportTicketModel } from '../../models/Finance.js';
+import {
+  CallbackRequestModel,
+  RewardLedgerModel,
+  TroubleshootingArticleModel,
+} from '../../models/ControlTower.js';
+import {
+  CompensationRuleModel,
+  PayoutModel,
+} from '../../models/Earnings.js';
+import { AccountInvitationModel } from '../../models/Identity.js';
+import { UserModel } from '../../models/User.js';
+
+export const adminErpExtRouter: RouterType = Router();
+
+const DELIVERED_STATUSES = [
+  'SAMPLE_ACCEPTED',
+  'SAMPLE_RECEIVED',
+  'PROCESSING',
+  'REPORT_PUBLISHED',
+  'COMPLETED',
+];
+
+function getReqRegion(query: Record<string, unknown>) {
+  return {
+    state: query.state ? String(query.state) : undefined,
+    city: query.city ? String(query.city) : undefined,
+  };
+}
+
+function isGlobalPrincipal(req: Request): boolean {
+  return (
+    req.principal?.scopeType === 'GLOBAL' || req.principal?.portalScope === 'super-admin'
+  );
+}
+
+async function resolveScopedCustomerIds(req: Request): Promise<mongoose.Types.ObjectId[] | null> {
+  if (isGlobalPrincipal(req)) return null;
+  const rFilter = buildRegionQuery(req.principal, getReqRegion(req.query));
+  const bookingFilter = buildRegionQuery(req.principal, getReqRegion(req.query), {
+    entityKind: 'BOOKING',
+  });
+  const [bookingCustomerIds, addrCustomerIds] = await Promise.all([
+    BookingModel.find({ ...bookingFilter, customerId: { $ne: null } }).distinct('customerId'),
+    CustomerAddressModel.find({ ...rFilter, isActive: true }).distinct('customerId'),
+  ]);
+  const map = new Map<string, mongoose.Types.ObjectId>();
+  for (const id of [...bookingCustomerIds, ...addrCustomerIds]) {
+    if (id && mongoose.Types.ObjectId.isValid(String(id))) {
+      map.set(String(id), new mongoose.Types.ObjectId(String(id)));
+    }
+  }
+  return Array.from(map.values());
+}
+
+function assertValidObjectId(id: string | string[] | undefined, label = 'Resource'): string {
+  const normalized = Array.isArray(id) ? id[0] : id;
+  if (!normalized || !mongoose.Types.ObjectId.isValid(normalized)) {
+    throw new AppError(`Invalid ${label} id`, 400, 'VALIDATION_ERROR');
+  }
+  return normalized;
+}
+
+function remapServiceAreaFilter(filter: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(filter)) {
+    if (k === 'city') {
+      out.cityName = v;
+    } else if (k === '$or' && Array.isArray(v)) {
+      out.$or = v.map((clause) =>
+        clause && typeof clause === 'object'
+          ? remapServiceAreaFilter(clause as Record<string, unknown>)
+          : clause,
+      );
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+async function resolveInquiryRegionScope(req: Request): Promise<{
+  allowedCities: string[];
+  allowedAgentUserIds: mongoose.Types.ObjectId[];
+}> {
+  const rFilter = buildRegionQuery(req.principal, getReqRegion(req.query));
+  const agentFilter = buildRegionQuery(req.principal, getReqRegion(req.query), {
+    entityKind: 'AGENT',
+  });
+  const [cities, agents] = await Promise.all([
+    CityModel.find(rFilter).select('name').lean(),
+    CollectionAgentModel.find(agentFilter).select('userId').lean(),
+  ]);
+  const allowedCities = Array.from(
+    new Set([
+      ...cities.map((c) => c.name).filter(Boolean),
+      ...(req.principal?.assignedCities ?? []),
+    ]),
+  );
+  const allowedAgentUserIds = agents
+    .map((a) => a.userId)
+    .filter((id): id is mongoose.Types.ObjectId => Boolean(id));
+  return { allowedCities, allowedAgentUserIds };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 1. Registered Patients Directory & Pay-At-Home Authorization               */
+/* -------------------------------------------------------------------------- */
+
+adminErpExtRouter.get(
+  '/patients',
+  requirePermission('customers.read'),
+  async (req, res, next) => {
+    try {
+      const q = String(req.query.q ?? '').trim();
+      const rFilter = buildRegionQuery(req.principal, getReqRegion(req.query));
+      const bookingFilter = buildRegionQuery(req.principal, getReqRegion(req.query), {
+        entityKind: 'BOOKING',
+      });
+      const scopedIds = await resolveScopedCustomerIds(req);
+      const clauses: Record<string, unknown>[] = [];
+      if (scopedIds !== null) {
+        clauses.push({ _id: { $in: scopedIds } });
+      }
+      if (q) {
+        const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        clauses.push({ $or: [{ fullName: regex }, { phone: regex }, { email: regex }] });
+      }
+      const filter = clauses.length > 0 ? { $and: clauses } : {};
+      const accounts = await CustomerAccountModel.find(filter)
+        .sort({ createdAt: -1 })
+        .limit(150)
+        .lean();
+
+      const ids = accounts.map((a) => a._id);
+      const [addresses, orderAgg] = await Promise.all([
+        CustomerAddressModel.find({
+          customerId: { $in: ids },
+          isActive: true,
+          ...rFilter,
+        })
+          .sort({ isDefault: -1, createdAt: -1 })
+          .lean(),
+        BookingModel.aggregate<{
+          _id: mongoose.Types.ObjectId;
+          totalOrders: number;
+          totalSpentPaise: number;
+          completedOrders: number;
+          pendingOrders: number;
+          latestOrderAt: Date;
+        }>([
+          { $match: { customerId: { $in: ids }, ...bookingFilter } },
+          {
+            $group: {
+              _id: '$customerId',
+              totalOrders: { $sum: 1 },
+              totalSpentPaise: { $sum: '$totalPaise' },
+              completedOrders: {
+                $sum: { $cond: [{ $in: ['$status', ['COMPLETED', 'REPORT_PUBLISHED']] }, 1, 0] },
+              },
+              pendingOrders: {
+                $sum: {
+                  $cond: [{ $in: ['$status', ['COMPLETED', 'REPORT_PUBLISHED', 'CANCELLED']] }, 0, 1],
+                },
+              },
+              latestOrderAt: { $max: '$createdAt' },
+            },
+          },
+        ]),
+      ]);
+
+      const addrByCustomer = new Map<string, (typeof addresses)[number]>();
+      for (const a of addresses) {
+        const key = String(a.customerId);
+        if (!addrByCustomer.has(key)) addrByCustomer.set(key, a);
+      }
+      const aggByCustomer = new Map(orderAgg.map((o) => [String(o._id), o]));
+
+      const enriched = accounts.map((acc) => {
+        const key = String(acc._id);
+        const addr = addrByCustomer.get(key);
+        const stats = aggByCustomer.get(key);
+        return {
+          ...acc,
+          primaryPincode: addr?.pincode ?? '',
+          city: addr?.city ?? '',
+          state: addr?.state ?? '',
+          addressSummary: addr
+            ? [addr.houseNumber, addr.buildingName, addr.street, addr.area].filter(Boolean).join(', ')
+            : '',
+          totalOrders: stats?.totalOrders ?? 0,
+          completedOrders: stats?.completedOrders ?? 0,
+          pendingOrders: stats?.pendingOrders ?? 0,
+          totalSpentPaise: stats?.totalSpentPaise ?? 0,
+          latestOrderAt: stats?.latestOrderAt ?? null,
+        };
+      });
+
+      sendSuccess(req, res, enriched);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.get(
+  '/patients/:id/orders',
+  requirePermission('customers.read'),
+  async (req, res, next) => {
+    try {
+      const patientId = String(req.params.id);
+      if (!mongoose.Types.ObjectId.isValid(patientId)) {
+        throw new AppError('Invalid patient id', 400, 'VALIDATION_ERROR');
+      }
+      const scopedIds = await resolveScopedCustomerIds(req);
+      if (scopedIds !== null && !scopedIds.some((id) => String(id) === patientId)) {
+        throw new AppError('Patient is outside your regional scope', 403, 'FORBIDDEN_REGION');
+      }
+      const bookingFilter = buildRegionQuery(req.principal, getReqRegion(req.query), {
+        entityKind: 'BOOKING',
+      });
+      const orders = await BookingModel.find({
+        ...bookingFilter,
+        customerId: new mongoose.Types.ObjectId(patientId),
+      })
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean();
+      sendSuccess(req, res, orders);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.patch(
+  '/patients/:id',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          fullName: z.string().trim().min(2).max(120).optional(),
+          email: z.string().trim().email().optional().or(z.literal('')),
+          gender: z.enum(['Male', 'Female', 'Other']).optional(),
+          payAtHomeAuthorized: z.boolean().optional(),
+          status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
+        })
+        .parse(req.body);
+
+      const patientId = assertValidObjectId(req.params.id, 'patient');
+      const scopedIds = await resolveScopedCustomerIds(req);
+      if (scopedIds !== null && !scopedIds.some((id) => String(id) === patientId)) {
+        throw new AppError('Patient is outside your regional scope', 403, 'FORBIDDEN_REGION');
+      }
+
+      const account = await CustomerAccountModel.findById(patientId);
+      if (!account) throw new AppError('Patient account not found', 404, 'NOT_FOUND');
+
+      if (body.fullName !== undefined) account.fullName = body.fullName;
+      if (body.email !== undefined) account.email = body.email || undefined;
+      if (body.gender !== undefined) account.gender = body.gender;
+      if (body.payAtHomeAuthorized !== undefined) {
+        account.payAtHomeAuthorized = body.payAtHomeAuthorized;
+      }
+      if (body.status !== undefined) account.status = body.status;
+      await account.save();
+
+      await recordAuditLog(req, {
+        action: 'UPDATE_PATIENT_ACCOUNT',
+        resourceType: 'CustomerAccount',
+        resourceId: String(account._id),
+        summary: `Updated patient ${account.fullName || account.phone} (payAtHome=${Boolean(account.payAtHomeAuthorized)}, status=${account.status})`,
+      });
+      sendSuccess(req, res, account);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.patch(
+  '/patients/:id/pay-at-home',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const patientId = assertValidObjectId(req.params.id, 'patient');
+      const { authorized } = z.object({ authorized: z.boolean() }).parse(req.body);
+      const scopedIds = await resolveScopedCustomerIds(req);
+      if (scopedIds !== null && !scopedIds.some((id) => String(id) === patientId)) {
+        throw new AppError('Patient is outside your regional scope', 403, 'FORBIDDEN_REGION');
+      }
+      const updated = await CustomerAccountModel.findByIdAndUpdate(
+        patientId,
+        { $set: { payAtHomeAuthorized: authorized } },
+        { new: true },
+      ).lean();
+      if (!updated) throw new AppError('Patient account not found', 404, 'NOT_FOUND');
+
+      await recordAuditLog(req, {
+        action: 'TOGGLE_PAY_AT_HOME',
+        resourceType: 'CustomerAccount',
+        resourceId: String(updated._id),
+        summary: `${authorized ? 'Authorized' : 'Revoked'} Pay at Home for ${updated.fullName || updated.phone}`,
+      });
+      sendSuccess(req, res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+/* -------------------------------------------------------------------------- */
+/* 2. Catalog Extensions (Recommended Toggle, Safe Delete, Order Builder)     */
+/* -------------------------------------------------------------------------- */
+
+adminErpExtRouter.get(
+  '/catalogue/order-options',
+  requirePermission('catalogue.read'),
+  async (req, res, next) => {
+    try {
+      const rFilter = buildRegionQuery(req.principal, getReqRegion(req.query));
+      const labFilter = buildRegionQuery(req.principal, getReqRegion(req.query), {
+        entityKind: 'LAB',
+      });
+      const agentFilter = buildRegionQuery(req.principal, getReqRegion(req.query), {
+        entityKind: 'AGENT',
+      });
+
+      const [tests, packages, labs, serviceAreas, agents] = await Promise.all([
+        TestModel.find({ isActive: true })
+          .select('code name categorySlug sampleType parameterCount mrpPaise pricePaise b2bCostPaise laboratoryName fastingRequired fastingHours reportTurnaroundHours isRecommended')
+          .sort({ name: 1 })
+          .lean(),
+        HealthPackageModel.find({ isActive: true })
+          .select('packageCode name slug categorySlug mrpPaise pricePaise b2bCostPaise parameterCount testCount includedTestNames laboratoryName fastingRequired fastingHours reportTurnaroundHours isRecommended')
+          .sort({ displayOrder: 1, name: 1 })
+          .lean(),
+        LaboratoryModel.find({ ...labFilter, verificationStatus: 'APPROVED', isActive: true })
+          .select('name city state branchArea pincodes')
+          .sort({ name: 1 })
+          .lean(),
+        ServiceAreaModel.find({ ...remapServiceAreaFilter(rFilter), isActive: true })
+          .select('pincode locality cityName state')
+          .sort({ pincode: 1 })
+          .limit(300)
+          .lean(),
+        CollectionAgentModel.find({ ...agentFilter, approvalStatus: 'APPROVED', agentType: 'PHLEBOTOMIST' })
+          .select('fullName city state zone pincodes availability')
+          .sort({ availability: 1, fullName: 1 })
+          .lean(),
+      ]);
+
+      sendSuccess(req, res, { tests, packages, labs, serviceAreas, agents });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.patch(
+  '/catalogue/tests/:id/recommended',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'test');
+      const { isRecommended } = z.object({ isRecommended: z.boolean() }).parse(req.body);
+      const updated = await TestModel.findByIdAndUpdate(
+        id,
+        { $set: { isRecommended } },
+        { new: true },
+      ).lean();
+      if (!updated) throw new AppError('Test not found', 404, 'NOT_FOUND');
+      await recordAuditLog(req, {
+        action: 'TOGGLE_TEST_RECOMMENDED',
+        resourceType: 'Test',
+        resourceId: String(updated._id),
+        summary: `Set test ${updated.code} recommended=${isRecommended}`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'test', code: updated.code });
+      sendSuccess(req, res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.delete(
+  '/catalogue/tests/:id',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'test');
+      const updated = await TestModel.findByIdAndUpdate(
+        id,
+        { $set: { isActive: false } },
+        { new: true },
+      ).lean();
+      if (!updated) throw new AppError('Test not found', 404, 'NOT_FOUND');
+      await recordAuditLog(req, {
+        action: 'ARCHIVE_TEST',
+        resourceType: 'Test',
+        resourceId: String(updated._id),
+        summary: `Archived test ${updated.code} (${updated.name})`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'test', code: updated.code });
+      sendSuccess(req, res, { archived: true, id: String(updated._id) });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.patch(
+  '/catalogue/packages/:id/recommended',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'package');
+      const { isRecommended } = z.object({ isRecommended: z.boolean() }).parse(req.body);
+      const updated = await HealthPackageModel.findByIdAndUpdate(
+        id,
+        { $set: { isRecommended, featured: isRecommended } },
+        { new: true },
+      ).lean();
+      if (!updated) throw new AppError('Package not found', 404, 'NOT_FOUND');
+      await recordAuditLog(req, {
+        action: 'TOGGLE_PACKAGE_RECOMMENDED',
+        resourceType: 'HealthPackage',
+        resourceId: String(updated._id),
+        summary: `Set package ${updated.name} recommended=${isRecommended}`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'package', slug: updated.slug });
+      sendSuccess(req, res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.delete(
+  '/catalogue/packages/:id',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'package');
+      const updated = await HealthPackageModel.findByIdAndUpdate(
+        id,
+        { $set: { isActive: false, publicationStatus: 'ARCHIVED' } },
+        { new: true },
+      ).lean();
+      if (!updated) throw new AppError('Package not found', 404, 'NOT_FOUND');
+      await recordAuditLog(req, {
+        action: 'ARCHIVE_PACKAGE',
+        resourceType: 'HealthPackage',
+        resourceId: String(updated._id),
+        summary: `Archived package ${updated.name}`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'package', slug: updated.slug });
+      sendSuccess(req, res, { archived: true, id: String(updated._id) });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.delete(
+  '/catalogue/categories/:id',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'category');
+      const updated = await HealthCategoryModel.findByIdAndUpdate(
+        id,
+        { $set: { isActive: false } },
+        { new: true },
+      ).lean();
+      if (!updated) throw new AppError('Category not found', 404, 'NOT_FOUND');
+      await recordAuditLog(req, {
+        action: 'ARCHIVE_CATEGORY',
+        resourceType: 'HealthCategory',
+        resourceId: String(updated._id),
+        summary: `Deactivated category ${updated.name}`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'category', slug: updated.slug });
+      sendSuccess(req, res, { archived: true, id: String(updated._id) });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+/* -------------------------------------------------------------------------- */
+/* 3. Partner Laboratories Edit + Territory PIN Toggle                        */
+/* -------------------------------------------------------------------------- */
+
+adminErpExtRouter.patch(
+  '/laboratories/:id',
+  requirePermission('laboratories.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          name: z.string().trim().min(2).optional(),
+          brandName: z.string().trim().optional(),
+          laboratoryCode: z.string().trim().optional(),
+          laboratoryType: z.string().trim().optional(),
+          branchArea: z.string().trim().optional(),
+          address: z.string().trim().optional(),
+          primaryPincode: z.string().regex(/^[1-9]\d{5}$/).optional(),
+          pincodes: z.array(z.string().regex(/^[1-9]\d{5}$/)).optional(),
+          accreditations: z.array(z.string()).optional(),
+          contactEmail: z.string().email().optional().or(z.literal('')),
+          contactPhone: z.string().trim().optional(),
+          reportTurnaroundHours: z.coerce.number().int().min(1).max(240).optional(),
+          commissionBps: z.coerce.number().int().min(0).max(5000).optional(),
+          dailyCapacity: z.coerce.number().int().min(1).optional(),
+        })
+        .parse(req.body);
+
+      const id = assertValidObjectId(req.params.id, 'laboratory');
+      const lab = await LaboratoryModel.findById(id);
+      if (!lab) throw new AppError('Laboratory not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, lab)) {
+        throw new AppError('Laboratory is outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
+      }
+
+      Object.assign(lab, {
+        ...body,
+        ...(body.contactEmail === '' ? { contactEmail: undefined } : {}),
+      });
+      await lab.save();
+
+      await recordAuditLog(req, {
+        action: 'UPDATE_LABORATORY_DETAILS',
+        resourceType: 'Laboratory',
+        resourceId: String(lab._id),
+        summary: `Updated laboratory details for ${lab.name}`,
+      });
+      emitSyncEvent('catalog:updated', { type: 'lab', id: String(lab._id) });
+      sendSuccess(req, res, lab);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.patch(
+  '/territories/pincode/:id/status',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'service PIN');
+      const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
+      const area = await ServiceAreaModel.findById(id);
+      if (!area) throw new AppError('Service PIN not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, { state: area.state ?? '', city: area.cityName ?? '' })) {
+        throw new AppError('Service PIN is outside your assigned state.', 403, 'CROSS_STATE_FORBIDDEN');
+      }
+      area.isActive = isActive;
+      area.isServiceable = isActive;
+      await area.save();
+
+      await recordAuditLog(req, {
+        action: 'TOGGLE_SERVICE_PIN',
+        resourceType: 'ServiceArea',
+        resourceId: String(area._id),
+        summary: `Set PIN ${area.pincode} isActive=${isActive}`,
+      });
+      emitSyncEvent('location:updated', { pincode: area.pincode });
+      sendSuccess(req, res, area);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.delete(
+  '/territories/pincode/:id',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'service PIN');
+      const area = await ServiceAreaModel.findById(id);
+      if (!area) throw new AppError('Service PIN not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, { state: area.state ?? '', city: area.cityName ?? '' })) {
+        throw new AppError('Service PIN is outside your assigned state.', 403, 'CROSS_STATE_FORBIDDEN');
+      }
+      area.isActive = false;
+      area.isServiceable = false;
+      await area.save();
+
+      await recordAuditLog(req, {
+        action: 'ARCHIVE_SERVICE_PIN',
+        resourceType: 'ServiceArea',
+        resourceId: String(area._id),
+        summary: `Deactivated service PIN ${area.pincode}`,
+      });
+      emitSyncEvent('location:updated', { pincode: area.pincode });
+      sendSuccess(req, res, { archived: true, id: String(area._id) });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+/* -------------------------------------------------------------------------- */
+/* 4. Collection Agents Extended Actions (Edit, PINs, Reset Access)           */
+/* -------------------------------------------------------------------------- */
+
+adminErpExtRouter.patch(
+  '/agents/:id',
+  requirePermission('collection_partners.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          fullName: z.string().trim().min(2).optional(),
+          phone: z.string().regex(/^[6-9]\d{9}$/).optional(),
+          qualification: z.string().trim().min(2).optional(),
+          city: z.string().trim().min(2).optional(),
+          zone: z.string().trim().min(2).optional(),
+          employeeCode: z.string().trim().optional(),
+          vehicleType: z.string().trim().optional(),
+          vehicleNumber: z.string().trim().optional(),
+          experienceYears: z.coerce.number().min(0).max(60).optional(),
+          kycVerified: z.boolean().optional(),
+        })
+        .parse(req.body);
+
+      const id = assertValidObjectId(req.params.id, 'collection agent');
+      const agent = await CollectionAgentModel.findById(id);
+      if (!agent) throw new AppError('Collection partner not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, agent)) {
+        throw new AppError('Collection partner is outside your assigned state.', 403, 'FORBIDDEN_REGION');
+      }
+
+      Object.assign(agent, body);
+      await agent.save();
+
+      if (agent.userId && (body.fullName || body.phone)) {
+        await UserModel.findByIdAndUpdate(agent.userId, {
+          ...(body.fullName ? { fullName: body.fullName } : {}),
+          ...(body.phone ? { phone: body.phone } : {}),
+        });
+      }
+
+      await recordAuditLog(req, {
+        action: 'UPDATE_AGENT_PROFILE',
+        resourceType: 'CollectionAgent',
+        resourceId: String(agent._id),
+        summary: `Updated profile details for ${agent.fullName}`,
+      });
+      sendSuccess(req, res, agent);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.patch(
+  '/agents/:id/pincodes',
+  requirePermission('collection_partners.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          pincodes: z.array(z.string().regex(/^[1-9]\d{5}$/)).default([]),
+          authorizedLaboratoryIds: z
+            .array(z.string().regex(/^[0-9a-fA-F]{24}$/))
+            .optional(),
+        })
+        .parse(req.body);
+
+      const id = assertValidObjectId(req.params.id, 'collection agent');
+      const agent = await CollectionAgentModel.findById(id);
+      if (!agent) throw new AppError('Collection partner not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, agent)) {
+        throw new AppError('Collection partner is outside your assigned state.', 403, 'FORBIDDEN_REGION');
+      }
+
+      agent.pincodes = Array.from(new Set(body.pincodes));
+      if (body.authorizedLaboratoryIds) {
+        agent.authorizedLaboratoryIds = body.authorizedLaboratoryIds.map(
+          (id) => new mongoose.Types.ObjectId(id),
+        );
+      }
+      await agent.save();
+
+      if (agent.userId) {
+        await UserModel.findByIdAndUpdate(agent.userId, {
+          $set: { assignedPincodes: agent.pincodes },
+        });
+      }
+
+      await dispatchNotification({
+        recipientUserId: agent.userId ?? undefined,
+        recipientPortalScope: 'agent',
+        type: 'PIN_COVERAGE_UPDATED',
+        title: 'Service Coverage Zones Updated',
+        message: `Your authorized dispatch PIN codes were updated (${agent.pincodes.join(', ') || 'None'}).`,
+        entityType: 'CollectionAgent',
+        entityId: String(agent._id),
+      });
+
+      await recordAuditLog(req, {
+        action: 'UPDATE_AGENT_PINCODES',
+        resourceType: 'CollectionAgent',
+        resourceId: String(agent._id),
+        summary: `Updated PINs for ${agent.fullName}: ${agent.pincodes.join(', ')}`,
+      });
+      sendSuccess(req, res, agent);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.post(
+  '/agents/:id/reset-access',
+  requirePermission('collection_partners.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'collection agent');
+      const agent = await CollectionAgentModel.findById(id).lean();
+      if (!agent) throw new AppError('Collection partner not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, agent)) {
+        throw new AppError('Collection partner is outside your assigned state.', 403, 'FORBIDDEN_REGION');
+      }
+
+      const user = await UserModel.findOne({
+        $or: [{ _id: agent.userId }, { collectionAgentId: agent._id }],
+      });
+      if (!user) {
+        throw new AppError('No portal user account linked to this phlebotomist.', 404, 'USER_NOT_FOUND');
+      }
+
+      user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+      await user.save();
+
+      const rawToken = generateOpaqueToken(24);
+      const adminObjId =
+        req.principal?.userId && mongoose.Types.ObjectId.isValid(req.principal.userId)
+          ? new mongoose.Types.ObjectId(req.principal.userId)
+          : user._id;
+
+      await AccountInvitationModel.create({
+        tokenHash: sha256Hex(rawToken),
+        userId: user._id,
+        email: user.email ?? `${agent.phone}@agent.pathline.local`,
+        invitedRole: user.role,
+        invitedPortalScope: 'agent',
+        invitedBy: adminObjId,
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      });
+
+      await dispatchNotification({
+        recipientUserId: user._id,
+        recipientPortalScope: 'agent',
+        type: 'ACCOUNT_INVITATION',
+        title: 'Portal Access Reset',
+        message:
+          'Your Pathline collection partner sessions were signed out by an administrator. Use the reset invitation to set a new password within 48 hours.',
+        entityType: 'User',
+        entityId: String(user._id),
+        channels: ['IN_APP', 'EMAIL'],
+      });
+
+      await recordAuditLog(req, {
+        action: 'RESET_AGENT_ACCESS',
+        resourceType: 'CollectionAgent',
+        resourceId: String(agent._id),
+        summary: `Revoked active sessions & issued password reset invite for ${agent.fullName}`,
+      });
+      sendSuccess(req, res, {
+        sessionsRevoked: true,
+        inviteIssued: true,
+        email: user.email,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+/* -------------------------------------------------------------------------- */
+/* 5. Rewards, Withdrawals & 3-Tier Policy Workspace                          */
+/* -------------------------------------------------------------------------- */
+
+adminErpExtRouter.get(
+  '/rewards/workspace',
+  requirePermission('payments.read'),
+  async (req, res, next) => {
+    try {
+      const agentFilter = buildRegionQuery(req.principal, getReqRegion(req.query), {
+        entityKind: 'AGENT',
+      });
+      const agents = await CollectionAgentModel.find({
+        ...agentFilter,
+        agentType: 'PHLEBOTOMIST',
+      })
+        .select('fullName phone state city zone employeeCode approvalStatus completedCollections')
+        .sort({ completedCollections: -1 })
+        .lean();
+
+      const agentIds = agents.map((a) => a._id);
+      const [payouts, rewardsLedger, rule, bookingCounts] = await Promise.all([
+        PayoutModel.find({ agentId: { $in: agentIds } })
+          .sort({ createdAt: -1 })
+          .limit(100)
+          .lean(),
+        RewardLedgerModel.find().sort({ createdAt: -1 }).limit(100).lean(),
+        CompensationRuleModel.findOne({ isActive: true }).sort({ effectiveFrom: -1 }).lean(),
+        BookingModel.aggregate<{
+          _id: { agentId: mongoose.Types.ObjectId; leadSource: string };
+          count: number;
+        }>([
+          {
+            $match: {
+              status: { $in: DELIVERED_STATUSES },
+              $or: [
+                { assignedAgentId: { $in: agentIds } },
+                { createdByAgentId: { $in: agentIds } },
+              ],
+            },
+          },
+          {
+            $group: {
+              _id: {
+                agentId: { $ifNull: ['$createdByAgentId', '$assignedAgentId'] },
+                leadSource: { $ifNull: ['$leadSource', 'CUSTOMER_DIRECT'] },
+              },
+              count: { $sum: 1 },
+            },
+          },
+        ]),
+      ]);
+
+      const agentMap = new Map(agents.map((a) => [String(a._id), a]));
+      const milestoneStats = new Map<
+        string,
+        { goldCount: number; silverCount: number; leadCount: number }
+      >();
+      for (const row of bookingCounts) {
+        const key = String(row._id.agentId);
+        const cur = milestoneStats.get(key) ?? { goldCount: 0, silverCount: 0, leadCount: 0 };
+        if (row._id.leadSource === 'AGENT_SELF_COLLECT') cur.goldCount += row.count;
+        else if (row._id.leadSource === 'AGENT_LEAD_ONLY') cur.leadCount += row.count;
+        else cur.silverCount += row.count;
+        milestoneStats.set(key, cur);
+      }
+
+      const payoutsEnriched = payouts.map((p) => {
+        const ag = agentMap.get(String(p.agentId));
+        return {
+          ...p,
+          agentName: ag?.fullName ?? 'Collection Partner',
+          agentPhone: ag?.phone ?? '',
+          employeeCode: ag?.employeeCode ?? '',
+          state: ag?.state ?? '',
+          city: ag?.city ?? '',
+        };
+      });
+
+      const awardsProgress = agents.map((ag) => {
+        const st = milestoneStats.get(String(ag._id)) ?? {
+          goldCount: 0,
+          silverCount: 0,
+          leadCount: 0,
+        };
+        return {
+          agentId: String(ag._id),
+          fullName: ag.fullName,
+          employeeCode: ag.employeeCode ?? '',
+          city: ag.city,
+          state: ag.state,
+          goldCount: st.goldCount,
+          silverCount: st.silverCount + ag.completedCollections,
+          leadCount: st.leadCount,
+        };
+      });
+
+      sendSuccess(req, res, {
+        payouts: payoutsEnriched,
+        rewardsLedger,
+        compensationRule: rule,
+        awardsProgress,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+/* -------------------------------------------------------------------------- */
+/* 6. Field Troubleshooting CRUD, Callbacks/Prescriptions, Inquiries, Reports */
+/* -------------------------------------------------------------------------- */
+
+adminErpExtRouter.get(
+  '/troubleshooting/all',
+  requirePermission('bookings.read'),
+  async (_req, res, next) => {
+    try {
+      const items = await TroubleshootingArticleModel.find()
+        .sort({ displayOrder: 1, createdAt: 1 })
+        .lean();
+      sendSuccess(_req, res, items);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.post(
+  '/troubleshooting',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          title: z.string().trim().min(2).max(160),
+          category: z.string().trim().min(2).max(100),
+          summary: z.string().trim().min(4).max(1000),
+          steps: z.array(z.string().trim().min(1)).default([]),
+          season: z.enum(['ALL', 'SUMMER', 'WINTER']).default('ALL'),
+          iconKey: z.string().trim().optional(),
+          displayOrder: z.coerce.number().int().min(1).default(10),
+          published: z.boolean().default(true),
+        })
+        .parse(req.body);
+      const created = await TroubleshootingArticleModel.create(body);
+      await recordAuditLog(req, {
+        action: 'CREATE_TROUBLESHOOTING_GUIDE',
+        resourceType: 'TroubleshootingArticle',
+        resourceId: String(created._id),
+        summary: `Created SOP guide: ${created.title}`,
+      });
+      sendSuccess(req, res, created, 201);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.patch(
+  '/troubleshooting/:id',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'troubleshooting guide');
+      const body = z
+        .object({
+          title: z.string().trim().min(2).max(160).optional(),
+          category: z.string().trim().min(2).max(100).optional(),
+          summary: z.string().trim().min(4).max(1000).optional(),
+          steps: z.array(z.string().trim().min(1)).optional(),
+          season: z.enum(['ALL', 'SUMMER', 'WINTER']).optional(),
+          iconKey: z.string().trim().optional(),
+          displayOrder: z.coerce.number().int().min(1).optional(),
+          published: z.boolean().optional(),
+        })
+        .parse(req.body);
+      const updated = await TroubleshootingArticleModel.findByIdAndUpdate(
+        id,
+        { $set: body },
+        { new: true },
+      ).lean();
+      if (!updated) throw new AppError('Troubleshooting guide not found', 404, 'NOT_FOUND');
+      await recordAuditLog(req, {
+        action: 'UPDATE_TROUBLESHOOTING_GUIDE',
+        resourceType: 'TroubleshootingArticle',
+        resourceId: String(updated._id),
+        summary: `Updated SOP guide: ${updated.title}`,
+      });
+      sendSuccess(req, res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.delete(
+  '/troubleshooting/:id',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'troubleshooting guide');
+      const deleted = await TroubleshootingArticleModel.findByIdAndDelete(id).lean();
+      if (!deleted) throw new AppError('Troubleshooting guide not found', 404, 'NOT_FOUND');
+      await recordAuditLog(req, {
+        action: 'DELETE_TROUBLESHOOTING_GUIDE',
+        resourceType: 'TroubleshootingArticle',
+        resourceId: String(id),
+        summary: `Deleted SOP guide: ${deleted.title}`,
+      });
+      sendSuccess(req, res, { deleted: true });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.get(
+  '/callbacks',
+  requirePermission('bookings.read'),
+  async (req, res, next) => {
+    try {
+      const rFilter = buildRegionQuery(req.principal, getReqRegion(req.query));
+      const rows = await CallbackRequestModel.find(rFilter)
+        .sort({ createdAt: -1 })
+        .limit(150)
+        .lean();
+      sendSuccess(req, res, rows);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.patch(
+  '/callbacks/:id/status',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'callback');
+      const { status, bookingNumber } = z
+        .object({
+          status: z.enum(['PENDING', 'CONTACTED', 'CONVERTED', 'CLOSED']),
+          bookingNumber: z.string().trim().optional(),
+        })
+        .parse(req.body);
+      const doc = await CallbackRequestModel.findById(id);
+      if (!doc) throw new AppError('Callback/prescription lead not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, doc)) {
+        throw new AppError('Lead is outside your assigned region', 403, 'FORBIDDEN_REGION');
+      }
+      doc.status = status;
+      if (bookingNumber) doc.bookingNumber = bookingNumber;
+      await doc.save();
+
+      await recordAuditLog(req, {
+        action: 'UPDATE_CALLBACK_STATUS',
+        resourceType: 'CallbackRequest',
+        resourceId: String(doc._id),
+        summary: `Set ${doc.requestCode} status=${status}`,
+      });
+      sendSuccess(req, res, doc);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.get(
+  '/contact-inquiries',
+  requirePermission('bookings.read'),
+  async (req, res, next) => {
+    try {
+      const globalAccess = isGlobalPrincipal(req);
+      let enquiryFilter: Record<string, unknown> = {};
+      let ticketFilter: Record<string, unknown> = { requesterRole: 'COLLECTION_AGENT' };
+
+      if (!globalAccess) {
+        const { allowedCities, allowedAgentUserIds } = await resolveInquiryRegionScope(req);
+        enquiryFilter = { city: { $in: allowedCities } };
+        ticketFilter = {
+          requesterRole: 'COLLECTION_AGENT',
+          requesterUserId: { $in: allowedAgentUserIds },
+        };
+      }
+
+      const [enquiries, agentTickets] = await Promise.all([
+        ContactEnquiryModel.find(enquiryFilter).sort({ createdAt: -1 }).limit(100).lean(),
+        SupportTicketModel.find(ticketFilter).sort({ createdAt: -1 }).limit(100).lean(),
+      ]);
+
+      const combined = [
+        ...enquiries.map((e) => ({
+          _id: String(e._id),
+          kind: 'CONTACT' as const,
+          senderType: 'PATIENT' as const,
+          referenceNumber: e.referenceNumber,
+          fullName: e.fullName,
+          mobile: e.mobile,
+          email: e.email,
+          subject: e.subject,
+          message: e.message,
+          status: e.status,
+          createdAt: (e as unknown as { createdAt?: Date }).createdAt,
+        })),
+        ...agentTickets.map((t) => ({
+          _id: String(t._id),
+          kind: 'TICKET' as const,
+          senderType: 'TECHNICIAN' as const,
+          referenceNumber: t.ticketNumber,
+          fullName: t.requesterName || t.customerName,
+          mobile: '',
+          email: '',
+          subject: t.subject,
+          message: t.description || t.category,
+          status: t.status,
+          createdAt: (t as unknown as { createdAt?: Date }).createdAt,
+        })),
+      ].sort(
+        (a, b) =>
+          new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime(),
+      );
+
+      sendSuccess(req, res, combined);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.patch(
+  '/contact-inquiries/:id',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'inquiry');
+      const body = z
+        .object({
+          kind: z.enum(['CONTACT', 'TICKET']).default('CONTACT'),
+          status: z.string().trim().min(2),
+        })
+        .parse(req.body);
+
+      const globalAccess = isGlobalPrincipal(req);
+      const scope = globalAccess ? null : await resolveInquiryRegionScope(req);
+
+      if (body.kind === 'TICKET') {
+        const ticket = await SupportTicketModel.findById(id);
+        if (!ticket) throw new AppError('Ticket not found', 404, 'NOT_FOUND');
+        if (
+          scope &&
+          (!ticket.requesterUserId ||
+            !scope.allowedAgentUserIds.some((u) => String(u) === String(ticket.requesterUserId)))
+        ) {
+          throw new AppError('Ticket is outside your assigned region', 403, 'FORBIDDEN_REGION');
+        }
+        const mapped =
+          body.status === 'RESOLVED' || body.status === 'CLOSED'
+            ? 'RESOLVED'
+            : body.status === 'IN_PROGRESS'
+              ? 'IN_PROGRESS'
+              : 'OPEN';
+        ticket.status = mapped;
+        await ticket.save();
+        await recordAuditLog(req, {
+          action: 'UPDATE_AGENT_SUPPORT_TICKET',
+          resourceType: 'SupportTicket',
+          resourceId: String(ticket._id),
+          summary: `Updated technician ticket ${ticket.ticketNumber} status=${mapped}`,
+        });
+        sendSuccess(req, res, ticket);
+        return;
+      }
+
+      const enquiry = await ContactEnquiryModel.findById(id);
+      if (!enquiry) throw new AppError('Inquiry not found', 404, 'NOT_FOUND');
+      if (scope) {
+        const citySet = new Set(scope.allowedCities.map((c) => c.trim().toLowerCase()));
+        if (!citySet.has((enquiry.city ?? '').trim().toLowerCase())) {
+          throw new AppError('Inquiry is outside your assigned region', 403, 'FORBIDDEN_REGION');
+        }
+      }
+      const valid = ['NEW', 'UNDER_REVIEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].includes(
+        body.status,
+      )
+        ? (body.status as 'NEW' | 'UNDER_REVIEW' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED')
+        : 'IN_PROGRESS';
+      enquiry.status = valid;
+      await enquiry.save();
+      await recordAuditLog(req, {
+        action: 'UPDATE_CONTACT_INQUIRY',
+        resourceType: 'ContactEnquiry',
+        resourceId: String(enquiry._id),
+        summary: `Updated ${enquiry.referenceNumber} status=${valid}`,
+      });
+      sendSuccess(req, res, enquiry);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.post(
+  '/reports/:id/resend-alert',
+  requirePermission('reports.metadata.read'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'report');
+      const report = await MedicalReportModel.findById(id)
+        .select('reportNumber bookingNumber bookingId testName status laboratoryName')
+        .lean();
+      if (!report) throw new AppError('Report metadata not found', 404, 'NOT_FOUND');
+
+      const booking = await BookingModel.findOne({ bookingNumber: report.bookingNumber }).lean();
+      if (booking && !isResourceInRegion(req.principal, booking)) {
+        throw new AppError('Report is outside your assigned region', 403, 'FORBIDDEN_REGION');
+      }
+
+      await dispatchNotification({
+        recipientUserId: booking?.customerId ?? undefined,
+        recipientPortalScope: 'customer',
+        type: 'REPORT_ALERT_RESENT',
+        title: `Diagnostic Report Notification (${report.reportNumber})`,
+        message: `Your report for ${report.testName} (${report.bookingNumber}) from ${report.laboratoryName} is ${report.status.replace(/_/g, ' ')}.`,
+        entityType: 'MedicalReport',
+        entityId: String(report._id),
+        channels: ['IN_APP', 'SMS'],
+      });
+
+      await recordAuditLog(req, {
+        action: 'RESEND_REPORT_ALERT',
+        resourceType: 'MedicalReport',
+        resourceId: String(report._id),
+        summary: `Re-sent SMS/app report notification for ${report.reportNumber}`,
+      });
+      sendSuccess(req, res, { notified: true, reportNumber: report.reportNumber });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// Preserve unused helper warnings check
+export function _ensureCityModelLoaded() {
+  return CityModel.modelName;
+}

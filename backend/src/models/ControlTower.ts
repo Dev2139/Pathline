@@ -132,6 +132,9 @@ export interface ITroubleshootingArticle extends Document {
   category: string;
   summary: string;
   steps: string[];
+  season?: 'ALL' | 'SUMMER' | 'WINTER';
+  iconKey?: string;
+  displayOrder?: number;
   published: boolean;
 }
 
@@ -141,6 +144,9 @@ const troubleshootingSchema = new Schema<ITroubleshootingArticle>(
     category: { type: String, required: true },
     summary: { type: String, required: true },
     steps: { type: [String], default: [] },
+    season: { type: String, enum: ['ALL', 'SUMMER', 'WINTER'], default: 'ALL' },
+    iconKey: { type: String, trim: true },
+    displayOrder: { type: Number, default: 10 },
     published: { type: Boolean, default: true },
   },
   { timestamps: true },

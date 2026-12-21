@@ -153,7 +153,7 @@ describe('Collection Agent ERP Backend Safeguards & Contracts', () => {
 
     // Verify completePayout transitions linked APPROVED earning transactions to PAID
     const completedPayoutId = new mongoose.Types.ObjectId();
-    vi.spyOn(PayoutModel, 'findByIdAndUpdate').mockReturnValue({
+    const atomicPayoutSpy = vi.spyOn(PayoutModel, 'findOneAndUpdate').mockReturnValue({
       lean: vi.fn().mockResolvedValue({
         _id: completedPayoutId,
         earningIds: [txId],
@@ -165,6 +165,14 @@ describe('Collection Agent ERP Backend Safeguards & Contracts', () => {
       .mockResolvedValue({ modifiedCount: 1 } as never);
 
     await completePayout(completedPayoutId, 'UTR123456', new mongoose.Types.ObjectId());
+    expect(atomicPayoutSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        _id: completedPayoutId,
+        status: { $in: ['PENDING', 'PROCESSING'] },
+      }),
+      expect.anything(),
+      expect.anything(),
+    );
     expect(txUpdateSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         $or: [{ payoutId: completedPayoutId }, { _id: { $in: [txId] } }],

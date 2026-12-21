@@ -12,6 +12,7 @@ import { CouponModel, SettlementModel, SupportTicketModel, TransactionModel } fr
 import { FeatureFlagModel, PlatformSettingModel } from '../models/Governance.js';
 import {
   CustomerReviewModel,
+  CallbackRequestModel,
   EscalationModel,
   PhleboAreaRequestModel,
   PricingRuleModel,
@@ -23,7 +24,8 @@ import {
   EarningTransactionModel,
   PayoutModel,
 } from '../models/Earnings.js';
-import { CustomerAccountModel } from '../models/CustomerBooking.js';
+import { CustomerAccountModel, CustomerAddressModel } from '../models/CustomerBooking.js';
+import { ContactEnquiryModel } from '../models/Website.js';
 import { NotificationModel } from '../models/Identity.js';
 import { collectionPinVerifier, encryptCollectionPin } from '../utils/collectionPin.js';
 
@@ -43,7 +45,9 @@ export async function runSeed(): Promise<void> {
     'bookings.assign',
     'customers.read',
     'laboratories.read',
+    'laboratories.manage',
     'agents.read',
+    'collection_partners.manage',
     'catalogue.read',
     'catalogue.manage',
     'samples.read',
@@ -545,6 +549,21 @@ export async function runSeed(): Promise<void> {
     { upsert: true },
   );
 
+  await PricingRuleModel.findOneAndUpdate(
+    { name: 'Category A Prime PIN Collection Slab' },
+    {
+      name: 'Category A Prime PIN Collection Slab',
+      scope: 'STATE',
+      regionValue: 'Gujarat',
+      markupPaise: 25000,
+      commissionBps: 1800,
+      collectionChargePaise: 20000,
+      phleboPayoutPaise: 15000,
+      isActive: true,
+    },
+    { upsert: true },
+  );
+
   await PhleboAreaRequestModel.findOneAndUpdate(
     { requestCode: 'PAR-2026-011' },
     {
@@ -578,6 +597,42 @@ export async function runSeed(): Promise<void> {
   );
 
   await TroubleshootingArticleModel.findOneAndUpdate(
+    { title: 'Difficult Venipuncture' },
+    {
+      title: 'Difficult Venipuncture',
+      category: 'Phlebotomy Technique',
+      summary: 'Use warm compress for 3-5 mins to dilate veins. Always use appropriate gauge butterfly needles for geriatric patients.',
+      steps: [
+        'Inspect antecubital fossa of both arms carefully before tourniquet placement.',
+        'Apply tourniquet 3-4 inches above puncture site for no longer than 60 seconds.',
+      ],
+      season: 'ALL',
+      iconKey: 'shield',
+      displayOrder: 1,
+      published: true,
+    },
+    { upsert: true },
+  );
+
+  await TroubleshootingArticleModel.findOneAndUpdate(
+    { title: 'Summer Cold Chain Protocol (2°C - 8°C)' },
+    {
+      title: 'Summer Cold Chain Protocol (2°C - 8°C)',
+      category: 'Cold Chain Management',
+      summary: 'Use pre-conditioned gel ice packs in the insulated carrier bag and keep transport under 90 minutes.',
+      steps: [
+        'Place tubes in protective biohazard sleeve separated from direct ice contact.',
+        'Log drop-off temperature inside the Lab Handover CoC form.',
+      ],
+      season: 'SUMMER',
+      iconKey: 'sun',
+      displayOrder: 2,
+      published: true,
+    },
+    { upsert: true },
+  );
+
+  await TroubleshootingArticleModel.findOneAndUpdate(
     { title: 'Handling Unaccepted Booking SLA Breaches' },
     {
       title: 'Handling Unaccepted Booking SLA Breaches',
@@ -588,6 +643,9 @@ export async function runSeed(): Promise<void> {
         'Click Assign to inspect phlebotomists matching the target PIN code.',
         'If no phlebotomist is available, escalate to Super Admin or coordinate rescheduling.',
       ],
+      season: 'ALL',
+      iconKey: 'clock',
+      displayOrder: 3,
       published: true,
     },
     { upsert: true },
@@ -602,6 +660,14 @@ export async function runSeed(): Promise<void> {
       perKmPaise: 1000,
       minDistanceKm: 2,
       cancellationCompensationPaise: 5000,
+      tierPolicies: {
+        goldTarget180d: 100,
+        goldReward: '₹30 Lakhs Term Insurance + UPTO ₹1,000 Recharge + Silver Coins + ₹100 Bonus/order',
+        silverTarget90d: 125,
+        silverReward: '₹10 Lakhs Insurance Cover + UPTO ₹1,000 Recharge + Silver Coins + ₹200/order',
+        leadTarget: 10,
+        leadReward: '25% / ₹500 Instant Cashback directly to Wallet per Lead Delivered',
+      },
       effectiveFrom: new Date('2026-01-01T00:00:00Z'),
       isActive: true,
     },
@@ -613,14 +679,87 @@ export async function runSeed(): Promise<void> {
     {
       phone: '9898011223',
       fullName: 'Mohit Rathore',
+      email: 'mohit.rathore.demo@pathlinehealth.in',
       gender: 'Male',
       isDemoAccount: true,
       status: 'ACTIVE',
+      payAtHomeAuthorized: true,
       collectionPinCiphertext: encryptCollectionPin('4242'),
       collectionPinVerifier: collectionPinVerifier('4242'),
       collectionPinUpdatedAt: new Date(),
     },
     { upsert: true, new: true },
+  );
+
+  if (demoCust) {
+    await CustomerAddressModel.findOneAndUpdate(
+      { customerId: demoCust._id, label: 'Home' },
+      {
+        customerId: demoCust._id,
+        label: 'Home',
+        houseNumber: '402',
+        buildingName: 'Titanium City Center',
+        street: '100 Feet Anand Nagar Road',
+        area: 'Satellite',
+        pincode: '380015',
+        city: 'Ahmedabad',
+        state: 'Gujarat',
+        isDefault: true,
+        serviceable: true,
+        isActive: true,
+      },
+      { upsert: true },
+    );
+  }
+
+  await CallbackRequestModel.findOneAndUpdate(
+    { requestCode: 'REQ-2026-RX1' },
+    {
+      requestCode: 'REQ-2026-RX1',
+      source: 'WEBSITE_HOME_COLLECTION',
+      fullName: 'Nidhi Patel (Demo)',
+      phone: '9825012345',
+      testOrPackage: 'Comprehensive Thyroid & CBC Panel',
+      preferredTime: '08:00 AM',
+      state: 'Gujarat',
+      city: 'Ahmedabad',
+      pincode: '380015',
+      consentToContact: true,
+      status: 'PENDING',
+    },
+    { upsert: true },
+  );
+
+  await ContactEnquiryModel.findOneAndUpdate(
+    { referenceNumber: 'ENQ-2026-101' },
+    {
+      referenceNumber: 'ENQ-2026-101',
+      fullName: 'Mohit Rathore',
+      email: 'mohit.rathore.demo@pathlinehealth.in',
+      mobile: '9898011223',
+      city: 'Ahmedabad',
+      enquiryType: 'Diagnostic Booking',
+      subject: 'Home collection morning slot confirmation',
+      message: 'Please confirm if fasting glucose sample requires 10 hours fasting.',
+      status: 'NEW',
+    },
+    { upsert: true },
+  );
+
+  await SupportTicketModel.findOneAndUpdate(
+    { ticketNumber: 'SUP-AG-2026-101' },
+    {
+      ticketNumber: 'SUP-AG-2026-101',
+      customerName: 'Prakash Patel (Demo)',
+      requesterRole: 'COLLECTION_AGENT',
+      requesterName: 'Prakash Patel (Demo)',
+      category: 'Dispatch Support',
+      priority: 'MEDIUM',
+      status: 'OPEN',
+      subject: 'Requesting thermal gel pouch replacement for Satellite zone',
+      description: 'Backup 2-8C gel pack needed before morning shift.',
+    },
+    { upsert: true },
   );
 
   const istNow = new Date(Date.now() + 5.5 * 3600 * 1000);
@@ -991,6 +1130,17 @@ export async function runSeed(): Promise<void> {
     { key: 'dispatch_sla_minutes', category: 'Operations', value: '10', description: 'Unaccepted booking SLA threshold in minutes' },
     { upsert: true },
   );
+
+  const platformDefaults = [
+    { key: 'gateway_mdr_pct', category: 'Finance', value: '2.90', description: 'Payment Gateway MDR %' },
+    { key: 'gateway_processing_pct', category: 'Finance', value: '0.99', description: 'Payment Reconciliation Charge %' },
+    { key: 'support_phone', category: 'Support & Booking Assistance', value: '+91 1800-000-2400', description: 'Customer helpline numbers (comma separated)' },
+    { key: 'support_whatsapp', category: 'Support & Booking Assistance', value: '9118000002400', description: 'WhatsApp expert number with country code' },
+    { key: 'support_email', category: 'Support & Booking Assistance', value: 'care@pathlinehealth.in', description: 'Official support emails (comma separated)' },
+  ];
+  for (const s of platformDefaults) {
+    await PlatformSettingModel.findOneAndUpdate({ key: s.key }, s, { upsert: true });
+  }
 
   const devReviews = [
     {
