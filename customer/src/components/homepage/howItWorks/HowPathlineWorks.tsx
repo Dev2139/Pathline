@@ -22,12 +22,12 @@ export function HowPathlineWorks() {
       <div className="relative z-10 mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
         <JourneySectionHeader headingId="how-pathline-works-heading" />
 
-        {/* Semantic ordered list serving desktop 6-col wave (xl+) and mobile/tablet vertical timeline (< xl) */}
+        {/* Semantic ordered list serving desktop 4-col wave (xl+) and mobile/tablet vertical timeline (< xl) */}
         <div className="relative mt-8 sm:mt-10">
           <DesktopJourneyWaveConnector />
 
-          {/* Desktop View: 6-column staggered wave */}
-          <ol className="hidden xl:grid xl:grid-cols-6 xl:items-stretch xl:gap-4">
+          {/* Desktop View: 4-column staggered wave */}
+          <ol className="mx-auto hidden max-w-[1160px] xl:grid xl:grid-cols-4 xl:items-stretch xl:gap-6">
             {PATHLINE_JOURNEY_STEPS.map((step, index) => {
               const isOffsetDown = index % 2 === 1;
               return (

@@ -4,33 +4,24 @@ import { HowPathlineWorks } from './HowPathlineWorks';
 import { PATHLINE_JOURNEY_STEPS } from './journeyConfig';
 
 describe('HowPathlineWorks', () => {
-  it('defines six unique ordered journey steps from 01 to 06', () => {
-    expect(PATHLINE_JOURNEY_STEPS).toHaveLength(6);
-    expect(PATHLINE_JOURNEY_STEPS.map((s) => s.stepNumber)).toEqual([
-      '01',
-      '02',
-      '03',
-      '04',
-      '05',
-      '06',
-    ]);
+  it('defines four unique ordered journey steps from 01 to 04', () => {
+    expect(PATHLINE_JOURNEY_STEPS).toHaveLength(4);
+    expect(PATHLINE_JOURNEY_STEPS.map((s) => s.stepNumber)).toEqual(['01', '02', '03', '04']);
     expect(PATHLINE_JOURNEY_STEPS.map((s) => s.label)).toEqual([
       'BOOK',
-      'TRACK',
       'COLLECT',
-      'HANDOVER',
       'TEST',
       'REPORT',
     ]);
     const uniqueImages = new Set(PATHLINE_JOURNEY_STEPS.map((s) => s.imageSrc));
-    expect(uniqueImages.size).toBe(6);
+    expect(uniqueImages.size).toBe(4);
   });
 
-  it('renders header, pill badge, semantic lists, and all six steps with accessible alt text', () => {
+  it('renders header, pill badge, semantic lists, and all four steps with accessible alt text', () => {
     const html = renderToStaticMarkup(<HowPathlineWorks />);
 
     expect(html).toContain('How Pathline Works');
-    expect(html).toContain('6-Step Health Journey');
+    expect(html).toContain('4-Step Health Journey');
     expect(html).toContain('aria-labelledby="how-pathline-works-heading"');
     expect(html).toContain('<ol');
 

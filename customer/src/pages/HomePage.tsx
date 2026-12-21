@@ -1,9 +1,3 @@
-import { QuickActions } from '../components/homepage/QuickActions';
-import { useState } from 'react';
-import {
-  ChevronDown,
-  FileCheck2,
-} from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { useCategories, usePackages } from '../hooks/useMarketplace';
 import { useLocationStore } from '../stores/locationStore';
@@ -13,47 +7,16 @@ import { ExplorePackagesSection } from '../components/homepage/ExplorePackagesSe
 import { WhyBookWithPathline } from '../components/homepage/WhyBookWithPathline';
 import { PackageDiscoveryTabs } from '../components/homepage/PackageDiscoveryTabs';
 import { CustomerReviewsSection } from '../components/homepage/CustomerReviewsSection';
-import { BookingAssistanceSection } from '../components/homepage/BookingAssistanceSection';
-import {
-  LifeStageBannerCard,
-  PartnerOpportunityCard,
-} from '../components/homepage/HomepageCards';
+import { HomeCallbackBar } from '../components/homepage/HomeCallbackBar';
+import { LifeStageBannerCard } from '../components/homepage/HomepageCards';
 import { LoadingSkeleton } from '../components/ui/Primitives';
 import { HowPathlineWorks } from '../components/homepage/howItWorks/HowPathlineWorks';
-
-const HOMEPAGE_FAQS = [
-  {
-    q: 'How do I book a test?',
-    a: 'Search for a diagnostic test or health package, compare eligible partner laboratories in your area, add your selection to the cart, choose a patient profile and home collection slot, and confirm your booking.',
-  },
-  {
-    q: 'Can I choose my laboratory?',
-    a: 'Yes. Pathline is a multi-laboratory marketplace. You can compare participating laboratories by price, included parameters, report turnaround and verified accreditation before selecting one.',
-  },
-  {
-    q: 'How does home collection work?',
-    a: 'Once your booking is confirmed, a qualified collection professional is assigned to visit your address during your chosen time slot, verify your booking details, collect the sample and deliver it to your selected laboratory.',
-  },
-  {
-    q: 'How do I prepare for my test?',
-    a: 'Fasting and preparation instructions are displayed on every test and package page as well as in your booking summary so you know whether fasting is required prior to sample collection.',
-  },
-  {
-    q: 'When will my report be available and who can access it?',
-    a: 'Turnaround times vary by test and laboratory. Once the laboratory validates and releases your report, it becomes available exclusively in the My Reports section of your authenticated Pathline account.',
-  },
-  {
-    q: 'Can I book for a family member or cancel a booking?',
-    a: 'Yes, you can add family member profiles in your account and book on their behalf. Eligible bookings can be rescheduled or cancelled prior to sample collection in accordance with the Cancellation Policy.',
-  },
-];
 
 function CarouselSkeletonRow() {
   return <LoadingSkeleton count={4} />;
 }
 
 export function HomePage() {
-  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
 
   const { data: packages, isLoading: packagesLoading } = usePackages(
@@ -67,9 +30,8 @@ export function HomePage() {
   return (
     <MainLayout>
       <div className="bg-white">
-        {/* 2. Search-Focused Hero */}
+        {/* 2. Hero with Quick Actions panel */}
         <HeroSearchBanner />
-        <QuickActions />
 
         <ExplorePackagesSection />
 
@@ -118,89 +80,15 @@ export function HomePage() {
           </section>
         ) : null}
 
-        {/* 12. 6-Step Health Journey — How Pathline Works */}
+        {/* 12. 4-Step Health Journey — How Pathline Works */}
         <HowPathlineWorks />
 
         <WhyBookWithPathline />
 
-        {/* 14. Booking Assistance & Prescription Upload */}
-        <section className="bg-white py-7">
-          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-            <BookingAssistanceSection />
-          </div>
-        </section>
-
-        {/* 15. Partner With Pathline */}
-        <section className="bg-white py-7">
-          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-            <div className="mb-6 flex items-center gap-2">
-              <FileCheck2 className="h-5 w-5 text-[#A16207]" />
-              <h2 className="font-heading text-[24px] font-bold tracking-tight text-[#111827] sm:text-[28px]">
-                Network With Pathline
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <PartnerOpportunityCard
-                type="lab"
-                title="Grow Your Laboratory with Pathline"
-                description="Connect your diagnostic laboratory with customers seeking convenient testing and home sample collection."
-                ctaLabel="Become a Lab Network"
-                href="/partner/laboratory"
-              />
-              <PartnerOpportunityCard
-                type="agent"
-                title="Join Our Collection Network"
-                description="Join Pathline as a qualified sample collection professional and manage eligible collection assignments in your service area."
-                ctaLabel="Become a Collection Partner"
-                href="/partner/collection"
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* 16. Frequently Asked Questions */}
-        <section className="border-t border-[#F3DC9A]/60 bg-white py-7">
-          <div className="mx-auto max-w-[920px] px-4 sm:px-6 lg:px-10">
-            <h2 className="text-center font-heading text-[24px] font-bold tracking-tight text-[#111827] sm:text-[28px]">
-              Frequently Asked Questions
-            </h2>
-
-            <div className="mt-7 divide-y divide-[#F3DC9A]/60 rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2]">
-              {HOMEPAGE_FAQS.map((item, idx) => {
-                const isOpen = openFaqIdx === idx;
-                return (
-                  <div key={item.q}>
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
-                      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[#FFFBEB]"
-                    >
-                      <span className="font-heading text-[15px] font-bold text-[#111827]">
-                        {item.q}
-                      </span>
-                      <ChevronDown
-                        className={`h-5 w-5 shrink-0 text-[#64748B] transition-transform ${
-                          isOpen ? 'rotate-180 text-[#A16207]' : ''
-                        }`}
-                      />
-                    </button>
-                    {isOpen ? (
-                      <div className="px-5 pb-4 text-sm leading-relaxed text-[#344054]">
-                        {item.a}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
         {/* 17. Customer Feedback (Just above footer) */}
         <CustomerReviewsSection />
       </div>
+      <HomeCallbackBar />
     </MainLayout>
   );
 }

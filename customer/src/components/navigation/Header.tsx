@@ -7,6 +7,7 @@ import {
   ChevronRight,
   FileText,
   FlaskConical,
+  Handshake,
   HelpCircle,
   Home,
   MapPin,
@@ -29,6 +30,24 @@ import { usePackages, useTests } from '../../hooks/useMarketplace';
 import { marketplaceService } from '../../services/marketplaceService';
 import { toast } from 'sonner';
 
+const PARTNER_LINKS = [
+  {
+    to: '/partner/laboratory',
+    label: 'Laboratory Partner',
+    hint: 'Grow your lab with Pathline',
+  },
+  {
+    to: '/partner/collection',
+    label: 'Collection Partner',
+    hint: 'Join our sample collection network',
+  },
+  {
+    to: '/partner-with-us',
+    label: 'Partnership Overview',
+    hint: 'All ways to work with us',
+  },
+];
+
 export const Header: React.FC = () => {
   const navigate = useNavigate();
   const { modalOpen: locationOpen, setModalOpen: setLocationOpen } = useLocationStore();
@@ -36,7 +55,7 @@ export const Header: React.FC = () => {
   const [callbackOpen, setCallbackOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [desktopMenu, setDesktopMenu] = useState<'tests' | 'packages' | null>(null);
+  const [desktopMenu, setDesktopMenu] = useState<'tests' | 'packages' | 'partner' | null>(null);
   const [mobileTestsOpen, setMobileTestsOpen] = useState(true);
   const [mobilePackagesOpen, setMobilePackagesOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
@@ -290,14 +309,62 @@ export const Header: React.FC = () => {
               </button>
             </div>
 
-            {/* Help & Support on far right */}
-            <Link
-              to="/support"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#101828] hover:text-[#946207]"
-            >
-              <HelpCircle className="h-4 w-4 text-[#946200]" />
-              <span>Help & Support</span>
-            </Link>
+            <div className="flex items-center gap-4">
+              {/* Partner with us dropdown */}
+              <div
+                className="relative -my-2 py-2"
+                onMouseEnter={() => setDesktopMenu('partner')}
+                onMouseLeave={() => setDesktopMenu(null)}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setDesktopMenu(null);
+                }}
+              >
+                <button
+                  type="button"
+                  aria-expanded={desktopMenu === 'partner'}
+                  aria-haspopup="true"
+                  onClick={() => setDesktopMenu(desktopMenu === 'partner' ? null : 'partner')}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E8D9A8] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] aria-expanded:border-[#FFC700] aria-expanded:bg-[#FFF5CC]"
+                >
+                  <Handshake className="h-4 w-4 text-[#946200]" />
+                  <span>Partner with us</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-[#946200] transition-transform ${
+                      desktopMenu === 'partner' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {desktopMenu === 'partner' ? (
+                  <div className="absolute right-0 top-full z-50 w-64 rounded-2xl border border-[#EFE6CC] bg-white p-2 shadow-[0_18px_40px_rgba(16,24,40,0.14)]">
+                    <p className="px-3 pb-1 pt-2 text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-[#946200]">
+                      Network with Pathline
+                    </p>
+                    {PARTNER_LINKS.map((item) => (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        onClick={() => setDesktopMenu(null)}
+                        className="block rounded-xl px-3 py-2.5 transition hover:bg-[#FFF5CC]"
+                      >
+                        <span className="block text-[13px] font-semibold text-[#101828]">
+                          {item.label}
+                        </span>
+                        <span className="block text-[11.5px] text-[#667085]">{item.hint}</span>
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Help & Support on far right */}
+              <Link
+                to="/support"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#101828] hover:text-[#946207]"
+              >
+                <HelpCircle className="h-4 w-4 text-[#946200]" />
+                <span>Help & Support</span>
+              </Link>
+            </div>
           </div>
         </nav>
       </header>
@@ -432,6 +499,27 @@ export const Header: React.FC = () => {
               </span>
               <ChevronRight className="h-4 w-4 text-[#667085]" />
             </Link>
+
+            {/* 5. Partner with us */}
+            <div className="rounded-2xl border border-[#E8E3D7] bg-white px-4 py-3">
+              <p className="flex items-center gap-2.5 text-sm font-bold text-[#101828]">
+                <Handshake className="h-4 w-4 text-[#946200]" />
+                <span>Partner with us</span>
+              </p>
+              <div className="mt-2 space-y-1">
+                {PARTNER_LINKS.map((item) => (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between rounded-xl px-2 py-2 text-[13px] font-semibold text-[#101828] hover:bg-[#FFF5CC]/60"
+                  >
+                    <span>{item.label}</span>
+                    <ChevronRight className="h-4 w-4 text-[#667085]" />
+                  </Link>
+                ))}
+              </div>
+            </div>
 
             {/* Account & Report Shortcuts (redirects to login when signed out) */}
             <div className="space-y-2 pt-1">

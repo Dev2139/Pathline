@@ -26,6 +26,37 @@ export const InfoPage: React.FC<{
   </MainLayout>
 );
 
+const FAQS = [
+  {
+    q: 'How do I book a test?',
+    a: 'Search for a diagnostic test or health package, compare eligible partner laboratories in your area, add your selection to the cart, choose a patient profile and home collection slot, and confirm your booking.',
+  },
+  {
+    q: 'Can I choose my laboratory?',
+    a: 'Yes. Pathline is a multi-laboratory marketplace. You can compare participating laboratories by price, included parameters, report turnaround and verified accreditation before selecting one.',
+  },
+  {
+    q: 'How does home collection work?',
+    a: 'Once your booking is confirmed, a qualified collection professional is assigned to visit your address during your chosen time slot, verify your booking details, collect the sample and deliver it to your selected laboratory.',
+  },
+  {
+    q: 'How do I prepare for my test?',
+    a: 'Fasting and preparation instructions are displayed on every test and package page as well as in your booking summary so you know whether fasting is required prior to sample collection.',
+  },
+  {
+    q: 'When will my report be available and who can access it?',
+    a: 'Turnaround times vary by test and laboratory. Once the laboratory validates and releases your report, it becomes available exclusively in the My Reports section of your authenticated Pathline account.',
+  },
+  {
+    q: 'Who can view my medical reports?',
+    a: 'Only the patient or an explicitly authorized family representative in your account can access your encrypted medical reports.',
+  },
+  {
+    q: 'Can I book for a family member or cancel a booking?',
+    a: 'Yes, you can add family member profiles in your account and book on their behalf. Eligible bookings can be rescheduled or cancelled prior to sample collection in accordance with the Cancellation Policy.',
+  },
+];
+
 export const FaqPage: React.FC = () => (
   <MainLayout>
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-8">
@@ -34,19 +65,9 @@ export const FaqPage: React.FC = () => (
         Answers to common questions about {BRAND.name} bookings, sample collection, and reports.
       </p>
       <div className="mt-6 space-y-3">
-        <AccordionItem
-          defaultOpen
-          question="How does doorstep sample collection work?"
-          answer="Once you book a slot, a qualified phlebotomist visits your address, verifies your booking OTP, collects the sample in barcoded vials, and transports it to your chosen partner laboratory."
-        />
-        <AccordionItem
-          question="Who can view my medical reports?"
-          answer="Only the patient or an explicitly authorized family representative in your account can access your encrypted medical reports."
-        />
-        <AccordionItem
-          question="Can I cancel or reschedule a booking?"
-          answer="Yes, bookings can be rescheduled or cancelled prior to sample collection from My Bookings."
-        />
+        {FAQS.map((item, idx) => (
+          <AccordionItem key={item.q} defaultOpen={idx === 0} question={item.q} answer={item.a} />
+        ))}
       </div>
     </div>
   </MainLayout>
