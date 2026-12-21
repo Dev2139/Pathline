@@ -217,10 +217,6 @@ export const RoleWorkspacePortal: React.FC<{
   const navigateAdminPortal = (pathOrKey: string) => {
     const raw = pathOrKey.replace(/^\//, '');
     if (expectedScope === 'super-admin') {
-      if (raw === 'tests') {
-        navigate('/super/catalog-governance');
-        return;
-      }
       if (raw.startsWith('labs/')) {
         navigate(`/super-admin/${raw}`);
         return;
@@ -621,13 +617,36 @@ export const RoleWorkspacePortal: React.FC<{
             </span>
           ) : null}
           {isAdminScope ? (
-            <button
-              type="button"
-              onClick={() => navigateAdminPortal('book-order')}
-              className="hidden rounded-xl bg-[#FFCC00] px-3 py-1.5 text-xs font-bold text-[#101828] hover:bg-[#F5B800] md:inline-block"
-            >
-              + Book Order
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => navigateAdminPortal('tests?new=1')}
+                className="hidden items-center gap-1 rounded-xl bg-[#0F766E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0D655E] lg:inline-flex"
+              >
+                + Add Test
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateAdminPortal('packages?new=1')}
+                className="hidden items-center gap-1 rounded-xl bg-[#FFCC00] px-3 py-1.5 text-xs font-bold text-[#101828] hover:bg-[#F5B800] md:inline-flex"
+              >
+                + Add Package
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateAdminPortal(expectedScope === 'super-admin' ? 'reports-quality' : 'reports')}
+                className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FFCC00] xl:inline-flex"
+              >
+                Reports Vault
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateAdminPortal('book-order')}
+                className="hidden rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-bold text-[#FFCC00] hover:bg-[#1F2937] sm:inline-block"
+              >
+                + Book Order
+              </button>
+            </>
           ) : null}
           {dedicatedOrigin !== window.location.origin ? (
             <a
@@ -642,7 +661,7 @@ export const RoleWorkspacePortal: React.FC<{
     >
       {isAdminScope ? (
         <AdminPortalWorkspace
-          routePath={expectedScope === 'super-admin' ? location.pathname : normalizedSection}
+          routePath={`${expectedScope === 'super-admin' ? location.pathname : normalizedSection}${location.search}`}
         />
       ) : null}
 

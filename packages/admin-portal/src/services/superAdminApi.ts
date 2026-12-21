@@ -463,7 +463,145 @@ export function createSuperAdminApi(opts: { client: HttpClientLike; adminApi: Ad
       reason: string;
     },
   ) => opts.client.patch(`/super-admin/laboratories/${encodeURIComponent(id)}/governance`, payload),
+  // Extended Super Admin ERP payouts, pricing, coupons, rewards & CMS
+  approveWithdrawal: (id: string) =>
+    opts.client.post(`/super-admin/payouts/withdrawals/${encodeURIComponent(id)}/approve`),
+  markWithdrawalPaid: (id: string, utr: string) =>
+    opts.client.post(`/super-admin/payouts/withdrawals/${encodeURIComponent(id)}/mark-paid`, { utr }),
+  rejectWithdrawal: (id: string, reason: string) =>
+    opts.client.post(`/super-admin/payouts/withdrawals/${encodeURIComponent(id)}/reject`, { reason }),
+  disburseAgentBonus: (payload: {
+    agentId: string;
+    amountRupees: number;
+    remarks: string;
+    slipRef?: string;
+  }) => opts.client.post('/super-admin/payouts/disburse-bonus', payload),
+  updateCompensationRule: (payload: {
+    name?: string;
+    baseFeePaise: number;
+    perKmPaise: number;
+    minDistanceKm?: number;
+    cancellationCompensationPaise?: number;
+    tierPolicies?: {
+      goldTarget180d: number;
+      goldReward: string;
+      silverTarget90d: number;
+      silverReward: string;
+      leadTarget: number;
+      leadReward: string;
+    };
+  }) => opts.client.patch('/super-admin/compensation-rules/active', payload),
+  createPricingSlab: (payload: {
+    name: string;
+    scope: 'GLOBAL' | 'STATE' | 'CITY' | 'LABORATORY';
+    regionValue: string;
+    markupPaise: number;
+    commissionBps: number;
+    collectionChargePaise: number;
+    phleboPayoutPaise: number;
+  }) => opts.client.post('/super-admin/pricing-slabs', payload),
+  updatePricingSlab: (id: string, payload: Record<string, unknown>) =>
+    opts.client.patch(`/super-admin/pricing-slabs/${encodeURIComponent(id)}`, payload),
+  deletePricingSlab: (id: string) =>
+    opts.client.delete(`/super-admin/pricing-slabs/${encodeURIComponent(id)}`),
+  createRewardEntry: (payload: {
+    customerName: string;
+    type: 'REWARD_POINTS' | 'REFERRAL_CREDIT' | 'GIFT_VOUCHER' | 'ADJUSTMENT';
+    amountPaise: number;
+    points: number;
+    reason: string;
+  }) => opts.client.post('/super-admin/rewards', payload),
+  createCoupon: (payload: {
+    code: string;
+    discountType: 'PERCENT' | 'FLAT';
+    value: number;
+    minOrderPaise: number;
+  }) => opts.client.post('/super-admin/coupons', payload),
+  toggleCoupon: (id: string, isActive: boolean) =>
+    opts.client.patch(`/super-admin/coupons/${encodeURIComponent(id)}`, { isActive }),
+  deleteCoupon: (id: string) =>
+    opts.client.delete(`/super-admin/coupons/${encodeURIComponent(id)}`),
+  getCmsSliders: () => opts.client.get<HeroSliderCmsItem[]>('/super-admin/cms/sliders'),
+  saveCmsSliders: (items: HeroSliderCmsItem[]) =>
+    opts.client.patch<HeroSliderCmsItem[]>('/super-admin/cms/sliders', items),
+  createTestimonial: (payload: {
+    displayName: string;
+    city: string;
+    state: string;
+    rating: number;
+    comment: string;
+  }) => opts.client.post('/super-admin/cms/testimonials', payload),
+  deleteTestimonial: (id: string) =>
+    opts.client.delete(`/super-admin/cms/testimonials/${encodeURIComponent(id)}`),
+  getCmsBlogs: () => opts.client.get<BlogCmsItem[]>('/super-admin/cms/blogs'),
+  createCmsBlog: (payload: {
+    title: string;
+    category: string;
+    author: string;
+    summary: string;
+    content: string;
+    publish: boolean;
+  }) => opts.client.post('/super-admin/cms/blogs', payload),
+  deleteCmsBlog: (id: string) =>
+    opts.client.delete(`/super-admin/cms/blogs/${encodeURIComponent(id)}`),
+  cmsList: (type?: string) =>
+    opts.client.get<CmsDocSummary[]>(`/super-admin/cms/content${type ? `?type=${encodeURIComponent(type)}` : ''}`),
+  cmsGet: (id: string) => opts.client.get<CmsDocDetail>(`/super-admin/cms/content/${encodeURIComponent(id)}`),
+  cmsCreate: (payload: { title: string; slug?: string; type: string; content: string; contentFormat?: string }) =>
+    opts.client.post('/super-admin/cms/content', payload),
+  cmsUpdate: (id: string, payload: { title?: string; content?: string; changeSummary?: string }) =>
+    opts.client.patch(`/super-admin/cms/content/${encodeURIComponent(id)}`, payload),
+  cmsPublish: (id: string, versionId?: string) =>
+    opts.client.post(`/super-admin/cms/content/${encodeURIComponent(id)}/publish`, { versionId }),
   };
+}
+
+export interface HeroSliderCmsItem {
+  id: string;
+  order: number;
+  tag: string;
+  heading: string;
+  description: string;
+  ctaLabel: string;
+  ctaHref: string;
+  imageUrl: string;
+  isActive: boolean;
+}
+
+export interface BlogCmsItem {
+  _id: string;
+  key: string;
+  slug: string;
+  title: string;
+  category: string;
+  author: string;
+  summary: string;
+  content: string;
+  status: string;
+  updatedAt?: string;
+}
+
+export interface CmsDocSummary {
+  id: string;
+  key: string;
+  slug: string;
+  title: string;
+  type: string;
+  status: string;
+  draftVersion: number | null;
+  publishedVersion: number | null;
+  lastUpdated?: string;
+}
+
+export interface CmsDocDetail {
+  id: string;
+  key: string;
+  slug: string;
+  title: string;
+  type: string;
+  draft?: { _id: string; versionNumber: number; content: string; contentFormat: string } | null;
+  published?: { _id: string; versionNumber: number; content: string; contentFormat: string } | null;
+  updatedAt?: string;
 }
 
 export type SuperAdminApi = ReturnType<typeof createSuperAdminApi>;

@@ -60,12 +60,19 @@ export interface MatchingPhlebotomist {
 export interface LabPerformanceRow {
   _id: string;
   name: string;
+  brandName?: string;
+  laboratoryCode?: string;
   state: string;
   city: string;
   branchArea: string;
+  primaryPincode?: string;
+  pincodes?: string[];
+  accreditations?: string[];
   verificationStatus: string;
   reportTurnaroundHours: number;
   testsSold: number;
+  testsCatalogCount?: number;
+  packagesCatalogCount?: number;
   bookings: number;
   grossPaise: number;
   commissionPaise: number;
@@ -186,6 +193,9 @@ export interface PackageRecord {
   laboratoryName: string;
   mrpPaise: number;
   pricePaise: number;
+  b2bCostPaise?: number;
+  isRecommended?: boolean;
+  coveredPincodes?: string[];
   twoMemberPricePaise?: number;
   collectionChargesPaise?: number;
   fastingRequired: boolean;
@@ -284,6 +294,9 @@ export interface TestRecord {
   aboutTest?: string;
   pricePaise: number;
   mrpPaise: number;
+  b2bCostPaise?: number;
+  isRecommended?: boolean;
+  coveredPincodes?: string[];
   laboratoryName: string;
   clinicalReviewed: boolean;
   contentReviewStatus?: 'DRAFT' | 'PENDING_REVIEW' | 'REVIEWED';
@@ -371,6 +384,7 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
   },
   createManualBooking: (payload: {
     customerName: string;
+    customerPhone?: string;
     customerPhoneMasked: string;
     patientName: string;
     state: string;
@@ -379,9 +393,13 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     addressSummary: string;
     laboratoryName: string;
     testsSummary: string[];
+    testIds?: string[];
+    packageIds?: string[];
     appointmentDate: string;
     appointmentSlot: string;
-    totalPaise: number;
+    totalPaise?: number;
+    paymentMode?: 'PREPAID' | 'PAY_AT_COLLECTION';
+    assignedAgentId?: string;
   }) => opts.client.post<BookingRecord>('/admin/bookings/manual', payload),
   assignAgent: (bookingId: string, agentId: string, allowReassign = false) =>
     opts.client.post<BookingRecord>(`/admin/bookings/${bookingId}/assign`, {
@@ -486,6 +504,9 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     parameterCount: number;
     mrpPaise: number;
     pricePaise: number;
+    b2bCostPaise?: number;
+    isRecommended?: boolean;
+    coveredPincodes?: string[];
     laboratoryName: string;
   }) => opts.client.post<TestRecord>('/admin/catalogue/tests', payload),
   updateTest: (
@@ -504,6 +525,9 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
       aboutTest?: string;
       mrpPaise?: number;
       pricePaise?: number;
+      b2bCostPaise?: number;
+      isRecommended?: boolean;
+      coveredPincodes?: string[];
       contentReviewStatus?: 'DRAFT' | 'PENDING_REVIEW' | 'REVIEWED';
       isActive?: boolean;
       parameters?: AdminTestParameter[];
@@ -717,7 +741,258 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
   },
   exportStateCsv: (resource: 'bookings' | 'transactions') =>
     downloadAuthorizedCsv(`/admin/export/${resource}`, `pathline-state-${resource}.csv`),
+  // Extended Admin ERP endpoints
+  getPatients: (q?: string) =>
+    opts.client.get<AdminPatientRecord[]>(
+      `/admin/patients${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+    ),
+  getPatientOrders: (id: string) =>
+    opts.client.get<BookingRecord[]>(`/admin/patients/${encodeURIComponent(id)}/orders`),
+  updatePatient: (
+    id: string,
+    payload: {
+      fullName?: string;
+      email?: string;
+      gender?: 'Male' | 'Female' | 'Other';
+      payAtHomeAuthorized?: boolean;
+      status?: 'ACTIVE' | 'SUSPENDED';
+    },
+  ) => opts.client.patch<AdminPatientRecord>(`/admin/patients/${encodeURIComponent(id)}`, payload),
+  togglePayAtHome: (id: string, authorized: boolean) =>
+    opts.client.patch<AdminPatientRecord>(
+      `/admin/patients/${encodeURIComponent(id)}/pay-at-home`,
+      { authorized },
+    ),
+  getOrderBuilderOptions: () =>
+    opts.client.get<OrderBuilderOptionsResponse>('/admin/catalogue/order-options'),
+  toggleTestRecommended: (id: string, isRecommended: boolean) =>
+    opts.client.patch<TestRecord>(`/admin/catalogue/tests/${encodeURIComponent(id)}/recommended`, {
+      isRecommended,
+    }),
+  archiveTest: (id: string) =>
+    opts.client.delete<{ archived: boolean }>(`/admin/catalogue/tests/${encodeURIComponent(id)}`),
+  togglePackageRecommended: (id: string, isRecommended: boolean) =>
+    opts.client.patch<PackageRecord>(
+      `/admin/catalogue/packages/${encodeURIComponent(id)}/recommended`,
+      { isRecommended },
+    ),
+  archivePackage: (id: string) =>
+    opts.client.delete<{ archived: boolean }>(`/admin/catalogue/packages/${encodeURIComponent(id)}`),
+  archiveCategory: (id: string) =>
+    opts.client.delete<{ archived: boolean }>(`/admin/catalogue/categories/${encodeURIComponent(id)}`),
+  createLab: (payload: {
+    name: string;
+    state: string;
+    city: string;
+    branchArea: string;
+    pincodes?: string[];
+    accreditations?: string[];
+    contactEmail?: string;
+    contactPhone?: string;
+    commissionBps?: number;
+  }) => opts.client.post<LabRecord>('/admin/laboratories', payload),
+  updateLabDetails: (id: string, payload: Record<string, unknown>) =>
+    opts.client.patch<LabRecord>(`/admin/laboratories/${encodeURIComponent(id)}`, payload),
+  updateLabStatus: (id: string, decision: 'APPROVED' | 'REJECTED' | 'SUSPENDED', reason?: string) =>
+    opts.client.patch<LabRecord>(`/admin/laboratories/${encodeURIComponent(id)}/status`, {
+      decision,
+      reason,
+    }),
+  toggleServicePinStatus: (id: string, isActive: boolean) =>
+    opts.client.patch(`/admin/territories/pincode/${encodeURIComponent(id)}/status`, { isActive }),
+  updateAgentDetails: (id: string, payload: Record<string, unknown>) =>
+    opts.client.patch<AgentRecord>(`/admin/agents/${encodeURIComponent(id)}`, payload),
+  updateAgentPincodes: (
+    id: string,
+    payload: { pincodes: string[]; authorizedLaboratoryIds?: string[] },
+  ) =>
+    opts.client.patch<AgentRecord>(
+      `/admin/agents/${encodeURIComponent(id)}/pincodes`,
+      payload,
+    ),
+  resetAgentAccess: (id: string) =>
+    opts.client.post<{ sessionsRevoked: boolean; inviteIssued: boolean; email?: string }>(
+      `/admin/agents/${encodeURIComponent(id)}/reset-access`,
+    ),
+  getRewardsWorkspace: () =>
+    opts.client.get<RewardsWorkspaceResponse>('/admin/rewards/workspace'),
+  getAllTroubleshooting: () =>
+    opts.client.get<TroubleshootingItemRecord[]>('/admin/troubleshooting/all'),
+  createTroubleshooting: (payload: Omit<TroubleshootingItemRecord, '_id'>) =>
+    opts.client.post<TroubleshootingItemRecord>('/admin/troubleshooting', payload),
+  updateTroubleshooting: (id: string, payload: Partial<TroubleshootingItemRecord>) =>
+    opts.client.patch<TroubleshootingItemRecord>(
+      `/admin/troubleshooting/${encodeURIComponent(id)}`,
+      payload,
+    ),
+  deleteTroubleshooting: (id: string) =>
+    opts.client.delete<{ deleted: boolean }>(`/admin/troubleshooting/${encodeURIComponent(id)}`),
+  getCallbacks: () => opts.client.get<CallbackRecord[]>('/admin/callbacks'),
+  updateCallbackStatus: (
+    id: string,
+    payload: { status: 'PENDING' | 'CONTACTED' | 'CONVERTED' | 'CLOSED'; bookingNumber?: string },
+  ) => opts.client.patch<CallbackRecord>(`/admin/callbacks/${encodeURIComponent(id)}/status`, payload),
+  getContactInquiries: () =>
+    opts.client.get<ContactInquiryRecord[]>('/admin/contact-inquiries'),
+  updateContactInquiry: (
+    id: string,
+    payload: { kind: 'CONTACT' | 'TICKET'; status: string },
+  ) => opts.client.patch(`/admin/contact-inquiries/${encodeURIComponent(id)}`, payload),
+  resendReportAlert: (id: string) =>
+    opts.client.post<{ notified: boolean; reportNumber: string }>(
+      `/admin/reports/${encodeURIComponent(id)}/resend-alert`,
+    ),
+  getReviewsList: () => opts.client.get<AdminReviewRecord[]>('/admin/reviews'),
+  moderateReview: (id: string, moderationStatus: 'APPROVED' | 'REJECTED' | 'PENDING') =>
+    opts.client.patch<AdminReviewRecord>(
+      `/admin/reviews/${encodeURIComponent(id)}/moderate`,
+      { moderationStatus },
+    ),
   };
+}
+
+export interface AdminPatientRecord {
+  _id: string;
+  phone: string;
+  fullName?: string;
+  email?: string;
+  gender?: 'Male' | 'Female' | 'Other';
+  status: 'ACTIVE' | 'SUSPENDED';
+  payAtHomeAuthorized?: boolean;
+  primaryPincode?: string;
+  city?: string;
+  state?: string;
+  addressSummary?: string;
+  totalOrders: number;
+  completedOrders: number;
+  pendingOrders: number;
+  totalSpentPaise: number;
+  latestOrderAt?: string | null;
+  createdAt?: string;
+}
+
+export interface OrderBuilderOptionsResponse {
+  tests: TestRecord[];
+  packages: PackageRecord[];
+  labs: Array<{ _id: string; name: string; city: string; state: string; branchArea: string; pincodes: string[] }>;
+  serviceAreas: Array<{ _id: string; pincode: string; locality: string; cityName: string; state: string }>;
+  agents: AgentRecord[];
+}
+
+export interface AgentPayoutWithdrawalRecord {
+  _id: string;
+  agentId: string;
+  agentName: string;
+  agentPhone: string;
+  employeeCode: string;
+  state: string;
+  city: string;
+  periodLabel: string;
+  totalPaise: number;
+  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  payoutMethod?: 'BANK_TRANSFER' | 'UPI';
+  destinationMasked?: string;
+  utr?: string;
+  requestedAt?: string;
+  completedAt?: string;
+  createdAt?: string;
+}
+
+export interface CompensationRuleRecord {
+  _id: string;
+  name: string;
+  baseFeePaise: number;
+  perKmPaise: number;
+  minDistanceKm?: number;
+  cancellationCompensationPaise: number;
+  tierPolicies?: {
+    goldTarget180d?: number;
+    goldReward?: string;
+    silverTarget90d?: number;
+    silverReward?: string;
+    leadTarget?: number;
+    leadReward?: string;
+  };
+}
+
+export interface RewardsWorkspaceResponse {
+  payouts: AgentPayoutWithdrawalRecord[];
+  rewardsLedger: Array<{
+    _id: string;
+    entryCode: string;
+    customerName: string;
+    type: string;
+    amountPaise: number;
+    points: number;
+    reason: string;
+    createdAt?: string;
+  }>;
+  compensationRule: CompensationRuleRecord | null;
+  awardsProgress: Array<{
+    agentId: string;
+    fullName: string;
+    employeeCode: string;
+    city: string;
+    state: string;
+    goldCount: number;
+    silverCount: number;
+    leadCount: number;
+  }>;
+}
+
+export interface TroubleshootingItemRecord {
+  _id: string;
+  title: string;
+  category: string;
+  summary: string;
+  steps: string[];
+  season?: 'ALL' | 'SUMMER' | 'WINTER';
+  iconKey?: string;
+  displayOrder?: number;
+  published: boolean;
+}
+
+export interface CallbackRecord {
+  _id: string;
+  requestCode: string;
+  fullName: string;
+  phone: string;
+  testOrPackage?: string;
+  preferredTime?: string;
+  preferredDate?: string;
+  state: string;
+  city: string;
+  pincode?: string;
+  otherRequirements?: string;
+  status: 'PENDING' | 'CONTACTED' | 'CONVERTED' | 'CLOSED';
+  bookingNumber?: string;
+  createdAt?: string;
+}
+
+export interface ContactInquiryRecord {
+  _id: string;
+  kind: 'CONTACT' | 'TICKET';
+  senderType: 'PATIENT' | 'TECHNICIAN';
+  referenceNumber: string;
+  fullName: string;
+  mobile: string;
+  email: string;
+  subject: string;
+  message: string;
+  status: string;
+  createdAt?: string;
+}
+
+export interface AdminReviewRecord {
+  _id: string;
+  displayName: string;
+  city: string;
+  state: string;
+  rating: number;
+  comment: string;
+  reviewTarget: string;
+  moderationStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+  createdAt?: string;
 }
 
 export type AdminApi = ReturnType<typeof createAdminApi>;
