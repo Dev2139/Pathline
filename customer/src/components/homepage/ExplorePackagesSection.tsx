@@ -262,22 +262,54 @@ export const ExplorePackagesSection: React.FC = () => {
           ) : null}
         </div>
 
-        {/* ==================== DESKTOP LAYOUT (lg+, PRESERVED) ==================== */}
+        {/* ==================== DESKTOP LAYOUT (lg+) ==================== */}
         <div className="hidden lg:block">
-          <div>
-            <h2 className="font-heading text-[30px] font-extrabold tracking-tight text-[#101828]">
-              Find Tests by Health Concern
-            </h2>
-            <p className="mt-1 text-sm text-[#475467]">
-              Browse preventive full-body screenings and disease-wise laboratory tests.
-            </p>
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <h2 className="font-heading text-[30px] font-extrabold tracking-tight text-[#101828]">
+                Find Tests by Health Concern
+              </h2>
+              <p className="mt-1 text-sm text-[#475467]">
+                Browse preventive full-body screenings and disease-wise laboratory tests.
+              </p>
+            </div>
+
+            {!isLoading && !isError && categories.length > 0 ? (
+              <div className="flex shrink-0 items-center gap-2.5 pb-0.5">
+                <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-[#475467]">
+                  {desktopStart + 1}–{desktopEnd} of {categories.length}
+                </span>
+                {totalDesktopPages > 1 ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label="Previous disease categories"
+                      disabled={safeDesktopPage === 0}
+                      onClick={() => setDesktopPage((p) => Math.max(0, p - 1))}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DC] bg-white text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFFBEB] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next disease categories"
+                      disabled={safeDesktopPage >= totalDesktopPages - 1}
+                      onClick={() => setDesktopPage((p) => Math.min(totalDesktopPages - 1, p + 1))}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DC] bg-white text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFFBEB] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
-          <div className="mt-4 grid gap-5 lg:grid-cols-12">
+          <div className="mt-4 grid gap-5 lg:grid-cols-12 lg:items-stretch">
             {/* Left Side — Fixed Featured Full Body Checkups Card */}
             <Link
               to="/packages?category=full-body-checkup"
-              className="group relative flex flex-col justify-between overflow-hidden rounded-[28px] bg-gradient-to-br from-[#101828] via-[#1D2939] to-[#3B2F0B] p-8 text-white shadow-[0_20px_50px_rgba(16,24,40,0.25)] transition-all hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#FFC700] lg:col-span-4"
+              className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[28px] bg-gradient-to-br from-[#101828] via-[#1D2939] to-[#3B2F0B] p-8 text-white shadow-[0_20px_50px_rgba(16,24,40,0.25)] transition-all hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#FFC700] lg:col-span-4"
             >
               <span
                 aria-hidden="true"
@@ -338,48 +370,18 @@ export const ExplorePackagesSection: React.FC = () => {
             </Link>
 
             {/* Right Side — 15 Disease-Wise Categories Carousel */}
-            <div className="flex flex-col justify-between lg:col-span-8">
-              <div className="mb-3 flex items-center justify-end gap-2.5">
-                <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-[#475467]">
-                  {categories.length > 0
-                    ? `${desktopStart + 1}–${desktopEnd} of ${categories.length}`
-                    : 'Disease Categories'}
-                </span>
-                {totalDesktopPages > 1 ? (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      aria-label="Previous disease categories"
-                      disabled={safeDesktopPage === 0}
-                      onClick={() => setDesktopPage((p) => Math.max(0, p - 1))}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DC] bg-white text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFFBEB] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Next disease categories"
-                      disabled={safeDesktopPage >= totalDesktopPages - 1}
-                      onClick={() => setDesktopPage((p) => Math.min(totalDesktopPages - 1, p + 1))}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DC] bg-white text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFFBEB] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-
+            <div className="flex flex-col lg:col-span-8">
               {isLoading ? (
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid flex-1 grid-cols-4 grid-rows-[1fr_1fr] gap-4">
                   {Array.from({ length: 8 }).map((_, idx) => (
                     <div
                       key={idx}
-                      className="h-28 animate-pulse rounded-2xl border border-[#E7E5DC] bg-white p-4"
+                      className="h-full min-h-[150px] animate-pulse rounded-2xl border border-[#E7E5DC] bg-white p-4"
                     />
                   ))}
                 </div>
               ) : isError ? (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E7E5DC] bg-white p-6 text-center">
+                <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-[#E7E5DC] bg-white p-6 text-center">
                   <p className="text-sm font-semibold text-[#101828]">
                     Unable to load disease categories right now.
                   </p>
@@ -392,11 +394,11 @@ export const ExplorePackagesSection: React.FC = () => {
                   </button>
                 </div>
               ) : categories.length === 0 ? (
-                <div className="rounded-2xl border border-[#E7E5DC] bg-white p-6 text-center text-sm text-[#475467]">
+                <div className="flex flex-1 items-center justify-center rounded-2xl border border-[#E7E5DC] bg-white p-6 text-center text-sm text-[#475467]">
                   No disease categories available at the moment.
                 </div>
               ) : (
-                <div className="grid grid-cols-4 grid-rows-2 gap-4">
+                <div className="grid flex-1 grid-cols-4 grid-rows-[1fr_1fr] gap-4">
                   {desktopItems.map((cat) => {
                     const Icon = getDiseaseCategoryIcon(cat.illustrationKey, cat.slug);
                     return (
@@ -404,7 +406,7 @@ export const ExplorePackagesSection: React.FC = () => {
                         key={cat.id}
                         to={`/health-categories/${cat.slug}`}
                         title={cat.shortDescription}
-                        className="group relative flex min-h-[150px] flex-col overflow-hidden rounded-[20px] border border-[#EFE6CC] bg-[#FFFCF2] p-5 shadow-[0_2px_10px_rgba(16,24,40,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_36px_rgba(161,98,7,0.14)] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+                        className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-[#EFE6CC] bg-[#FFFCF2] p-5 shadow-[0_2px_10px_rgba(16,24,40,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_36px_rgba(161,98,7,0.14)] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
                       >
                         <span
                           aria-hidden="true"
