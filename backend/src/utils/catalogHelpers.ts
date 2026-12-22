@@ -1,4 +1,3 @@
-import sanitizeHtml from 'sanitize-html';
 import type { IHealthPackage, ITest } from '../models/Catalogue.js';
 
 export type LeanTestInput = Pick<
@@ -41,13 +40,153 @@ export type LeanPackageInput = Pick<
   | 'isActive'
 >;
 
-export function sanitizeCatalogHtml(input:string):string{
- return sanitizeHtml(input,{
- allowedTags:['b','strong','i','em','u','del','s','strike','font','span','div','p','br','h1','h2','h3','ul','ol','li','a'],
- allowedAttributes:{a:['href'],font:['color','size'],'*':['style','align']},
- allowedSchemes:['https','http','mailto'],allowProtocolRelative:false,
- allowedStyles:{'*':{'text-align':[/^(left|right|center|justify)$/],color:[/^#[a-f0-9]{3,8}$/i,/^rgb\([0-9, ]+\)$/],'font-size':[/^\d{1,2}px$/],'font-weight':[/^(bold|[1-9]00)$/],'font-style':[/^italic$/],'text-decoration':[/^(underline|line-through)$/]}}
- })
+const ALLOWED_TAGS = new Set([
+  'b',
+  'strong',
+  'i',
+  'em',
+  'u',
+  'del',
+  's',
+  'strike',
+  'font',
+  'span',
+  'div',
+  'p',
+  'br',
+  'h1',
+  'h2',
+  'h3',
+  'ul',
+  'ol',
+  'li',
+  'a',
+]);
+
+const VOID_TAGS = new Set(['br']);
+
+const BLOCKED_CONTENT_TAGS =
+  /<(script|style|iframe|object|embed|noscript|template|svg|math|form)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+
+const ALLOWED_STYLE_RULES: Record<string, RegExp> = {
+  'text-align': /^(left|right|center|justify)$/i,
+  color: /^(#[a-f0-9]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i,
+  'font-size': /^\d{1,2}px$/i,
+  'font-weight': /^(bold|[1-9]00)$/i,
+  'font-style': /^italic$/i,
+  'text-decoration': /^(underline|line-through)$/i,
+};
+
+function decodeBasicHtmlEntities(value: string): string {
+  return value
+    .replace(/&#x([0-9a-f]+);?/gi, (_m, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+    })
+    .replace(/&#([0-9]+);?/g, (_m, dec) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+    })
+    .replace(/&colon;/gi, ':')
+    .replace(/&tab;/gi, '\t')
+    .replace(/&newline;/gi, '\n')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>');
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function sanitizeHref(rawValue: string): string | null {
+  const decoded = decodeBasicHtmlEntities(rawValue)
+    .replace(/[\u0000-\u001F\u007F\s]+/g, '')
+    .trim();
+  if (!decoded) return null;
+  if (decoded.startsWith('//')) return null;
+  if (decoded.startsWith('#') || (decoded.startsWith('/') && !decoded.startsWith('//'))) {
+    return rawValue.trim();
+  }
+  const lower = decoded.toLowerCase();
+  if (lower.startsWith('https://') || lower.startsWith('http://') || lower.startsWith('mailto:')) {
+    return rawValue.trim();
+  }
+  return null;
+}
+
+function sanitizeStyleAttribute(rawStyle: string): string | null {
+  const cleanDecls: string[] = [];
+  for (const part of rawStyle.split(';')) {
+    const idx = part.indexOf(':');
+    if (idx <= 0) continue;
+    const prop = part.slice(0, idx).trim().toLowerCase();
+    const val = part.slice(idx + 1).trim();
+    const matcher = ALLOWED_STYLE_RULES[prop];
+    if (matcher && matcher.test(val)) {
+      cleanDecls.push(`${prop}:${val}`);
+    }
+  }
+  return cleanDecls.length > 0 ? cleanDecls.join(';') : null;
+}
+
+function sanitizeAttributes(tagName: string, attrSource: string): string {
+  const kept: string[] = [];
+  const attrRegex = /([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  let match: RegExpExecArray | null;
+  while ((match = attrRegex.exec(attrSource)) !== null) {
+    const attrName = (match[1] ?? '').toLowerCase();
+    const rawVal = match[2] ?? match[3] ?? match[4] ?? '';
+    if (!attrName || attrName.startsWith('on')) continue;
+
+    if (attrName === 'style') {
+      const safeStyle = sanitizeStyleAttribute(rawVal);
+      if (safeStyle) kept.push(`style="${escapeHtmlAttr(safeStyle)}"`);
+    } else if (attrName === 'align' && /^(left|right|center|justify)$/i.test(rawVal.trim())) {
+      kept.push(`align="${rawVal.trim().toLowerCase()}"`);
+    } else if (tagName === 'a' && attrName === 'href') {
+      const safeHref = sanitizeHref(rawVal);
+      if (safeHref) kept.push(`href="${escapeHtmlAttr(safeHref)}"`);
+    } else if (tagName === 'font' && attrName === 'color') {
+      if (ALLOWED_STYLE_RULES.color.test(rawVal.trim())) {
+        kept.push(`color="${rawVal.trim()}"`);
+      }
+    } else if (tagName === 'font' && attrName === 'size') {
+      if (/^[1-7]$/.test(rawVal.trim())) {
+        kept.push(`size="${rawVal.trim()}"`);
+      }
+    }
+  }
+  return kept.length > 0 ? ` ${kept.join(' ')}` : '';
+}
+
+export function sanitizeCatalogHtml(input: string): string {
+  if (!input) return '';
+  let working = String(input).replace(/<!--[\s\S]*?-->/g, '');
+  let prev: string;
+  do {
+    prev = working;
+    working = working.replace(BLOCKED_CONTENT_TAGS, '');
+  } while (working !== prev);
+
+  return working.replace(/<\/?([a-zA-Z][a-zA-Z0-9:-]*)((?:\s+[^<>]*?)?)\/?\s*>/g, (full, rawTag, attrs) => {
+    const tag = String(rawTag).toLowerCase();
+    if (!ALLOWED_TAGS.has(tag)) return '';
+    if (full.startsWith('</')) {
+      return VOID_TAGS.has(tag) ? '' : `</${tag}>`;
+    }
+    if (VOID_TAGS.has(tag)) {
+      return `<${tag} />`;
+    }
+    const cleanAttrs = sanitizeAttributes(tag, String(attrs ?? ''));
+    return `<${tag}${cleanAttrs}>`;
+  });
 }
 
 export function formatCurrencyInr(paise: number): string {
