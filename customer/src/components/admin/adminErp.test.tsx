@@ -510,7 +510,7 @@ it('renders upgraded 6-col Categories, 9-col Tests/Packages/Labs, 7-col Service 
   expect(catHtml).toContain('Tests &amp; Packages Count');
   expect(catHtml).not.toContain('Group Type');
   expect(catHtml).toContain('4 Tests');
-  expect(catHtml).toContain('5 Pkgs');
+  expect(catHtml).toContain('5 Packages');
 
   qc.setQueryData(['admin', 'tests'], [
     {
