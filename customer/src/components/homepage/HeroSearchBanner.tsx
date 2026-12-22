@@ -17,7 +17,7 @@ import { useLocationStore } from '../../stores/locationStore';
 import { useAuthStore } from '../../stores/authStore';
 import { QuickActions } from './QuickActions';
 
-const AUTOPLAY_INTERVAL = 5500;
+const AUTOPLAY_INTERVAL = 5000;
 const MOBILE_BREAKPOINT = '(max-width: 1023px)';
 
 interface HeroSlide {
@@ -65,7 +65,7 @@ const BASE_HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
   {
     id: 'organ-panels',
     imageSrc:
-      'https://res.cloudinary.com/urzka7oz/image/upload/v1797161769/WhatsApp_Image_2026-12-13_at_1.31.12_PM_3.jpg',
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797916554/Modern_Wellness_Screening_Banner.webp',
     mobileImageSrc:
       'https://res.cloudinary.com/urzka7oz/image/upload/v1797223980/1797177396014.png',
     imageAlt: 'Man with liver, thyroid, kidney and lipid profile health indicators',
@@ -156,8 +156,6 @@ export function HeroSearchBanner() {
   );
   const [reducedMotion, setReducedMotion] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
   const [interacting, setInteracting] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
@@ -216,17 +214,32 @@ export function HeroSearchBanner() {
   }, []);
 
   const stepSlide = (delta: 1 | -1) =>
-    setTrackPosition((position) =>
-      Math.max(0, Math.min(HERO_SLIDES.length + 1, position + delta)),
-    );
+    setTrackPosition((position) => {
+      const next = position + delta;
+      if (next < 0) return HERO_SLIDES.length;
+      if (next > HERO_SLIDES.length + 1) return 1;
+      return next;
+    });
 
   useEffect(() => {
-    if (reducedMotion || userPaused || hovered || focused || interacting || !tabVisible) return;
+    if (reducedMotion || userPaused || interacting || !tabVisible) return;
     const timer = window.setInterval(() => {
       stepSlide(1);
     }, AUTOPLAY_INTERVAL);
     return () => window.clearInterval(timer);
-  }, [reducedMotion, userPaused, hovered, focused, interacting, tabVisible]);
+  }, [reducedMotion, userPaused, interacting, tabVisible, trackPosition]);
+
+  useEffect(() => {
+    if (trackPosition > 0 && trackPosition <= HERO_SLIDES.length) return;
+    const fallbackTimer = window.setTimeout(() => {
+      setTransitionEnabled(false);
+      setTrackPosition(trackPosition <= 0 ? HERO_SLIDES.length : 1);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => setTransitionEnabled(true));
+      });
+    }, 820);
+    return () => window.clearTimeout(fallbackTimer);
+  }, [trackPosition]);
 
   const moveToSlide = (index: number) => setTrackPosition(index + 1);
 
@@ -277,25 +290,12 @@ export function HeroSearchBanner() {
     setUserPaused((paused) => !paused);
   };
 
-  const handleFocusCapture = () => setFocused(true);
-  const handleBlurCapture = (event: React.FocusEvent<HTMLElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
-  };
-
   const commonProps = {
     role: 'region' as const,
     'aria-roledescription': 'carousel',
     'aria-label': 'Pathline Diagnostics highlights',
     'aria-keyshortcuts': 'Space',
     tabIndex: 0,
-    onPointerEnter: (event: PointerEvent<HTMLElement>) => {
-      if (event.pointerType === 'mouse') setHovered(true);
-    },
-    onPointerLeave: (event: PointerEvent<HTMLElement>) => {
-      if (event.pointerType === 'mouse') setHovered(false);
-    },
-    onFocusCapture: handleFocusCapture,
-    onBlurCapture: handleBlurCapture,
     onPointerDown: handlePointerDown,
     onPointerUp: handlePointerUp,
     onPointerCancel: handlePointerCancel,
@@ -377,8 +377,8 @@ export function HeroSearchBanner() {
       />
         <section
           {...commonProps}
-          className="absolute inset-y-0 left-0 right-[calc(max(1.5rem,calc((100vw-1360px)/2+1.5rem))+336px)] overflow-hidden bg-[#FCF9ED] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700] xl:right-[calc(max(1.5rem,calc((100vw-1360px)/2+1.5rem))+372px)]"
-          style={{ clipPath: 'polygon(0 0, 100% 0, 100% 82%, 0 94%)' }}
+          className="absolute inset-y-0 left-0 right-[calc(max(1.25rem,calc((100vw-1560px)/2+1.25rem))+312px)] overflow-hidden bg-[#FCF9ED] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700] xl:right-[calc(max(1.25rem,calc((100vw-1560px)/2+1.25rem))+340px)]"
+          style={{ clipPath: 'polygon(0 0, 100% 0, 100% 84%, 0 95%)' }}
         >
           <div className="relative h-full overflow-hidden">
             <div
@@ -396,7 +396,9 @@ export function HeroSearchBanner() {
                 const isActive = physicalIndex === trackPosition && !isClone;
                 const shouldLoadImage = Math.abs(physicalIndex - trackPosition) <= 1;
                 const isBgSceneSlide =
-                  slide.id === 'preventive-screening' || slide.id === 'doorstep-care';
+                  slide.id === 'preventive-screening' ||
+                  slide.id === 'doorstep-care' ||
+                  slide.id === 'organ-panels';
                 return (
                   <div
                     key={`${physicalIndex}-${slide.id}`}
@@ -404,7 +406,7 @@ export function HeroSearchBanner() {
                     aria-hidden={!isActive || undefined}
                     aria-roledescription="slide"
                     aria-label={`${slideIndex + 1} of ${HERO_SLIDES.length}`}
-                    className="relative flex h-full items-center gap-3 bg-[#FCF9ED] pl-[max(1.5rem,calc((100vw-1360px)/2+1.5rem))] pr-3 xl:gap-6 xl:pr-5"
+                    className="relative flex h-full items-center gap-3 bg-[#FCF9ED] pl-[max(1.5rem,calc((100vw-1560px)/2+1.5rem))] pr-3 xl:gap-6 xl:pr-5"
                     style={{ flex: `0 0 calc(100% / ${TRACK_SLIDES.length})` }}
                   >
                     {isBgSceneSlide && shouldLoadImage ? (
@@ -414,11 +416,11 @@ export function HeroSearchBanner() {
                           alt=""
                           aria-hidden="true"
                           loading={isActive ? 'eager' : 'lazy'}
-                          className="absolute inset-0 h-full w-full object-cover object-[70%_50%] xl:object-center"
+                          className="absolute inset-0 h-full w-full object-cover object-right"
                         />
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FCF9ED]/92 from-[26%] via-[#FCF9ED]/55 via-[46%] to-transparent to-[68%]"
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FCF9ED]/94 from-[24%] via-[#FCF9ED]/60 via-[42%] to-transparent to-[64%]"
                         />
                       </>
                     ) : null}
@@ -452,7 +454,7 @@ export function HeroSearchBanner() {
             Focus the carousel and press Space to stop or resume automatic slide changes.
           </span>
         </section>
-        <QuickActions className="absolute right-[max(1.5rem,calc((100vw-1360px)/2+1.5rem))] top-1/2 z-20 w-[316px] -translate-y-1/2 xl:w-[348px]" />
+        <QuickActions className="absolute right-[max(1.25rem,calc((100vw-1560px)/2+1.25rem))] top-1/2 z-20 w-[296px] -translate-y-1/2 xl:w-[320px]" />
     </div>
   );
 }
@@ -851,7 +853,7 @@ function HeroPagination({
       className={
         mobile
           ? 'mt-2 flex items-center justify-center'
-          : 'absolute bottom-[72px] left-[max(1.5rem,calc((100vw-1360px)/2+1.5rem))] z-20 flex items-center gap-2'
+          : 'absolute bottom-[68px] left-[max(1.5rem,calc((100vw-1560px)/2+1.5rem))] z-20 flex items-center gap-2'
       }
     >
       {HERO_SLIDES.map((slide, index) => (
