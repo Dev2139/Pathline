@@ -685,6 +685,7 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     description?: string;
     illustrationKey?: string;
     displayOrder?: number;
+    isActive?: boolean;
   }) => opts.client.post('/admin/catalogue/categories', payload),
   getPackages: () => opts.client.get<PackageRecord[]>('/admin/catalogue/packages'),
   getPackageById: (id: string) => opts.client.get<PackageRecord>(`/admin/catalogue/packages/${id}`),
