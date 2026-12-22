@@ -208,8 +208,6 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     label: 'CONTROL TOWER',
     items: [
       { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { key: 'control-tower', label: 'Live SLA Tower', icon: Radar },
-      { key: 'analytics', label: 'Analytics & BI', icon: BarChart3 },
     ],
   },
   {

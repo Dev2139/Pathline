@@ -17,15 +17,18 @@ export interface ILaboratory extends Document {
   slug: string;
   laboratoryCode?: string;
   brandName?: string;
+  logoUrl?: string;
   laboratoryType?: string;
   state: string;
   district?: string;
+  zoneTerritory?: string;
   city: string;
   branchArea: string;
   address?: string;
   primaryPincode?: string;
   pincodes: string[];
   accreditations: string[];
+  accreditationStatus?: 'NABL' | 'ISO_15189' | 'CAP' | 'PENDING_VERIFICATION' | 'NOT_ACCREDITED';
   accreditationValidity?: string;
   dailyCapacity?: number;
   verificationStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
@@ -39,6 +42,9 @@ export interface ILaboratory extends Document {
   authorizedAdminIds: mongoose.Types.ObjectId[];
   contactEmail?: string;
   contactPhone?: string;
+  contactPersonName?: string;
+  contactPersonMobile?: string;
+  contactPersonDesignation?: string;
   registrationNumber?: string;
   operatingHours?: string;
   branches: ILabBranch[];
@@ -65,16 +71,23 @@ const laboratorySchema = new Schema<ILaboratory>(
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     laboratoryCode: { type: String, sparse: true, unique: true, uppercase: true, trim: true },
-    brandName: { type: String, trim: true },
-    laboratoryType: { type: String, default: 'Diagnostic Pathology Lab' },
-    state: { type: String, default: 'Maharashtra', index: true },
+    brandName: { type: String, trim: true, default: 'PATHLINE Diagnostics' },
+    logoUrl: { type: String, trim: true },
+    laboratoryType: { type: String, default: 'Franchise Diagnostic Centre' },
+    state: { type: String, default: 'Uttarakhand', index: true },
     district: { type: String, trim: true },
+    zoneTerritory: { type: String, trim: true },
     city: { type: String, required: true, index: true },
     branchArea: { type: String, required: true },
     address: { type: String, trim: true },
     primaryPincode: { type: String, trim: true },
     pincodes: { type: [String], default: [] },
     accreditations: { type: [String], default: [] },
+    accreditationStatus: {
+      type: String,
+      enum: ['NABL', 'ISO_15189', 'CAP', 'PENDING_VERIFICATION', 'NOT_ACCREDITED'],
+      default: 'PENDING_VERIFICATION',
+    },
     accreditationValidity: { type: String, trim: true },
     dailyCapacity: { type: Number, default: 100 },
     verificationStatus: {
@@ -101,6 +114,9 @@ const laboratorySchema = new Schema<ILaboratory>(
     },
     contactEmail: { type: String, lowercase: true, trim: true },
     contactPhone: { type: String, trim: true },
+    contactPersonName: { type: String, trim: true },
+    contactPersonMobile: { type: String, trim: true },
+    contactPersonDesignation: { type: String, trim: true },
     registrationNumber: { type: String, trim: true },
     operatingHours: { type: String, default: '07:00 AM - 08:00 PM' },
     branches: { type: [labBranchSchema], default: [] },

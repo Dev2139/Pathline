@@ -36,6 +36,36 @@ const categorySchema = new Schema<IHealthCategory>(
 
 export const HealthCategoryModel = mongoose.model<IHealthCategory>('HealthCategory', categorySchema);
 
+export interface IClinicalParameter extends Document {
+  name: string;
+  normalizedName: string;
+  abbreviation?: string;
+  specimenType?: string;
+  unit?: string;
+  referenceRangeNote?: string;
+  description?: string;
+  isActive: boolean;
+}
+
+const clinicalParameterSchema = new Schema<IClinicalParameter>(
+  {
+    name: { type: String, required: true, trim: true },
+    normalizedName: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    abbreviation: { type: String, trim: true },
+    specimenType: { type: String, trim: true },
+    unit: { type: String, trim: true },
+    referenceRangeNote: { type: String, trim: true },
+    description: { type: String, trim: true },
+    isActive: { type: Boolean, default: true, index: true },
+  },
+  { timestamps: true },
+);
+
+export const ClinicalParameterModel = mongoose.model<IClinicalParameter>(
+  'ClinicalParameter',
+  clinicalParameterSchema,
+);
+
 export interface ITestParameterItem {
   parameterCode?: string;
   name: string;
@@ -106,6 +136,9 @@ export interface ITest extends Document {
   mrpPaise: number;
   pricePaise: number;
   b2bCostPaise?: number;
+  specialDiscountPercent?: number;
+  diagnosticBrand?: string;
+  performingLaboratoryIds?: mongoose.Types.ObjectId[];
   isRecommended?: boolean;
   coveredPincodes?: string[];
   laboratoryId?: mongoose.Types.ObjectId;
@@ -197,6 +230,12 @@ const testSchema = new Schema<ITest>(
     mrpPaise: { type: Number, required: true, min: 0 },
     pricePaise: { type: Number, required: true, min: 0 },
     b2bCostPaise: { type: Number, min: 0 },
+    specialDiscountPercent: { type: Number, min: 0, max: 100, default: 0 },
+    diagnosticBrand: { type: String, trim: true, default: 'PATHLINE Diagnostics' },
+    performingLaboratoryIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'Laboratory' }],
+      default: [],
+    },
     isRecommended: { type: Boolean, default: false },
     coveredPincodes: { type: [String], default: [] },
     laboratoryId: { type: Schema.Types.ObjectId, ref: 'Laboratory', index: true },
@@ -389,6 +428,9 @@ export interface IHealthPackage extends Document {
   mrpPaise: number;
   pricePaise: number;
   b2bCostPaise?: number;
+  specialDiscountPercent?: number;
+  diagnosticBrand?: string;
+  performingLaboratoryIds?: mongoose.Types.ObjectId[];
   isRecommended?: boolean;
   coveredPincodes?: string[];
   fastingRequired: boolean;
@@ -467,6 +509,11 @@ const packageSchema = new Schema<IHealthPackage>(
       enum: ['COLLABORATION', 'FRANCHISE'],
       default: 'COLLABORATION',
       index: true,
+    },
+    diagnosticBrand: { type: String, trim: true, default: 'PATHLINE Diagnostics' },
+    performingLaboratoryIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'Laboratory' }],
+      default: [],
     },
     parameterCount: { type: Number, required: true },
     testCount: { type: Number, min: 0, default: 0 },

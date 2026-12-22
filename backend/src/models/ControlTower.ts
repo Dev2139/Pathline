@@ -2,6 +2,15 @@ import mongoose, { Schema, type Document } from 'mongoose';
 
 export interface IPricingRule extends Document {
   name: string;
+  ruleType: 'HOME_COLLECTION' | 'PLATFORM_FEE' | 'PAYMENT_GATEWAY' | 'LEGACY_SLAB';
+  categoryCode?: string;
+  description?: string;
+  zoneCategory?: string;
+  minOrderPaise?: number;
+  maxOrderPaise?: number;
+  percentageBps?: number;
+  paymentMethod?: string;
+  sortOrder: number;
   scope: 'GLOBAL' | 'STATE' | 'CITY' | 'LABORATORY';
   regionValue: string;
   laboratoryName?: string;
@@ -15,13 +24,27 @@ export interface IPricingRule extends Document {
 const pricingRuleSchema = new Schema<IPricingRule>(
   {
     name: { type: String, required: true },
+    ruleType: {
+      type: String,
+      enum: ['HOME_COLLECTION', 'PLATFORM_FEE', 'PAYMENT_GATEWAY', 'LEGACY_SLAB'],
+      default: 'LEGACY_SLAB',
+      index: true,
+    },
+    categoryCode: { type: String, trim: true },
+    description: { type: String, trim: true },
+    zoneCategory: { type: String, trim: true },
+    minOrderPaise: { type: Number, min: 0 },
+    maxOrderPaise: { type: Number, min: 0 },
+    percentageBps: { type: Number, min: 0, max: 10000 },
+    paymentMethod: { type: String, trim: true },
+    sortOrder: { type: Number, default: 10 },
     scope: { type: String, enum: ['GLOBAL', 'STATE', 'CITY', 'LABORATORY'], default: 'GLOBAL' },
-    regionValue: { type: String, default: 'All India' },
+    regionValue: { type: String, default: 'Uttarakhand' },
     laboratoryName: { type: String },
-    markupPaise: { type: Number, required: true, min: 0 },
-    commissionBps: { type: Number, required: true, min: 0 },
-    collectionChargePaise: { type: Number, required: true, min: 0 },
-    phleboPayoutPaise: { type: Number, required: true, min: 0 },
+    markupPaise: { type: Number, required: true, min: 0, default: 0 },
+    commissionBps: { type: Number, required: true, min: 0, default: 0 },
+    collectionChargePaise: { type: Number, required: true, min: 0, default: 0 },
+    phleboPayoutPaise: { type: Number, required: true, min: 0, default: 0 },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true },

@@ -13,8 +13,9 @@ import { buildCsvDocument } from '../../utils/csvExport.js';
 import { CityModel, ServiceAreaModel } from '../../models/Location.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
-import { HealthPackageModel, TestModel } from '../../models/Catalogue.js';
+import { HealthPackageModel, TestModel, standaloneTestFilter } from '../../models/Catalogue.js';
 import { SettlementModel, SupportTicketModel, TransactionModel } from '../../models/Finance.js';
+import { buildActiveStateRegexList } from '../../utils/franchiseCatalogue.js';
 import { AuditLogModel } from '../../models/Governance.js';
 import { EscalationModel } from '../../models/ControlTower.js';
 import { UserModel } from '../../models/User.js';
@@ -239,30 +240,69 @@ stateOperationsExtRouter.get(
 
 stateOperationsExtRouter.get('/territories', requirePermission('analytics.read'), async (req, res, next) => {
   try {
+    const activeStateRegexes = await buildActiveStateRegexList();
     const rFilter = buildRegionQuery(req.principal, {
       state: req.query.state ? String(req.query.state) : undefined,
       city: req.query.city ? String(req.query.city) : undefined,
     });
-    const [cities, areas, labs, agents] = await Promise.all([
-      CityModel.find(rFilter).sort({ name: 1 }).lean(),
-      ServiceAreaModel.find(rFilter).sort({ pincode: 1 }).lean(),
-      LaboratoryModel.find(buildRegionQuery(req.principal, undefined, { entityKind: 'LAB' }))
-        .select('name city pincodes verificationStatus')
+    const stateScopeFilter =
+      activeStateRegexes.length > 0 ? { ...rFilter, state: { $in: activeStateRegexes } } : rFilter;
+
+    const [cities, areas, labs, agents, activeTestsCount, activePackagesCount] = await Promise.all([
+      CityModel.find({ ...stateScopeFilter, isActive: true }).sort({ displayOrder: 1, name: 1 }).lean(),
+      ServiceAreaModel.find(stateScopeFilter).sort({ pincode: 1, locality: 1 }).lean(),
+      LaboratoryModel.find({
+        ...buildRegionQuery(req.principal, undefined, { entityKind: 'LAB' }),
+        ...(activeStateRegexes.length > 0 ? { state: { $in: activeStateRegexes } } : {}),
+      })
+        .select('name city state pincodes verificationStatus isActive businessModel')
         .lean(),
-      CollectionAgentModel.find(buildRegionQuery(req.principal, undefined, { entityKind: 'AGENT' }))
-        .select('fullName city pincodes approvalStatus availability')
+      CollectionAgentModel.find({
+        ...buildRegionQuery(req.principal, undefined, { entityKind: 'AGENT' }),
+        ...(activeStateRegexes.length > 0 ? { state: { $in: activeStateRegexes } } : {}),
+      })
+        .select('fullName city state pincodes approvalStatus availability')
         .lean(),
+      TestModel.countDocuments({ ...standaloneTestFilter, isActive: true }),
+      HealthPackageModel.countDocuments({
+        isActive: true,
+        businessModel: 'FRANCHISE',
+        publicationStatus: { $in: ['APPROVED', 'PUBLISHED'] },
+      }),
     ]);
 
-    const enrichedAreas = areas.map((area) => ({
-      ...area,
-      coveringLabsCount: labs.filter(
-        (l) => l.verificationStatus === 'APPROVED' && l.pincodes.includes(area.pincode),
-      ).length,
-      coveringAgentsCount: agents.filter(
-        (a) => a.approvalStatus === 'APPROVED' && a.pincodes.includes(area.pincode),
-      ).length,
-    }));
+    const enrichedAreas = areas.map((area) => {
+      const coveringLabsCount = labs.filter(
+        (l) =>
+          l.verificationStatus === 'APPROVED' &&
+          l.isActive !== false &&
+          Array.isArray(l.pincodes) &&
+          l.pincodes.includes(area.pincode),
+      ).length;
+      const coveringAgentsCount = agents.filter(
+        (a) =>
+          a.approvalStatus === 'APPROVED' &&
+          Array.isArray(a.pincodes) &&
+          a.pincodes.includes(area.pincode),
+      ).length;
+      const isBookable = area.isActive !== false && coveringLabsCount > 0;
+      const status =
+        area.isActive === false
+          ? 'INACTIVE'
+          : coveringLabsCount > 0
+            ? 'ACTIVE'
+            : 'PENDING_COVERAGE';
+
+      return {
+        ...area,
+        locality: area.locality || area.areaName || area.cityName || area.pincode,
+        coveringLabsCount,
+        coveringAgentsCount,
+        catalogTestsCount: isBookable ? activeTestsCount : 0,
+        catalogPackagesCount: isBookable ? activePackagesCount : 0,
+        status,
+      };
+    });
 
     sendSuccess(req, res, { cities, areas: enrichedAreas });
   } catch (err) {

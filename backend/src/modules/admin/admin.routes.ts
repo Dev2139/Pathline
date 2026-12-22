@@ -13,6 +13,10 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { stateOperationsExtRouter } from './stateOperationsExt.routes.js';
 import { adminErpExtRouter } from './adminErpExt.routes.js';
+import {
+  adminCatalogUpgradeRouter,
+  upsertClinicalParametersBatch,
+} from './adminCatalogUpgrade.routes.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { dispatchNotification } from '../../services/notificationService.js';
 import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/catalogHelpers.js';
@@ -22,14 +26,17 @@ import {
   generateCollectionPin,
 } from '../../utils/collectionPin.js';
 import { computeRealPackageAnalytics } from '../../utils/packageRankingEngine.js';
+import { buildActiveStateRegexList } from '../../utils/franchiseCatalogue.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
+import { ServiceAreaModel } from '../../models/Location.js';
 import { UserModel } from '../../models/User.js';
 import {
   DiseaseCategoryTestMapModel,
   HealthCategoryModel,
   HealthPackageModel,
   TestModel,
+  standaloneTestFilter,
 } from '../../models/Catalogue.js';
 import { SupportTicketModel, TransactionModel } from '../../models/Finance.js';
 import { CustomerAccountModel, CollectionSlotModel } from '../../models/CustomerBooking.js';
@@ -384,7 +391,7 @@ adminRouter.get(
     async (req, res, next) => {
       try {
         const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
-        const [labs, bookingStats, testCounts, pkgCounts] = await Promise.all([
+        const [labs, bookingStats, activeTestsTotal, activePackagesTotal] = await Promise.all([
           LaboratoryModel.find(rFilter).lean(),
           BookingModel.aggregate([
             { $match: rFilter },
@@ -397,16 +404,18 @@ adminRouter.get(
               },
             },
           ]),
-          TestModel.aggregate([{ $match: { isActive: true } }, { $group: { _id: '$laboratoryName', count: { $sum: 1 } } }]),
-          HealthPackageModel.aggregate([{ $match: { isActive: true } }, { $group: { _id: '$laboratoryName', count: { $sum: 1 } } }]),
+          TestModel.countDocuments({ ...standaloneTestFilter, isActive: true }),
+          HealthPackageModel.countDocuments({
+            isActive: true,
+            businessModel: 'FRANCHISE',
+            publicationStatus: { $in: ['APPROVED', 'PUBLISHED'] },
+          }),
         ]);
 
         const totalGross = bookingStats.reduce(
           (sum: number, s: { grossPaise: number }) => sum + s.grossPaise,
           0,
         );
-        const testCountMap = new Map(testCounts.map((t: { _id: string; count: number }) => [t._id, t.count]));
-        const pkgCountMap = new Map(pkgCounts.map((p: { _id: string; count: number }) => [p._id, p.count]));
 
         const rows = labs.map((lab) => {
           const stat = bookingStats.find((s: { _id: string }) => s._id === lab.name) ?? {
@@ -418,23 +427,36 @@ adminRouter.get(
           const labPayablePaise = Math.max(0, stat.grossPaise - commissionPaise);
           const contributionPct =
             totalGross > 0 ? Math.round((stat.grossPaise / totalGross) * 100) : 0;
+          const inheritsCentral = lab.isActive && lab.verificationStatus === 'APPROVED';
 
           return {
             _id: lab._id,
             name: lab.name,
-            brandName: lab.brandName,
+            brandName: lab.brandName || 'PATHLINE Diagnostics',
+            logoUrl: lab.logoUrl,
             laboratoryCode: lab.laboratoryCode,
+            laboratoryType: lab.laboratoryType || 'Franchise Diagnostic Centre',
             state: lab.state,
+            district: lab.district,
+            zoneTerritory: lab.zoneTerritory,
             city: lab.city,
             branchArea: lab.branchArea,
+            address: lab.address,
             primaryPincode: lab.primaryPincode,
             pincodes: lab.pincodes,
             accreditations: lab.accreditations,
+            accreditationStatus: lab.accreditationStatus || 'PENDING_VERIFICATION',
+            contactEmail: lab.contactEmail,
+            contactPhone: lab.contactPhone,
+            contactPersonName: lab.contactPersonName,
+            contactPersonMobile: lab.contactPersonMobile,
+            contactPersonDesignation: lab.contactPersonDesignation,
             verificationStatus: lab.verificationStatus,
+            isActive: lab.isActive,
             reportTurnaroundHours: lab.reportTurnaroundHours,
             testsSold: stat.testsSold,
-            testsCatalogCount: testCountMap.get(lab.name) ?? 0,
-            packagesCatalogCount: pkgCountMap.get(lab.name) ?? 0,
+            testsCatalogCount: inheritsCentral ? activeTestsTotal : 0,
+            packagesCatalogCount: inheritsCentral ? activePackagesTotal : 0,
             bookings: stat.bookings,
             grossPaise: stat.grossPaise,
             commissionPaise,
@@ -896,15 +918,30 @@ adminRouter.post(
     try {
       const body = z
         .object({
-          name: z.string().min(2),
-          state: z.string().min(2),
-          city: z.string().min(2),
-          branchArea: z.string().min(2),
-          pincodes: z.array(z.string().regex(/^[1-9]\d{5}$/)).default([]),
+          name: z.string().trim().min(2),
+          brandName: z.string().trim().default('PATHLINE Diagnostics'),
+          laboratoryCode: z.string().trim().min(2).optional(),
+          laboratoryType: z.string().trim().default('Franchise Diagnostic Centre'),
+          accreditationStatus: z
+            .enum(['NABL', 'ISO_15189', 'CAP', 'PENDING_VERIFICATION', 'NOT_ACCREDITED'])
+            .default('PENDING_VERIFICATION'),
           accreditations: z.array(z.string()).default([]),
-          contactEmail: z.string().email().optional(),
-          contactPhone: z.string().regex(/^[6-9]\d{9}$/).optional(),
+          address: z.string().trim().min(4).optional(),
+          state: z.string().trim().min(2),
+          district: z.string().trim().optional(),
+          zoneTerritory: z.string().trim().optional(),
+          city: z.string().trim().min(2),
+          branchArea: z.string().trim().min(2),
+          primaryPincode: z.string().regex(/^[1-9]\d{5}$/).optional(),
+          pincodes: z.array(z.string().regex(/^[1-9]\d{5}$/)).default([]),
+          contactEmail: z.string().email().optional().or(z.literal('')),
+          contactPhone: z.string().trim().min(8).max(16).optional(),
+          contactPersonName: z.string().trim().optional(),
+          contactPersonMobile: z.string().trim().optional(),
+          contactPersonDesignation: z.string().trim().optional(),
+          logoUrl: z.string().trim().optional(),
           commissionBps: z.coerce.number().int().min(0).max(5000).default(1500),
+          activateImmediately: z.boolean().default(true),
         })
         .parse(req.body);
 
@@ -916,13 +953,70 @@ adminRouter.post(
         );
       }
 
+      const activeStateRegexes = await buildActiveStateRegexList();
+      if (
+        activeStateRegexes.length > 0 &&
+        !activeStateRegexes.some((rx) => rx.test(body.state.trim()))
+      ) {
+        throw new AppError(
+          `Franchise onboarding is currently restricted to active operational states only.`,
+          400,
+          'INACTIVE_OPERATIONAL_STATE',
+        );
+      }
+
+      const allPins = Array.from(
+        new Set([...(body.primaryPincode ? [body.primaryPincode] : []), ...body.pincodes]),
+      );
+      let resolvedCity = body.city;
+      let resolvedDistrict = body.district;
+      if (allPins.length > 0) {
+        const matchedAreas = await ServiceAreaModel.find({
+          pincode: { $in: allPins },
+          isActive: { $ne: false },
+        }).lean();
+        if (allPins.length === 1 && matchedAreas.length === 0) {
+          throw new AppError(
+            `PIN code ${allPins[0]} was not found in active location zones.`,
+            400,
+            'PIN_NOT_FOUND',
+          );
+        }
+        const primaryArea = matchedAreas.find((a) => a.pincode === (body.primaryPincode ?? allPins[0]));
+        if (primaryArea) {
+          resolvedCity = body.city || primaryArea.cityName || resolvedCity;
+          resolvedDistrict = body.district || primaryArea.district;
+        }
+      }
+
+      const labCode = body.laboratoryCode?.trim().toUpperCase();
+      if (labCode && (await LaboratoryModel.exists({ laboratoryCode: labCode }))) {
+        throw new AppError(`Laboratory code ${labCode} already exists.`, 409, 'DUPLICATE_LAB_CODE');
+      }
+
       const slugBase = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const slug = (await LaboratoryModel.exists({ slug: slugBase }))
         ? `${slugBase}-${Date.now().toString().slice(-4)}`
         : slugBase;
 
+      const resolvedAccreditations =
+        body.accreditations.length > 0
+          ? body.accreditations
+          : ['NABL', 'ISO_15189', 'CAP'].includes(body.accreditationStatus)
+            ? [body.accreditationStatus.replace('_', ' ')]
+            : [];
+
+      const approved = Boolean(body.activateImmediately);
       const created = await LaboratoryModel.create({
         ...body,
+        brandName: body.brandName || 'PATHLINE Diagnostics',
+        laboratoryCode: labCode,
+        city: resolvedCity,
+        district: resolvedDistrict,
+        primaryPincode: body.primaryPincode ?? allPins[0],
+        pincodes: allPins,
+        accreditations: resolvedAccreditations,
+        contactEmail: body.contactEmail || undefined,
         slug,
         managingAdminId: mongoose.Types.ObjectId.isValid(req.principal!.userId)
           ? new mongoose.Types.ObjectId(req.principal!.userId)
@@ -930,8 +1024,8 @@ adminRouter.post(
         authorizedAdminIds: mongoose.Types.ObjectId.isValid(req.principal!.userId)
           ? [new mongoose.Types.ObjectId(req.principal!.userId)]
           : [],
-        verificationStatus: 'PENDING',
-        isActive: false,
+        verificationStatus: approved ? 'APPROVED' : 'PENDING',
+        isActive: approved,
         businessModel: 'FRANCHISE',
       });
 
@@ -939,8 +1033,9 @@ adminRouter.post(
         action: 'ADMIN_CREATE_LABORATORY',
         resourceType: 'Laboratory',
         resourceId: String(created._id),
-        summary: `Registered laboratory ${created.name} in ${created.city}`,
+        summary: `Registered franchise laboratory ${created.name} (${labCode || created.slug}) in ${created.city}, ${created.state}`,
       });
+      emitSyncEvent('catalog:updated', { type: 'lab', id: String(created._id) });
       sendSuccess(req, res, created, 201);
     } catch (err) {
       next(err);
@@ -1264,10 +1359,46 @@ adminRouter.get('/reports', requirePermission('reports.metadata.read'), async (r
   }
 });
 
+adminRouter.use(adminCatalogUpgradeRouter);
+
 adminRouter.get('/catalogue/tests', requirePermission('catalogue.read'), async (req, res, next) => {
   try {
-    const tests = await TestModel.find().sort({ createdAt: -1 }).lean();
-    sendSuccess(req, res, tests);
+    const activeStateRegexes = await buildActiveStateRegexList();
+    const [tests, activeFranchises] = await Promise.all([
+      TestModel.find().sort({ createdAt: -1 }).lean(),
+      LaboratoryModel.find({
+        isActive: true,
+        verificationStatus: 'APPROVED',
+        businessModel: 'FRANCHISE',
+        ...(activeStateRegexes.length > 0 ? { state: { $in: activeStateRegexes } } : {}),
+      })
+        .select('_id name pincodes')
+        .lean(),
+    ]);
+
+    const allFranchisePins = new Set(
+      activeFranchises.flatMap((l) => (Array.isArray(l.pincodes) ? l.pincodes : [])),
+    );
+
+    const enriched = tests.map((t) => {
+      const restricted = Array.isArray(t.coveredPincodes) && t.coveredPincodes.length > 0;
+      const inheritedPinCount = restricted
+        ? t.coveredPincodes!.filter((p) => allFranchisePins.size === 0 || allFranchisePins.has(p)).length
+        : allFranchisePins.size;
+      const selectedLabCount =
+        Array.isArray(t.performingLaboratoryIds) && t.performingLaboratoryIds.length > 0
+          ? t.performingLaboratoryIds.length
+          : activeFranchises.length;
+
+      return {
+        ...t,
+        diagnosticBrand: t.diagnosticBrand || 'PATHLINE Diagnostics',
+        eligibleFranchiseCount: selectedLabCount,
+        inheritedPinCount,
+      };
+    });
+
+    sendSuccess(req, res, enriched);
   } catch (err) {
     next(err);
   }
@@ -1338,9 +1469,13 @@ const createTestSchema = z.object({
   mrpPaise: z.coerce.number().int().min(100),
   pricePaise: z.coerce.number().int().min(100),
   b2bCostPaise: z.coerce.number().int().min(0).optional(),
+  specialDiscountPercent: z.coerce.number().min(0).max(100).optional(),
+  diagnosticBrand: z.string().trim().default('PATHLINE Diagnostics'),
+  performingLaboratoryIds: z.array(z.string().refine(mongoose.isValidObjectId)).optional(),
   isRecommended: z.boolean().optional(),
   coveredPincodes: z.array(z.string()).optional(),
-  laboratoryName: z.string().min(2),
+  laboratoryName: z.string().min(2).default('PATHLINE Diagnostics'),
+  isActive: z.boolean().optional(),
   contentReviewStatus: z.enum(['DRAFT', 'PENDING_REVIEW', 'REVIEWED']).default('REVIEWED'),
   parameters: z.array(testParameterSchema).optional(),
   parameterGroups: z.array(testParameterGroupSchema).optional(),
@@ -1401,7 +1536,20 @@ adminRouter.post(
   async (req, res, next) => {
     try {
       const body = createTestSchema.parse(req.body);
-      const slug = `${body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString().slice(-4)}`;
+      if (body.mrpPaise > 0 && body.pricePaise > body.mrpPaise) {
+        throw new AppError('Selling price cannot exceed declared MRP.', 400, 'INVALID_PRICING');
+      }
+      const code = body.code.trim().toUpperCase();
+      if (await TestModel.exists({ code })) {
+        throw new AppError(`Test code "${code}" already exists.`, 409, 'DUPLICATE_TEST_CODE');
+      }
+      if (!(await HealthCategoryModel.exists({ slug: body.categorySlug }))) {
+        throw new AppError(`Category "${body.categorySlug}" was not found.`, 400, 'INVALID_CATEGORY');
+      }
+      const slugBase = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const slug = (await TestModel.exists({ slug: slugBase }))
+        ? `${slugBase}-${Date.now().toString().slice(-4)}`
+        : slugBase;
       const categorySlugs = body.categorySlugs?.length
         ? body.categorySlugs
         : [body.categorySlug];
@@ -1415,12 +1563,33 @@ adminRouter.post(
             : body.parameterCount;
       const created = await TestModel.create({
         ...body,
+        code,
+        diagnosticBrand: body.diagnosticBrand || 'PATHLINE Diagnostics',
+        performingLaboratoryIds: (body.performingLaboratoryIds ?? []).map(
+          (id) => new mongoose.Types.ObjectId(id),
+        ),
+        shortDescription: body.shortDescription ? sanitizeCatalogHtml(body.shortDescription) : '',
+        aboutTest: body.aboutTest ? sanitizeCatalogHtml(body.aboutTest) : '',
         categorySlugs,
         parameterCount: Math.max(1, activeParamCount || body.parameterCount),
         slug,
+        businessModel: 'FRANCHISE',
+        isStandaloneBookable: true,
         clinicalReviewed: body.contentReviewStatus === 'REVIEWED',
-        isActive: true,
+        isActive: body.isActive ?? true,
       });
+      if (body.parameters?.length) {
+        await upsertClinicalParametersBatch(
+          body.parameters.map((p) => ({
+            name: p.name,
+            abbreviation: p.abbreviation,
+            specimenType: p.specimenType || body.sampleType,
+            unit: p.unit,
+            referenceRangeNote: p.referenceRangeNote,
+            description: p.description,
+          })),
+        );
+      }
       await syncCategoryMappingsForTest(created._id, categorySlugs);
       await recordAuditLog(req, {
         action: 'CREATE_TEST',
@@ -1450,14 +1619,28 @@ adminRouter.patch(
       const existing = await TestModel.findById(req.params.id);
       if (!existing) throw new AppError('Test not found', 404, 'NOT_FOUND');
 
+      const nextMrp = body.mrpPaise ?? existing.mrpPaise;
+      const nextPrice = body.pricePaise ?? existing.pricePaise;
+      if (nextMrp > 0 && nextPrice > nextMrp) {
+        throw new AppError('Selling price cannot exceed declared MRP.', 400, 'INVALID_PRICING');
+      }
+
+      if (body.code !== undefined) {
+        const nextCode = body.code.trim().toUpperCase();
+        if (nextCode !== existing.code && (await TestModel.exists({ code: nextCode, _id: { $ne: existing._id } }))) {
+          throw new AppError(`Test code "${nextCode}" already exists.`, 409, 'DUPLICATE_TEST_CODE');
+        }
+        existing.code = nextCode;
+      }
+
       if (body.name !== undefined) existing.name = body.name;
       if (body.shortName !== undefined) existing.shortName = body.shortName;
       if (body.aliases !== undefined) existing.aliases = body.aliases;
       if (body.categorySlug !== undefined) existing.categorySlug = body.categorySlug;
       if (body.categorySlugs !== undefined) existing.categorySlugs = body.categorySlugs;
       if (body.testType !== undefined) existing.testType = body.testType;
-      if (body.shortDescription !== undefined) existing.shortDescription = body.shortDescription;
-      if (body.aboutTest !== undefined) existing.aboutTest = body.aboutTest;
+      if (body.shortDescription !== undefined) existing.shortDescription = sanitizeCatalogHtml(body.shortDescription);
+      if (body.aboutTest !== undefined) existing.aboutTest = sanitizeCatalogHtml(body.aboutTest);
       if (body.clinicalPurpose !== undefined) existing.clinicalPurpose = body.clinicalPurpose;
       if (body.indications !== undefined) existing.indications = body.indications;
       if (body.whatItMeasures !== undefined) existing.whatItMeasures = body.whatItMeasures;
@@ -1476,12 +1659,29 @@ adminRouter.patch(
       if (body.mrpPaise !== undefined) existing.mrpPaise = body.mrpPaise;
       if (body.pricePaise !== undefined) existing.pricePaise = body.pricePaise;
       if (body.b2bCostPaise !== undefined) existing.b2bCostPaise = body.b2bCostPaise;
+      if (body.specialDiscountPercent !== undefined) existing.specialDiscountPercent = body.specialDiscountPercent;
+      if (body.diagnosticBrand !== undefined) existing.diagnosticBrand = body.diagnosticBrand;
+      if (body.performingLaboratoryIds !== undefined) {
+        existing.performingLaboratoryIds = body.performingLaboratoryIds.map(
+          (id) => new mongoose.Types.ObjectId(id),
+        );
+      }
       if (body.isRecommended !== undefined) existing.isRecommended = body.isRecommended;
       if (body.coveredPincodes !== undefined) existing.coveredPincodes = body.coveredPincodes;
       if (body.laboratoryName !== undefined) existing.laboratoryName = body.laboratoryName;
       if (body.parameters !== undefined) {
         existing.parameters = body.parameters;
         existing.configurationVersion = (existing.configurationVersion ?? 1) + 1;
+        await upsertClinicalParametersBatch(
+          body.parameters.map((p) => ({
+            name: p.name,
+            abbreviation: p.abbreviation,
+            specimenType: p.specimenType || existing.sampleType,
+            unit: p.unit,
+            referenceRangeNote: p.referenceRangeNote,
+            description: p.description,
+          })),
+        );
       }
       if (body.parameterGroups !== undefined) {
         existing.parameterGroups = body.parameterGroups;
@@ -1545,7 +1745,7 @@ adminRouter.patch(
     try {
       const body = z
         .object({
-          name: z.string().min(2).optional(),
+          name: z.string().trim().min(2).optional(),
           shortDescription: z.string().optional(),
           description: z.string().optional(),
           illustrationKey: z.string().optional(),
@@ -1553,6 +1753,17 @@ adminRouter.patch(
           isActive: z.boolean().optional(),
         })
         .parse(req.body);
+
+      if (body.name) {
+        const dupName = await HealthCategoryModel.exists({
+          _id: { $ne: req.params.id },
+          name: new RegExp(`^${body.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+        });
+        if (dupName) {
+          throw new AppError(`Category "${body.name}" already exists.`, 409, 'DUPLICATE_CATEGORY');
+        }
+      }
+
       const updated = await HealthCategoryModel.findByIdAndUpdate(
         req.params.id,
         { $set: body },
@@ -1580,24 +1791,36 @@ adminRouter.post(
     try {
       const body = z
         .object({
-          name: z.string().min(2),
-          slug: z.string().min(2).optional(),
+          name: z.string().trim().min(2),
+          slug: z.string().trim().min(2).optional(),
           categoryType: z
             .enum(['DISEASE', 'HEALTH_CONCERN', 'ORGAN', 'LIFE_STAGE'])
             .default('DISEASE'),
           shortDescription: z.string().optional(),
           description: z.string().default(''),
           illustrationKey: z.string().default('default'),
-          displayOrder: z.coerce.number().int().default(16),
+          displayOrder: z.coerce.number().int().default(0),
           isActive: z.boolean().default(true),
         })
         .parse(req.body);
-      const slug =
+
+      const dupName = await HealthCategoryModel.exists({
+        name: new RegExp(`^${body.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+      });
+      if (dupName) {
+        throw new AppError(`Category "${body.name}" already exists.`, 409, 'DUPLICATE_CATEGORY');
+      }
+
+      const slugBase =
         body.slug ??
         body.name
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, '');
+      const slug = (await HealthCategoryModel.exists({ slug: slugBase }))
+        ? `${slugBase}-${Date.now().toString().slice(-3)}`
+        : slugBase;
+
       const created = await HealthCategoryModel.create({ ...body, slug });
       await recordAuditLog(req, {
         action: 'CREATE_CATEGORY',
@@ -1634,10 +1857,41 @@ adminRouter.get(
   requirePermission('catalogue.read'),
   async (req, res, next) => {
     try {
-      const packages = await HealthPackageModel.find()
-        .sort({ displayOrder: 1, createdAt: -1 })
-        .lean();
-      sendSuccess(req, res, packages);
+      const activeStateRegexes = await buildActiveStateRegexList();
+      const [packages, activeFranchises] = await Promise.all([
+        HealthPackageModel.find().sort({ displayOrder: 1, createdAt: -1 }).lean(),
+        LaboratoryModel.find({
+          isActive: true,
+          verificationStatus: 'APPROVED',
+          businessModel: 'FRANCHISE',
+          ...(activeStateRegexes.length > 0 ? { state: { $in: activeStateRegexes } } : {}),
+        })
+          .select('_id pincodes')
+          .lean(),
+      ]);
+
+      const allPins = new Set(
+        activeFranchises.flatMap((l) => (Array.isArray(l.pincodes) ? l.pincodes : [])),
+      );
+
+      const enriched = packages.map((p) => {
+        const restricted = Array.isArray(p.coveredPincodes) && p.coveredPincodes.length > 0;
+        const inheritedPinCount = restricted
+          ? p.coveredPincodes!.filter((pin) => allPins.size === 0 || allPins.has(pin)).length
+          : allPins.size;
+        const eligibleFranchiseCount =
+          Array.isArray(p.performingLaboratoryIds) && p.performingLaboratoryIds.length > 0
+            ? p.performingLaboratoryIds.length
+            : activeFranchises.length;
+        return {
+          ...p,
+          diagnosticBrand: p.diagnosticBrand || 'PATHLINE Diagnostics',
+          eligibleFranchiseCount,
+          inheritedPinCount,
+        };
+      });
+
+      sendSuccess(req, res, enriched);
     } catch (err) {
       next(err);
     }
@@ -1739,7 +1993,9 @@ const upsertPackageSchema = z.object({
   aliases: z.array(z.string()).default([]),
   categorySlug: z.string().min(2).default('full-body-checkup'),
   businessModel: z.enum(['COLLABORATION', 'FRANCHISE']).default('FRANCHISE'),
-  laboratoryName: z.string().min(2).default('Pathline Franchise Network'),
+  diagnosticBrand: z.string().trim().default('PATHLINE Diagnostics'),
+  performingLaboratoryIds: z.array(z.string().refine(mongoose.isValidObjectId)).optional(),
+  laboratoryName: z.string().min(2).default('PATHLINE Diagnostics'),
   mrpPaise: z.coerce.number().int().min(100),
   pricePaise: z.coerce.number().int().min(100),
   b2bCostPaise: z.coerce.number().int().min(0).optional(),
@@ -1815,6 +2071,15 @@ adminRouter.post(
   async (req, res, next) => {
     try {
       const body = upsertPackageSchema.parse(req.body);
+      if (body.mrpPaise > 0 && body.pricePaise > body.mrpPaise) {
+        throw new AppError('Bundle selling price cannot exceed official package MRP.', 400, 'INVALID_PRICING');
+      }
+      if (body.packageCode?.trim()) {
+        const code = body.packageCode.trim().toUpperCase();
+        if (await HealthPackageModel.exists({ packageCode: code })) {
+          throw new AppError(`Package code "${code}" already exists.`, 409, 'DUPLICATE_PACKAGE_CODE');
+        }
+      }
       if (['PUBLISHED', 'APPROVED'].includes(body.publicationStatus) && !hasPermission(req, 'catalogue.publish')) {
         throw new AppError('Missing permission catalogue.publish to publish package directly.', 403, 'FORBIDDEN');
       }
@@ -1852,6 +2117,12 @@ adminRouter.post(
 
       const created = await HealthPackageModel.create({
         ...body,
+        diagnosticBrand: body.diagnosticBrand || 'PATHLINE Diagnostics',
+        performingLaboratoryIds: (body.performingLaboratoryIds ?? []).map(
+          (id) => new mongoose.Types.ObjectId(id),
+        ),
+        description: body.description ? sanitizeCatalogHtml(body.description) : undefined,
+        shortDescription: body.shortDescription ? sanitizeCatalogHtml(body.shortDescription) : undefined,
         slug,
         includedTestIds: objectIds,
         includedTestsConfig: objectIds.map((id, idx) => ({
@@ -1905,6 +2176,11 @@ adminRouter.patch(
 
       const prevPrice = existing.pricePaise;
       const prevVersion = existing.configurationVersion ?? 1;
+      const nextPkgMrp = body.mrpPaise ?? existing.mrpPaise;
+      const nextPkgPrice = body.pricePaise ?? existing.pricePaise;
+      if (nextPkgMrp > 0 && nextPkgPrice > nextPkgMrp) {
+        throw new AppError('Bundle selling price cannot exceed official package MRP.', 400, 'INVALID_PRICING');
+      }
 
       if (body.packageCode !== undefined) existing.packageCode = body.packageCode;
       if (body.name !== undefined) existing.name = body.name;
@@ -1913,6 +2189,12 @@ adminRouter.patch(
       if (body.aliases !== undefined) existing.aliases = body.aliases;
       if (body.categorySlug !== undefined) existing.categorySlug = body.categorySlug;
       if (body.businessModel !== undefined) existing.businessModel = body.businessModel;
+      if (body.diagnosticBrand !== undefined) existing.diagnosticBrand = body.diagnosticBrand;
+      if (body.performingLaboratoryIds !== undefined) {
+        existing.performingLaboratoryIds = body.performingLaboratoryIds.map(
+          (id) => new mongoose.Types.ObjectId(id),
+        );
+      }
       if (body.laboratoryName !== undefined) existing.laboratoryName = body.laboratoryName;
       if (body.mrpPaise !== undefined) existing.mrpPaise = body.mrpPaise;
       if (body.pricePaise !== undefined) existing.pricePaise = body.pricePaise;
@@ -1936,8 +2218,8 @@ adminRouter.patch(
       if (body.reportTurnaroundHours !== undefined) existing.reportTurnaroundHours = body.reportTurnaroundHours;
       if (body.homeCollection !== undefined) existing.homeCollection = body.homeCollection;
       if (body.labVisitAvailable !== undefined) existing.labVisitAvailable = body.labVisitAvailable;
-      if (body.shortDescription !== undefined) existing.shortDescription = body.shortDescription;
-      if (body.description !== undefined) existing.description = body.description;
+      if (body.shortDescription !== undefined) existing.shortDescription = sanitizeCatalogHtml(body.shortDescription);
+      if (body.description !== undefined) existing.description = sanitizeCatalogHtml(body.description);
       if (body.minimumAge !== undefined) existing.minimumAge = body.minimumAge;
       if (body.maximumAge !== undefined) existing.maximumAge = body.maximumAge;
       if (body.genderEligibility !== undefined) existing.genderEligibility = body.genderEligibility;
@@ -2184,8 +2466,52 @@ adminRouter.get(
   requirePermission('catalogue.read'),
   async (req, res, next) => {
     try {
-      const categories = await HealthCategoryModel.find().sort({ displayOrder: 1 }).lean();
-      sendSuccess(req, res, categories);
+      const [categories, activeTests, activePackages, catMaps] = await Promise.all([
+        HealthCategoryModel.find().sort({ displayOrder: 1, name: 1 }).lean(),
+        TestModel.find({ isActive: true, isStandaloneBookable: { $ne: false } })
+          .select('_id categorySlug categorySlugs')
+          .lean(),
+        HealthPackageModel.find({ isActive: true })
+          .select('_id categorySlug displayCategories')
+          .lean(),
+        DiseaseCategoryTestMapModel.find({ isActive: true }).select('categorySlug testId').lean(),
+      ]);
+
+      const testsByCat = new Map<string, Set<string>>();
+      for (const t of activeTests) {
+        const slugs = Array.from(new Set([t.categorySlug, ...(t.categorySlugs ?? [])].filter(Boolean)));
+        for (const s of slugs) {
+          const key = s.toLowerCase();
+          if (!testsByCat.has(key)) testsByCat.set(key, new Set());
+          testsByCat.get(key)!.add(String(t._id));
+        }
+      }
+      for (const m of catMaps) {
+        const key = String(m.categorySlug).toLowerCase();
+        if (!testsByCat.has(key)) testsByCat.set(key, new Set());
+        testsByCat.get(key)!.add(String(m.testId));
+      }
+
+      const pkgsByCat = new Map<string, Set<string>>();
+      for (const p of activePackages) {
+        const slugs = Array.from(new Set([p.categorySlug, ...(p.displayCategories ?? [])].filter(Boolean)));
+        for (const s of slugs) {
+          const key = s.toLowerCase();
+          if (!pkgsByCat.has(key)) pkgsByCat.set(key, new Set());
+          pkgsByCat.get(key)!.add(String(p._id));
+        }
+      }
+
+      const enriched = categories.map((cat) => {
+        const key = cat.slug.toLowerCase();
+        return {
+          ...cat,
+          testsCount: testsByCat.get(key)?.size ?? 0,
+          packagesCount: pkgsByCat.get(key)?.size ?? 0,
+        };
+      });
+
+      sendSuccess(req, res, enriched);
     } catch (err) {
       next(err);
     }

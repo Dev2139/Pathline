@@ -494,20 +494,57 @@ adminErpExtRouter.delete(
   async (req, res, next) => {
     try {
       const id = assertValidObjectId(req.params.id, 'category');
+      const category = await HealthCategoryModel.findById(id).lean();
+      if (!category) throw new AppError('Category not found', 404, 'NOT_FOUND');
+
+      const mode = String(req.query.mode ?? 'auto').toLowerCase();
+      const reassignToSlug = req.query.reassignToSlug ? String(req.query.reassignToSlug).trim().toLowerCase() : '';
+
+      const [activeTestsCount, activePackagesCount] = await Promise.all([
+        TestModel.countDocuments({
+          isActive: true,
+          $or: [{ categorySlug: category.slug }, { categorySlugs: category.slug }],
+        }),
+        HealthPackageModel.countDocuments({
+          isActive: true,
+          $or: [{ categorySlug: category.slug }, { displayCategories: category.slug }],
+        }),
+      ]);
+
+      if (reassignToSlug) {
+        const target = await HealthCategoryModel.findOne({ slug: reassignToSlug, isActive: true }).lean();
+        if (!target || String(target._id) === id) {
+          throw new AppError('Choose a different active target category for reassignment.', 400, 'INVALID_REASSIGNMENT');
+        }
+        await TestModel.updateMany(
+          { categorySlug: category.slug },
+          { $set: { categorySlug: target.slug } },
+        );
+        await HealthPackageModel.updateMany(
+          { categorySlug: category.slug },
+          { $set: { categorySlug: target.slug } },
+        );
+      } else if (mode === 'delete' && (activeTestsCount > 0 || activePackagesCount > 0)) {
+        throw new AppError(
+          `Cannot delete category "${category.name}" while ${activeTestsCount} active test(s) and ${activePackagesCount} active package(s) reference it. Archive it safely or reassign items first.`,
+          409,
+          'CATEGORY_IN_USE',
+        );
+      }
+
       const updated = await HealthCategoryModel.findByIdAndUpdate(
         id,
         { $set: { isActive: false } },
         { new: true },
       ).lean();
-      if (!updated) throw new AppError('Category not found', 404, 'NOT_FOUND');
       await recordAuditLog(req, {
         action: 'ARCHIVE_CATEGORY',
         resourceType: 'HealthCategory',
-        resourceId: String(updated._id),
-        summary: `Deactivated category ${updated.name}`,
+        resourceId: String(updated!._id),
+        summary: `Archived category ${updated!.name}${reassignToSlug ? ` after reassigning to ${reassignToSlug}` : ''}`,
       });
-      emitSyncEvent('catalog:updated', { type: 'category', slug: updated.slug });
-      sendSuccess(req, res, { archived: true, id: String(updated._id) });
+      emitSyncEvent('catalog:updated', { type: 'category', slug: updated!.slug });
+      sendSuccess(req, res, { archived: true, id: String(updated!._id) });
     } catch (err) {
       next(err);
     }

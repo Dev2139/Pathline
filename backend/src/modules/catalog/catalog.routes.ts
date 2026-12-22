@@ -356,8 +356,10 @@ catalogRouter.get('/tests', async (req, res, next) => {
       res,
       tests.map((test) => {
         const paramPayload = buildParameterPayload(test);
+        const { b2bCostPaise: _omitB2b, ...publicTest } = test;
+        void _omitB2b;
         return {
-          ...test,
+          ...publicTest,
           parameterCount: paramPayload.calculatedParameterCount || test.parameterCount,
           calculatedParameterCount: paramPayload.calculatedParameterCount,
           activeParameters: paramPayload.activeParameters.map((p) => p.name),
@@ -404,8 +406,10 @@ catalogRouter.get('/tests/:slug', async (req, res, next) => {
       .filter((faq) => faq.isActive)
       .sort((a, b) => a.displayOrder - b.displayOrder);
 
+    const { b2bCostPaise: _omitB2bDetail, ...publicTestDetail } = test;
+    void _omitB2bDetail;
     sendSuccess(req, res, {
-      ...test,
+      ...publicTestDetail,
       categorySlugs,
       categories,
       parameterCount: paramPayload.calculatedParameterCount || test.parameterCount,
@@ -1046,8 +1050,10 @@ catalogRouter.get('/packages/:slug', async (req, res, next) => {
     );
     const enrichedMeta = rankedSingle[0];
 
+    const { b2bCostPaise: _omitPkgB2b, ...publicPkg } = pkg;
+    void _omitPkgB2b;
     sendSuccess(req, res, {
-      ...pkg,
+      ...publicPkg,
       includedTests: composition.includedTests,
       includedTestNames:
         composition.includedTests.length > 0
@@ -1193,6 +1199,7 @@ catalogRouter.get('/packages/:id/related', async (req, res, next) => {
       isActive: true,
       publicationStatus: { $in: PUBLISHED_STATUSES },
     })
+      .select('-b2bCostPaise')
       .sort({ featured: -1, displayOrder: 1 })
       .limit(4)
       .lean();

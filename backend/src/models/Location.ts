@@ -68,6 +68,7 @@ export interface IServiceArea extends Document {
   citySlug?: string;
   cityName?: string;
   district?: string;
+  zoneRegion?: string;
   state?: string;
   locality?: string;
   areaName?: string;
@@ -83,6 +84,7 @@ const serviceAreaSchema = new Schema<IServiceArea>(
     citySlug: { type: String, trim: true, lowercase: true },
     cityName: { type: String, trim: true },
     district: { type: String, trim: true },
+    zoneRegion: { type: String, trim: true },
     state: { type: String, trim: true, index: true },
     locality: { type: String, trim: true },
     areaName: { type: String, trim: true },

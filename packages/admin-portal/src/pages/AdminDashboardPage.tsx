@@ -13,28 +13,12 @@ import {
   History,
   IndianRupee,
   RefreshCw,
-  ShieldAlert,
   Users,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { EnterpriseBadge } from '@pathline/shared-ui';
 import { useAdminPortal } from '../context/AdminPortalContext.js';
-import { SLABreachPanel } from '../components/controlTower/SLABreachPanel.js';
 import { LabPerformanceTable } from '../components/controlTower/LabPerformanceTable.js';
 import { formatInr, formatLifecycleStatus } from '../utils/formatters.js';
-
-const STATUS_COLORS = ['#FFCC00', '#2563EB', '#15803D', '#7C3AED', '#D97706', '#DC2626'];
 
 function toEnterpriseTone(
   tone: ReturnType<typeof formatLifecycleStatus>['tone'],
@@ -59,16 +43,6 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
   const { data: territories } = useQuery({
     queryKey: ['admin', 'territories', selectedStateFilter],
     queryFn: () => adminApi.getTerritories(),
-  });
-
-  const { data: controlTower } = useQuery({
-    queryKey: ['admin', 'control-tower', selectedStateFilter],
-    queryFn: () => adminApi.getControlTower(),
-  });
-
-  const { data: stateAnalytics } = useQuery({
-    queryKey: ['admin', 'state-analytics', selectedStateFilter, selectedCityFilter],
-    queryFn: () => adminApi.getStateAnalytics(),
   });
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -121,13 +95,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
     );
   }
 
-  const { kpis, statusDistribution, recentBookings } = data;
-  const trendData = stateAnalytics?.trends ?? [];
-  const cityPerformance = stateAnalytics?.cityDistribution ?? [];
-  const chartSeries =
-    trendData.length > 0
-      ? trendData.map((t) => ({ label: t.date, bookings: t.bookings }))
-      : cityPerformance.map((c) => ({ label: c.city, bookings: c.bookings }));
+  const { kpis, recentBookings } = data;
   const availableCities = territories?.cities ?? [];
 
   const kpiCards = [
@@ -202,14 +170,14 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
       target: 'reports',
     },
     {
-      label: 'SLA ESCALATIONS',
-      value: controlTower?.openEscalations.length ?? kpis.slaBreachCount,
-      sub: `${controlTower?.failedCollections.length ?? 0} failed collections`,
-      bg: 'bg-[#FEF2F2] border-[#FECACA]',
-      text: 'text-[#B91C1C]',
-      iconBg: 'bg-white text-[#DC2626]',
-      icon: ShieldAlert,
-      target: 'control-tower',
+      label: 'SAMPLES IN TRANSIT',
+      value: kpis.inTransit,
+      sub: 'Cold-chain pickup logistics',
+      bg: 'bg-[#F8FAFC] border-[#CBD5E1]',
+      text: 'text-[#334155]',
+      iconBg: 'bg-white text-[#334155]',
+      icon: FlaskConical,
+      target: 'samples',
     },
   ];
 
@@ -269,10 +237,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
         </div>
       </div>
 
-      {/* 1. Inline SLA Breach Panel */}
-      <SLABreachPanel />
-
-      {/* 2. Quroxa-Style Clickable KPI Grid */}
+      {/* 1. Operational KPI Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
@@ -449,67 +414,11 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
         </div>
       </div>
 
-      {/* 6. Charts: Revenue & Order Trends / City Breakdown + Status Donut */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm lg:col-span-7">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-heading text-base font-bold text-[#101828]">
-                {trendData.length > 0
-                  ? '7-Day Order Flow & City Distribution'
-                  : isSuperAdmin
-                    ? `City Performance — ${assignedState}`
-                    : 'City Performance'}
-              </h2>
-              <p className="text-xs text-[#667085]">
-                Order throughput across active collection zones
-              </p>
-            </div>
-          </div>
-          <div className="mt-4 h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartSeries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="bookings" fill="#FFCC00" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm lg:col-span-5">
-          <h2 className="font-heading text-base font-bold text-[#101828]">
-            Order Status Distribution
-          </h2>
-          <div className="mt-4 h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={statusDistribution}
-                  dataKey="count"
-                  nameKey="status"
-                  innerRadius={52}
-                  outerRadius={84}
-                  paddingAngle={3}
-                >
-                  {statusDistribution.map((entry, idx) => (
-                    <Cell key={entry.status} fill={STATUS_COLORS[idx % STATUS_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* 7. Exception Summary & Alerts */}
+      {/* Operational Summary & Safeguards */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm lg:col-span-7">
           <h2 className="font-heading text-base font-bold text-[#101828]">
-            Live Exception Summary
+            Operations Queue Summary
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
             <button
@@ -517,19 +426,19 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
               onClick={() => onNavigate('bookings')}
               className="rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] p-3 text-left hover:border-[#FFCC00]"
             >
-              <p className="text-[#667085]">Unassigned</p>
+              <p className="text-[#667085]">Unassigned Orders</p>
               <p className="mt-1 font-heading text-lg font-extrabold text-[#101828]">
-                {controlTower?.unassignedBookings.length ?? kpis.pendingAssignments}
+                {kpis.pendingAssignments}
               </p>
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('control-tower')}
+              onClick={() => onNavigate('bookings')}
               className="rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] p-3 text-left hover:border-[#FFCC00]"
             >
-              <p className="text-[#667085]">Failed Samples</p>
-              <p className="mt-1 font-heading text-lg font-extrabold text-[#DC2626]">
-                {controlTower?.failedCollections.length ?? 0}
+              <p className="text-[#667085]">Active Pickups</p>
+              <p className="mt-1 font-heading text-lg font-extrabold text-[#0284C7]">
+                {kpis.activeCollections}
               </p>
             </button>
             <button
@@ -537,9 +446,9 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
               onClick={() => onNavigate('reports')}
               className="rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] p-3 text-left hover:border-[#FFCC00]"
             >
-              <p className="text-[#667085]">Delayed Reports</p>
+              <p className="text-[#667085]">Pending Reports</p>
               <p className="mt-1 font-heading text-lg font-extrabold text-[#D97706]">
-                {controlTower?.delayedReports.length ?? 0}
+                {kpis.pendingReports}
               </p>
             </button>
             <button

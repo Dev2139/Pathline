@@ -61,14 +61,26 @@ export interface LabPerformanceRow {
   _id: string;
   name: string;
   brandName?: string;
+  logoUrl?: string;
   laboratoryCode?: string;
+  laboratoryType?: string;
   state: string;
+  district?: string;
+  zoneTerritory?: string;
   city: string;
   branchArea: string;
+  address?: string;
   primaryPincode?: string;
   pincodes?: string[];
   accreditations?: string[];
+  accreditationStatus?: 'NABL' | 'ISO_15189' | 'CAP' | 'PENDING_VERIFICATION' | 'NOT_ACCREDITED';
+  contactEmail?: string;
+  contactPhone?: string;
+  contactPersonName?: string;
+  contactPersonMobile?: string;
+  contactPersonDesignation?: string;
   verificationStatus: string;
+  isActive?: boolean;
   reportTurnaroundHours: number;
   testsSold: number;
   testsCatalogCount?: number;
@@ -99,10 +111,25 @@ export interface AgentRecord {
 export interface LabRecord {
   _id: string;
   name: string;
+  brandName?: string;
+  logoUrl?: string;
+  laboratoryCode?: string;
+  laboratoryType?: string;
   state: string;
+  district?: string;
+  zoneTerritory?: string;
   city: string;
   branchArea: string;
+  address?: string;
+  primaryPincode?: string;
+  pincodes?: string[];
   accreditations: string[];
+  accreditationStatus?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  contactPersonName?: string;
+  contactPersonMobile?: string;
+  contactPersonDesignation?: string;
   verificationStatus: string;
   isActive: boolean;
   rating: number | null;
@@ -190,12 +217,16 @@ export interface PackageRecord {
   aliases?: string[];
   categorySlug: string;
   businessModel?: 'COLLABORATION' | 'FRANCHISE';
+  diagnosticBrand?: string;
+  performingLaboratoryIds?: string[];
   laboratoryName: string;
   mrpPaise: number;
   pricePaise: number;
   b2bCostPaise?: number;
   isRecommended?: boolean;
   coveredPincodes?: string[];
+  eligibleFranchiseCount?: number;
+  inheritedPinCount?: number;
   twoMemberPricePaise?: number;
   collectionChargesPaise?: number;
   fastingRequired: boolean;
@@ -295,14 +326,68 @@ export interface TestRecord {
   pricePaise: number;
   mrpPaise: number;
   b2bCostPaise?: number;
+  specialDiscountPercent?: number;
+  diagnosticBrand?: string;
+  performingLaboratoryIds?: string[];
   isRecommended?: boolean;
   coveredPincodes?: string[];
+  eligibleFranchiseCount?: number;
+  inheritedPinCount?: number;
   laboratoryName: string;
   clinicalReviewed: boolean;
   contentReviewStatus?: 'DRAFT' | 'PENDING_REVIEW' | 'REVIEWED';
   parameters?: AdminTestParameter[];
   parameterGroups?: AdminTestParameterGroup[];
   isActive: boolean;
+}
+
+export interface ClinicalParameterRecord {
+  _id: string;
+  name: string;
+  normalizedName: string;
+  abbreviation?: string;
+  specimenType?: string;
+  unit?: string;
+  referenceRangeNote?: string;
+  description?: string;
+  isActive: boolean;
+}
+
+export interface PricingConfigRuleRecord {
+  _id: string;
+  name: string;
+  ruleType: 'HOME_COLLECTION' | 'PLATFORM_FEE' | 'PAYMENT_GATEWAY' | 'LEGACY_SLAB';
+  categoryCode?: string;
+  description?: string;
+  zoneCategory?: string;
+  minOrderPaise?: number;
+  maxOrderPaise?: number | null;
+  percentageBps?: number;
+  paymentMethod?: string;
+  sortOrder?: number;
+  collectionChargePaise: number;
+  markupPaise: number;
+  commissionBps: number;
+  phleboPayoutPaise: number;
+  isActive: boolean;
+}
+
+export interface PricingConfigResponse {
+  homeCollectionSlabs: PricingConfigRuleRecord[];
+  platformFeeSlabs: PricingConfigRuleRecord[];
+  paymentGatewayFees: PricingConfigRuleRecord[];
+  combinedGatewayPct: number;
+  agentPayoutRules: CompensationRuleRecord[];
+  officialPackages: Array<{
+    _id: string;
+    name: string;
+    packageCode?: string;
+    pricePaise: number;
+    mrpPaise: number;
+    b2bCostPaise?: number | null;
+    collectionChargesPaise?: number;
+  }>;
+  centralCatalogueStandaloneCount: number;
 }
 
 export interface AdminDashboardData {
@@ -492,10 +577,40 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
         name: string;
         slug: string;
         categoryType?: string;
+        shortDescription?: string;
+        description?: string;
         displayOrder?: number;
         isActive?: boolean;
+        testsCount?: number;
+        packagesCount?: number;
       }>
     >('/admin/catalogue/categories'),
+  getTestById: (id: string) =>
+    opts.client.get<TestRecord>(`/admin/catalogue/tests/${encodeURIComponent(id)}`),
+  suggestTestCode: (name: string) =>
+    opts.client.get<{ suggestedCode: string }>(
+      `/admin/catalogue/tests/suggest-code?name=${encodeURIComponent(name)}`,
+    ),
+  suggestPackageCode: (name: string) =>
+    opts.client.get<{ suggestedCode: string }>(
+      `/admin/catalogue/packages/suggest-code?name=${encodeURIComponent(name)}`,
+    ),
+  getClinicalParameters: (q?: string) =>
+    opts.client.get<ClinicalParameterRecord[]>(
+      `/admin/catalogue/parameters${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+    ),
+  createClinicalParameters: (payload: {
+    name?: string;
+    names?: string;
+    specimenType?: string;
+    unit?: string;
+    referenceRangeNote?: string;
+  }) =>
+    opts.client.post<{
+      created: ClinicalParameterRecord[];
+      duplicates: string[];
+      items: ClinicalParameterRecord[];
+    }>('/admin/catalogue/parameters', payload),
   createTest: (payload: {
     code: string;
     name: string;
@@ -505,18 +620,31 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     mrpPaise: number;
     pricePaise: number;
     b2bCostPaise?: number;
+    specialDiscountPercent?: number;
+    diagnosticBrand?: string;
+    performingLaboratoryIds?: string[];
+    reportTurnaroundHours?: number;
+    fastingRequired?: boolean;
+    fastingHours?: number;
+    preparation?: string;
+    shortDescription?: string;
+    aboutTest?: string;
+    parameters?: AdminTestParameter[];
     isRecommended?: boolean;
     coveredPincodes?: string[];
+    isActive?: boolean;
     laboratoryName: string;
   }) => opts.client.post<TestRecord>('/admin/catalogue/tests', payload),
   updateTest: (
     id: string,
     payload: {
+      code?: string;
       name?: string;
       shortName?: string;
       categorySlug?: string;
       categorySlugs?: string[];
       sampleType?: string;
+      parameterCount?: number;
       fastingRequired?: boolean;
       fastingHours?: number;
       preparation?: string;
@@ -526,6 +654,10 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
       mrpPaise?: number;
       pricePaise?: number;
       b2bCostPaise?: number;
+      specialDiscountPercent?: number;
+      diagnosticBrand?: string;
+      performingLaboratoryIds?: string[];
+      laboratoryName?: string;
       isRecommended?: boolean;
       coveredPincodes?: string[];
       contentReviewStatus?: 'DRAFT' | 'PENDING_REVIEW' | 'REVIEWED';
@@ -778,19 +910,22 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     ),
   archivePackage: (id: string) =>
     opts.client.delete<{ archived: boolean }>(`/admin/catalogue/packages/${encodeURIComponent(id)}`),
-  archiveCategory: (id: string) =>
-    opts.client.delete<{ archived: boolean }>(`/admin/catalogue/categories/${encodeURIComponent(id)}`),
-  createLab: (payload: {
-    name: string;
-    state: string;
-    city: string;
-    branchArea: string;
-    pincodes?: string[];
-    accreditations?: string[];
-    contactEmail?: string;
-    contactPhone?: string;
-    commissionBps?: number;
-  }) => opts.client.post<LabRecord>('/admin/laboratories', payload),
+  archiveCategory: (id: string, optsArg?: { mode?: 'auto' | 'archive' | 'delete'; reassignToSlug?: string }) => {
+    const sp = new URLSearchParams();
+    if (optsArg?.mode) sp.set('mode', optsArg.mode);
+    if (optsArg?.reassignToSlug) sp.set('reassignToSlug', optsArg.reassignToSlug);
+    const qs = sp.toString();
+    return opts.client.delete<{ archived: boolean }>(
+      `/admin/catalogue/categories/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`,
+    );
+  },
+  createLab: (payload: Record<string, unknown>) =>
+    opts.client.post<LabRecord>('/admin/laboratories', payload),
+  uploadLabLogo: (payload: { dataUrl: string; fileName?: string }) =>
+    opts.client.post<{ logoUrl: string; mimeType: string; sizeBytes: number }>(
+      '/admin/laboratories/upload-logo',
+      payload,
+    ),
   updateLabDetails: (id: string, payload: Record<string, unknown>) =>
     opts.client.patch<LabRecord>(`/admin/laboratories/${encodeURIComponent(id)}`, payload),
   updateLabStatus: (id: string, decision: 'APPROVED' | 'REJECTED' | 'SUSPENDED', reason?: string) =>
@@ -798,6 +933,31 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
       decision,
       reason,
     }),
+  updateTerritoryPincode: (
+    id: string,
+    payload: {
+      pincode?: string;
+      locality?: string;
+      cityId?: string;
+      district?: string;
+      zoneRegion?: string;
+      isActive?: boolean;
+    },
+  ) => opts.client.patch(`/admin/territories/pincode/${encodeURIComponent(id)}`, payload),
+  archiveTerritoryPincode: (id: string) =>
+    opts.client.delete<{ archived: boolean }>(
+      `/admin/territories/pincode/${encodeURIComponent(id)}`,
+    ),
+  getActiveStates: () =>
+    opts.client.get<Array<{ _id: string; name: string; code: string; operationalStatus: string }>>(
+      '/admin/territories/active-states',
+    ),
+  getPricingConfig: () => opts.client.get<PricingConfigResponse>('/admin/pricing-config'),
+  updatePricingConfigRule: (id: string, payload: Record<string, unknown>) =>
+    opts.client.patch<PricingConfigRuleRecord>(
+      `/admin/pricing-config/rules/${encodeURIComponent(id)}`,
+      payload,
+    ),
   toggleServicePinStatus: (id: string, isActive: boolean) =>
     opts.client.patch(`/admin/territories/pincode/${encodeURIComponent(id)}/status`, { isActive }),
   updateAgentDetails: (id: string, payload: Record<string, unknown>) =>
@@ -1062,12 +1222,17 @@ export interface StateTerritoriesData {
     _id: string;
     pincode: string;
     locality: string;
+    cityId?: string;
     cityName: string;
     district?: string;
+    zoneRegion?: string;
     state: string;
     isActive: boolean;
     coveringLabsCount: number;
     coveringAgentsCount: number;
+    catalogTestsCount?: number;
+    catalogPackagesCount?: number;
+    status?: 'ACTIVE' | 'PENDING_COVERAGE' | 'INACTIVE';
   }>;
 }
 
