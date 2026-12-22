@@ -81,7 +81,7 @@ export const ExplorePackagesSection: React.FC = () => {
   };
 
   return (
-    <section className="bg-gradient-to-b from-white via-[#FFFCF2] to-white py-8 lg:py-14">
+    <section className="bg-white py-4 lg:py-5">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
         {/* ==================== MOBILE & TABLET LAYOUT (< lg) ==================== */}
         <div className="lg:hidden">
@@ -192,7 +192,7 @@ export const ExplorePackagesSection: React.FC = () => {
                       <Link
                         key={cat.id}
                         to={`/health-categories/${cat.slug}`}
-                        className="group flex min-h-[104px] flex-col items-start justify-start rounded-[14px] border border-[#EFE6CC] bg-white p-3 shadow-[0_2px_8px_rgba(16,24,40,0.04)] transition-all duration-200 hover:border-[#FFC700] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+                        className="group flex min-h-[104px] flex-col items-start justify-start rounded-[14px] border border-[#EFE6CC] bg-[#FFFCF2] p-3 shadow-[0_2px_8px_rgba(16,24,40,0.04)] transition-all duration-200 hover:border-[#FFC700] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
                       >
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FFF4C2] to-[#FFE380] text-[#8A5A00] transition group-hover:from-[#FFC700] group-hover:to-[#FFC700] group-hover:text-[#101828]">
                           <Icon className="h-[21px] w-[21px]" />
@@ -273,7 +273,7 @@ export const ExplorePackagesSection: React.FC = () => {
             </p>
           </div>
 
-          <div className="mt-7 grid gap-5 lg:grid-cols-12">
+          <div className="mt-4 grid gap-5 lg:grid-cols-12">
             {/* Left Side — Fixed Featured Full Body Checkups Card */}
             <Link
               to="/packages?category=full-body-checkup"
@@ -404,7 +404,7 @@ export const ExplorePackagesSection: React.FC = () => {
                         key={cat.id}
                         to={`/health-categories/${cat.slug}`}
                         title={cat.shortDescription}
-                        className="group relative flex min-h-[150px] flex-col overflow-hidden rounded-[20px] border border-[#EFE6CC] bg-gradient-to-b from-white to-[#FFFCF2] p-5 shadow-[0_2px_10px_rgba(16,24,40,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_36px_rgba(161,98,7,0.14)] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+                        className="group relative flex min-h-[150px] flex-col overflow-hidden rounded-[20px] border border-[#EFE6CC] bg-[#FFFCF2] p-5 shadow-[0_2px_10px_rgba(16,24,40,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_36px_rgba(161,98,7,0.14)] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
                       >
                         <span
                           aria-hidden="true"

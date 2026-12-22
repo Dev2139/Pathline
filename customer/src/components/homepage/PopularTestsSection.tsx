@@ -95,7 +95,7 @@ export const PopularTestsSection: React.FC = () => {
   };
 
   return (
-    <section className="bg-[#FFFCF2] py-8 lg:py-11">
+    <section className="bg-white py-4 lg:py-5">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
@@ -154,7 +154,7 @@ export const PopularTestsSection: React.FC = () => {
               return (
                 <article
                   key={test.id}
-                  className="group flex h-full flex-col justify-between rounded-2xl border border-[#EFE6CC] bg-white p-5 shadow-[0_3px_14px_rgba(16,24,40,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_10px_28px_rgba(184,128,0,0.10)]"
+                  className="group flex h-full flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_3px_14px_rgba(16,24,40,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_10px_28px_rgba(184,128,0,0.10)]"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">

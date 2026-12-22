@@ -203,7 +203,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
     return (
       <article
         data-package-card
-        className="group/card flex w-[86%] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-[#EFE6CC] bg-white shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:w-[48%] lg:w-[calc((100%-40px)/3)]"
+        className="group/card flex w-[86%] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:w-[48%] lg:w-[calc((100%-40px)/3)]"
       >
         {/* Title + test-count corner badge */}
         <div className="flex items-stretch">

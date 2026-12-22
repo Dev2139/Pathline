@@ -11,19 +11,13 @@ export function HowPathlineWorks() {
   return (
     <section
       aria-labelledby="how-pathline-works-heading"
-      className="relative overflow-hidden border-y border-[#F3DC9A]/60 bg-white py-10 sm:py-12 lg:py-14"
+      className="relative overflow-hidden bg-white py-4 lg:py-5"
     >
-      {/* Subtle warm radial glow accents — clipped cleanly with overflow-hidden */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-[320px] w-[720px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,212,92,0.18)_0%,rgba(255,252,242,0)_72%)]"
-      />
-
       <div className="relative z-10 mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
         <JourneySectionHeader headingId="how-pathline-works-heading" />
 
         {/* Semantic ordered list serving desktop 4-col wave (xl+) and mobile/tablet vertical timeline (< xl) */}
-        <div className="relative mt-8 sm:mt-10">
+        <div className="relative mt-6">
           <DesktopJourneyWaveConnector />
 
           {/* Desktop View: 4-column staggered wave */}

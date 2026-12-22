@@ -37,7 +37,7 @@ export function HomePage() {
         <ExplorePackagesSection />
 
         {/* 4. Popular Health Checkup Packages */}
-        <section className="bg-white py-7">
+        <section className="bg-white py-4">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
             <PackageDiscoveryTabs
               packages={safePackages}
@@ -52,7 +52,7 @@ export function HomePage() {
 
         {/* 6. Packages for Every Life Stage */}
         {lifeStageLoading || safeLifeStages.length > 0 ? (
-          <section className="bg-white py-7">
+          <section className="bg-white py-4">
             <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
               {lifeStageLoading ? (
                 <CarouselSkeletonRow />

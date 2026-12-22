@@ -35,7 +35,7 @@ function ReviewCard({
   return (
     <article
       aria-hidden={isDuplicate || undefined}
-      className="group flex w-[275px] shrink-0 flex-col justify-between rounded-[18px] border border-[#EFE6CC] bg-white p-4 shadow-[0_4px_16px_rgba(17,24,39,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_14px_30px_rgba(184,128,0,0.12)] sm:w-[325px] sm:p-5 lg:w-[345px]"
+      className="group flex w-[275px] shrink-0 flex-col justify-between rounded-[18px] border border-[#F3DC9A] bg-[#FFFCF2] p-4 shadow-[0_4px_16px_rgba(17,24,39,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_14px_30px_rgba(184,128,0,0.12)] sm:w-[325px] sm:p-5 lg:w-[345px]"
     >
       <div>
         <div className="flex items-center justify-between gap-2">
@@ -187,7 +187,7 @@ export function CustomerReviewsSection() {
     <section
       ref={sectionRef}
       aria-label="Customer Reviews"
-      className="overflow-hidden border-y border-[#F3DC9A]/60 bg-gradient-to-b from-white to-[#FFFCF2] py-10 sm:py-12"
+      className="overflow-hidden bg-white py-4 lg:py-5"
     >
       <div className="mx-auto flex max-w-[1360px] flex-wrap items-end justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <div className="max-w-2xl">
@@ -221,14 +221,14 @@ export function CustomerReviewsSection() {
       </div>
 
       {!loops ? (
-        <div className="mx-auto mt-8 grid max-w-[1360px] grid-cols-1 gap-5 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3 lg:px-10">
+        <div className="mx-auto mt-5 grid max-w-[1360px] grid-cols-1 gap-5 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3 lg:px-10">
           {reviews.map((rev, idx) => (
             <ReviewCard key={rev._id} review={rev} index={idx} />
           ))}
         </div>
       ) : (
         <div
-          className="relative mt-8"
+          className="relative mt-5"
           onPointerEnter={(event) => {
             if (event.pointerType === 'mouse') setHovered(true);
           }}

@@ -64,14 +64,14 @@ const TRUST_POINTS = [
 ];
 
 export const WhyBookWithPathline: React.FC = () => (
-  <section className="relative overflow-hidden bg-white py-16 sm:py-24">
+  <section className="relative overflow-hidden bg-white py-4 lg:py-6">
     <div className="relative mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
       {/* Header */}
       <div className="mx-auto max-w-3xl text-center">
         <p className="inline-flex items-center gap-2 rounded-full border border-[#F3DC9A] bg-[#FFF6D6] px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#A16207]">
           <ShieldCheck className="h-3.5 w-3.5" /> Why Pathline
         </p>
-        <h2 className="mt-4 font-heading text-[34px] font-extrabold leading-[1.08] tracking-tight text-[#101828] sm:text-[48px]">
+        <h2 className="mt-3 font-heading text-[30px] font-extrabold leading-[1.08] tracking-tight text-[#101828] sm:text-[42px]">
           Why Book Tests With{' '}
           <span className="relative isolate inline-block">
             Pathline?
@@ -81,39 +81,42 @@ export const WhyBookWithPathline: React.FC = () => (
             />
           </span>
         </h2>
-        <p className="mt-4 text-[15px] leading-relaxed text-[#475467] sm:text-base">
+        <p className="mt-3 text-[15px] leading-relaxed text-[#475467] sm:text-base">
           Every sample is handled with care, processed on calibrated systems and reviewed by
           trained laboratory professionals, from your doorstep to your digital report.
         </p>
       </div>
 
       {/* Feature medallions */}
-      <div className="relative mt-14">
+      <div className="relative mt-8">
         <div
           aria-hidden="true"
           className="absolute left-[12.5%] right-[12.5%] top-[52px] hidden border-t-2 border-dashed border-[#F0D98A] lg:block"
         />
-        <ol className="relative grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-4">
+        <ol className="relative grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
           {FEATURES.map((f, idx) => {
             const Icon = f.icon;
             return (
-              <li key={f.title} className="group text-center">
+              <li
+                key={f.title}
+                className="group rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] p-5 text-center shadow-[0_2px_10px_rgba(16,24,40,0.03)] transition-all hover:border-[#FFC700]"
+              >
                 <div className="relative mx-auto h-[104px] w-[104px]">
                   <span
                     aria-hidden="true"
-                    className="absolute inset-0 rounded-full border-2 border-dashed border-[#FFC700] bg-white transition-transform duration-700 group-hover:rotate-180"
+                    className="absolute inset-0 rounded-full border-2 border-dashed border-[#FFC700] bg-[#FFFCF2] transition-transform duration-700 group-hover:rotate-180"
                   />
                   <span className="absolute inset-[10px] flex items-center justify-center rounded-full bg-gradient-to-br from-[#1D2939] to-[#101828] text-[#FFC700] shadow-[0_14px_30px_rgba(16,24,40,0.28)] transition-transform duration-300 group-hover:scale-105">
                     <Icon className="h-9 w-9" />
                   </span>
-                  <span className="absolute -right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#FFC700] font-heading text-[12px] font-extrabold text-[#101828] ring-4 ring-white">
+                  <span className="absolute -right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#FFC700] font-heading text-[12px] font-extrabold text-[#101828] ring-4 ring-[#FFFCF2]">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
                 </div>
-                <h3 className="mt-5 font-heading text-[16px] font-extrabold text-[#101828] sm:text-[19px]">
+                <h3 className="mt-4 font-heading text-[16px] font-extrabold text-[#101828] sm:text-[18px]">
                   {f.title}
                 </h3>
-                <p className="mx-auto mt-2 max-w-[270px] text-[13px] leading-relaxed text-[#667085] sm:text-sm">
+                <p className="mx-auto mt-1.5 max-w-[270px] text-[13px] leading-relaxed text-[#667085] sm:text-sm">
                   {f.desc}
                 </p>
               </li>
@@ -123,7 +126,7 @@ export const WhyBookWithPathline: React.FC = () => (
       </div>
 
       {/* Lab gallery */}
-      <div className="mt-14 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {FEATURES.map((f) => {
           const slide = LAB_SLIDES[f.slide]!;
           return (
