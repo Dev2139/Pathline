@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
+  BadgeIndianRupee,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -11,12 +13,57 @@ import {
   MapPin,
   ShieldCheck,
   User,
+  UserRound,
   X,
 } from 'lucide-react';
 import type { AuthUserSummary } from '@pathline/shared-types';
 import { toast } from 'sonner';
 import { customerApiClient } from '../../services/marketplaceService';
 import { useAuthStore, type CustomerUser } from '../../stores/authStore';
+
+export type ProfileDrawerScope = 'admin' | 'super-admin' | 'agent';
+
+const ROLE_META: Record<
+  ProfileDrawerScope,
+  {
+    accountLabel: string;
+    roleBadge: string;
+    closeAriaLabel: string;
+    quickLinks: Array<{
+      key: string;
+      label: string;
+      icon: React.ComponentType<{ className?: string }>;
+    }>;
+  }
+> = {
+  admin: {
+    accountLabel: 'Administrator Account',
+    roleBadge: 'State Administrator',
+    closeAriaLabel: 'Close administrator profile panel',
+    quickLinks: [
+      { key: 'activity-logs', label: 'Activity & Audit Logs', icon: History },
+      { key: 'dashboard', label: 'Control Tower Overview', icon: LayoutDashboard },
+    ],
+  },
+  'super-admin': {
+    accountLabel: 'Super Administrator Account',
+    roleBadge: 'Super Administrator',
+    closeAriaLabel: 'Close super administrator profile panel',
+    quickLinks: [
+      { key: 'super/activity-logs', label: 'Audit Trail & Governance', icon: History },
+      { key: 'dashboard', label: 'Executive Command Center', icon: LayoutDashboard },
+    ],
+  },
+  agent: {
+    accountLabel: 'Collection Partner Account',
+    roleBadge: 'Collection Partner (Phlebotomist)',
+    closeAriaLabel: 'Close collection partner profile panel',
+    quickLinks: [
+      { key: 'profile', label: 'Profile & Coverage PINs', icon: UserRound },
+      { key: 'earnings', label: 'Earnings & Payouts', icon: BadgeIndianRupee },
+    ],
+  },
+};
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -28,11 +75,14 @@ function getInitials(name: string): string {
 export const AdminProfileDrawer: React.FC<{
   user: CustomerUser;
   assignedState: string;
+  portalScope?: ProfileDrawerScope;
   onNavigate: (key: string) => void;
   onLogout: () => void;
   onClose: () => void;
-}> = ({ user, assignedState, onNavigate, onLogout, onClose }) => {
+}> = ({ user, assignedState, portalScope = 'admin', onNavigate, onLogout, onClose }) => {
+  const qc = useQueryClient();
   const setSession = useAuthStore((s) => s.setSession);
+  const meta = ROLE_META[portalScope];
 
   const [fullName, setFullName] = useState(user.name);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -69,7 +119,11 @@ export const AdminProfileDrawer: React.FC<{
         ...user,
         name: res.user.fullName,
       });
-      setProfileMsg({ type: 'ok', text: 'Administrator display name updated.' });
+      if (portalScope === 'agent') {
+        void qc.invalidateQueries({ queryKey: ['agent-dashboard'] });
+        void qc.invalidateQueries({ queryKey: ['agent-profile'] });
+      }
+      setProfileMsg({ type: 'ok', text: 'Display name updated.' });
       toast.success('Profile updated');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to update profile.';
@@ -143,14 +197,15 @@ export const AdminProfileDrawer: React.FC<{
               {user.name}
             </h2>
             <p className="truncate text-xs text-[#667085]">
-              Administrator Account{user.email ? ` • ${user.email}` : ''}
+              {meta.accountLabel}
+              {user.email ? ` • ${user.email}` : user.phone ? ` • ${user.phone}` : ''}
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close administrator profile panel"
+          aria-label={meta.closeAriaLabel}
           className="rounded-xl border border-[#E4E7EC] p-2 text-[#667085] transition-colors hover:border-[#EAB308] hover:bg-[#FFF8DF] hover:text-[#101828]"
         >
           <X className="h-4 w-4" />
@@ -163,7 +218,7 @@ export const AdminProfileDrawer: React.FC<{
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2] px-4 py-3 text-xs">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#101828]">
             <ShieldCheck className="h-4 w-4 text-[#A16207]" />
-            State Administrator
+            {meta.roleBadge}
           </span>
           <span className="text-[#D0D5DD]">•</span>
           <span className="inline-flex items-center gap-1.5 font-medium text-[#475467]">
@@ -181,7 +236,7 @@ export const AdminProfileDrawer: React.FC<{
             <div>
               <h3 className="font-heading text-sm font-bold text-[#101828]">Personal Details</h3>
               <p className="text-[11.5px] text-[#667085]">
-                Update your display name shown across administrator sessions and logs.
+                Update your display name shown across portal sessions and activity records.
               </p>
             </div>
           </div>
@@ -215,6 +270,20 @@ export const AdminProfileDrawer: React.FC<{
                   type="email"
                   disabled
                   value={user.email}
+                  className="h-10 w-full cursor-not-allowed rounded-xl border border-[#E4E7EC] bg-[#F2F4F7] px-3 text-sm text-[#667085]"
+                />
+              </div>
+            ) : null}
+
+            {user.phone ? (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#344054]">
+                  Registered Mobile
+                </label>
+                <input
+                  type="text"
+                  disabled
+                  value={user.phone}
                   className="h-10 w-full cursor-not-allowed rounded-xl border border-[#E4E7EC] bg-[#F2F4F7] px-3 text-sm text-[#667085]"
                 />
               </div>
@@ -377,28 +446,23 @@ export const AdminProfileDrawer: React.FC<{
         <section className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-xs">
           <h3 className="font-heading text-sm font-bold text-[#101828]">Quick Account Actions</h3>
           <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onNavigate('activity-logs');
-              }}
-              className="flex items-center gap-2.5 rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] px-3.5 py-2.5 text-left text-xs font-semibold text-[#101828] transition hover:border-[#EAB308]"
-            >
-              <History className="h-4 w-4 shrink-0 text-[#A16207]" />
-              <span>Activity &amp; Audit Logs</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onNavigate('dashboard');
-              }}
-              className="flex items-center gap-2.5 rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] px-3.5 py-2.5 text-left text-xs font-semibold text-[#101828] transition hover:border-[#EAB308]"
-            >
-              <LayoutDashboard className="h-4 w-4 shrink-0 text-[#A16207]" />
-              <span>Control Tower Overview</span>
-            </button>
+            {meta.quickLinks.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onNavigate(item.key);
+                  }}
+                  className="flex items-center gap-2.5 rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] px-3.5 py-2.5 text-left text-xs font-semibold text-[#101828] transition hover:border-[#EAB308]"
+                >
+                  <Icon className="h-4 w-4 shrink-0 text-[#A16207]" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </div>
         </section>
       </div>

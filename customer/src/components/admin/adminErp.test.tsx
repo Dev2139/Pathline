@@ -396,21 +396,24 @@ describe('Admin & Super Admin ERP navigation & views', () => {
     expect(shellWithDrawerHtml).toContain('aria-label="Administrator profile menu"');
     expect(shellWithDrawerHtml).toContain('aria-haspopup="dialog"');
 
+    const qc = new QueryClient();
     const drawerHtml = renderToStaticMarkup(
-      <AdminProfileDrawer
-        user={{
-          id: 'admin-uk-1',
-          name: 'Ananya Kulkarni',
-          email: 'ananya@pathline.in',
-          phone: '+91-9876543210',
-          role: 'admin',
-          assignedStates: ['Uttarakhand'],
-        }}
-        assignedState="Uttarakhand"
-        onNavigate={vi.fn()}
-        onLogout={vi.fn()}
-        onClose={vi.fn()}
-      />,
+      <QueryClientProvider client={qc}>
+        <AdminProfileDrawer
+          user={{
+            id: 'admin-uk-1',
+            name: 'Ananya Kulkarni',
+            email: 'ananya@pathline.in',
+            phone: '+91-9876543210',
+            role: 'admin',
+            assignedStates: ['Uttarakhand'],
+          }}
+          assignedState="Uttarakhand"
+          onNavigate={vi.fn()}
+          onLogout={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
     );
 
     expect(drawerHtml).toContain('Ananya Kulkarni');
@@ -423,5 +426,54 @@ describe('Admin & Super Admin ERP navigation & views', () => {
     expect(drawerHtml).toContain('Activity &amp; Audit Logs');
     expect(drawerHtml).toContain('Control Tower Overview');
     expect(drawerHtml).toContain('Logout');
+
+    const superDrawerHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <AdminProfileDrawer
+          user={{
+            id: 'sa-1',
+            name: 'Hardik Patel',
+            email: 'superadmin@pathlinehealth.in',
+            phone: '+91-9876500001',
+            role: 'super-admin',
+          }}
+          assignedState="Global Control Tower"
+          portalScope="super-admin"
+          onNavigate={vi.fn()}
+          onLogout={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(superDrawerHtml).toContain('Super Administrator Account');
+    expect(superDrawerHtml).toContain('Audit Trail &amp; Governance');
+    expect(superDrawerHtml).toContain('Executive Command Center');
+    expect(superDrawerHtml).toContain('Global Control Tower');
+
+    const superShellHtml = renderToStaticMarkup(
+      <EnterpriseShell
+        portalTitle="SUPER ADMIN"
+        variant="admin-modern"
+        collapsibleSidebar={false}
+        showThemeToggle={false}
+        profilePlacement="header"
+        profileLabel="Super Administrator"
+        userName="Hardik Patel"
+        userRole="Global Control Tower"
+        navGroups={ADMIN_NAV_GROUPS}
+        activeKey="dashboard"
+        onSelectNav={vi.fn()}
+        onLogout={vi.fn()}
+        renderProfileDrawer={() => <div>SA Drawer</div>}
+      >
+        <div>SA Content</div>
+      </EnterpriseShell>,
+    );
+
+    expect(superShellHtml).toContain('aria-label="Super Administrator profile menu"');
+    expect(superShellHtml).not.toContain('Collapse sidebar');
+    expect(superShellHtml).not.toContain('Toggle theme');
+    expect(superShellHtml).not.toContain('aria-label="Sign out"');
   });
 });

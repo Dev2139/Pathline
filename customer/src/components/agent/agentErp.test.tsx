@@ -1,6 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { EnterpriseShell } from '@pathline/shared-ui';
+import { LayoutDashboard } from 'lucide-react';
+import { AdminProfileDrawer } from '../admin/AdminProfileDrawer';
 import { formatInr } from '../../services/agentPortalService';
 import type {
   AgentAssignmentDto,
@@ -263,5 +266,69 @@ describe('Collection Agent ERP UI Modules', () => {
     );
     expect(mapHtml).toContain('Stage 2 • Transit to Laboratory');
     expect(mapHtml).toContain('Kaveri Lab');
+  });
+
+  it('renders Collection Agent modern EnterpriseShell and half-width profile drawer actions', () => {
+    const qc = new QueryClient();
+    const agentShellHtml = renderToStaticMarkup(
+      <EnterpriseShell
+        portalTitle="COLLECTION PARTNER"
+        variant="admin-modern"
+        collapsibleSidebar={false}
+        showThemeToggle={false}
+        profilePlacement="header"
+        profileLabel="Collection Partner"
+        userName="Vikram Rawat"
+        userRole="COLLECTION_AGENT"
+        navGroups={[
+          {
+            label: 'FIELD OPERATIONS',
+            items: [{ key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+          },
+        ]}
+        activeKey="dashboard"
+        onSelectNav={vi.fn()}
+        onLogout={vi.fn()}
+        renderProfileDrawer={() => <div>Agent drawer</div>}
+      >
+        <div>Agent Body</div>
+      </EnterpriseShell>,
+    );
+
+    expect(agentShellHtml).toContain('COLLECTION PARTNER');
+    expect(agentShellHtml).toContain('aria-label="Collection Partner profile menu"');
+    expect(agentShellHtml).toContain('aria-haspopup="dialog"');
+    expect(agentShellHtml).not.toContain('Collapse sidebar');
+    expect(agentShellHtml).not.toContain('Toggle theme');
+    expect(agentShellHtml).not.toContain('aria-label="Sign out"');
+
+    const agentDrawerHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <AdminProfileDrawer
+          user={{
+            id: 'agent-1',
+            name: 'Vikram Rawat',
+            email: 'vikram@pathline.in',
+            phone: '+91-9876543211',
+            role: 'agent',
+            assignedStates: ['Uttarakhand'],
+          }}
+          assignedState="Dehradun, Uttarakhand"
+          portalScope="agent"
+          onNavigate={vi.fn()}
+          onLogout={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(agentDrawerHtml).toContain('Vikram Rawat');
+    expect(agentDrawerHtml).toContain('Collection Partner Account');
+    expect(agentDrawerHtml).toContain('Dehradun, Uttarakhand');
+    expect(agentDrawerHtml).toContain('Profile &amp; Coverage PINs');
+    expect(agentDrawerHtml).toContain('Earnings &amp; Payouts');
+    expect(agentDrawerHtml).toContain('Save Name');
+    expect(agentDrawerHtml).toContain('Update Password');
+    expect(agentDrawerHtml).toContain('Logout');
   });
 });

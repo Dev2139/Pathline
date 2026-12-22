@@ -46,6 +46,7 @@ export interface EnterpriseShellProps {
   collapsibleSidebar?: boolean;
   showThemeToggle?: boolean;
   profilePlacement?: 'sidebar' | 'header';
+  profileLabel?: string;
   renderProfileDrawer?: (controls: { close: () => void }) => React.ReactNode;
   children: React.ReactNode;
 }
@@ -67,6 +68,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
   collapsibleSidebar = true,
   showThemeToggle = true,
   profilePlacement = 'sidebar',
+  profileLabel = 'Administrator',
   renderProfileDrawer,
   children,
 }) => {
@@ -466,7 +468,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                   onClick={() => setProfileOpen((open) => !open)}
                   aria-haspopup={renderProfileDrawer ? 'dialog' : 'menu'}
                   aria-expanded={profileOpen}
-                  aria-label="Administrator profile menu"
+                  aria-label={`${profileLabel} profile menu`}
                   className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E4E7EC] bg-[#FFFCF2] text-[#101828] transition-colors hover:border-[#EAB308] hover:bg-[#FFF8DF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFCC00]"
                 >
                   <User className="h-4 w-4 text-[#A16207]" />
@@ -474,7 +476,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                 {profileOpen && !renderProfileDrawer ? (
                   <div
                     role="menu"
-                    aria-label="Administrator account options"
+                    aria-label={`${profileLabel} account options`}
                     className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-[#E4E7EC] bg-white p-1.5 shadow-[0_12px_32px_rgba(16,24,40,0.12)]"
                   >
                     <div className="border-b border-[#F2F4F7] px-3 py-2">
@@ -504,7 +506,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
             className="fixed inset-0 z-50 flex justify-end"
             role="dialog"
             aria-modal="true"
-            aria-label="Administrator profile workspace"
+            aria-label={`${profileLabel} profile workspace`}
           >
             <div
               className="fixed inset-0 bg-[#101828]/35 backdrop-blur-md transition-opacity"

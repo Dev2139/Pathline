@@ -641,6 +641,11 @@ authRouter.patch('/me', async (req, res, next) => {
         fullName: body.fullName,
       });
     }
+    if (user.collectionAgentId) {
+      await CollectionAgentModel.findByIdAndUpdate(user.collectionAgentId, {
+        fullName: body.fullName,
+      });
+    }
 
     await recordAuditLog(req, {
       action: 'SELF_PROFILE_UPDATED',

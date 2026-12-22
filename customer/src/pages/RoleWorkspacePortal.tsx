@@ -417,22 +417,47 @@ export const RoleWorkspacePortal: React.FC<{
   };
 
   const isAdminScope = expectedScope === 'super-admin' || expectedScope === 'admin';
-  const isStateAdminDashboard = expectedScope === 'admin';
+  const isModernWorkspaceShell =
+    expectedScope === 'admin' || expectedScope === 'super-admin' || expectedScope === 'agent';
+
+  const drawerScope = expectedScope === 'laboratory' ? undefined : expectedScope;
+  const drawerLocationBadge =
+    expectedScope === 'super-admin'
+      ? 'Global Control Tower'
+      : expectedScope === 'agent'
+        ? agentHeaderDashQ.data?.profile.city && agentHeaderDashQ.data?.profile.state
+          ? `${agentHeaderDashQ.data.profile.city}, ${agentHeaderDashQ.data.profile.state}`
+          : user.assignedStates?.[0] || 'Field Operations'
+        : assignedPrimaryState;
+  const profileAriaPrefix =
+    expectedScope === 'super-admin'
+      ? 'Super Administrator'
+      : expectedScope === 'agent'
+        ? 'Collection Partner'
+        : 'Administrator';
 
   const shellContent = (
     <EnterpriseShell
       portalTitle={portalSubtitle}
-      variant={isStateAdminDashboard ? 'admin-modern' : 'default'}
-      collapsibleSidebar={!isStateAdminDashboard}
-      showThemeToggle={!isStateAdminDashboard}
-      profilePlacement={isStateAdminDashboard ? 'header' : 'sidebar'}
+      variant={isModernWorkspaceShell ? 'admin-modern' : 'default'}
+      collapsibleSidebar={!isModernWorkspaceShell}
+      showThemeToggle={!isModernWorkspaceShell}
+      profilePlacement={isModernWorkspaceShell ? 'header' : 'sidebar'}
+      profileLabel={profileAriaPrefix}
       renderProfileDrawer={
-        isStateAdminDashboard
+        drawerScope
           ? ({ close }) => (
               <AdminProfileDrawer
                 user={user}
-                assignedState={assignedPrimaryState}
-                onNavigate={navigateAdminPortal}
+                assignedState={drawerLocationBadge}
+                portalScope={drawerScope}
+                onNavigate={(key) => {
+                  if (isAdminScope) {
+                    navigateAdminPortal(key);
+                    return;
+                  }
+                  navigate(`${basePrefix}/${key}`);
+                }}
                 onLogout={() => {
                   void marketplaceService.logoutCustomer().finally(() => {
                     logout();
@@ -449,7 +474,7 @@ export const RoleWorkspacePortal: React.FC<{
           src={PATHLINE_LOGO_URL}
           alt="Pathline Diagnostics"
           className={
-            isStateAdminDashboard
+            isModernWorkspaceShell
               ? 'h-7 w-auto max-w-[138px] object-contain'
               : 'h-7 w-auto max-w-[138px] rounded-md bg-white px-1.5 py-0.5 object-contain'
           }
