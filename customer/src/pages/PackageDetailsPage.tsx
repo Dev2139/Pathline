@@ -11,26 +11,22 @@ import {
   Droplet,
   FlaskConical,
   Home,
-  Info,
   MapPin,
   MessageCircle,
   Phone,
   RefreshCw,
   ShieldCheck,
   ShoppingCart,
-  TestTube,
-  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { MainLayout } from '../layouts/MainLayout';
 import { EmptyState, StatusBadge, YellowButton } from '../components/ui/Primitives';
-import { useDiseaseCategories, usePackageBySlug } from '../hooks/useMarketplace';
+import { usePackageBySlug } from '../hooks/useMarketplace';
 import { useSeoMeta } from '../hooks/useSeoMeta';
 import { useLocationStore } from '../stores/locationStore';
 import { useCartStore } from '../stores/cartStore';
 import { customerApiClient, marketplaceService } from '../services/marketplaceService';
 import { discountPercent, formatInr, formatTurnaround } from '../utils/format';
-import { getDiseaseCategoryIcon } from '../components/health/diseaseCategoryIcons';
 
 interface PackageQuoteResponse {
   kind: 'PACKAGE';
@@ -49,13 +45,6 @@ interface PackageQuoteResponse {
   available: boolean;
 }
 
-function toSlug(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
 export const PackageDetailsPage: React.FC = () => {
   const {
     slug = '',
@@ -65,8 +54,7 @@ export const PackageDetailsPage: React.FC = () => {
   const resolvedSlug = packageSlug || slug;
   const navigate = useNavigate();
 
-  const { selectedLocation, setSelectedLocation, setModalOpen: setLocationModalOpen } =
-    useLocationStore();
+  const { selectedLocation, setModalOpen: setLocationModalOpen } = useLocationStore();
   const { items: cartItems, addItem } = useCartStore();
 
   const effectiveCity =
@@ -82,12 +70,10 @@ export const PackageDetailsPage: React.FC = () => {
     pincode: selectedLocation?.pincode,
   });
 
-  const { data: diseaseCategories = [] } = useDiseaseCategories();
-
   const [memberCount, setMemberCount] = useState<1 | 2 | 3 | 4>(1);
   const [expandedTests, setExpandedTests] = useState<Set<string>>(new Set());
   const [showAllAliases, setShowAllAliases] = useState(false);
-  const [activeNavId, setActiveNavId] = useState('overview');
+  const [activeNavId, setActiveNavId] = useState('tests-included');
   const [callbackOpen, setCallbackOpen] = useState(false);
   const [callbackName, setCallbackName] = useState('');
   const [callbackPhone, setCallbackPhone] = useState('');
@@ -114,44 +100,24 @@ export const PackageDetailsPage: React.FC = () => {
   useEffect(() => {
     setExpandedTests(new Set());
     setShowAllAliases(false);
+    setActiveNavId('tests-included');
   }, [resolvedSlug]);
 
   const sectionLinks = useMemo(() => {
     if (!pkg) return [];
     const list = [
+      { id: 'tests-included', label: 'Included Tests' },
       { id: 'overview', label: 'Overview' },
-      { id: 'tests-included', label: 'Tests Included' },
+      { id: 'faqs', label: 'FAQs' },
     ];
     if (pkg.referenceRanges && pkg.referenceRanges.length > 0) {
       list.push({ id: 'reference-ranges', label: 'Reference Ranges' });
     }
-    list.push({ id: 'faqs', label: 'FAQs' });
     if (pkg.medicalReviewer) {
       list.push({ id: 'doctor-info', label: 'Doctor Information' });
     }
     return list;
   }, [pkg]);
-
-  useEffect(() => {
-    if (sectionLinks.length === 0 || typeof IntersectionObserver === 'undefined') return undefined;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setActiveNavId(entry.target.id);
-          }
-        }
-      },
-      { rootMargin: '-25% 0px -60% 0px', threshold: 0.05 },
-    );
-
-    for (const sec of sectionLinks) {
-      const el = document.getElementById(sec.id);
-      if (el) observer.observe(el);
-    }
-
-    return () => observer.disconnect();
-  }, [sectionLinks]);
 
   const structuredData = useMemo(() => {
     if (!pkg || pkg.seo?.indexable === false) return undefined;
@@ -270,9 +236,9 @@ export const PackageDetailsPage: React.FC = () => {
 
   const scrollToSection = (id: string) => {
     setActiveNavId(id);
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const tabsEl = document.getElementById('package-details-tabs');
+    if (tabsEl) {
+      tabsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -418,18 +384,13 @@ export const PackageDetailsPage: React.FC = () => {
             <div className="min-w-0 space-y-6">
               {/* 2. Highlighted Package Hero Summary Card */}
               <section className="rounded-2xl border border-[#FFC700]/60 bg-[#FFF6D8] p-5 shadow-sm sm:p-8">
-                <div className="flex flex-wrap items-center gap-2">
-                  {pkg.featured ? (
+                {pkg.featured ? (
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex rounded-full bg-[#FFC700] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#101828]">
                       Featured Package
                     </span>
-                  ) : null}
-                  {pkg.medicalReviewStatus === 'PENDING' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#E9E5D8] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#667085]">
-                      <Info className="h-3 w-3 text-[#A16207]" /> Pending Clinical Sign-Off
-                    </span>
-                  ) : null}
-                </div>
+                  </div>
+                ) : null}
 
                 <h1 className="mt-3 text-2xl font-extrabold leading-tight text-[#101828] sm:text-4xl">
                   {pkg.name}
@@ -470,8 +431,8 @@ export const PackageDetailsPage: React.FC = () => {
                   </div>
                 ) : null}
 
-                {/* White Package Information Summary Panel */}
-                <div className="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-[#E9E5D8] bg-white p-4 sm:grid-cols-2 lg:grid-cols-3 sm:p-5">
+                {/* White Package Information Summary Panel (4 core facts) */}
+                <div className="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-[#E9E5D8] bg-white p-4 sm:grid-cols-2 sm:p-5">
                   <SummaryCell
                     icon={pkg.homeCollection ? <Home /> : <Building2 />}
                     label="Available Via"
@@ -481,15 +442,6 @@ export const PackageDetailsPage: React.FC = () => {
                         : pkg.homeCollection
                           ? 'Home Sample Collection'
                           : 'Laboratory Visit'
-                    }
-                  />
-                  <SummaryCell
-                    icon={<Users />}
-                    label="Suitable For"
-                    value={
-                      pkg.recommendedPatientGroup ||
-                      pkg.genderEligibility ||
-                      (pkg.minimumAge ? `${pkg.minimumAge}+ years` : 'Adults & Clinical Review')
                     }
                   />
                   <button
@@ -517,21 +469,16 @@ export const PackageDetailsPage: React.FC = () => {
                         : 'No Fasting Required'
                     }
                   />
-                  <SummaryCell
-                    icon={<TestTube />}
-                    label="Sample Type"
-                    value={
-                      pkg.sampleTypes && pkg.sampleTypes.length > 0
-                        ? pkg.sampleTypes.join(', ')
-                        : 'Blood'
-                    }
-                  />
                 </div>
               </section>
 
-              {/* 3. Sticky Section Navigation Bar (with Scroll-Spy) */}
-              <div className="sticky top-[68px] z-20 rounded-xl border border-[#E9E5D8] bg-white/95 px-2 py-2 shadow-sm backdrop-blur">
-                <nav
+              {/* 3. Section Tabs Navigation Bar */}
+              <div
+                id="package-details-tabs"
+                className="scroll-mt-24 rounded-xl border border-[#E9E5D8] bg-white/95 px-2 py-2 shadow-sm"
+              >
+                <div
+                  role="tablist"
                   aria-label="Package sections"
                   className="flex items-center gap-1.5 overflow-x-auto"
                 >
@@ -541,7 +488,9 @@ export const PackageDetailsPage: React.FC = () => {
                       <button
                         key={sec.id}
                         type="button"
-                        onClick={() => scrollToSection(sec.id)}
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setActiveNavId(sec.id)}
                         className={`shrink-0 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
                           isActive
                             ? 'bg-[#FFC700] text-[#101828]'
@@ -552,14 +501,16 @@ export const PackageDetailsPage: React.FC = () => {
                       </button>
                     );
                   })}
-                </nav>
+                </div>
               </div>
 
-              {/* 4. Overview of [Package Name] */}
-              <section
-                id="overview"
-                className="scroll-mt-36 rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8"
-              >
+              {/* 4. Overview of [Package Name] (rendered only when selected) */}
+              {activeNavId === 'overview' ? (
+                <section
+                  id="overview"
+                  role="tabpanel"
+                  className="rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8"
+                >
                 <h2 className="text-xl font-extrabold text-[#101828] sm:text-2xl">
                   Overview of {pkg.name}
                   {cityName ? ` in ${cityName}` : ''}
@@ -633,11 +584,14 @@ export const PackageDetailsPage: React.FC = () => {
                   </p>
                 )}
               </section>
+              ) : null}
 
-              {/* 5. Dynamic Tests Included & Parameter Accordion */}
+              {/* 5. Dynamic Tests Included & Parameter Accordion (rendered only when selected) */}
+              {activeNavId === 'tests-included' ? (
               <section
                 id="tests-included"
-                className="scroll-mt-36 rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8"
+                role="tabpanel"
+                className="rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8"
               >
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
@@ -770,12 +724,14 @@ export const PackageDetailsPage: React.FC = () => {
                   </div>
                 )}
               </section>
+              ) : null}
 
-              {/* 6. Verified Reference Ranges Table (only when verified data exists) */}
-              {pkg.referenceRanges && pkg.referenceRanges.length > 0 ? (
+              {/* 6. Verified Reference Ranges Table (rendered only when selected) */}
+              {activeNavId === 'reference-ranges' && pkg.referenceRanges && pkg.referenceRanges.length > 0 ? (
                 <section
                   id="reference-ranges"
-                  className="scroll-mt-36 rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8"
+                  role="tabpanel"
+                  className="rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8"
                 >
                   <h2 className="text-xl font-extrabold text-[#101828]">
                     Reference Range Information
@@ -822,92 +778,42 @@ export const PackageDetailsPage: React.FC = () => {
                 </section>
               ) : null}
 
-              {/* 7. Location-Based Availability & Pricing Table */}
-              {pkg.cityPrices && pkg.cityPrices.length > 0 ? (
-                <section className="rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8">
+              {/* 7. Frequently Asked Questions (rendered only when selected) */}
+              {activeNavId === 'faqs' ? (
+                <section
+                  id="faqs"
+                  role="tabpanel"
+                  className="rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8"
+                >
                   <h2 className="text-xl font-extrabold text-[#101828]">
-                    {pkg.name} Price in Other Locations
+                    Frequently Asked Questions
                   </h2>
-                  <p className="mt-1 text-xs text-[#667085]">
-                    Showing actual approved Pathline locations offering this health checkup package.
-                  </p>
-                  <div className="mt-4 overflow-x-auto">
-                    <table className="w-full min-w-[480px] text-left text-xs sm:text-sm">
-                      <thead>
-                        <tr className="bg-[#FFF6D8] text-[#101828]">
-                          <th className="rounded-l-lg px-4 py-3 font-bold">Location</th>
-                          <th className="px-4 py-3 font-bold">Availability</th>
-                          <th className="px-4 py-3 font-bold">Price</th>
-                          <th className="rounded-r-lg px-4 py-3 font-bold">Select</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E9E5D8]">
-                        {pkg.cityPrices.map((row) => (
-                          <tr key={`${row.city}-${row.state}`}>
-                            <td className="px-4 py-3 font-semibold text-[#101828]">
-                              {row.city}, {row.state}
-                            </td>
-                            <td className="px-4 py-3 font-medium text-[#16A36A]">Available</td>
-                            <td className="px-4 py-3 font-bold text-[#101828]">
-                              {formatInr(row.pricePaise)}
-                            </td>
-                            <td className="px-4 py-3">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedLocation({
-                                    cityId: toSlug(row.city),
-                                    cityName: row.city,
-                                    state: row.state,
-                                    serviceabilityStatus: 'available',
-                                  });
-                                  navigate(`/packages/${toSlug(row.city)}/${pkg.slug}`);
-                                }}
-                                className="font-bold text-[#A16207] hover:underline"
-                              >
-                                View Package →
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="mt-4 divide-y divide-[#E9E5D8]">
+                    {pkg.resolvedFaqs && pkg.resolvedFaqs.length > 0 ? (
+                      pkg.resolvedFaqs.map((faq) => (
+                        <details key={faq.faqId} className="group py-4">
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-bold text-[#101828]">
+                            <span>{faq.question}</span>
+                            <ChevronDown className="h-4 w-4 shrink-0 text-[#667085] transition group-open:rotate-180" />
+                          </summary>
+                          <p className="mt-2 text-sm leading-relaxed text-[#344054]">{faq.answer}</p>
+                        </details>
+                      ))
+                    ) : (
+                      <p className="py-4 text-sm text-[#667085]">
+                        Package-specific FAQs are pending editorial verification.
+                      </p>
+                    )}
                   </div>
                 </section>
               ) : null}
 
-              {/* 8. Frequently Asked Questions */}
-              <section
-                id="faqs"
-                className="scroll-mt-36 rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8"
-              >
-                <h2 className="text-xl font-extrabold text-[#101828]">
-                  Frequently Asked Questions
-                </h2>
-                <div className="mt-4 divide-y divide-[#E9E5D8]">
-                  {pkg.resolvedFaqs && pkg.resolvedFaqs.length > 0 ? (
-                    pkg.resolvedFaqs.map((faq) => (
-                      <details key={faq.faqId} className="group py-4">
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-bold text-[#101828]">
-                          <span>{faq.question}</span>
-                          <ChevronDown className="h-4 w-4 shrink-0 text-[#667085] transition group-open:rotate-180" />
-                        </summary>
-                        <p className="mt-2 text-sm leading-relaxed text-[#344054]">{faq.answer}</p>
-                      </details>
-                    ))
-                  ) : (
-                    <p className="py-4 text-sm text-[#667085]">
-                      Package-specific FAQs are pending editorial verification.
-                    </p>
-                  )}
-                </div>
-              </section>
-
-              {/* 9. Optional Doctor / Medical Reviewer Information (only when globally enabled & configured) */}
-              {pkg.medicalReviewer ? (
+              {/* 8. Optional Doctor / Medical Reviewer Information (rendered only when selected) */}
+              {activeNavId === 'doctor-info' && pkg.medicalReviewer ? (
                 <section
                   id="doctor-info"
-                  className="scroll-mt-36 rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8"
+                  role="tabpanel"
+                  className="rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8"
                 >
                   <p className="text-xs font-bold uppercase tracking-wider text-[#A16207]">
                     Medical Reviewer Information
@@ -933,83 +839,6 @@ export const PackageDetailsPage: React.FC = () => {
                         </p>
                       ) : null}
                     </div>
-                  </div>
-                </section>
-              ) : null}
-
-              {/* 10. Related Packages, Popular Tests & Disease Categories */}
-              {pkg.relatedPackages && pkg.relatedPackages.length > 0 ? (
-                <section className="rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8">
-                  <h2 className="text-xl font-extrabold text-[#101828]">
-                    Related Health Checkup Packages
-                  </h2>
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    {pkg.relatedPackages.map((item) => (
-                      <Link
-                        key={item.id}
-                        to={`/health-packages/${item.slug}`}
-                        className="flex flex-col justify-between rounded-xl border border-[#E9E5D8] bg-[#FFFCF2] p-4 transition hover:border-[#FFC700] hover:bg-[#FFF6D8]/40"
-                      >
-                        <div>
-                          <h3 className="text-sm font-bold text-[#101828]">{item.name}</h3>
-                          <p className="mt-1 line-clamp-2 text-xs text-[#667085]">
-                            {item.shortDescription}
-                          </p>
-                        </div>
-                        <div className="mt-3 flex items-center justify-between text-xs">
-                          <span className="font-semibold text-[#667085]">
-                            {item.parameterCount} Parameters
-                          </span>
-                          <span className="font-extrabold text-[#101828]">
-                            {formatInr(item.pricePaise)}
-                          </span>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                </section>
-              ) : null}
-
-              {pkg.popularTests && pkg.popularTests.length > 0 ? (
-                <section className="rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8">
-                  <h2 className="text-lg font-extrabold text-[#101828]">
-                    Most Popular Laboratory Tests
-                  </h2>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {pkg.popularTests.map((t) => (
-                      <Link
-                        key={t.id}
-                        to={`/tests/${t.slug}`}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E9E5D8] bg-[#FFFCF2] px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF6D8]"
-                      >
-                        <FlaskConical className="h-3.5 w-3.5 text-[#A16207]" />
-                        <span>{t.shortName || t.name}</span>
-                        <span className="text-[#667085]">• {formatInr(t.pricePaise)}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </section>
-              ) : null}
-
-              {diseaseCategories.length > 0 ? (
-                <section className="rounded-2xl border border-[#E9E5D8] bg-white p-5 sm:p-8">
-                  <h2 className="text-lg font-extrabold text-[#101828]">
-                    Explore Disease Categories
-                  </h2>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {diseaseCategories.map((cat) => {
-                      const CatIcon = getDiseaseCategoryIcon(cat.illustrationKey, cat.slug);
-                      return (
-                        <Link
-                          key={cat.id}
-                          to={`/health-categories/${cat.slug}`}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9E5D8] bg-[#FFFCF2] px-3 py-2 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF6D8]"
-                        >
-                          <CatIcon className="h-3.5 w-3.5 text-[#A16207]" />
-                          <span>{cat.name}</span>
-                        </Link>
-                      );
-                    })}
                   </div>
                 </section>
               ) : null}

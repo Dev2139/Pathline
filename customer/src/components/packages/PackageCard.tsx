@@ -193,7 +193,6 @@ export const PackageCard: React.FC<PackageCardProps> = ({
   }
 
   if (variant === 'carousel') {
-    const nextTier = tiers.find((t) => t.memberCount === memberCount + 1);
     const audience = pkg.recommendedAudiences?.[0] || pkg.recommendedPatientGroup || 'Everyone';
     const fastingText = pkg.fastingRequired
       ? pkg.fastingHours
@@ -242,39 +241,28 @@ export const PackageCard: React.FC<PackageCardProps> = ({
         </div>
 
         <div className="flex flex-1 flex-col px-5">
-          {/* Included tests */}
+          {/* Included tests (2 lines + Know More) */}
           <div className="border-t border-dashed border-[#E4D9B8] pt-3">
-            <p className="line-clamp-3 min-h-[56px] text-[12.5px] leading-[1.5] text-[#475467]">
+            <p className="line-clamp-2 min-h-[38px] text-[12.5px] leading-[1.5] text-[#475467]">
               {pkg.includedTests.length > 0 ? (
                 <>
                   <strong className="font-semibold text-[#101828]">Tests Included:</strong>{' '}
                   {topTests.join(', ')}
-                  {remainingTests > 0 ? (
-                    <>
-                      {' '}
-                      <Link
-                        to={detailsUrl}
-                        className="font-bold text-[#101828] underline underline-offset-2"
-                      >
-                        ...more
-                      </Link>
-                    </>
-                  ) : null}
                 </>
               ) : (
                 pkg.shortDescription || 'Comprehensive diagnostic health panel.'
               )}
             </p>
-          </div>
-
-          {/* Know more + members */}
-          <div className="mt-auto flex items-center justify-between gap-2 pt-4">
             <Link
               to={detailsUrl}
-              className="text-[13px] font-bold text-[#A16207] hover:text-[#101828]"
+              className="mt-1.5 inline-block text-[13px] font-bold text-[#A16207] hover:text-[#101828]"
             >
               + Know More
             </Link>
+          </div>
+
+          {/* Members selector */}
+          <div className="mt-auto flex items-center justify-end pt-3">
             <select
               aria-label={`Select members for ${pkg.name}`}
               value={memberCount}
@@ -289,18 +277,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
             </select>
           </div>
 
-          {/* Add-one-more nudge */}
-          {nextTier ? (
-            <button
-              type="button"
-              onClick={() => setMemberCount(nextTier.memberCount)}
-              className="mt-3 w-full border-y border-dashed border-[#E4D9B8] py-2 text-[11.5px] font-semibold text-[#344054] transition hover:bg-[#FFFCF2] hover:text-[#A16207]"
-            >
-              + Add 1 more → Pay {formatInr(nextTier.perPersonPaise)}/person!
-            </button>
-          ) : (
-            <div className="mt-3 border-t border-dashed border-[#E4D9B8]" />
-          )}
+          <div className="mt-3 border-t border-dashed border-[#E4D9B8]" />
 
           {/* Quick facts */}
           <div className="grid grid-cols-3 gap-2 py-3 text-[10.5px] leading-tight text-[#667085]">
