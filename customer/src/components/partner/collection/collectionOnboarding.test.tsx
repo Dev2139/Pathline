@@ -15,6 +15,7 @@ import {
   type DocumentUploadMap,
 } from './types';
 import { RegistrationPageHeader } from './RegistrationPageHeader';
+import { RegistrationProgress } from './RegistrationProgress';
 import { PersonalDetailsSection } from './PersonalDetailsSection';
 import { ProfessionalDetailsSection } from './ProfessionalDetailsSection';
 import { EmploymentCoverageSection } from './EmploymentCoverageSection';
@@ -177,9 +178,11 @@ describe('Collection Partner Onboarding Validation & Sections', () => {
   });
 
   it('renders all five onboarding sections with expected headings and fields', () => {
+    const progress = computeOnboardingProgress(createValidValues(), createValidDocsMap());
     const html = renderToStaticMarkup(
       <MemoryRouter>
         <RegistrationPageHeader onOpenTrackModal={() => undefined} />
+        <RegistrationProgress progress={progress} activeStep={3} />
         <PersonalDetailsSection
           values={INITIAL_ONBOARDING_VALUES}
           errors={{}}
@@ -217,8 +220,9 @@ describe('Collection Partner Onboarding Validation & Sections', () => {
       </MemoryRouter>,
     );
 
-    expect(html).toContain('JOIN THE PATHLINE NETWORK');
     expect(html).toContain('Become a Collection Partner');
+    expect(html).toContain('Track Submitted Application');
+    expect(html).toContain('Step 3 of 5');
     expect(html).toContain('1. Personal Details');
     expect(html).toContain('2. Professional &amp; Clinical Details');
     expect(html).toContain('3. Employment &amp; Preferred Coverage PINs');

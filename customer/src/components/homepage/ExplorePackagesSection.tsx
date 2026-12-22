@@ -126,7 +126,7 @@ export const ExplorePackagesSection: React.FC = () => {
           {/* 2. Fixed Full Body Checkups Featured Card */}
           <Link
             to="/packages?category=full-body-checkup"
-            className="group relative mt-3.5 block overflow-hidden rounded-[18px] bg-gradient-to-br from-[#101828] via-[#1D2939] to-[#3B2F0B] p-5 text-white shadow-[0_12px_30px_rgba(16,24,40,0.22)] transition-all active:scale-[0.995] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+            className="group relative mt-3.5 block overflow-hidden rounded-[18px] bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#0F766E] p-5 text-white shadow-[0_12px_30px_rgba(6,78,59,0.26)] transition-all active:scale-[0.995] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
           >
             <span
               aria-hidden="true"
@@ -309,7 +309,7 @@ export const ExplorePackagesSection: React.FC = () => {
             {/* Left Side — Fixed Featured Full Body Checkups Card */}
             <Link
               to="/packages?category=full-body-checkup"
-              className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[28px] bg-gradient-to-br from-[#101828] via-[#1D2939] to-[#3B2F0B] p-8 text-white shadow-[0_20px_50px_rgba(16,24,40,0.25)] transition-all hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#FFC700] lg:col-span-4"
+              className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[28px] bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#0F766E] p-8 text-white shadow-[0_20px_50px_rgba(6,78,59,0.28)] transition-all hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#FFC700] lg:col-span-4"
             >
               <span
                 aria-hidden="true"

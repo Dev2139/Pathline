@@ -46,11 +46,51 @@ export function CollectionPartnerPage() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<SubmissionConfirmationData | null>(null);
   const [trackOpen, setTrackOpen] = useState(false);
+  const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const trackerRef = useRef<HTMLDivElement>(null);
   const idempotencyKeyRef = useRef<string>(createClientIdempotencyKey());
 
   useEffect(() => {
     document.title = `Become a Collection Partner — ${BRAND.name}`;
   }, []);
+
+  useEffect(() => {
+    if (confirmation) return undefined;
+    const steps: Array<1 | 2 | 3 | 4 | 5> = [1, 2, 3, 4, 5];
+
+    const syncActiveStep = () => {
+      const trackerRect = trackerRef.current?.getBoundingClientRect();
+      const thresholdY = (trackerRect ? trackerRect.bottom : 220) + 28;
+      let current: 1 | 2 | 3 | 4 | 5 = 1;
+
+      for (const step of steps) {
+        const el = document.getElementById(`onboarding-step-${step}`);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= thresholdY) {
+          current = step;
+        }
+      }
+      setActiveStep((prev) => (prev === current ? prev : current));
+    };
+
+    syncActiveStep();
+    window.addEventListener('scroll', syncActiveStep, { passive: true });
+    window.addEventListener('resize', syncActiveStep);
+    return () => {
+      window.removeEventListener('scroll', syncActiveStep);
+      window.removeEventListener('resize', syncActiveStep);
+    };
+  }, [confirmation]);
+
+  const scrollToStep = (step: 1 | 2 | 3 | 4 | 5) => {
+    setActiveStep(step);
+    const el = document.getElementById(`onboarding-step-${step}`);
+    if (!el) return;
+    const trackerRect = trackerRef.current?.getBoundingClientRect();
+    const offset = (trackerRect ? trackerRect.bottom : 220) + 16;
+    const targetTop = el.getBoundingClientRect().top + window.scrollY - offset;
+    window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+  };
 
   const progress = useMemo(
     () => computeOnboardingProgress(values, docsMap),
@@ -214,9 +254,20 @@ export function CollectionPartnerPage() {
           <>
             <RegistrationPageHeader onOpenTrackModal={() => setTrackOpen(true)} />
 
-            <div className="mx-auto max-w-[1160px] px-4 pt-6 sm:px-6 lg:px-8">
-              <RegistrationProgress progress={progress} />
+            <div
+              ref={trackerRef}
+              className="sticky top-[134px] z-30 border-b border-[#EFE6CC]/80 bg-white/95 py-2.5 shadow-[0_6px_18px_rgba(16,24,40,0.05)] backdrop-blur sm:top-[140px] lg:top-[102px]"
+            >
+              <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
+                <RegistrationProgress
+                  progress={progress}
+                  activeStep={activeStep}
+                  onSelectStep={scrollToStep}
+                />
+              </div>
+            </div>
 
+            <div className="mx-auto max-w-[1160px] px-4 pt-5 sm:px-6 lg:px-8">
               <form
                 id="collection-partner-application"
                 onSubmit={(e) => void handleSubmit(e)}

@@ -37,13 +37,13 @@ export function HomeCallbackBar() {
   return (
     <>
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(57px+env(safe-area-inset-bottom,0px))] z-[34] flex justify-center lg:bottom-0">
-        <div className="pointer-events-auto relative flex w-full items-center gap-3 border-t border-[#FFC700]/40 bg-[#101828] px-4 py-2.5 text-white shadow-[0_-10px_30px_rgba(16,24,40,0.25)] lg:max-w-[820px] lg:rounded-t-[20px] lg:border-x lg:px-6 lg:py-3 xl:max-w-[920px]">
-          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFC700] text-[#101828] sm:flex">
+        <div className="pointer-events-auto relative flex w-full items-center gap-3 border-t border-[#FDBA74]/60 bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C] px-4 py-2.5 text-white shadow-[0_-10px_30px_rgba(249,115,22,0.24)] lg:max-w-[820px] lg:rounded-t-[20px] lg:border-x lg:px-6 lg:py-3 xl:max-w-[920px]">
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFCC00] text-[#101828] shadow-xs sm:flex">
             <Headset className="h-5 w-5" />
           </span>
-          <p className="min-w-0 flex-1 text-[13px] font-semibold leading-tight sm:text-sm lg:flex-none">
+          <p className="min-w-0 flex-1 text-[13px] font-semibold leading-tight text-white sm:text-sm lg:flex-none">
             Get a Callback from our{' '}
-            <span className="text-[#FFD54A]">Expert</span>
+            <span className="font-extrabold text-[#FFF3B0]">Expert</span>
           </p>
           <form
             className="flex shrink-0 items-center lg:flex-1"
@@ -55,7 +55,7 @@ export function HomeCallbackBar() {
             <label className="sr-only" htmlFor="callback-bar-phone">
               Mobile number
             </label>
-            <div className="hidden h-11 flex-1 items-center rounded-l-xl bg-white pl-3 text-sm text-[#101828] lg:flex">
+            <div className="hidden h-11 flex-1 items-center rounded-l-xl bg-white pl-3 text-sm text-[#101828] shadow-inner lg:flex">
               <span className="mr-2 font-semibold text-[#667085]">+91</span>
               <input
                 id="callback-bar-phone"
@@ -71,7 +71,7 @@ export function HomeCallbackBar() {
             </div>
             <button
               type="submit"
-              className="h-10 whitespace-nowrap rounded-xl bg-[#15803D] px-4 text-[13px] font-extrabold text-white transition hover:bg-[#166534] lg:h-11 lg:rounded-l-none lg:px-6 lg:text-sm"
+              className="h-10 whitespace-nowrap rounded-xl bg-[#FFCC00] px-4 text-[13px] font-extrabold text-[#101828] shadow-sm transition hover:bg-[#FACC15] lg:h-11 lg:rounded-l-none lg:px-6 lg:text-sm"
             >
               Get a Call Back
             </button>
