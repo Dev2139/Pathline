@@ -628,14 +628,14 @@ export const LabsPage: React.FC = () => {
 
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               <a
-                href="tel:+9118000002400"
+                href="tel:+918755245919"
                 className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#FFC700] text-xs font-bold text-[#101828]"
               >
                 <Phone className="h-3.5 w-3.5" />
                 Call Now
               </a>
               <a
-                href={`https://wa.me/9118000002400?text=${encodeURIComponent(
+                href={`https://wa.me/918755245919?text=${encodeURIComponent(
                   `Hello Pathline, I would like to book a test at ${contactLab.name}.`,
                 )}`}
                 target="_blank"

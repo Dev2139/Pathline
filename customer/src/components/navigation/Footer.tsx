@@ -14,18 +14,33 @@ export const Footer: React.FC = () => {
         <div className="grid grid-cols-1 gap-8 border-b border-[#E4E7EC] pb-10 sm:grid-cols-2 lg:grid-cols-12">
           <div className="sm:col-span-2 lg:col-span-3">
             <BrandMark darkText />
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#667085]">
-              Making diagnostic healthcare more accessible through a connected network of laboratories,
-              convenient sample collection and secure digital reports.
+            <p className="mt-3 text-sm font-bold text-[#101828]">
+              Pathline diagnostic lab
             </p>
             <div className="mt-4 space-y-2 text-sm text-[#344054]">
               <p className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-[#A16207]" />
-                <span>{BRAND.supportPhone}</span>
+                <Phone className="h-4 w-4 shrink-0 text-[#A16207]" />
+                <a href={BRAND.supportTelHref} className="hover:text-[#A16207]">
+                  {BRAND.supportPhone}
+                </a>
               </p>
               <p className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-[#A16207]" />
-                <span>{BRAND.supportEmail}</span>
+                <Mail className="h-4 w-4 shrink-0 text-[#A16207]" />
+                <a href={`mailto:${BRAND.supportEmail}`} className="hover:text-[#A16207]">
+                  {BRAND.supportEmail}
+                </a>
+              </p>
+              <p className="flex items-center gap-2">
+                <Mail className="h-4 w-4 shrink-0 text-[#A16207]" />
+                <a href={`mailto:${BRAND.csEmail}`} className="hover:text-[#A16207]">
+                  {BRAND.csEmail}
+                </a>
+              </p>
+              <p className="flex items-center gap-2">
+                <Mail className="h-4 w-4 shrink-0 text-[#A16207]" />
+                <a href={`mailto:${BRAND.grievanceEmail}`} className="hover:text-[#A16207]">
+                  {BRAND.grievanceEmail}
+                </a>
               </p>
             </div>
           </div>

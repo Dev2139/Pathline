@@ -61,7 +61,7 @@ export const CallbackModal: React.FC<CallbackModalProps> = ({ open, onClose }) =
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName: fullName.trim(),
-          email: email.trim() || 'callback@pathlinehealth.in',
+          email: email.trim() || 'support@pathline.in',
           mobile: mobile.trim(),
           city: `${city.trim()} (${pincode.trim()})`,
           enquiryType: 'Callback Request',

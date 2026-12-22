@@ -68,7 +68,7 @@ const FAQS = [
   },
   {
     q: 'How can I raise a formal grievance?',
-    a: 'Select Grievance Assistance above or email grievance@pathlinehealth.in with your booking reference.',
+    a: 'Select Grievance Assistance above or email GREVIENCE@PATHLINE.IN with your booking reference.',
   },
 ];
 
@@ -204,24 +204,29 @@ export const ContactPage: React.FC = () => {
             <Phone className="h-5 w-5 text-[#A16207]" />
             <h2 className="mt-3 text-base font-bold text-[#101828]">Customer Support</h2>
             <p className="mt-1 text-xs text-[#667085]">Need help with bookings, tests, payments or sample collection?</p>
-            <a href="tel:+9118000002400" className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline">
-              +91 1800-000-2400 →
+            <a href="tel:+918755245919" className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline">
+              +91-8755245919 →
             </a>
           </div>
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
             <Mail className="h-5 w-5 text-[#A16207]" />
             <h2 className="mt-3 text-base font-bold text-[#101828]">Email Assistance</h2>
             <p className="mt-1 text-xs text-[#667085]">Send us your questions and our team will review your enquiry.</p>
-            <a href="mailto:care@pathlinehealth.in" className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline">
-              care@pathlinehealth.in →
-            </a>
+            <div className="mt-3 flex flex-col gap-1">
+              <a href="mailto:support@pathline.in" className="inline-block text-xs font-bold text-[#A16207] hover:underline">
+                support@pathline.in →
+              </a>
+              <a href="mailto:CS@PATHLINE.IN" className="inline-block text-xs font-bold text-[#A16207] hover:underline">
+                CS@PATHLINE.IN →
+              </a>
+            </div>
           </div>
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
             <ShieldAlert className="h-5 w-5 text-[#A16207]" />
             <h2 className="mt-3 text-base font-bold text-[#101828]">Grievance Support</h2>
             <p className="mt-1 text-xs text-[#667085]">For unresolved concerns or formal complaints.</p>
-            <a href="mailto:grievance@pathlinehealth.in" className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline">
-              grievance@pathlinehealth.in →
+            <a href="mailto:GREVIENCE@PATHLINE.IN" className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline">
+              GREVIENCE@PATHLINE.IN →
             </a>
           </div>
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">

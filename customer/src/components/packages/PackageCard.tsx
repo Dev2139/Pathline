@@ -217,11 +217,11 @@ export const PackageCard: React.FC<PackageCardProps> = ({
     return (
       <article
         data-package-card
-        className="group/card flex w-[86%] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:w-[48%] lg:w-[calc((100%-40px)/3)]"
+        className="group/card flex min-h-[325px] w-[86%] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:min-h-[340px] sm:w-[48%] lg:w-[calc((100%-40px)/3)]"
       >
         {/* Title + test-count corner badge */}
         <div className="flex items-stretch">
-          <div className="min-w-0 flex-1 px-5 pb-3 pt-4">
+          <div className="min-w-0 flex-1 px-5 pb-4 pt-5">
             <div className="flex min-h-[22px] flex-wrap items-center gap-1.5">
               {pkg.isMostBooked ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#101828] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#FFC700]">
@@ -239,7 +239,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
                 </span>
               ) : null}
             </div>
-            <h3 className="mt-1.5 line-clamp-2 font-heading text-[17px] font-bold leading-[1.3] text-[#101828]">
+            <h3 className="mt-2 line-clamp-2 font-heading text-[17.5px] font-bold leading-[1.3] text-[#101828]">
               <Link to={detailsUrl} className="hover:text-[#A16207] focus:outline-none">
                 {pkg.name}
               </Link>
@@ -256,9 +256,9 @@ export const PackageCard: React.FC<PackageCardProps> = ({
         </div>
 
         <div className="flex flex-1 flex-col px-5">
-          {/* Included tests (2 lines with inline black bold + Know More) */}
-          <div className="border-t border-dashed border-[#E4D9B8] pt-3">
-            <p className="min-h-[38px] text-[12.5px] leading-[1.5] text-[#475467]">
+          {/* Included tests (2 lines with inline orange bold + Know More) */}
+          <div className="border-t border-dashed border-[#E4D9B8] pt-4">
+            <p className="min-h-[42px] text-[12.5px] leading-[1.55] text-[#475467]">
               {pkg.includedTests.length > 0 ? (
                 <>
                   <strong className="font-semibold text-[#101828]">Tests Included:</strong>{' '}
@@ -266,7 +266,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
                   {inlineTestSummary !== pkg.includedTests.join(', ') ? ',' : ''}{' '}
                   <Link
                     to={detailsUrl}
-                    className="inline whitespace-nowrap font-bold text-[#101828] hover:text-[#A16207] hover:underline"
+                    className="inline whitespace-nowrap font-bold text-[#F97316] hover:text-[#EA580C] hover:underline"
                   >
                     + Know More
                   </Link>
@@ -276,7 +276,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
                   {pkg.shortDescription || 'Comprehensive diagnostic health panel.'}{' '}
                   <Link
                     to={detailsUrl}
-                    className="inline whitespace-nowrap font-bold text-[#101828] hover:text-[#A16207] hover:underline"
+                    className="inline whitespace-nowrap font-bold text-[#F97316] hover:text-[#EA580C] hover:underline"
                   >
                     + Know More
                   </Link>
@@ -286,8 +286,8 @@ export const PackageCard: React.FC<PackageCardProps> = ({
           </div>
 
           {/* Two quick facts beside member selector */}
-          <div className="mt-auto flex items-center justify-between gap-3 py-3">
-            <div className="min-w-0 space-y-1 text-[11px] leading-tight text-[#475467]">
+          <div className="mt-auto flex items-center justify-between gap-3 py-4">
+            <div className="min-w-0 space-y-1.5 text-[11.5px] leading-tight text-[#475467]">
               <span className="flex items-center gap-1.5">
                 <Droplet className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
                 <span className="truncate">{fastingText}</span>
@@ -316,7 +316,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
         </div>
 
         {/* Price bar */}
-        <div className="flex items-center justify-between gap-3 border-t border-[#F3DC9A] bg-[#FFF8E1] px-5 py-3.5">
+        <div className="flex items-center justify-between gap-3 border-t border-[#F3DC9A] bg-[#FFF8E1] px-5 py-4">
           <div className="min-w-0">
             {memberCount > 1 ? (
               <>

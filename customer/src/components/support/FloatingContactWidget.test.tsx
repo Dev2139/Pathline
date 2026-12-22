@@ -21,9 +21,9 @@ describe('FloatingContactWidget & Contact Config', () => {
   it('builds verified WhatsApp and Call URLs without formatting characters', () => {
     const waUrl = buildWhatsappContactUrl();
     expect(waUrl).toBe(
-      `https://wa.me/9118000002400?text=${encodeURIComponent(BRAND.whatsappDefaultMessage)}`,
+      `https://wa.me/918755245919?text=${encodeURIComponent(BRAND.whatsappDefaultMessage)}`,
     );
-    expect(BRAND.supportTelHref).toBe('tel:+9118000002400');
+    expect(BRAND.supportTelHref).toBe('tel:+918755245919');
     expect(AUTO_COLLAPSE_DELAY_MS).toBe(5000);
   });
 
@@ -38,8 +38,8 @@ describe('FloatingContactWidget & Contact Config', () => {
     expect(html).toContain('data-testid="floating-contact-widget"');
     expect(html).toContain('WhatsApp');
     expect(html).toContain('Call Us');
-    expect(html).toContain('https://wa.me/9118000002400');
-    expect(html).toContain('tel:+9118000002400');
+    expect(html).toContain('https://wa.me/918755245919');
+    expect(html).toContain('tel:+918755245919');
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain('aria-controls="pathline-floating-contact-actions"');
     expect(html.indexOf('WhatsApp')).toBeLessThan(html.indexOf('Call Us'));

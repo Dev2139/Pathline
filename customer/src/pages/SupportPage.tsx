@@ -34,12 +34,18 @@ export const SupportPage: React.FC = () => {
             Need help with a booking, sample collection, payment, or private report access?
           </p>
           <div className="mt-4 flex flex-wrap gap-6 text-sm font-semibold text-[#101828]">
-            <span className="inline-flex items-center gap-2">
+            <a href={BRAND.supportTelHref} className="inline-flex items-center gap-2 hover:text-[#A16207]">
               <PhoneCall className="h-4 w-4 text-[#A16207]" /> {BRAND.supportPhone}
-            </span>
-            <span className="inline-flex items-center gap-2">
+            </a>
+            <a href={`mailto:${BRAND.supportEmail}`} className="inline-flex items-center gap-2 hover:text-[#A16207]">
               <Mail className="h-4 w-4 text-[#A16207]" /> {BRAND.supportEmail}
-            </span>
+            </a>
+            <a href={`mailto:${BRAND.csEmail}`} className="inline-flex items-center gap-2 hover:text-[#A16207]">
+              <Mail className="h-4 w-4 text-[#A16207]" /> {BRAND.csEmail}
+            </a>
+            <a href={`mailto:${BRAND.grievanceEmail}`} className="inline-flex items-center gap-2 hover:text-[#A16207]">
+              <Mail className="h-4 w-4 text-[#A16207]" /> {BRAND.grievanceEmail}
+            </a>
           </div>
         </div>
 

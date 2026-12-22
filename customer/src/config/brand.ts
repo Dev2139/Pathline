@@ -3,6 +3,7 @@ export interface CustomerBrandConfig {
   shortName: string;
   tagline: string;
   supportEmail: string;
+  csEmail: string;
   supportPhone: string;
   supportTelHref: string;
   supportWhatsappNumber: string;
@@ -20,12 +21,12 @@ function normalizePhoneDigits(raw: string): string {
 const resolvedSupportPhone =
   import.meta.env.VITE_SUPPORT_PHONE !== undefined
     ? String(import.meta.env.VITE_SUPPORT_PHONE).trim()
-    : '+91 1800-000-2400';
+    : '+91-8755245919';
 
 const rawWhatsapp =
   import.meta.env.VITE_SUPPORT_WHATSAPP !== undefined
     ? String(import.meta.env.VITE_SUPPORT_WHATSAPP).trim()
-    : '9118000002400';
+    : '918755245919';
 
 const normalizedTelDigits = normalizePhoneDigits(resolvedSupportPhone);
 const normalizedWhatsappDigits = normalizePhoneDigits(rawWhatsapp);
@@ -37,7 +38,8 @@ export const BRAND: CustomerBrandConfig = {
       : 'Pathline Diagnostics',
   shortName: 'Pathline',
   tagline: 'Better health begins at home.',
-  supportEmail: 'care@pathlinehealth.in',
+  supportEmail: 'support@pathline.in',
+  csEmail: 'CS@PATHLINE.IN',
   supportPhone: resolvedSupportPhone,
   supportTelHref: normalizedTelDigits
     ? `tel:+${normalizedTelDigits.startsWith('91') ? normalizedTelDigits : `91${normalizedTelDigits}`}`
@@ -49,7 +51,7 @@ export const BRAND: CustomerBrandConfig = {
     : '',
   whatsappDefaultMessage:
     'Hello Pathline Diagnostics, I would like to enquire about diagnostic tests and health checkup packages. Please assist me.',
-  grievanceEmail: 'grievance@pathlinehealth.in',
+  grievanceEmail: 'GREVIENCE@PATHLINE.IN',
   cityDefault: 'Haldwani',
   pincodeDefault: '263139',
   announcementText:

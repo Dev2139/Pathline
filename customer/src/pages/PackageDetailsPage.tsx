@@ -226,8 +226,8 @@ export const PackageDetailsPage: React.FC = () => {
   const aliases = (pkg.aliases ?? []).filter((a) => a.toLowerCase() !== pkg.name.toLowerCase());
   const visibleAliases = showAllAliases ? aliases : aliases.slice(0, 3);
 
-  const supportPhone = pkg.supportConfig?.supportPhone || '+91 1800-000-2400';
-  const supportWhatsapp = (pkg.supportConfig?.supportWhatsapp || '9118000002400').replace(/\D/g, '');
+  const supportPhone = pkg.supportConfig?.supportPhone || '+91-8755245919';
+  const supportWhatsapp = (pkg.supportConfig?.supportWhatsapp || '918755245919').replace(/\D/g, '');
   const whatsappMessage = encodeURIComponent(
     `Hello Pathline Diagnostics, I would like assistance booking ${pkg.name}${
       cityName ? ` in ${cityName}` : ''
