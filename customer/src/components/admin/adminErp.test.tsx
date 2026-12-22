@@ -490,3 +490,138 @@ it('resolves the dedicated admin editors and removes obsolete navigation',()=>{
  expect(renderInPortal(<AdminPortalWorkspace routePath="catalog/tests/new"/>,stateUser)).toContain('Create New Pathology Test')
  expect(renderInPortal(<AdminPortalWorkspace routePath="catalog/packages/new"/>,stateUser)).toContain('Create New Health Package')
 })
+
+it('renders upgraded 6-col Categories, 9-col Tests/Packages/Labs, 7-col Service PINs, and Pricing Slabs calculator', () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  qc.setQueryData(['admin', 'categories'], [
+    {
+      _id: 'cat-1',
+      name: 'Diabetes & Blood Sugar',
+      slug: 'diabetes',
+      description: 'Glycemic screening panels',
+      displayOrder: 1,
+      isActive: true,
+      testsCount: 4,
+      packagesCount: 5,
+    },
+  ]);
+  const catHtml = renderInPortal(<AdminPortalWorkspace routePath="categories" />, stateUser, qc);
+  expect(catHtml).toContain('Category Name &amp; Slug');
+  expect(catHtml).toContain('Tests &amp; Packages Count');
+  expect(catHtml).not.toContain('Group Type');
+  expect(catHtml).toContain('4 Tests');
+  expect(catHtml).toContain('5 Pkgs');
+
+  qc.setQueryData(['admin', 'tests'], [
+    {
+      _id: 'test-1',
+      code: 'PL-HBA1C',
+      name: 'HbA1c',
+      categorySlug: 'diabetes',
+      sampleType: 'EDTA Blood',
+      parameterCount: 2,
+      reportTurnaroundHours: 12,
+      mrpPaise: 60000,
+      pricePaise: 50000,
+      diagnosticBrand: 'PATHLINE Diagnostics',
+      eligibleFranchiseCount: 2,
+      inheritedPinCount: 18,
+      isRecommended: true,
+      isActive: true,
+      laboratoryName: 'PATHLINE Diagnostics',
+      clinicalReviewed: true,
+    },
+  ]);
+  const testsHtml = renderInPortal(<AdminPortalWorkspace routePath="tests" />, stateUser, qc);
+  expect(testsHtml).toContain('Test Name &amp; Code');
+  expect(testsHtml).toContain('MRP vs Selling Price');
+  expect(testsHtml).toContain('Covered PINs');
+  expect(testsHtml).toContain('PL-HBA1C');
+
+  qc.setQueryData(['admin', 'lab-performance'], [
+    {
+      _id: 'lab-1',
+      name: 'Pathline Dehradun Central',
+      brandName: 'PATHLINE Diagnostics',
+      laboratoryCode: 'PL-UK-DDN01',
+      laboratoryType: 'Franchise Diagnostic Centre',
+      state: 'Uttarakhand',
+      city: 'Dehradun',
+      branchArea: 'Rajpur Road',
+      primaryPincode: '248001',
+      pincodes: ['248001'],
+      accreditationStatus: 'PENDING_VERIFICATION',
+      contactEmail: 'ddn@pathline.in',
+      contactPhone: '+91-8755245919',
+      contactPersonName: 'Ramesh Negi',
+      contactPersonMobile: '9876543210',
+      contactPersonDesignation: 'Centre Head',
+      verificationStatus: 'APPROVED',
+      isActive: true,
+      reportTurnaroundHours: 12,
+      testsSold: 0,
+      testsCatalogCount: 37,
+      packagesCatalogCount: 5,
+      bookings: 0,
+      grossPaise: 0,
+      commissionPaise: 0,
+      labPayablePaise: 0,
+      contributionPct: 0,
+    },
+  ]);
+  const labsHtml = renderInPortal(<AdminPortalWorkspace routePath="labs" />, stateUser, qc);
+  expect(labsHtml).toContain('Brand &amp; Logo');
+  expect(labsHtml).toContain('Branch / Diagnostics Centre');
+  expect(labsHtml).toContain('Catalog Density');
+  expect(labsHtml).toContain('PL-UK-DDN01');
+  expect(labsHtml).toContain('37 Tests');
+
+  qc.setQueryData(['admin', 'territories'], {
+    cities: [{ _id: 'c1', name: 'Dehradun', slug: 'dehradun', state: 'Uttarakhand', district: 'Dehradun', isActive: true }],
+    areas: [
+      {
+        _id: 'a1',
+        pincode: '248001',
+        locality: 'Dehradun GPO',
+        cityName: 'Dehradun',
+        district: 'Dehradun',
+        state: 'Uttarakhand',
+        isActive: true,
+        coveringLabsCount: 0,
+        coveringAgentsCount: 0,
+        catalogTestsCount: 0,
+        catalogPackagesCount: 0,
+        status: 'PENDING_COVERAGE',
+      },
+    ],
+  });
+  const pinsHtml = renderInPortal(<AdminPortalWorkspace routePath="territories" />, stateUser, qc);
+  expect(pinsHtml).toContain('PIN Code');
+  expect(pinsHtml).toContain('Active Phlebos');
+  expect(pinsHtml).toContain('Pending Coverage');
+  expect(pinsHtml).toContain('248001');
+
+  qc.setQueryData(['admin', 'pricing-config'], {
+    homeCollectionSlabs: [
+      { _id: 'hc-a', name: 'Category A', description: 'Same Day', ruleType: 'HOME_COLLECTION', collectionChargePaise: 20000, markupPaise: 0, commissionBps: 0, phleboPayoutPaise: 0, isActive: true },
+    ],
+    platformFeeSlabs: [
+      { _id: 'pf-a', name: 'Category A', description: 'Above ₹2,000', ruleType: 'PLATFORM_FEE', collectionChargePaise: 0, markupPaise: 30000, commissionBps: 0, phleboPayoutPaise: 0, minOrderPaise: 200001, maxOrderPaise: null, isActive: true },
+    ],
+    paymentGatewayFees: [
+      { _id: 'gw-1', name: 'Payment Gateway MDR', description: 'MDR', ruleType: 'PAYMENT_GATEWAY', percentageBps: 290, collectionChargePaise: 0, markupPaise: 0, commissionBps: 290, phleboPayoutPaise: 0, isActive: false },
+    ],
+    combinedGatewayPct: 0,
+    agentPayoutRules: [],
+    officialPackages: [
+      { _id: 'pkg-1', name: 'Basic Health Package', pricePaise: 74900, mrpPaise: 135500, b2bCostPaise: null },
+    ],
+    centralCatalogueStandaloneCount: 37,
+  });
+  const pricingHtml = renderInPortal(<AdminPortalWorkspace routePath="pricing-slabs" />, stateUser, qc);
+  expect(pricingHtml).toContain('Live Diagnostic Net Profit Calculator');
+  expect(pricingHtml).toContain('Home Collection Slabs');
+  expect(pricingHtml).toContain('Platform Fee Slabs');
+  expect(pricingHtml).toContain('Payment Gateway Fee');
+  expect(pricingHtml).toContain('Basic Health Package');
+});

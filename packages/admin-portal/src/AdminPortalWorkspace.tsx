@@ -1,9 +1,3 @@
-import { TestEditorPage } from './pages/erp/TestEditorPage.js';
-import { PackageEditorPage } from './pages/erp/PackageEditorPage.js';
-import { CategoriesErpPage as AdminCategories } from './pages/erp/CategoriesManagementSection.js';
-import { TestsErpPage as AdminTests } from './pages/erp/TestsManagementSection.js';
-import { FranchiseDirectory, ZoneDirectory } from './pages/erp/NetworkDirectory.js';
-import { PricingSettings } from './pages/erp/PricingSettings.js';
 import React from 'react';
 import { useAdminPortal } from './context/AdminPortalContext.js';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.js';
@@ -47,8 +41,10 @@ import {
 import {
   CategoriesErpPage,
   LabsErpPage,
+  PackageEditorPage,
   PricingProfitMasterPage,
   ServicePinsErpPage,
+  TestEditorPage,
   TestsErpPage,
 } from './pages/erp/AdminCatalogErpPages.js';
 import {
@@ -93,6 +89,16 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
     if (clean.startsWith('super-admin/labs/') || clean.startsWith('labs/')) {
       const labId = clean.split('/').slice(-1)[0] ?? '';
       return <StateLaboratoryDetailPage labId={labId} />;
+    }
+    const saEditor = /^(?:(?:super|super-admin)\/)?catalog\/(tests|packages)\/(new|[^/]+)(\/edit)?$/i.exec(clean);
+    if (saEditor) {
+      const id = saEditor[2] === 'new' ? undefined : saEditor[2];
+      const mode = !id ? 'new' : saEditor[3] ? 'edit' : 'view';
+      return saEditor[1] === 'tests' ? (
+        <TestEditorPage key={clean} mode={mode} testId={id} />
+      ) : (
+        <PackageEditorPage key={clean} mode={mode} packageId={id} />
+      );
     }
 
     switch (clean) {
@@ -267,7 +273,7 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
     return <StateLaboratoryDetailPage labId={labId} />;
   }
 
-  const editor = /^catalog\/(tests|packages)\/(new|[a-f\d]{24})(\/edit)?$/i.exec(section);
+  const editor = /^catalog\/(tests|packages)\/(new|[^/]+)(\/edit)?$/i.exec(section);
   if (editor) {
     const id = editor[2] === 'new' ? undefined : editor[2];
     const mode = !id ? 'new' : editor[3] ? 'edit' : 'view';
@@ -280,17 +286,17 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
     case 'dashboard':
       return <AdminDashboardPage onNavigate={onNavigate} />;
     case 'categories':
-      return <AdminCategories />;
+      return <CategoriesErpPage />;
     case 'tests':
-      return <AdminTests initialOpenNew={initialOpenNew} />;
+      return <TestsErpPage initialOpenNew={initialOpenNew} />;
     case 'packages':
       return <PackageManagementPage initialOpenNew={initialOpenNew} />;
     case 'labs':
-      return <FranchiseDirectory />;
+      return <LabsErpPage />;
     case 'territories':
-      return <ZoneDirectory />;
+      return <ServicePinsErpPage />;
     case 'pricing-slabs':
-      return <PricingSettings />;
+      return <PricingProfitMasterPage />;
     case 'bookings':
       return <PatientBookingsErpPage />;
     case 'bookings-directory':

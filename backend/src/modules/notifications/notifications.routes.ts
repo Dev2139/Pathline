@@ -1,5 +1,6 @@
 import { Router, type Router as RouterType } from 'express';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { env } from '../../config/env.js';
 import { extractBearerOrCookieToken } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
@@ -7,6 +8,16 @@ import { NotificationModel } from '../../models/Identity.js';
 import { sendSuccess } from '../../utils/response.js';
 
 export const notificationsRouter: RouterType = Router();
+
+function buildRecipientScopeFilter(userId: string, portalScope: string) {
+  const broadcastClause = { recipientUserId: null, recipientPortalScope: portalScope };
+  if (mongoose.Types.ObjectId.isValid(userId)) {
+    return {
+      $or: [{ recipientUserId: new mongoose.Types.ObjectId(userId) }, broadcastClause],
+    };
+  }
+  return broadcastClause;
+}
 
 function decodeAnyPrincipal(req: Parameters<RouterType['get']>[1] extends (a: infer R, ...rest: never[]) => unknown ? R : never) {
   const token =
@@ -30,12 +41,7 @@ function decodeAnyPrincipal(req: Parameters<RouterType['get']>[1] extends (a: in
 notificationsRouter.get('/', async (req, res, next) => {
   try {
     const { userId, portalScope } = decodeAnyPrincipal(req);
-    const items = await NotificationModel.find({
-      $or: [
-        { recipientUserId: userId },
-        { recipientUserId: null, recipientPortalScope: portalScope },
-      ],
-    })
+    const items = await NotificationModel.find(buildRecipientScopeFilter(userId, portalScope))
       .sort({ createdAt: -1 })
       .limit(40)
       .lean();
@@ -50,13 +56,13 @@ notificationsRouter.get('/', async (req, res, next) => {
 notificationsRouter.patch('/:id/read', async (req, res, next) => {
   try {
     const { userId, portalScope } = decodeAnyPrincipal(req);
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      throw new AppError('Notification not found', 404, 'NOT_FOUND');
+    }
     const updated = await NotificationModel.findOneAndUpdate(
       {
         _id: req.params.id,
-        $or: [
-          { recipientUserId: userId },
-          { recipientUserId: null, recipientPortalScope: portalScope },
-        ],
+        ...buildRecipientScopeFilter(userId, portalScope),
       },
       { $set: { isRead: true, readAt: new Date() } },
       { new: true },
@@ -74,10 +80,7 @@ notificationsRouter.patch('/read-all', async (req, res, next) => {
     await NotificationModel.updateMany(
       {
         isRead: false,
-        $or: [
-          { recipientUserId: userId },
-          { recipientUserId: null, recipientPortalScope: portalScope },
-        ],
+        ...buildRecipientScopeFilter(userId, portalScope),
       },
       { $set: { isRead: true, readAt: new Date() } },
     );
