@@ -15,14 +15,33 @@ export class AppError extends Error {
   }
 }
 
-export function errorHandler(
-  err: unknown,
-  req: Request,
-  res: Response,
-  _next: NextFunction,
-): void {
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
   const correlationId = req.correlationId ?? 'unknown';
 
+  if (
+    err instanceof Error &&
+    ['JsonWebTokenError', 'NotBeforeError', 'TokenExpiredError'].includes(err.name)
+  ) {
+    err = new AppError('Invalid or expired session', 401, 'INVALID_TOKEN');
+  } else if (err instanceof Error && 'code' in err && err.code === 11000) {
+    err = new AppError('Record already exists', 409, 'DUPLICATE_RECORD');
+  } else if (
+    err instanceof Error &&
+    [
+      'MongoServerSelectionError',
+      'MongooseServerSelectionError',
+      'MongoNetworkError',
+      'MongoNetworkTimeoutError',
+      'MongoTopologyClosedError',
+      'MongoNotConnectedError',
+      'MongoPoolClearedError',
+    ].includes(err.name)
+  ) {
+    logger.error({ correlationId, errorType: err.name }, 'Database unavailable');
+    err = new AppError('Database temporarily unavailable.', 503, 'SERVICE_UNAVAILABLE');
+  } else if (err instanceof SyntaxError && 'type' in err && err.type === 'entity.parse.failed') {
+    err = new AppError('Malformed JSON', 400, 'INVALID_JSON');
+  }
   if (err instanceof ZodError) {
     const body: ApiErrorResponse = {
       success: false,
@@ -54,7 +73,19 @@ export function errorHandler(
     return;
   }
 
-  logger.error({ errorCode: err instanceof Error && 'code' in err && typeof err.code === 'number' ? err.code : undefined, errorType: err instanceof Error ? err.name : 'Unknown', correlationId, path: req.path, method: req.method }, 'Unhandled error');
+  logger.error(
+    {
+      errorCode:
+        err instanceof Error && 'code' in err && typeof err.code === 'number'
+          ? err.code
+          : undefined,
+      errorType: err instanceof Error ? err.name : 'Unknown',
+      correlationId,
+      route: req.route?.path,
+      method: req.method,
+    },
+    'Unhandled error',
+  );
   const body: ApiErrorResponse = {
     success: false,
     error: {

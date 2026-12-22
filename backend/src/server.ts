@@ -1,13 +1,13 @@
 import { createServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
-import mongoose from 'mongoose';
+import { ensureDatabase } from './config/database.js';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { setSocketServer } from './sockets/realtime.js';
 
 async function bootstrap(): Promise<void> {
-  const app = createApp();
+  const app = createApp({ manageDatabase: true });
   const httpServer = createServer(app);
 
   const io = new SocketIOServer(httpServer, {
@@ -34,17 +34,18 @@ async function bootstrap(): Promise<void> {
   });
 
   try {
-    await mongoose.connect(env.MONGO_URI);
+    await ensureDatabase();
     logger.info('Connected to MongoDB');
   } catch (err) {
-    logger.warn({ err }, 'MongoDB connection unavailable at startup; readiness will report degraded');
+    logger.warn(
+      { errorType: err instanceof Error ? err.name : 'Unknown' },
+      'MongoDB connection unavailable at startup; readiness will report degraded',
+    );
   }
 
-  if (!process.env.VERCEL) {
-    httpServer.listen(env.PORT, () => {
-      logger.info({ port: env.PORT, env: env.NODE_ENV }, `${env.BRAND_NAME} backend listening`);
-    });
-  }
+  httpServer.listen(env.PORT, () => {
+    logger.info({ port: env.PORT, env: env.NODE_ENV }, `${env.BRAND_NAME} backend listening`);
+  });
 }
 
-void bootstrap();
+if (!process.env.VERCEL) void bootstrap();

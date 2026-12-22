@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { mobile, otpCode, requestOtp, consumeOtp, limitOtpIp } from '../../services/customerOtp.js';
 import { Router, type Router as RouterType } from 'express';
 import argon2 from 'argon2';
@@ -580,7 +581,7 @@ async function resolveAuthenticatedUserFromRequest(req: Parameters<typeof extrac
   };
 
   const userId = decoded.userId ?? decoded.sub;
-  if (!userId) throw new AppError('Invalid session token', 401, 'INVALID_TOKEN');
+  if (!userId||!mongoose.isObjectIdOrHexString(userId)) throw new AppError('Invalid session token', 401, 'INVALID_TOKEN');
 
   let user: IUser | null = await UserModel.findById(userId);
   if (!user && decoded.portalScope === 'customer') {

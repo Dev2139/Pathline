@@ -4,11 +4,12 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
 import swaggerUi from 'swagger-ui-express';
-import mongoose from 'mongoose';
+import { ensureDatabase, pingDatabase } from './config/database.js';
+import { logger } from './config/logger.js';
 import { env } from './config/env.js';
 import { openApiSpec } from './config/swagger.js';
 import { correlationIdMiddleware } from './middleware/correlationId.js';
-import { errorHandler } from './middleware/errorHandler.js';
+import { AppError, errorHandler } from './middleware/errorHandler.js';
 import { sendSuccess } from './utils/response.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
@@ -36,7 +37,7 @@ const REQUIRED_PRODUCTION_ORIGINS = [
   'https://pathlinecustomer.netlify.app',
 ];
 
-export function createApp(): Express {
+export function createApp({ manageDatabase = false } = {}): Express {
   const app = express();
   const allowedOrigins = new Set(
     [...REQUIRED_PRODUCTION_ORIGINS, ...env.CORS_ORIGINS.split(',')]
@@ -66,7 +67,7 @@ export function createApp(): Express {
           return;
         }
 
-        callback(new Error('Origin not allowed by CORS'));
+        callback(new AppError('Origin not allowed by CORS', 403, 'ORIGIN_DENIED'));
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -86,7 +87,10 @@ export function createApp(): Express {
     rateLimit({
       windowMs: 60 * 1000,
       max: env.NODE_ENV === 'production' ? 300 : 1000,
-      message: { success: false, error: { code: 'RATE_LIMIT', message: 'Too many requests. Try again later.' } },
+      message: {
+        success: false,
+        error: { code: 'RATE_LIMIT', message: 'Too many requests. Try again later.' },
+      },
       standardHeaders: true,
       legacyHeaders: false,
     }),
@@ -118,46 +122,34 @@ export function createApp(): Express {
     });
   });
 
-  apiV1.get('/ready', (req, res) => {
-    const mongoReady = mongoose.connection.readyState === 1;
-    sendSuccess(
-      req,
-      res,
-      {
-        status: mongoReady ? 'ready' : 'degraded',
-        dependencies: {
-          mongodb: mongoReady ? 'connected' : 'disconnected',
-        },
-      },
-      mongoReady ? 200 : 503,
-    );
-  });
-
-  apiV1.get('/health/ready', async (req, res) => {
-    const mongoReady = mongoose.connection.readyState === 1;
-    let dbCheck: 'connected' | 'disconnected' | 'timeout' = mongoReady ? 'connected' : 'disconnected';
-
-    if (mongoReady && mongoose.connection.db) {
+  if (manageDatabase) {
+    apiV1.use(async (req, res, next) => {
       try {
-        const timeout = new Promise<never>((_, reject) => {
-          setTimeout(() => reject(new Error('db-timeout')), 2500);
-        });
-        await Promise.race([mongoose.connection.db.admin().ping(), timeout]);
-        dbCheck = 'connected';
-      } catch {
-        dbCheck = 'timeout';
+        await ensureDatabase();
+        next();
+      } catch (error) {
+        logger.error(
+          {
+            correlationId: req.correlationId,
+            errorType: error instanceof Error ? error.name : 'Unknown',
+            code: error instanceof Error && 'code' in error ? error.code : undefined,
+          },
+          'MongoDB connection failed',
+        );
+        if (['/ready', '/health/ready'].includes(req.path)) return next();
+        next(new AppError('Database temporarily unavailable.', 503, 'SERVICE_UNAVAILABLE'));
       }
-    }
-
-    const ready = dbCheck === 'connected';
+    });
+  }
+  apiV1.get(['/ready', '/health/ready'], async (req, res) => {
+    const ready = await pingDatabase();
+    res.setHeader('Cache-Control', 'no-store');
     sendSuccess(
       req,
       res,
       {
         status: ready ? 'ready' : 'degraded',
-        dependencies: {
-          mongodb: dbCheck,
-        },
+        dependencies: { mongodb: ready ? 'connected' : 'disconnected' },
       },
       ready ? 200 : 503,
     );
@@ -180,8 +172,8 @@ export function createApp(): Express {
   apiV1.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
   app.use('/api/v1', apiV1);
+  app.use((_req, _res, next) => next(new AppError('Route not found', 404, 'NOT_FOUND')));
   app.use(errorHandler);
 
   return app;
 }
-

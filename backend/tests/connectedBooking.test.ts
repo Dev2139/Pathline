@@ -14,7 +14,7 @@ import {
   CollectionSlotModel,
   CustomerPaymentModel,
 } from '../src/models/CustomerBooking.js';
-import { CityModel, ServiceAreaModel } from '../src/models/Location.js';
+import { StateModel, CityModel, ServiceAreaModel } from '../src/models/Location.js';
 import { LaboratoryModel, CollectionAgentModel } from '../src/models/Partner.js';
 import { CompensationRuleModel, EarningTransactionModel } from '../src/models/Earnings.js';
 import { HealthPackageModel, TestModel } from '../src/models/Catalogue.js';
@@ -29,9 +29,9 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
     const api = request(app);
 
     const phone = '9198765432';
-    const city = 'Test City',
-      state = 'Test State',
-      pincode = '380015';
+    const city = 'Dehradun',
+      state = 'Uttarakhand',
+      pincode = '248001';
     const lab = new mongoose.Types.ObjectId();
     const otherLab = new mongoose.Types.ObjectId();
     const agent = new mongoose.Types.ObjectId();
@@ -79,6 +79,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       await post('', 'auth/send-otp', { phone }).expect(200);
       const login = await post('', 'auth/verify-otp', { phone, code }).expect(200);
       customer = login.body.data.accessToken;
+      await get(customer, 'auth/me').expect(200);
       const account = await CustomerAccountModel.findOneAndUpdate(
         { phone },
         { $set: { fullName: 'Test Patient' } },
@@ -89,6 +90,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         subject: String(other._id),
         audience: 'customer',
       });
+      await StateModel.create({ name: state, code: 'UK', operationalStatus: 'ACTIVE' });
       const c = await CityModel.create({
         name: city,
         slug: 'test-city',
@@ -97,7 +99,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         landmarkIconKey: 'test',
       });
       cityId = String(c._id);
-      await ServiceAreaModel.create({ cityId: c._id, pincode, homeCollectionAvailable: true });
+      await ServiceAreaModel.create({ cityId: c._id, state, cityName: city, pincode, homeCollectionAvailable: true });
       await CustomerAddressModel.collection.insertOne({
         _id: address,
         customerId,
@@ -122,7 +124,8 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
           ...region,
           isActive: true,
           verificationStatus: 'APPROVED',
-          pincodes: [pincode],
+          businessModel: 'FRANCHISE',
+          pincodes: id === lab ? [pincode] : [],
         });
       await TestModel.collection.insertOne({
         _id: test,
@@ -242,9 +245,8 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
             fastingConfirmed: true,
             quantityMl: 2,
           }).expect(200);
-          await post(collector, assignment + '/status', { nextStatus: 'SAMPLE_IN_TRANSIT' }).expect(
-            200,
-          );
+          const transit = await post(collector, assignment + '/status', { nextStatus: 'SAMPLE_IN_TRANSIT' });
+          expect(transit.status, transit.body.error?.message).toBe(200);
         }
         const sample = await SampleModel.findOne({ bookingId: id }).orFail();
         const custody = 'laboratory/samples/' + sample._id + '/custody';

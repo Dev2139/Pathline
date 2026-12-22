@@ -36,11 +36,25 @@ const envSchema = z
       ),
   })
   .superRefine((config, context) => {
+    if (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging' || process.env.VERCEL) {
+      for (const key of ['MONGO_URI', 'JWT_ACCESS_SECRET'] as const) {
+        if (!process.env[key]?.trim() || config[key].startsWith('dev-only-')) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key],
+            message: 'Required deployment setting missing or unsafe.',
+          });
+        }
+      }
+    }
     const allowedTestPhones = config.OTP_TEST_ALLOWED_PHONES.split(',')
       .map((phone) => phone.trim())
       .filter(Boolean);
 
-    if (config.OTP_TEST_MODE && (!['development', 'test'].includes(config.NODE_ENV) || process.env.VERCEL)) {
+    if (
+      config.OTP_TEST_MODE &&
+      (!['development', 'test'].includes(config.NODE_ENV) || process.env.VERCEL)
+    ) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['OTP_TEST_MODE'],
@@ -61,9 +75,21 @@ const envSchema = z
         message: 'Approved test phones must be comma-separated 10-digit Indian mobile numbers.',
       });
     }
-
   });
 
 export type EnvConfig = z.infer<typeof envSchema>;
 
-export const env: EnvConfig = envSchema.parse(process.env);
+export const env: EnvConfig = envSchema.parse({
+  ...process.env,
+  ...Object.fromEntries(
+    [
+      'OTP_HASH_SECRET',
+      'COLLECTION_PIN_ENCRYPTION_KEY',
+      'OTP_TEST_CODE',
+      'SMS_PROVIDER',
+      'REDIS_URL',
+    ]
+      .filter((key) => process.env[key]?.trim() === '')
+      .map((key) => [key, undefined]),
+  ),
+});

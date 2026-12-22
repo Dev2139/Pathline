@@ -7,17 +7,12 @@ import { authenticatePortal, recordAuditLog, requirePermission } from '../../mid
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { buildActiveStateRegexList } from '../../utils/franchiseCatalogue.js';
-import {
-  ensureUttarakhandLocationsSynced,
-  getCityMetaForUttarakhand,
-  loadUttarakhandPinsFromExcel,
-} from '../../utils/uttarakhandPinsExcel.js';
+import { getCityMetaForUttarakhand } from '../../utils/uttarakhandPinsExcel.js';
 
 export const locationsRouter: RouterType = Router();
 
 locationsRouter.get('/cities', async (req, res, next) => {
   try {
-    await ensureUttarakhandLocationsSynced();
     const popularOnly = req.query.popular === 'true';
     const activeStates = await buildActiveStateRegexList();
     if (activeStates.length === 0) {
@@ -45,7 +40,6 @@ locationsRouter.get('/cities', async (req, res, next) => {
 
 locationsRouter.get('/search', async (req, res, next) => {
   try {
-    await ensureUttarakhandLocationsSynced();
     const q = String(req.query.q ?? '').trim();
     if (!q) {
       sendSuccess(req, res, { cities: [], areas: [] });
@@ -105,7 +99,7 @@ locationsRouter.get('/search', async (req, res, next) => {
         a.cityId && typeof a.cityId === 'object' && '_id' in a.cityId
           ? a.cityId
           : a.citySlug
-            ? fallbackCityMap.get(String(a.citySlug).toLowerCase()) ?? a.cityId
+            ? (fallbackCityMap.get(String(a.citySlug).toLowerCase()) ?? a.cityId)
             : a.cityId;
       return {
         ...a,
@@ -122,7 +116,6 @@ locationsRouter.get('/search', async (req, res, next) => {
 
 locationsRouter.get('/cities/:cityId/areas', async (req, res, next) => {
   try {
-    await ensureUttarakhandLocationsSynced();
     const activeStates = await buildActiveStateRegexList();
     if (activeStates.length === 0) {
       sendSuccess(req, res, []);
@@ -157,7 +150,6 @@ locationsRouter.get('/cities/:cityId/areas', async (req, res, next) => {
 
 locationsRouter.get('/serviceability', async (req, res, next) => {
   try {
-    await ensureUttarakhandLocationsSynced();
     const pincode = String(req.query.pincode ?? '').trim();
     if (!/^[1-9]\d{5}$/.test(pincode)) {
       sendSuccess(req, res, {
@@ -186,32 +178,17 @@ locationsRouter.get('/serviceability', async (req, res, next) => {
       .populate('cityId')
       .lean();
 
-    const uttarakhandActive = activeStates.some((rx) => rx.test('Uttarakhand'));
-    const excelMatch = uttarakhandActive
-      ? loadUttarakhandPinsFromExcel().pinMap.get(pincode)
-      : undefined;
-
-    if ((area && (area.homeCollectionAvailable || area.isServiceable)) || excelMatch) {
+    if (area && area.isServiceable !== false && area.homeCollectionAvailable) {
       const resolvedCity =
-        (area?.cityId && typeof area.cityId === 'object' && '_id' in area.cityId
+        area.cityId && typeof area.cityId === 'object' && 'name' in area.cityId
           ? area.cityId
-          : null) ||
-        (area?.citySlug || excelMatch?.citySlug
-          ? await CityModel.findOne({
-              slug: area?.citySlug || excelMatch?.citySlug,
-              isActive: true,
-              state: { $in: activeStates },
-            }).lean()
-          : null) ||
-        (area?.cityName || excelMatch?.city
-          ? {
-              _id: `uk-${excelMatch?.citySlug || 'city'}`,
-              name: area?.cityName || excelMatch?.city || '',
-              state: area?.state || excelMatch?.state || 'Uttarakhand',
-              district: area?.district || excelMatch?.district,
-            }
-          : null);
-
+          : area.citySlug
+            ? await CityModel.findOne({
+                slug: area.citySlug,
+                isActive: true,
+                state: { $in: activeStates },
+              }).lean()
+            : null;
       const franchiseCount = await LaboratoryModel.countDocuments({
         businessModel: 'FRANCHISE',
         isActive: true,
@@ -220,23 +197,20 @@ locationsRouter.get('/serviceability', async (req, res, next) => {
         pincodes: pincode,
       });
 
-      const resolvedLocality =
-        area?.locality || area?.areaName || excelMatch?.area || area?.cityName || excelMatch?.city || '';
-      const resolvedCityName =
-        resolvedCity && 'name' in resolvedCity ? String(resolvedCity.name) : area?.cityName || '';
+      const resolvedLocality = area.locality || area.areaName || area.cityName || '';
 
       sendSuccess(req, res, {
         serviceable: true,
         franchiseAssigned: franchiseCount > 0,
         availableLabCount: franchiseCount,
         pincode,
-        district: area?.district || excelMatch?.district || '',
+        district: area.district || '',
         locality: resolvedLocality,
         city: resolvedCity,
         message:
           franchiseCount > 0
             ? 'Great! Home sample collection is available in your area.'
-            : `Home collection & doorstep bookings available in ${resolvedLocality}${resolvedCityName ? `, ${resolvedCityName}` : ''}.`,
+            : 'This PIN is registered. Franchise coverage is pending.',
       });
       return;
     }
@@ -254,8 +228,9 @@ locationsRouter.get('/serviceability', async (req, res, next) => {
 
 locationsRouter.get('/service-pins', async (req, res, next) => {
   try {
-    await ensureUttarakhandLocationsSynced();
-    const q = String(req.query.q ?? '').trim().toLowerCase();
+    const q = String(req.query.q ?? '')
+      .trim()
+      .toLowerCase();
     const stateFilter = String(req.query.state ?? '').trim();
     const activeStates = await buildActiveStateRegexList();
     if (activeStates.length === 0) {
@@ -345,7 +320,11 @@ locationsRouter.get('/service-pins', async (req, res, next) => {
     );
 
     const filtered = allItems.filter((item) => {
-      if (stateFilter && stateFilter !== 'ALL' && item.state.toLowerCase() !== stateFilter.toLowerCase()) {
+      if (
+        stateFilter &&
+        stateFilter !== 'ALL' &&
+        item.state.toLowerCase() !== stateFilter.toLowerCase()
+      ) {
         return false;
       }
       if (!q) return true;
