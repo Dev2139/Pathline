@@ -559,46 +559,160 @@ authRouter.post('/logout', async (req, res, next) => {
   }
 });
 
+async function resolveAuthenticatedUserFromRequest(req: Parameters<typeof extractBearerOrCookieToken>[0]): Promise<{
+  user: IUser;
+  activeScope: PortalAudience;
+}> {
+  const token =
+    extractBearerOrCookieToken(req) ??
+    (req.cookies?.pathline_customer_session as string | undefined) ??
+    null;
+  if (!token) {
+    throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
+  }
+
+  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as {
+    userId?: string;
+    sub?: string;
+    portalScope?: PortalAudience;
+    aud?: string;
+    tokenVersion?: number;
+  };
+
+  const userId = decoded.userId ?? decoded.sub;
+  if (!userId) throw new AppError('Invalid session token', 401, 'INVALID_TOKEN');
+
+  let user: IUser | null = await UserModel.findById(userId);
+  if (!user && decoded.portalScope === 'customer') {
+    const customer = await CustomerAccountModel.findById(userId);
+    if (customer && customer.status === 'ACTIVE') {
+      user = await findOrProvisionCustomerUser(customer);
+    }
+  }
+
+  if (!user || user.status !== 'ACTIVE') {
+    throw new AppError('Account is suspended or inactive.', 403, 'ACCOUNT_INACTIVE');
+  }
+  if (typeof decoded.tokenVersion === 'number' && decoded.tokenVersion !== user.tokenVersion) {
+    throw new AppError('Session has been revoked.', 401, 'SESSION_REVOKED');
+  }
+
+  return { user, activeScope: decoded.portalScope ?? user.portalScope };
+}
+
+const updateSelfProfileSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
+  })
+  .strict();
+
+const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newPassword: z
+      .string()
+      .min(8, 'New password must be at least 8 characters')
+      .max(128),
+  })
+  .strict();
+
 authRouter.get('/me', async (req, res, next) => {
   try {
-    const token =
-      extractBearerOrCookieToken(req) ??
-      (req.cookies?.pathline_customer_session as string | undefined) ??
-      null;
-    if (!token) {
-      throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
-    }
-
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as {
-      userId?: string;
-      sub?: string;
-      portalScope?: PortalAudience;
-      aud?: string;
-      tokenVersion?: number;
-    };
-
-    const userId = decoded.userId ?? decoded.sub;
-    if (!userId) throw new AppError('Invalid session token', 401, 'INVALID_TOKEN');
-
-    let user: IUser | null = await UserModel.findById(userId);
-    if (!user && decoded.portalScope === 'customer') {
-      const customer = await CustomerAccountModel.findById(userId);
-      if (customer && customer.status === 'ACTIVE') {
-        user = await findOrProvisionCustomerUser(customer);
-      }
-    }
-
-    if (!user || user.status !== 'ACTIVE') {
-      throw new AppError('Account is suspended or inactive.', 403, 'ACCOUNT_INACTIVE');
-    }
-    if (typeof decoded.tokenVersion === 'number' && decoded.tokenVersion !== user.tokenVersion) {
-      throw new AppError('Session has been revoked.', 401, 'SESSION_REVOKED');
-    }
-
-    const activeScope = decoded.portalScope ?? user.portalScope;
+    const { user, activeScope } = await resolveAuthenticatedUserFromRequest(req);
     const extras = await resolveUserOperationalContext(user);
     sendSuccess(req, res, {
       user: toAuthUserSummary(user, activeScope, extras),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.patch('/me', async (req, res, next) => {
+  try {
+    const { user, activeScope } = await resolveAuthenticatedUserFromRequest(req);
+    const body = updateSelfProfileSchema.parse(req.body);
+
+    user.fullName = body.fullName;
+    await user.save();
+
+    if (user.customerAccountId) {
+      await CustomerAccountModel.findByIdAndUpdate(user.customerAccountId, {
+        fullName: body.fullName,
+      });
+    }
+
+    await recordAuditLog(req, {
+      action: 'SELF_PROFILE_UPDATED',
+      resourceType: 'User',
+      resourceId: String(user._id),
+      summary: `${user.email ?? user.phone} updated display name`,
+    });
+
+    const extras = await resolveUserOperationalContext(user);
+    sendSuccess(req, res, {
+      user: toAuthUserSummary(user, activeScope, extras),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/change-password', authAttemptRateLimit, async (req, res, next) => {
+  try {
+    const { user, activeScope } = await resolveAuthenticatedUserFromRequest(req);
+    const body = changePasswordSchema.parse(req.body);
+
+    if (!user.passwordHash) {
+      throw new AppError(
+        'Password login is not configured for this account.',
+        400,
+        'PASSWORD_NOT_SET',
+      );
+    }
+
+    const matchesCurrent = await argon2.verify(user.passwordHash, body.currentPassword);
+    if (!matchesCurrent) {
+      throw new AppError('Current password is incorrect.', 401, 'INVALID_PASSWORD');
+    }
+
+    if (body.currentPassword === body.newPassword) {
+      throw new AppError(
+        'New password must be different from your current password.',
+        400,
+        'PASSWORD_UNCHANGED',
+      );
+    }
+
+    user.passwordHash = await argon2.hash(body.newPassword);
+    user.failedLoginAttempts = 0;
+    user.lockedUntil = undefined;
+    await user.save();
+
+    await revokeAllUserSessions(String(user._id));
+    const freshUser = await UserModel.findById(user._id);
+    if (!freshUser) {
+      throw new AppError('Account not found.', 404, 'USER_NOT_FOUND');
+    }
+
+    const sessionResult = await createAuthenticatedSession({
+      req,
+      res,
+      user: freshUser,
+      activePortalScope: activeScope,
+      rememberMe: true,
+    });
+
+    await recordAuditLog(req, {
+      action: 'SELF_PASSWORD_CHANGED',
+      resourceType: 'User',
+      resourceId: String(freshUser._id),
+      summary: `${freshUser.email ?? freshUser.phone} changed account password`,
+    });
+
+    sendSuccess(req, res, {
+      changed: true,
+      ...sessionResult,
     });
   } catch (err) {
     next(err);

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { EnterpriseShell } from '@pathline/shared-ui';
+import { AdminProfileDrawer } from './AdminProfileDrawer';
 import {
   ADMIN_NAV_GROUPS,
   AdminPortalProvider,
@@ -368,5 +369,59 @@ describe('Admin & Super Admin ERP navigation & views', () => {
     expect(defaultHtml).toContain('Toggle theme');
     expect(defaultHtml).toContain('aria-label="Sign out"');
     expect(defaultHtml).toContain('Hardik Patel');
+  });
+
+  it('renders AdminProfileDrawer personal actions and supports dialog trigger on EnterpriseShell', () => {
+    const shellWithDrawerHtml = renderToStaticMarkup(
+      <EnterpriseShell
+        portalTitle="STATE ADMIN"
+        variant="admin-modern"
+        collapsibleSidebar={false}
+        showThemeToggle={false}
+        profilePlacement="header"
+        userName="Ananya Kulkarni"
+        userRole="Uttarakhand"
+        navGroups={ADMIN_NAV_GROUPS}
+        activeKey="dashboard"
+        onSelectNav={vi.fn()}
+        onLogout={vi.fn()}
+        renderProfileDrawer={({ close }) => (
+          <div>Custom drawer {typeof close}</div>
+        )}
+      >
+        <div>Dashboard Content</div>
+      </EnterpriseShell>,
+    );
+
+    expect(shellWithDrawerHtml).toContain('aria-label="Administrator profile menu"');
+    expect(shellWithDrawerHtml).toContain('aria-haspopup="dialog"');
+
+    const drawerHtml = renderToStaticMarkup(
+      <AdminProfileDrawer
+        user={{
+          id: 'admin-uk-1',
+          name: 'Ananya Kulkarni',
+          email: 'ananya@pathline.in',
+          phone: '+91-9876543210',
+          role: 'admin',
+          assignedStates: ['Uttarakhand'],
+        }}
+        assignedState="Uttarakhand"
+        onNavigate={vi.fn()}
+        onLogout={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(drawerHtml).toContain('Ananya Kulkarni');
+    expect(drawerHtml).toContain('ananya@pathline.in');
+    expect(drawerHtml).toContain('Uttarakhand');
+    expect(drawerHtml).toContain('Personal Details');
+    expect(drawerHtml).toContain('Save Name');
+    expect(drawerHtml).toContain('Change Password');
+    expect(drawerHtml).toContain('Update Password');
+    expect(drawerHtml).toContain('Activity &amp; Audit Logs');
+    expect(drawerHtml).toContain('Control Tower Overview');
+    expect(drawerHtml).toContain('Logout');
   });
 });

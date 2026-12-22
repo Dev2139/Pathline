@@ -56,6 +56,7 @@ import { customerApiClient, marketplaceService } from '../services/marketplaceSe
 import { agentPortalService, formatInr } from '../services/agentPortalService';
 import { getPortalOrigin } from '../config/portals';
 import { PATHLINE_LOGO_URL } from '../components/common/BrandMark';
+import { AdminProfileDrawer } from '../components/admin/AdminProfileDrawer';
 import { CollectionAgentPortal } from './CollectionAgentPortal';
 
 export const RoleWorkspacePortal: React.FC<{
@@ -425,6 +426,24 @@ export const RoleWorkspacePortal: React.FC<{
       collapsibleSidebar={!isStateAdminDashboard}
       showThemeToggle={!isStateAdminDashboard}
       profilePlacement={isStateAdminDashboard ? 'header' : 'sidebar'}
+      renderProfileDrawer={
+        isStateAdminDashboard
+          ? ({ close }) => (
+              <AdminProfileDrawer
+                user={user}
+                assignedState={assignedPrimaryState}
+                onNavigate={navigateAdminPortal}
+                onLogout={() => {
+                  void marketplaceService.logoutCustomer().finally(() => {
+                    logout();
+                    navigate('/login', { replace: true });
+                  });
+                }}
+                onClose={close}
+              />
+            )
+          : undefined
+      }
       brandLogo={
         <img
           src={PATHLINE_LOGO_URL}

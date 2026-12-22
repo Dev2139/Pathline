@@ -46,6 +46,7 @@ export interface EnterpriseShellProps {
   collapsibleSidebar?: boolean;
   showThemeToggle?: boolean;
   profilePlacement?: 'sidebar' | 'header';
+  renderProfileDrawer?: (controls: { close: () => void }) => React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -66,6 +67,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
   collapsibleSidebar = true,
   showThemeToggle = true,
   profilePlacement = 'sidebar',
+  renderProfileDrawer,
   children,
 }) => {
   const [collapsed, setCollapsed] = useState<boolean>(() => {
@@ -462,14 +464,14 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                 <button
                   type="button"
                   onClick={() => setProfileOpen((open) => !open)}
-                  aria-haspopup="menu"
+                  aria-haspopup={renderProfileDrawer ? 'dialog' : 'menu'}
                   aria-expanded={profileOpen}
                   aria-label="Administrator profile menu"
                   className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E4E7EC] bg-[#FFFCF2] text-[#101828] transition-colors hover:border-[#EAB308] hover:bg-[#FFF8DF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFCC00]"
                 >
                   <User className="h-4 w-4 text-[#A16207]" />
                 </button>
-                {profileOpen ? (
+                {profileOpen && !renderProfileDrawer ? (
                   <div
                     role="menu"
                     aria-label="Administrator account options"
@@ -496,6 +498,23 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
             ) : null}
           </div>
         </header>
+
+        {profilePlacement === 'header' && renderProfileDrawer && profileOpen ? (
+          <div
+            className="fixed inset-0 z-50 flex justify-end"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Administrator profile workspace"
+          >
+            <div
+              className="fixed inset-0 bg-[#101828]/35 backdrop-blur-md transition-opacity"
+              onClick={() => setProfileOpen(false)}
+            />
+            <div className="relative z-10 flex h-full w-full flex-col bg-white shadow-[-16px_0_48px_rgba(16,24,40,0.18)] md:w-1/2">
+              {renderProfileDrawer({ close: () => setProfileOpen(false) })}
+            </div>
+          </div>
+        ) : null}
 
         <main className="flex-1 p-4 sm:p-6">
           {breadcrumbs && breadcrumbs.length > 0 ? (
