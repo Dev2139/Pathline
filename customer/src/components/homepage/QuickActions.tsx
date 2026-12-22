@@ -60,13 +60,13 @@ export function QuickActions({ className = '' }: { className?: string }) {
       <section
         ref={cardRef}
         aria-label="Quick actions"
-        className={`rounded-[24px] border border-[#EFE6CC] bg-white p-4 shadow-[0_24px_60px_rgba(16,24,40,0.18)] sm:p-6 ${className}`}
+        className={`rounded-[24px] border border-[#EFE6CC] bg-white p-4 shadow-[0_24px_60px_rgba(16,24,40,0.18)] sm:p-5 xl:p-6 ${className}`}
       >
-        <p className="font-heading text-[16px] font-medium leading-snug text-[#344054] sm:text-[19px]">
+        <p className="font-heading text-[16px] font-medium leading-snug text-[#344054] sm:text-[17px] xl:text-[18px]">
           Your Trusted Partner for Diagnostic Tests at Home
         </p>
-        <h2 className="mt-1.5 flex items-center gap-1.5 font-heading text-[15px] font-extrabold text-[#A16207] sm:text-[18px]">
-          <ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5" /> Verified Partner Labs Network
+        <h2 className="mt-1.5 flex items-center gap-1.5 font-heading text-[14.5px] font-extrabold text-[#A16207] sm:text-[16px] xl:text-[17px]">
+          <ShieldCheck className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" /> Verified Partner Labs Network
         </h2>
 
         <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-1 lg:gap-3">

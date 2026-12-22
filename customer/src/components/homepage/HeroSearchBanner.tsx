@@ -377,8 +377,8 @@ export function HeroSearchBanner() {
       />
         <section
           {...commonProps}
-          className="absolute inset-y-0 left-0 right-[calc(max(1.5rem,calc((100vw-1360px)/2+1.5rem))+200px)] overflow-hidden bg-white outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
-          style={{ clipPath: 'polygon(0 0, 100% 0, 100% 78%, 0 93%)' }}
+          className="absolute inset-y-0 left-0 right-[calc(max(1.5rem,calc((100vw-1360px)/2+1.5rem))+336px)] overflow-hidden bg-[#FCF9ED] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700] xl:right-[calc(max(1.5rem,calc((100vw-1360px)/2+1.5rem))+372px)]"
+          style={{ clipPath: 'polygon(0 0, 100% 0, 100% 82%, 0 94%)' }}
         >
           <div className="relative h-full overflow-hidden">
             <div
@@ -402,23 +402,9 @@ export function HeroSearchBanner() {
                     aria-hidden={!isActive || undefined}
                     aria-roledescription="slide"
                     aria-label={`${slideIndex + 1} of ${HERO_SLIDES.length}`}
-                    className="relative h-full"
+                    className="relative flex h-full items-center gap-3 bg-[#FCF9ED] pl-[max(1.5rem,calc((100vw-1360px)/2+1.5rem))] pr-3 xl:gap-6 xl:pr-5"
                     style={{ flex: `0 0 calc(100% / ${TRACK_SLIDES.length})` }}
                   >
-                    {shouldLoadImage ? (
-                      <img
-                        src={slide.imageSrc}
-                        alt=""
-                        aria-hidden="true"
-                        loading={isActive ? 'eager' : 'lazy'}
-                        className="absolute inset-0 h-full w-full object-cover object-[64%_50%] lg:object-[50%_50%]"
-                      />
-                    ) : null}
-                    <div className="absolute inset-0 bg-gradient-to-b from-[#FCF9ED]/98 via-[#FCF9ED]/90 to-[#FCF9ED]/35 lg:bg-gradient-to-r lg:from-[#FCF9ED] lg:from-[48%] lg:via-[#FCF9ED]/85 lg:via-[64%] lg:to-transparent lg:to-[80%] xl:from-[42%] xl:via-[#FCF9ED]/80 xl:via-[58%] xl:to-transparent xl:to-[76%]" />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-[#FFF9E4] via-[#FFF9E4]/55 to-transparent"
-                    />
                     <DesktopSlideContent
                       slide={slide}
                       cityName={cityName}
@@ -426,6 +412,17 @@ export function HeroSearchBanner() {
                       active={isActive}
                       uploadDestination={uploadDestination}
                     />
+                    <div className="flex h-full min-w-0 flex-1 items-center justify-center pb-[114px] pt-4 xl:pb-[118px] xl:pt-5">
+                      {shouldLoadImage ? (
+                        <img
+                          src={slide.imageSrc}
+                          alt=""
+                          aria-hidden="true"
+                          loading={isActive ? 'eager' : 'lazy'}
+                          className="h-auto max-h-full w-auto max-w-full rounded-[18px] object-contain shadow-[0_12px_32px_rgba(16,24,40,0.07)]"
+                        />
+                      ) : null}
+                    </div>
                   </div>
                 );
               })}
@@ -436,7 +433,7 @@ export function HeroSearchBanner() {
             Focus the carousel and press Space to stop or resume automatic slide changes.
           </span>
         </section>
-        <QuickActions className="absolute right-[max(1.5rem,calc((100vw-1360px)/2+1.5rem))] top-1/2 z-20 w-[350px] -translate-y-1/2 xl:w-[380px]" />
+        <QuickActions className="absolute right-[max(1.5rem,calc((100vw-1360px)/2+1.5rem))] top-1/2 z-20 w-[316px] -translate-y-1/2 xl:w-[348px]" />
     </div>
   );
 }
@@ -470,24 +467,24 @@ function DesktopSlideContent({
         : '• Pathline Diagnostics Labs •';
 
   return (
-    <div className="relative z-10 flex h-full flex-col justify-center pb-[112px] pl-[max(2.5rem,calc((100vw-1360px)/2+2.5rem))] pr-[190px] pt-5 xl:pr-[210px]">
-      <div className="w-full max-w-[600px]">
+    <div className="relative z-10 flex h-full w-[310px] shrink-0 flex-col justify-center pb-[72px] pt-4 xl:w-[408px] xl:pb-[76px] 2xl:w-[432px]">
+      <div className="w-full">
         <Badge icon={isOrganPanels ? <MapPin className="h-3.5 w-3.5" /> : undefined}>
           {badgeText}
         </Badge>
-        <h1 className="mt-4 max-w-[620px] font-heading text-[40px] font-extrabold leading-[1.05] tracking-tight text-[#101828] xl:text-[48px]">
+        <h1 className="mt-3 font-heading text-[28px] font-extrabold leading-[1.08] tracking-tight text-[#101828] xl:text-[36px] 2xl:text-[40px]">
           {slide.title.map((line) => (
             <span key={line} className="block">
               {line}
             </span>
           ))}
         </h1>
-        <p className="mt-4 text-[14px] font-medium leading-relaxed text-[#475467] sm:text-[15px]">
+        <p className="mt-2.5 text-[13px] font-medium leading-relaxed text-[#475467] xl:text-[14px]">
           {slide.description}
         </p>
 
         {isDoorstepCare ? (
-          <div className="mt-4 space-y-2 text-[13px] font-medium text-[#344054] sm:text-[14px]">
+          <div className="mt-3.5 space-y-2 text-[12.5px] font-medium text-[#344054] xl:text-[13.5px]">
             {slide.desktopHighlights(locationLabel).map((item) => (
               <div key={item} className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 fill-[#FFC700] text-[#9A6700]" />
@@ -498,7 +495,7 @@ function DesktopSlideContent({
         ) : null}
 
         {isOrganPanels ? (
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-3.5 flex flex-wrap gap-2">
             {slide.desktopHighlights(locationLabel).map((item) => (
               <span
                 key={item}
@@ -512,11 +509,11 @@ function DesktopSlideContent({
         ) : null}
 
         {isHealthProgress ? (
-          <div className="mt-4 flex flex-wrap rounded-[10px] bg-white px-3 py-3 shadow-[0_4px_16px_rgba(16,24,40,0.08)]">
+          <div className="mt-3.5 flex flex-wrap rounded-[10px] bg-white px-3 py-2.5 shadow-[0_4px_16px_rgba(16,24,40,0.08)]">
             {slide.desktopHighlights(locationLabel).map((item) => (
               <span
                 key={item}
-                className="flex items-center gap-1.5 px-2 text-[12px] font-semibold text-[#344054] sm:text-[13px]"
+                className="flex items-center gap-1.5 px-2 text-[12px] font-semibold text-[#344054] xl:text-[12.5px]"
               >
                 <Check className="h-4 w-4 text-[#16835D]" />
                 {item}
@@ -526,15 +523,15 @@ function DesktopSlideContent({
         ) : null}
 
         {isPreventiveScreening ? (
-          <div className="mt-3 max-w-[520px] rounded-[10px] border border-[#E5E7EB] bg-white p-3.5 shadow-[0_4px_16px_rgba(16,24,40,0.06)]">
-            <h2 className="text-[15px] font-bold text-[#101828]">
+          <div className="mt-3 rounded-[10px] border border-[#E5E7EB] bg-white p-3 shadow-[0_4px_16px_rgba(16,24,40,0.06)]">
+            <h2 className="text-[14px] font-bold text-[#101828]">
               Essential Preventive Screenings
             </h2>
-            <div className="mt-2.5 grid grid-cols-2 gap-x-5 gap-y-1.5 text-[12px] font-medium text-[#344054] sm:text-[13px]">
+            <div className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1.5 text-[11.5px] font-medium text-[#344054] xl:grid-cols-2 xl:text-[12px]">
               {slide.desktopHighlights(locationLabel).map((item, index) => (
                 <span
                   key={item}
-                  className={`flex items-center gap-1.5 ${index === 2 ? 'col-start-1' : ''}`}
+                  className={`flex items-center gap-1.5 ${index === 2 ? 'xl:col-start-1' : ''}`}
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16835D]" />
                   {item}
@@ -556,13 +553,13 @@ function DesktopSlideContent({
           <a
             href="tel:+918755245919"
             tabIndex={active ? undefined : -1}
-            className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#475467]"
+            className="mt-3.5 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#475467]"
           >
             <Phone className="h-3.5 w-3.5" /> {slide.phoneNote}
           </a>
         ) : null}
         {slide.phoneNote && isHealthProgress ? (
-          <p className="mt-4 text-[12px] font-medium text-[#475467]">
+          <p className="mt-3.5 text-[12px] font-medium text-[#475467]">
             NABL-aligned testing • Doorstep collection in Haldwani •{' '}
             <a href="tel:+918755245919" tabIndex={active ? undefined : -1} className="underline">
               Ph: +91 87552 45919
@@ -570,7 +567,7 @@ function DesktopSlideContent({
           </p>
         ) : null}
         {slide.phoneNote && isPreventiveScreening ? (
-          <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-medium text-[#475467]">
+          <p className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-medium text-[#475467]">
             <span>✓ Doorstep Sample Pickup in Haldwani</span>
             <span>✓ NABL-Aligned Lab Process</span>
             <span>✓ Reports in 12 Hours</span>
@@ -835,7 +832,7 @@ function HeroPagination({
       className={
         mobile
           ? 'mt-2 flex items-center justify-center'
-          : 'absolute bottom-[86px] left-[max(2.5rem,calc((100vw-1360px)/2+2.5rem))] z-20 flex items-center gap-2'
+          : 'absolute bottom-[72px] left-[max(1.5rem,calc((100vw-1360px)/2+1.5rem))] z-20 flex items-center gap-2'
       }
     >
       {HERO_SLIDES.map((slide, index) => (
