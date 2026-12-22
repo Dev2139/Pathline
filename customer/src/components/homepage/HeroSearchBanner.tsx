@@ -40,7 +40,7 @@ const BASE_HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
   {
     id: 'doorstep-care',
     imageSrc:
-      'https://res.cloudinary.com/urzka7oz/image/upload/v1797161769/WhatsApp_Image_2026-12-13_at_1.31.12_PM.jpg',
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797916227/Family_Healthcare_at_Home.png',
     mobileImageSrc:
       'https://res.cloudinary.com/urzka7oz/image/upload/v1797223981/1797177213670.png',
     imageAlt: 'Family receiving doorstep diagnostic sample collection',
@@ -395,7 +395,8 @@ export function HeroSearchBanner() {
                 const isClone = physicalIndex === 0 || physicalIndex === TRACK_SLIDES.length - 1;
                 const isActive = physicalIndex === trackPosition && !isClone;
                 const shouldLoadImage = Math.abs(physicalIndex - trackPosition) <= 1;
-                const isBgSceneSlide = slide.id === 'preventive-screening';
+                const isBgSceneSlide =
+                  slide.id === 'preventive-screening' || slide.id === 'doorstep-care';
                 return (
                   <div
                     key={`${physicalIndex}-${slide.id}`}
