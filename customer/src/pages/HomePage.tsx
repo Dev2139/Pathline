@@ -11,7 +11,22 @@ import { CustomerReviewsSection } from '../components/homepage/CustomerReviewsSe
 import { HomeCallbackBar } from '../components/homepage/HomeCallbackBar';
 import { LifeStageBannerCard } from '../components/homepage/HomepageCards';
 import { LoadingSkeleton } from '../components/ui/Primitives';
+import type { HealthCategory } from '../types/marketplace';
 import { HowPathlineWorks } from '../components/homepage/howItWorks/HowPathlineWorks';
+
+/** The API omits life stages without a published package; the home page always shows this one. */
+const MENS_HEALTH: HealthCategory = {
+  id: 'mens-health',
+  slug: 'mens-health',
+  name: "Men's Health",
+  description: 'Cardiac, metabolic & routine health panels.',
+  iconName: '',
+  testCount: 0,
+  displayOrder: 12,
+  categoryType: 'LIFE_STAGE',
+  illustrationKey: 'men',
+  ageRangeLabel: 'All Ages',
+};
 
 function CarouselSkeletonRow() {
   return <LoadingSkeleton count={4} />;
@@ -27,6 +42,12 @@ export function HomePage() {
 
   const safePackages = packages ?? [];
   const safeLifeStages = lifeStageCategories ?? [];
+  const lifeStageCards =
+    safeLifeStages.length === 0 || safeLifeStages.some((c) => c.slug === MENS_HEALTH.slug)
+      ? safeLifeStages
+      : [...safeLifeStages, MENS_HEALTH].sort(
+          (a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99),
+        );
 
   return (
     <MainLayout>
@@ -63,7 +84,7 @@ export function HomePage() {
                   viewAllLabel="View all packages"
                   viewAllHref="/packages"
                 >
-                  {safeLifeStages.map((cat) => {
+                  {lifeStageCards.map((cat) => {
                     const matching = safePackages.filter((p) => p.categorySlug === cat.slug);
                     const minPrice =
                       matching.length > 0

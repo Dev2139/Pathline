@@ -20,7 +20,7 @@ export function CarouselIndicators({
             role="tab"
             aria-selected={isCurrent}
             aria-current={isCurrent ? 'true' : undefined}
-            aria-label={`View slide ${index + 1}: ${slide.headingLines.join(' ')}`}
+            aria-label={`View slide ${index + 1}: ${'headingLines' in slide ? slide.headingLines.join(' ') : slide.image.alt}`}
             onClick={() => onSelect(index)}
             className="inline-flex h-7 items-center justify-center rounded-full px-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]"
           >

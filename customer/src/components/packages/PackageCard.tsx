@@ -200,7 +200,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
           </div>
           <div className="grid grid-cols-2 gap-2 font-bold">
             <button disabled={!!busyAction || !!inCartItem} className="rounded-xl border border-[#FFC700] bg-white py-3" onClick={handleAddToCart}>{inCartItem ? 'Added' : 'Add to Cart'}</button>
-            <button disabled={!!busyAction} className="rounded-xl bg-[#FFC700] py-3 hover:bg-amber-400" onClick={handleBookNow}>Book Now</button>
+            <button disabled={!!busyAction} className="rounded-xl bg-[#F97316] py-3 hover:bg-[#FB8B3C]" onClick={handleBookNow}>Book Now</button>
           </div>
         </div>
       </article>
@@ -374,7 +374,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
               type="button"
               disabled={busyAction !== null}
               onClick={handleBookNow}
-              className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-[#FFC700] px-4 text-[14px] font-extrabold text-[#101828] shadow-[0_6px_16px_rgba(255,199,0,0.35)] transition hover:bg-[#FFD000] focus:outline-none focus:ring-2 focus:ring-[#101828]/20 disabled:opacity-60"
+              className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-[#F97316] px-4 text-[14px] font-extrabold text-[#101828] shadow-[0_6px_16px_rgba(249,115,22,0.35)] transition hover:bg-[#FB8B3C] focus:outline-none focus:ring-2 focus:ring-[#101828]/20 disabled:opacity-60"
             >
               {busyAction === 'book' ? 'Opening...' : 'Book Now'}
               <ArrowRight className="h-4 w-4" />
@@ -592,7 +592,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
             type="button"
             disabled={busyAction !== null}
             onClick={handleBookNow}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] bg-[#FFD000] px-3 text-xs font-extrabold text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.06)] transition hover:bg-[#FFC700] hover:shadow-[0_0_0_3px_rgba(255,199,0,0.28)] focus:outline-none focus:ring-2 focus:ring-[#FFC700] disabled:opacity-60"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] bg-[#F97316] px-3 text-xs font-extrabold text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.06)] transition hover:bg-[#FB8B3C] hover:shadow-[0_0_0_3px_rgba(249,115,22,0.28)] focus:outline-none focus:ring-2 focus:ring-[#F97316] disabled:opacity-60"
           >
             {busyAction === 'book' ? 'Opening...' : 'Book Now'}{' '}
             <ArrowRight className="h-3.5 w-3.5" />

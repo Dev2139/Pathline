@@ -13,11 +13,13 @@ import {
   MapPin,
   Menu,
   Package,
+  Phone,
   User,
   X,
 } from 'lucide-react';
 import { resolveDashboardPath } from '@pathline/shared-types';
 import { BrandMark } from '../common/BrandMark';
+import { BRAND } from '../../config/brand';
 import { getPortalOrigin } from '../../config/portals';
 import { SearchAutocomplete } from './SearchAutocomplete';
 import { LocationModal } from '../location/LocationModal';
@@ -178,6 +180,7 @@ export const Header: React.FC = () => {
         }`}
       >
         {/* Primary Navigation Row */}
+        <div className="bg-[#F97316]">
         <div
           className={`mx-auto flex max-w-[1400px] items-center gap-1.5 px-2 transition-[padding] duration-300 sm:gap-3 sm:px-6 lg:px-10 motion-reduce:transition-none ${
             scrolled ? 'py-2' : 'py-3'
@@ -187,7 +190,7 @@ export const Header: React.FC = () => {
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open navigation menu"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E8E3D7] text-[#101828] lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E8E3D7] bg-white text-[#101828] lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -201,12 +204,25 @@ export const Header: React.FC = () => {
             </div>
           </div>
 
+          {BRAND.supportTelHref ? (
+            <a
+              href={BRAND.supportTelHref}
+              aria-label={`Call support ${BRAND.supportPhone}`}
+              className="ml-auto flex shrink-0 items-center gap-2 text-[#101828] lg:ml-0"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white">
+                <Phone className="h-4 w-4" />
+              </span>
+              <span className="hidden text-sm font-bold xl:inline">{BRAND.supportPhone}</span>
+            </a>
+          ) : null}
+
           {isAuthenticated && user ? (
-            <div className="ml-auto flex items-center gap-2 lg:ml-0">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleProfileOrWorkspaceClick}
-                className="flex h-10 items-center gap-2 rounded-xl border border-[#E8E3D7] px-3 text-xs font-semibold text-[#101828] hover:border-[#FFC700] hover:bg-[#FFFCF3]"
+                className="flex h-10 items-center gap-2 rounded-xl border border-[#E8E3D7] bg-white px-3 text-xs font-semibold text-[#101828] hover:border-[#FFC700] hover:bg-[#FFFCF3]"
               >
                 <User className="h-4 w-4 text-[#946200]" />
                 <span className="hidden sm:inline">
@@ -216,20 +232,22 @@ export const Header: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="rounded-xl px-2.5 py-2 text-xs font-medium text-[#667085] hover:text-[#101828]"
+                className="rounded-xl px-2.5 py-2 text-xs font-semibold text-[#101828] hover:underline"
               >
                 Logout
               </button>
             </div>
           ) : (
             <YellowButton
+              variant="secondary"
               onClick={() => navigate('/login')}
-              className="ml-auto h-10 shrink-0 whitespace-nowrap px-3 text-xs sm:px-4 sm:text-sm lg:ml-0"
+              className="h-10 shrink-0 whitespace-nowrap px-3 text-xs sm:px-4 sm:text-sm"
             >
               <span className="sm:hidden">Login</span>
               <span className="hidden sm:inline">Login / Sign Up</span>
             </YellowButton>
           )}
+        </div>
         </div>
 
         {/* Mobile location + search bar */}

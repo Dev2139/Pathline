@@ -43,7 +43,7 @@ export function HomeCallbackBar() {
           </span>
           <p className="min-w-0 flex-1 text-[13px] font-semibold leading-tight sm:text-sm lg:flex-none">
             Get a Callback from our{' '}
-            <span className="text-[#FFD54A]">Health Advisor</span>
+            <span className="text-[#FFD54A]">Expert</span>
           </p>
           <form
             className="flex shrink-0 items-center lg:flex-1"
@@ -71,7 +71,7 @@ export function HomeCallbackBar() {
             </div>
             <button
               type="submit"
-              className="h-10 whitespace-nowrap rounded-xl bg-[#FFC700] px-4 text-[13px] font-extrabold text-[#101828] transition hover:bg-[#FFD54A] lg:h-11 lg:rounded-l-none lg:px-6 lg:text-sm"
+              className="h-10 whitespace-nowrap rounded-xl bg-[#15803D] px-4 text-[13px] font-extrabold text-white transition hover:bg-[#166534] lg:h-11 lg:rounded-l-none lg:px-6 lg:text-sm"
             >
               Get a Call Back
             </button>
@@ -173,7 +173,7 @@ function CallbackDialog({ initialPhone, close }: { initialPhone: string; close: 
       <div className="max-h-[88dvh] overflow-y-auto p-6 sm:p-7">
         <div className="text-center">
           <h2 id="callback-dialog-title" className="font-heading text-[22px] font-extrabold">
-            Talk to a Health Advisor
+            Talk to an Expert
           </h2>
           <p className="mt-1 inline-flex items-center gap-1 text-[13px] font-semibold text-[#A16207]">
             <Zap className="h-3.5 w-3.5 fill-[#FFC700] text-[#A16207]" />
@@ -310,7 +310,7 @@ function CallbackDialog({ initialPhone, close }: { initialPhone: string; close: 
             <button
               type="submit"
               disabled={submitting}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#101828] text-[15px] font-bold text-white transition hover:bg-[#1D2939] disabled:opacity-60"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#15803D] text-[15px] font-bold text-white transition hover:bg-[#166534] disabled:opacity-60"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {submitting ? 'Submitting...' : 'Get a Call Back'}

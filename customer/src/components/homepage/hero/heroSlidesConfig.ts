@@ -11,6 +11,8 @@ import {
   TrendingUp,
   type LucideIcon,
 } from 'lucide-react';
+import homeCollectionImg from '../../../assets/images/hero-home-collection.jpg';
+import wellnessImg from '../../../assets/images/health-package-wellness.jpg';
 
 export type HeroLayoutVariant =
   | 'preventive-checklist'
@@ -34,7 +36,7 @@ export interface HeroSlideImageConfig {
   objectPosition: string;
 }
 
-export interface HeroSlideConfig {
+export interface HeroContentSlide {
   id: string;
   layoutVariant: HeroLayoutVariant;
   headingLines: string[];
@@ -47,7 +49,15 @@ export interface HeroSlideConfig {
   testCategories?: HeroTestPill[];
 }
 
-export const HERO_SLIDES: [HeroSlideConfig, HeroSlideConfig, HeroSlideConfig, HeroSlideConfig] = [
+/** Slide with no text: the image fills the whole slider. */
+export interface HeroImageOnlySlide {
+  id: string;
+  image: HeroSlideImageConfig;
+}
+
+export type HeroSlideConfig = HeroContentSlide | HeroImageOnlySlide;
+
+export const HERO_SLIDES: [HeroSlideConfig, ...HeroSlideConfig[]] = [
   {
     id: 'preventive-screening',
     layoutVariant: 'preventive-checklist',
@@ -56,7 +66,7 @@ export const HERO_SLIDES: [HeroSlideConfig, HeroSlideConfig, HeroSlideConfig, He
     description:
       'Get accurate, reliable, and timely diagnostic tests for a healthier, more informed you.',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1797924504/WhatsApp_Image_2026-12-21_at_6.48.36_PM_2.webp',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto,w_1600,c_limit/v1797924504/WhatsApp_Image_2026-12-21_at_6.48.36_PM_2.webp',
       alt: 'Laboratory technician operating diagnostic analyzer with blood sample tubes',
       objectPosition: '50% 22%',
     },
@@ -82,7 +92,7 @@ export const HERO_SLIDES: [HeroSlideConfig, HeroSlideConfig, HeroSlideConfig, He
     description:
       'Track key health markers, spot trends, and make informed decisions for a healthier tomorrow.',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1797924506/WhatsApp_Image_2026-12-21_at_6.48.35_PM.webp',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto,w_1600,c_limit/v1797924506/WhatsApp_Image_2026-12-21_at_6.48.35_PM.webp',
       alt: 'Laboratory technicians working together with diagnostic equipment and microscopes',
       objectPosition: '50% 25%',
     },
@@ -94,6 +104,14 @@ export const HERO_SLIDES: [HeroSlideConfig, HeroSlideConfig, HeroSlideConfig, He
     testInfo: 'HbA1c · Ferritin · Iron Studies · ESR · CRP · Digital Reports',
   },
   {
+    id: 'home-collection-photo',
+    image: {
+      src: homeCollectionImg,
+      alt: 'Phlebotomist preparing a home sample collection for a patient',
+      objectPosition: '50% 35%',
+    },
+  },
+  {
     id: 'health-progress',
     layoutVariant: 'progress-icons',
     headingLines: ['Track Your Health', 'Progress Over Time'],
@@ -101,7 +119,7 @@ export const HERO_SLIDES: [HeroSlideConfig, HeroSlideConfig, HeroSlideConfig, He
     description:
       'Monitor key health parameters, spot trends, and make informed decisions with reliable lab reports.',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1797924505/WhatsApp_Image_2026-12-21_at_6.48.37_PM_1.webp',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto,w_1600,c_limit/v1797924505/WhatsApp_Image_2026-12-21_at_6.48.37_PM_1.webp',
       alt: 'Female laboratory technician examining a clinical sample through a microscope',
       objectPosition: '50% 20%',
     },
@@ -126,7 +144,7 @@ export const HERO_SLIDES: [HeroSlideConfig, HeroSlideConfig, HeroSlideConfig, He
     description:
       'Advanced diagnostics, reliable reports, and expert health insights—all in one place.',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1797924504/WhatsApp_Image_2026-12-21_at_6.48.35_PM_2.webp',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto,w_1600,c_limit/v1797924504/WhatsApp_Image_2026-12-21_at_6.48.35_PM_2.webp',
       alt: 'Wide diagnostic laboratory view with technicians operating clinical stations',
       objectPosition: '50% 28%',
     },
@@ -136,5 +154,13 @@ export const HERO_SLIDES: [HeroSlideConfig, HeroSlideConfig, HeroSlideConfig, He
       { label: 'Trusted & Accurate Results', icon: ShieldCheck },
     ],
     testInfo: 'HbA1c · Ferritin · Iron Studies · ESR · CRP · Digital Reports',
+  },
+  {
+    id: 'wellness-photo',
+    image: {
+      src: wellnessImg,
+      alt: 'Couple enjoying a healthy morning at home',
+      objectPosition: '50% 40%',
+    },
   },
 ];

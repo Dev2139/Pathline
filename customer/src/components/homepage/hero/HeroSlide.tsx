@@ -9,22 +9,20 @@ export function HeroSlide({
   slide: HeroSlideConfig;
   prioritizeImage: boolean;
 }) {
-  return (
-    <div className="grid grid-cols-1 gap-5 md:grid-cols-[44fr_56fr] md:items-center md:gap-6 lg:h-full lg:grid-cols-[30fr_43fr] lg:gap-7 xl:gap-9">
-      {/* Left content column (splits around image on small mobile via display:contents) */}
-      <div className="contents md:col-start-1 md:row-start-1 md:flex md:flex-col md:justify-center">
-        <div className="order-1">
-          <HeroHeadingBlock slide={slide} />
-        </div>
-        <div className="order-3 md:mt-4">
-          <HeroDetailsBlock slide={slide} />
-        </div>
-      </div>
+  const image = <HeroImage image={slide.image} prioritizeLoad={prioritizeImage} />;
 
-      {/* Central laboratory photograph */}
-      <div className="order-2 md:col-start-2 md:row-start-1 lg:flex lg:h-full lg:items-center">
-        <HeroImage image={slide.image} prioritizeLoad={prioritizeImage} />
+  if (!('headingLines' in slide)) {
+    return <div className="h-[240px] sm:h-[340px] lg:h-full">{image}</div>;
+  }
+
+  // Desktop split: 24% content, 76% image.
+  return (
+    <div className="flex flex-col-reverse lg:grid lg:h-full lg:grid-cols-[24fr_76fr]">
+      <div className="space-y-3.5 p-5 pb-12 lg:flex lg:flex-col lg:justify-center lg:pr-4">
+        <HeroHeadingBlock slide={slide} />
+        <HeroDetailsBlock slide={slide} />
       </div>
+      <div className="h-[240px] sm:h-[340px] lg:h-full lg:min-h-0">{image}</div>
     </div>
   );
 }
