@@ -14,7 +14,20 @@ import { toast } from 'sonner';
 import { Button, EnterpriseBadge, SideDrawer } from '@pathline/shared-ui';
 import { useAdminPortal } from '../../context/AdminPortalContext.js';
 import type { AgentRecord, SlaBreachRecord } from '../../services/adminApi.js';
-import { formatDurationMinutes, formatLifecycleStatus } from '../../utils/formatters.js';
+import { formatLifecycleStatus } from '../../utils/formatters.js';
+
+function formatCompactDuration(minutes: number | undefined | null): string {
+  const total = Math.max(0, Math.round(Number(minutes ?? 0)));
+  if (total < 60) return `${total}${total === 1 ? 'min' : 'mins'}`;
+  const days = Math.floor(total / (24 * 60));
+  const hours = Math.floor((total % (24 * 60)) / 60);
+  const mins = total % 60;
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days}${days === 1 ? 'day' : 'days'}`);
+  if (hours > 0) parts.push(`${hours}${hours === 1 ? 'hr' : 'hrs'}`);
+  if (days === 0 && mins > 0) parts.push(`${mins}${mins === 1 ? 'min' : 'mins'}`);
+  return parts.join(' ');
+}
 
 interface RowDispatchState {
   pinFilter: string;
@@ -172,15 +185,17 @@ export const SLABreachPanel: React.FC = () => {
 
         {!collapsed ? (
           <div className="mt-4 overflow-x-auto rounded-xl border border-[#FECACA] bg-white">
-            <table className="w-full min-w-[920px] text-left text-xs">
-              <thead className="bg-[#FEF2F2]/70 text-[11px] font-bold uppercase text-[#7F1D1D]">
+            <table className="w-full min-w-[960px] text-left text-xs">
+              <thead className="bg-[#FEF2F2]/70 text-[11px] font-bold uppercase tracking-wide text-[#7F1D1D]">
                 <tr>
-                  <th className="p-3">Booking Code</th>
-                  <th className="p-3">Patient</th>
-                  <th className="p-3">Target PIN Code</th>
-                  <th className="p-3">Collection Slot</th>
-                  <th className="p-3">Elapsed Time</th>
-                  <th className="p-3">Assign Phlebotomist (Pincode &amp; Slot Matched)</th>
+                  <th className="whitespace-nowrap px-3.5 py-3">Booking Code</th>
+                  <th className="whitespace-nowrap px-3.5 py-3">Patient</th>
+                  <th className="whitespace-nowrap px-3.5 py-3">Target PIN Code</th>
+                  <th className="whitespace-nowrap px-3.5 py-3">Collection Slot</th>
+                  <th className="whitespace-nowrap px-3.5 py-3">Elapsed Time</th>
+                  <th className="whitespace-nowrap px-3.5 py-3">
+                    Assign Phlebotomist (Pincode &amp; Slot Matched)
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#FEE2E2]">
@@ -194,32 +209,57 @@ export const SLABreachPanel: React.FC = () => {
 
                   return (
                     <tr key={b._id} className="align-top hover:bg-[#FEF2F2]/30">
-                      <td className="p-3">
-                        <span className="inline-block rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-1 font-mono text-[11px] font-bold text-[#1D4ED8]">
+                      <td className="px-3.5 py-3.5">
+                        <span className="inline-block whitespace-nowrap rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-1 font-mono text-[11px] font-bold text-[#1D4ED8]">
                           {b.bookingNumber}
                         </span>
                       </td>
-                      <td className="p-3">
-                        <p className="font-bold text-[#101828]">{b.patientName || b.customerName}</p>
-                        <p className="text-[11px] text-[#667085]">{b.customerPhoneMasked}</p>
+                      <td className="px-3.5 py-3.5">
+                        <p className="whitespace-nowrap font-bold text-[#101828]">
+                          {b.patientName || b.customerName}
+                        </p>
+                        <p className="mt-0.5 whitespace-nowrap text-[11px] text-[#667085]">
+                          {b.customerPhoneMasked}
+                        </p>
                       </td>
-                      <td className="p-3">
-                        <p className="font-bold text-[#101828]">PIN {b.pincode || '—'}</p>
-                        <p className="text-[11px] text-[#667085]">{b.city}</p>
+                      <td className="px-3.5 py-3.5">
+                        <p className="whitespace-nowrap font-bold text-[#101828]">
+                          PIN {b.pincode || '—'}
+                        </p>
+                        <p className="mt-0.5 whitespace-nowrap text-[11px] text-[#667085]">
+                          {b.city}
+                        </p>
                       </td>
-                      <td className="p-3 text-[#344054]">
-                        {b.appointmentDate} ({b.appointmentSlot})
+                      <td className="px-3.5 py-3.5">
+                        <p className="whitespace-nowrap font-semibold text-[#101828]">
+                          {b.appointmentSlot}
+                        </p>
+                        <p className="mt-0.5 whitespace-nowrap text-[11px] text-[#667085]">
+                          {b.appointmentDate}
+                        </p>
                       </td>
-                      <td className="p-3">
-                        <EnterpriseBadge tone={b.severity === 'CRITICAL' ? 'error' : 'warning'}>
-                          <Clock className="mr-1 h-3 w-3" />
-                          {formatDurationMinutes(b.elapsedMinutes)} (
-                          {formatLifecycleStatus(b.severity).label})
-                        </EnterpriseBadge>
+                      <td className="px-3.5 py-3.5">
+                        <div
+                          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
+                            b.severity === 'CRITICAL'
+                              ? 'border-[#FECACA] bg-[#FEE2E2] text-[#DC2626]'
+                              : 'border-[#FDE68A] bg-[#FEF3C7] text-[#D97706]'
+                          }`}
+                        >
+                          <Clock className="h-3.5 w-3.5 shrink-0" />
+                          <div className="leading-tight">
+                            <p className="whitespace-nowrap font-bold">
+                              {formatCompactDuration(b.elapsedMinutes)}
+                            </p>
+                            <p className="mt-0.5 whitespace-nowrap text-[10px] font-bold">
+                              {formatLifecycleStatus(b.severity).label}
+                            </p>
+                          </div>
+                        </div>
                       </td>
-                      <td className="p-3 min-w-[360px]">
-                        <div className="space-y-1.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
+                      <td className="px-3.5 py-3.5">
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <div className="relative flex items-center rounded-lg border border-[#E4E7EC] bg-white px-2">
                               <Search className="mr-1 h-3 w-3 text-[#667085]" />
                               <span className="mr-1 text-[10px] font-bold text-[#667085]">PIN</span>
@@ -253,7 +293,7 @@ export const SLABreachPanel: React.FC = () => {
                               ) : null}
                             </div>
 
-                            <div className="inline-flex overflow-hidden rounded-full border border-[#FECACA] bg-white text-[10px] font-bold">
+                            <div className="inline-flex shrink-0 overflow-hidden rounded-full border border-[#FECACA] bg-white text-[10px] font-bold">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -262,7 +302,7 @@ export const SLABreachPanel: React.FC = () => {
                                     pinFilter: rs.pinFilter || b.pincode,
                                   })
                                 }
-                                className={`px-2.5 py-1 ${
+                                className={`whitespace-nowrap px-2.5 py-1 ${
                                   rs.mode === 'PIN'
                                     ? 'bg-[#DC2626] text-white'
                                     : 'text-[#667085] hover:bg-[#FEF2F2]'
@@ -273,7 +313,7 @@ export const SLABreachPanel: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => patchRowState(b._id, b, { mode: 'ALL' })}
-                                className={`px-2.5 py-1 ${
+                                className={`whitespace-nowrap px-2.5 py-1 ${
                                   rs.mode === 'ALL'
                                     ? 'bg-[#101828] text-white'
                                     : 'text-[#667085] hover:bg-[#F8FAFC]'
@@ -282,16 +322,31 @@ export const SLABreachPanel: React.FC = () => {
                                 All
                               </button>
                             </div>
+
+                            <Button
+                              size="sm"
+                              disabled={!rs.selectedAgentId || assignMutation.isPending}
+                              className="h-8 shrink-0 whitespace-nowrap bg-[#DC2626] px-3 text-white hover:bg-[#B91C1C]"
+                              onClick={() => {
+                                if (!rs.selectedAgentId) return;
+                                assignMutation.mutate({
+                                  bookingId: b._id,
+                                  agentId: rs.selectedAgentId,
+                                });
+                              }}
+                            >
+                              Assign
+                            </Button>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <select
                               aria-label={`Select phlebotomist for ${b.bookingNumber}`}
                               value={rs.selectedAgentId}
                               onChange={(e) =>
                                 patchRowState(b._id, b, { selectedAgentId: e.target.value })
                               }
-                              className="h-8 flex-1 rounded-lg border border-[#E4E7EC] bg-white px-2.5 text-xs text-[#101828]"
+                              className="h-8 w-auto max-w-[260px] rounded-lg border border-[#E4E7EC] bg-white px-2.5 text-xs text-[#101828]"
                             >
                               <option value="">
                                 {rs.mode === 'PIN'
@@ -308,30 +363,15 @@ export const SLABreachPanel: React.FC = () => {
 
                             <Button
                               size="sm"
-                              disabled={!rs.selectedAgentId || assignMutation.isPending}
-                              className="h-8 bg-[#DC2626] px-3 text-white hover:bg-[#B91C1C]"
-                              onClick={() => {
-                                if (!rs.selectedAgentId) return;
-                                assignMutation.mutate({
-                                  bookingId: b._id,
-                                  agentId: rs.selectedAgentId,
-                                });
-                              }}
-                            >
-                              Assign
-                            </Button>
-
-                            <Button
-                              size="sm"
                               variant="outline"
-                              className="h-8 px-2.5"
+                              className="h-8 shrink-0 whitespace-nowrap px-2.5"
                               onClick={() => setSelectedBreach(b)}
                             >
                               Dispatch Drawer
                             </Button>
                           </div>
 
-                          <div className="flex items-center justify-between text-[11px]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                             <span
                               className={`font-semibold ${
                                 pinMatched.length > 0 ? 'text-[#15803D]' : 'text-[#B45309]'
@@ -344,7 +384,7 @@ export const SLABreachPanel: React.FC = () => {
                               type="button"
                               disabled={escalateMutation.isPending}
                               onClick={() => escalateMutation.mutate(b)}
-                              className="font-semibold text-[#991B1B] underline hover:text-[#DC2626]"
+                              className="whitespace-nowrap font-semibold text-[#991B1B] underline hover:text-[#DC2626]"
                             >
                               Escalate to Super Admin
                             </button>
