@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -8,6 +8,7 @@ import {
   Moon,
   Search,
   Sun,
+  User,
   X,
 } from 'lucide-react';
 import { cn } from './index.js';
@@ -41,6 +42,10 @@ export interface EnterpriseShellProps {
   headerRight?: React.ReactNode;
   breadcrumbs?: BreadcrumbItem[];
   storageKey?: string;
+  variant?: 'default' | 'admin-modern';
+  collapsibleSidebar?: boolean;
+  showThemeToggle?: boolean;
+  profilePlacement?: 'sidebar' | 'header';
   children: React.ReactNode;
 }
 
@@ -57,10 +62,14 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
   headerRight,
   breadcrumbs,
   storageKey = 'pathline_sidebar_collapsed',
+  variant = 'default',
+  collapsibleSidebar = true,
+  showThemeToggle = true,
+  profilePlacement = 'sidebar',
   children,
 }) => {
   const [collapsed, setCollapsed] = useState<boolean>(() => {
-    if (typeof window === 'undefined' || !storageKey) return false;
+    if (!collapsibleSidebar || typeof window === 'undefined' || !storageKey) return false;
     try {
       return window.localStorage.getItem(storageKey) === '1';
     } catch {
@@ -68,8 +77,10 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
     }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
+    if (!showThemeToggle || typeof window === 'undefined') return false;
     try {
       return window.localStorage.getItem('pathline_theme_mode') === 'dark';
     } catch {
@@ -77,7 +88,12 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
     }
   });
 
+  const isModernAdmin = variant === 'admin-modern';
+  const effectiveCollapsed = collapsibleSidebar ? collapsed : false;
+  const effectiveDarkMode = showThemeToggle ? darkMode : false;
+
   const toggleDarkMode = () => {
+    if (!showThemeToggle) return;
     setDarkMode((prev) => {
       const next = !prev;
       if (typeof window !== 'undefined') {
@@ -93,6 +109,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
   const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
 
   const toggleCollapsed = () => {
+    if (!collapsibleSidebar) return;
     setCollapsed((prev) => {
       const next = !prev;
       if (typeof window !== 'undefined' && storageKey) {
@@ -117,21 +134,58 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [onOpenCommandPalette]);
 
+  useEffect(() => {
+    if (!profileOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProfileOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [profileOpen]);
+
   const sidebarContent = (isMobile: boolean) => (
-    <div className="flex h-full flex-col bg-[#111827] text-[#D0D5DD]">
-      <div className="flex h-16 items-center justify-between border-b border-[#1F2937] px-3.5">
+    <div
+      className={cn(
+        'flex h-full flex-col',
+        isModernAdmin
+          ? 'border-r border-[#E4E7EC] bg-white text-[#344054]'
+          : 'bg-[#111827] text-[#D0D5DD]',
+      )}
+    >
+      <div
+        className={cn(
+          'flex h-16 items-center justify-between border-b px-4',
+          isModernAdmin ? 'border-[#E4E7EC]' : 'border-[#1F2937]',
+        )}
+      >
         <div className="flex items-center gap-2.5 overflow-hidden">
           {brandLogo ? (
-            collapsed && !isMobile ? (
+            effectiveCollapsed && !isMobile ? (
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFCC00] font-extrabold text-[#101828]">
                 P
               </span>
             ) : (
               <div className="flex min-w-0 flex-col justify-center">
                 {brandLogo}
-                <p className="mt-0.5 truncate text-[9px] font-bold uppercase tracking-wider text-[#FFCC00]">
-                  {portalTitle}
-                </p>
+                {portalTitle ? (
+                  <p
+                    className={cn(
+                      'mt-0.5 truncate text-[9.5px] font-bold uppercase tracking-[0.12em]',
+                      isModernAdmin ? 'text-[#667085]' : 'text-[#FFCC00]',
+                    )}
+                  >
+                    {portalTitle}
+                  </p>
+                ) : null}
               </div>
             )
           ) : (
@@ -139,10 +193,22 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFCC00] font-extrabold text-[#101828]">
                 +
               </span>
-              {(!collapsed || isMobile) && (
+              {(!effectiveCollapsed || isMobile) && (
                 <div className="truncate leading-tight">
-                  <p className="text-sm font-extrabold text-white">Pathline</p>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#FFCC00]">
+                  <p
+                    className={cn(
+                      'text-sm font-extrabold',
+                      isModernAdmin ? 'text-[#101828]' : 'text-white',
+                    )}
+                  >
+                    Pathline
+                  </p>
+                  <p
+                    className={cn(
+                      'text-[10px] font-semibold uppercase tracking-wider',
+                      isModernAdmin ? 'text-[#667085]' : 'text-[#FFCC00]',
+                    )}
+                  >
                     {portalTitle}
                   </p>
                 </div>
@@ -155,29 +221,39 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Close sidebar"
-            className="rounded-lg p-1.5 text-[#98A2B3] hover:text-white"
+            className={cn(
+              'rounded-lg p-1.5',
+              isModernAdmin
+                ? 'text-[#667085] hover:bg-[#F8FAFC] hover:text-[#101828]'
+                : 'text-[#98A2B3] hover:text-white',
+            )}
           >
             <X className="h-5 w-5" />
           </button>
-        ) : (
+        ) : collapsibleSidebar ? (
           <button
             type="button"
             onClick={toggleCollapsed}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={effectiveCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             className="hidden rounded-lg p-1.5 text-[#98A2B3] hover:bg-[#1F2937] hover:text-white lg:inline-flex"
           >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            {effectiveCollapsed ? (
+              <ChevronRight className="h-4 w-4" />
+            ) : (
+              <ChevronLeft className="h-4 w-4" />
+            )}
           </button>
-        )}
+        ) : null}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-2.5 py-4 space-y-4">
+      <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
         {navGroups.map((group) => {
           const hasActive = group.items.some((item) => item.key === activeKey);
-          const isGroupClosed = Boolean(closedGroups[group.label]) && !hasActive && !collapsed && !isMobile;
+          const isGroupClosed =
+            Boolean(closedGroups[group.label]) && !hasActive && !effectiveCollapsed && !isMobile;
           return (
             <div key={group.label}>
-              {(!collapsed || isMobile) && (
+              {(!effectiveCollapsed || isMobile) && (
                 <button
                   type="button"
                   onClick={() =>
@@ -186,7 +262,12 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                       [group.label]: !prev[group.label],
                     }))
                   }
-                  className="mb-1.5 flex w-full items-center justify-between px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-[#667085] hover:text-[#D0D5DD]"
+                  className={cn(
+                    'mb-1.5 flex w-full items-center justify-between px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] transition-colors',
+                    isModernAdmin
+                      ? 'text-[#98A2B3] hover:text-[#475467]'
+                      : 'text-[#667085] hover:text-[#D0D5DD]',
+                  )}
                 >
                   <span>{group.label}</span>
                   {group.collapsible !== false ? (
@@ -208,27 +289,48 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                       <button
                         key={item.key}
                         type="button"
-                        title={collapsed && !isMobile ? item.label : undefined}
+                        title={effectiveCollapsed && !isMobile ? item.label : undefined}
                         onClick={() => {
                           onSelectNav(item.key);
                           if (isMobile) setMobileOpen(false);
                         }}
                         className={cn(
-                          'flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-colors',
-                          active
-                            ? 'bg-[#FFCC00] font-bold text-[#101828]'
-                            : 'text-[#D0D5DD] hover:bg-[#1F2937] hover:text-white',
+                          'group flex w-full items-center justify-between px-3 py-2 text-[12.5px] font-medium transition-colors',
+                          isModernAdmin
+                            ? active
+                              ? 'rounded-r-lg border-l-[3px] border-[#EAB308] bg-[#FFF8DF] font-semibold text-[#101828]'
+                              : 'rounded-lg text-[#475467] hover:bg-[#F8FAFC] hover:text-[#101828]'
+                            : active
+                              ? 'rounded-xl bg-[#FFCC00] font-bold text-[#101828]'
+                              : 'rounded-xl text-[#D0D5DD] hover:bg-[#1F2937] hover:text-white',
                         )}
                       >
                         <span className="flex items-center gap-2.5 truncate">
-                          <Icon className="h-4 w-4 shrink-0" />
-                          {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
+                          <Icon
+                            className={cn(
+                              'h-4 w-4 shrink-0 transition-colors',
+                              isModernAdmin
+                                ? active
+                                  ? 'text-[#A16207]'
+                                  : 'text-[#667085] group-hover:text-[#101828]'
+                                : '',
+                            )}
+                          />
+                          {(!effectiveCollapsed || isMobile) && (
+                            <span className="truncate">{item.label}</span>
+                          )}
                         </span>
-                        {(!collapsed || isMobile) && item.badge !== undefined ? (
+                        {(!effectiveCollapsed || isMobile) && item.badge !== undefined ? (
                           <span
                             className={cn(
                               'ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-bold',
-                              active ? 'bg-[#101828] text-[#FFCC00]' : 'bg-[#1F2937] text-[#FFCC00]',
+                              isModernAdmin
+                                ? active
+                                  ? 'bg-[#FEF3C7] text-[#92400E]'
+                                  : 'bg-[#F2F4F7] text-[#475467]'
+                                : active
+                                  ? 'bg-[#101828] text-[#FFCC00]'
+                                  : 'bg-[#1F2937] text-[#FFCC00]',
                             )}
                           >
                             {item.badge}
@@ -244,35 +346,54 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
         })}
       </nav>
 
-      <div className="border-t border-[#1F2937] p-3">
-        <div className="flex items-center justify-between gap-2">
-          {(!collapsed || isMobile) && (
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-white">{userName}</p>
-              <p className="truncate text-[10px] text-[#98A2B3]">{userRole}</p>
-            </div>
+      {profilePlacement === 'sidebar' ? (
+        <div
+          className={cn(
+            'border-t p-3',
+            isModernAdmin ? 'border-[#E4E7EC]' : 'border-[#1F2937]',
           )}
-          <button
-            type="button"
-            onClick={onLogout}
-            title="Sign out"
-            aria-label="Sign out"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#98A2B3] hover:bg-[#1F2937] hover:text-[#FFCC00]"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
+        >
+          <div className="flex items-center justify-between gap-2">
+            {(!effectiveCollapsed || isMobile) && (
+              <div className="min-w-0">
+                <p
+                  className={cn(
+                    'truncate text-xs font-semibold',
+                    isModernAdmin ? 'text-[#101828]' : 'text-white',
+                  )}
+                >
+                  {userName}
+                </p>
+                <p className="truncate text-[10px] text-[#98A2B3]">{userRole}</p>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Sign out"
+              aria-label="Sign out"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#98A2B3] hover:bg-[#1F2937] hover:text-[#FFCC00]"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 
   return (
-    <div className={cn('flex min-h-screen', darkMode ? 'bg-[#0B1120] text-[#E4E7EC]' : 'bg-[#F8FAFC] text-[#344054]')}>
+    <div
+      className={cn(
+        'flex min-h-screen',
+        effectiveDarkMode ? 'bg-[#0B1120] text-[#E4E7EC]' : 'bg-[#F8FAFC] text-[#344054]',
+      )}
+    >
       {/* Desktop Sidebar */}
       <aside
         className={cn(
           'hidden shrink-0 transition-all duration-200 lg:block',
-          collapsed ? 'w-[72px]' : 'w-[256px]',
+          effectiveCollapsed ? 'w-[72px]' : 'w-[256px]',
         )}
       >
         <div className="sticky top-0 h-screen">{sidebarContent(false)}</div>
@@ -290,7 +411,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
         <header
           className={cn(
             'sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b px-4 sm:px-6',
-            darkMode ? 'border-[#1F2937] bg-[#111827]' : 'border-[#E4E7EC] bg-white',
+            effectiveDarkMode ? 'border-[#1F2937] bg-[#111827]' : 'border-[#E4E7EC] bg-white',
           )}
         >
           <div className="flex items-center gap-3">
@@ -307,7 +428,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
               onClick={onOpenCommandPalette}
               className={cn(
                 'flex items-center gap-2.5 rounded-xl border px-3 py-1.5 text-xs',
-                darkMode
+                effectiveDarkMode
                   ? 'border-[#334155] bg-[#1E293B] text-[#94A3B8]'
                   : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#667085] hover:border-[#FFCC00]',
               )}
@@ -322,14 +443,57 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
 
           <div className="flex items-center gap-2.5">
             {headerRight}
-            <button
-              type="button"
-              onClick={toggleDarkMode}
-              aria-label="Toggle theme"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E4E7EC] hover:border-[#FFCC00]"
-            >
-              {darkMode ? <Sun className="h-4 w-4 text-[#FFCC00]" /> : <Moon className="h-4 w-4" />}
-            </button>
+            {showThemeToggle ? (
+              <button
+                type="button"
+                onClick={toggleDarkMode}
+                aria-label="Toggle theme"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E4E7EC] hover:border-[#FFCC00]"
+              >
+                {effectiveDarkMode ? (
+                  <Sun className="h-4 w-4 text-[#FFCC00]" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
+              </button>
+            ) : null}
+            {profilePlacement === 'header' ? (
+              <div ref={profileRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen((open) => !open)}
+                  aria-haspopup="menu"
+                  aria-expanded={profileOpen}
+                  aria-label="Administrator profile menu"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E4E7EC] bg-[#FFFCF2] text-[#101828] transition-colors hover:border-[#EAB308] hover:bg-[#FFF8DF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFCC00]"
+                >
+                  <User className="h-4 w-4 text-[#A16207]" />
+                </button>
+                {profileOpen ? (
+                  <div
+                    role="menu"
+                    aria-label="Administrator account options"
+                    className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-[#E4E7EC] bg-white p-1.5 shadow-[0_12px_32px_rgba(16,24,40,0.12)]"
+                  >
+                    <div className="border-b border-[#F2F4F7] px-3 py-2">
+                      <p className="truncate text-xs font-bold text-[#101828]">{userName}</p>
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        onLogout();
+                      }}
+                      className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[#DC2626] transition-colors hover:bg-[#FEF2F2]"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Logout</span>
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </header>
 

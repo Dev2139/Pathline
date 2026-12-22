@@ -37,7 +37,7 @@ export const StateAnalyticsPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold text-[#101828]">
-            State Analytics — {stateName}
+            State Analytics
           </h1>
           <p className="text-xs text-[#667085]">
             City performance, daily booking velocity, and partner lab volumes inside your assigned state.
@@ -111,7 +111,7 @@ export const StateControlTowerPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold text-[#101828]">
-            State SLA Control Tower — {stateName}
+            State SLA Control Tower
           </h1>
           <p className="text-xs text-[#667085]">
             Delayed dispatch queue, failed collections, delayed reports, and state escalations.
@@ -246,7 +246,7 @@ export const StateTerritoriesPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold text-[#101828]">
-            Cities & Serviceable PIN Codes — {stateName}
+            Cities & Serviceable PIN Codes
           </h1>
           <p className="text-xs text-[#667085]">
             Manage cities, districts, service PIN codes, and monitor active laboratory & agent coverage.

@@ -357,7 +357,7 @@ export const RoleWorkspacePortal: React.FC<{
     expectedScope === 'super-admin'
       ? 'SUPER ADMIN'
       : expectedScope === 'admin'
-        ? `STATE ADMIN · ${assignedPrimaryState.toUpperCase()}`
+        ? 'STATE ADMIN'
         : expectedScope === 'agent'
           ? 'COLLECTION PARTNER'
           : labName;
@@ -382,7 +382,10 @@ export const RoleWorkspacePortal: React.FC<{
             },
           ]
         : [
-            { label: portalSubtitle, onClick: () => navigate(`${basePrefix}/dashboard`) },
+            {
+              label: expectedScope === 'admin' ? 'Admin' : portalSubtitle,
+              onClick: () => navigate(`${basePrefix}/dashboard`),
+            },
             { label: normalizedSection.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) },
           ];
 
@@ -413,15 +416,24 @@ export const RoleWorkspacePortal: React.FC<{
   };
 
   const isAdminScope = expectedScope === 'super-admin' || expectedScope === 'admin';
+  const isStateAdminDashboard = expectedScope === 'admin';
 
   const shellContent = (
     <EnterpriseShell
       portalTitle={portalSubtitle}
+      variant={isStateAdminDashboard ? 'admin-modern' : 'default'}
+      collapsibleSidebar={!isStateAdminDashboard}
+      showThemeToggle={!isStateAdminDashboard}
+      profilePlacement={isStateAdminDashboard ? 'header' : 'sidebar'}
       brandLogo={
         <img
           src={PATHLINE_LOGO_URL}
           alt="Pathline Diagnostics"
-          className="h-7 w-auto max-w-[138px] rounded-md bg-white px-1.5 py-0.5 object-contain"
+          className={
+            isStateAdminDashboard
+              ? 'h-7 w-auto max-w-[138px] object-contain'
+              : 'h-7 w-auto max-w-[138px] rounded-md bg-white px-1.5 py-0.5 object-contain'
+          }
         />
       }
       userName={user.name}

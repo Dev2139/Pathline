@@ -219,14 +219,15 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
       <div className="flex flex-col gap-4 rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div>
           <span className="inline-flex items-center rounded-full bg-[#FFF4C2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#A16207]">
-            {isSuperAdmin ? 'Control Tower • National' : `Control Tower — ${assignedState}`}
+            {isSuperAdmin ? 'Control Tower • National' : 'Control Tower'}
           </span>
           <h1 className="mt-1 font-heading text-2xl font-extrabold text-[#101828]">
             Pathline Diagnostics Control Tower
           </h1>
           <p className="text-xs text-[#667085]">
-            Marketplace aggregator overview: Tests, packages, technician dispatch &amp; lab settlements
-            in {assignedState}
+            {isSuperAdmin
+              ? `Marketplace aggregator overview: Tests, packages, technician dispatch & lab settlements in ${assignedState}`
+              : 'Tests, packages, technician dispatch, and laboratory operations overview'}
           </p>
         </div>
 
@@ -242,7 +243,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
             }
             className="h-9 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-medium text-[#101828]"
           >
-            <option value="ALL">All Cities in {assignedState}</option>
+            <option value="ALL">{isSuperAdmin ? `All Cities in ${assignedState}` : 'All Cities'}</option>
             {availableCities.map((c) => (
               <option key={c._id} value={c.name}>
                 {c.name}
@@ -456,7 +457,9 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
               <h2 className="font-heading text-base font-bold text-[#101828]">
                 {trendData.length > 0
                   ? '7-Day Order Flow & City Distribution'
-                  : `City Performance — ${assignedState}`}
+                  : isSuperAdmin
+                    ? `City Performance — ${assignedState}`
+                    : 'City Performance'}
               </h2>
               <p className="text-xs text-[#667085]">
                 Order throughput across active collection zones

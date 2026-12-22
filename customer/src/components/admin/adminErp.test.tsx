@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { EnterpriseShell } from '@pathline/shared-ui';
 import {
   ADMIN_NAV_GROUPS,
   AdminPortalProvider,
@@ -321,5 +322,51 @@ describe('Admin & Super Admin ERP navigation & views', () => {
     expect(html).toContain('Pay at Home Authorised');
     expect(html).toContain('Neha Verma');
     expect(html).toContain('Prepaid Only');
+  });
+
+  it('renders modern State Admin EnterpriseShell without collapse toggle, theme toggle, or sidebar profile footer', () => {
+    const adminHtml = renderToStaticMarkup(
+      <EnterpriseShell
+        portalTitle="STATE ADMIN"
+        variant="admin-modern"
+        collapsibleSidebar={false}
+        showThemeToggle={false}
+        profilePlacement="header"
+        userName="Ananya Kulkarni"
+        userRole="Maharashtra"
+        navGroups={ADMIN_NAV_GROUPS}
+        activeKey="dashboard"
+        onSelectNav={vi.fn()}
+        onLogout={vi.fn()}
+      >
+        <div>Dashboard Content</div>
+      </EnterpriseShell>,
+    );
+
+    expect(adminHtml).toContain('STATE ADMIN');
+    expect(adminHtml).toContain('Administrator profile menu');
+    expect(adminHtml).toContain('bg-[#FFF8DF]');
+    expect(adminHtml).not.toContain('Collapse sidebar');
+    expect(adminHtml).not.toContain('Toggle theme');
+    expect(adminHtml).not.toContain('aria-label="Sign out"');
+
+    const defaultHtml = renderToStaticMarkup(
+      <EnterpriseShell
+        portalTitle="SUPER ADMIN"
+        userName="Hardik Patel"
+        userRole="Global Control Tower"
+        navGroups={ADMIN_NAV_GROUPS}
+        activeKey="dashboard"
+        onSelectNav={vi.fn()}
+        onLogout={vi.fn()}
+      >
+        <div>Default Content</div>
+      </EnterpriseShell>,
+    );
+
+    expect(defaultHtml).toContain('Collapse sidebar');
+    expect(defaultHtml).toContain('Toggle theme');
+    expect(defaultHtml).toContain('aria-label="Sign out"');
+    expect(defaultHtml).toContain('Hardik Patel');
   });
 });
