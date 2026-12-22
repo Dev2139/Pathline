@@ -23,8 +23,7 @@ export const FranchiseCoverageFields: React.FC<{
       areas.filter(
         (a) =>
           a.isActive &&
-          a.state.toLowerCase() === 'uttarakhand' &&
-          (eligibleFranchisePinSet.size === 0 || eligibleFranchisePinSet.has(a.pincode)),
+          a.status==='ACTIVE' && eligibleFranchisePinSet.has(a.pincode),
       ),
     [areas, eligibleFranchisePinSet],
   );
@@ -58,7 +57,7 @@ export const FranchiseCoverageFields: React.FC<{
 
   const selectedSet = useMemo(() => new Set(selectedPincodes), [selectedPincodes]);
   const effectiveInheritedCount =
-    selectedPincodes.length > 0 ? selectedPincodes.length : eligibleAreas.length;
+    selectedPincodes.length > 0 ? selectedPincodes.length : new Set(eligibleAreas.map(a=>a.pincode)).size;
 
   const togglePin = (pin: string) => {
     if (disabled) return;

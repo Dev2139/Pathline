@@ -1,3 +1,4 @@
+import {emitSyncEvent} from '../../sockets/realtime.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
@@ -246,9 +247,9 @@ stateOperationsExtRouter.get('/territories', requirePermission('analytics.read')
       city: req.query.city ? String(req.query.city) : undefined,
     });
     const stateScopeFilter =
-      activeStateRegexes.length > 0 ? { ...rFilter, state: { $in: activeStateRegexes } } : rFilter;
+      { $and: [rFilter, {state: {$in:activeStateRegexes}}] };
 
-    const [cities, areas, labs, agents, activeTestsCount, activePackagesCount] = await Promise.all([
+    const [cities, areas, labs, agents, activeTests, activePackages] = await Promise.all([
       CityModel.find({ ...stateScopeFilter, isActive: true }).sort({ displayOrder: 1, name: 1 }).lean(),
       ServiceAreaModel.find(stateScopeFilter).sort({ pincode: 1, locality: 1 }).lean(),
       LaboratoryModel.find({
@@ -263,33 +264,39 @@ stateOperationsExtRouter.get('/territories', requirePermission('analytics.read')
       })
         .select('fullName city state pincodes approvalStatus availability')
         .lean(),
-      TestModel.countDocuments({ ...standaloneTestFilter, isActive: true }),
-      HealthPackageModel.countDocuments({
+      TestModel.find({ ...standaloneTestFilter, isActive: true }).select('performingLaboratoryIds coveredPincodes').lean(),
+      HealthPackageModel.find({
         isActive: true,
         businessModel: 'FRANCHISE',
         publicationStatus: { $in: ['APPROVED', 'PUBLISHED'] },
-      }),
+      }).select('performingLaboratoryIds coveredPincodes').lean(),
     ]);
 
     const enrichedAreas = areas.map((area) => {
-      const coveringLabsCount = labs.filter(
+      const serving = labs.filter(
         (l) =>
-          l.verificationStatus === 'APPROVED' &&
+          l.businessModel === 'FRANCHISE' && l.verificationStatus === 'APPROVED' &&
           l.isActive !== false &&
           Array.isArray(l.pincodes) &&
           l.pincodes.includes(area.pincode),
-      ).length;
+      );
+      const coveringLabsCount=serving.length
+      const available=(item:{performingLaboratoryIds?:readonly unknown[],coveredPincodes?:string[]})=>{
+       if(item.coveredPincodes?.length&&!item.coveredPincodes.includes(area.pincode))return false
+       const ids=item.performingLaboratoryIds?.map(String)
+       return !ids?.length||serving.some(l=>ids.includes(String(l._id)))
+      }
       const coveringAgentsCount = agents.filter(
         (a) =>
           a.approvalStatus === 'APPROVED' &&
           Array.isArray(a.pincodes) &&
           a.pincodes.includes(area.pincode),
       ).length;
-      const isBookable = area.isActive !== false && coveringLabsCount > 0;
+      const isBookable = area.isActive !== false && area.isServiceable !== false && coveringLabsCount > 0;
       const status =
         area.isActive === false
           ? 'INACTIVE'
-          : coveringLabsCount > 0
+          : isBookable
             ? 'ACTIVE'
             : 'PENDING_COVERAGE';
 
@@ -298,8 +305,8 @@ stateOperationsExtRouter.get('/territories', requirePermission('analytics.read')
         locality: area.locality || area.areaName || area.cityName || area.pincode,
         coveringLabsCount,
         coveringAgentsCount,
-        catalogTestsCount: isBookable ? activeTestsCount : 0,
-        catalogPackagesCount: isBookable ? activePackagesCount : 0,
+        catalogTestsCount: isBookable ? activeTests.filter(available).length : 0,
+        catalogPackagesCount: isBookable ? activePackages.filter(available).length : 0,
         status,
       };
     });
@@ -359,6 +366,7 @@ stateOperationsExtRouter.post('/territories/pincode', requirePermission('booking
         cityId: z.string().regex(/^[0-9a-fA-F]{24}$/),
         pincode: z.string().regex(/^[1-9]\d{5}$/),
         locality: z.string().trim().min(2),
+        zoneRegion:z.string().trim().optional(),isActive:z.boolean().default(true),
         district: z.string().trim().optional(),
       })
       .parse(req.body);
@@ -367,23 +375,10 @@ stateOperationsExtRouter.post('/territories/pincode', requirePermission('booking
     if (!city) throw new AppError('City not found', 404, 'CITY_NOT_FOUND');
     resolveAuthorizedPrimaryState(req.principal, city.state);
 
-    const area = await ServiceAreaModel.findOneAndUpdate(
-      { cityId: city._id, pincode: body.pincode },
-      {
-        cityId: city._id,
-        citySlug: city.slug,
-        cityName: city.name,
-        district: body.district ?? city.district,
-        state: city.state,
-        locality: body.locality,
-        areaName: body.locality,
-        pincode: body.pincode,
-        isActive: true,
-        homeCollectionAvailable: true,
-        isServiceable: true,
-      },
-      { upsert: true, new: true },
-    );
+    if(!city.isActive || !(await buildActiveStateRegexList()).some(rx=>rx.test(city.state)))throw new AppError('Inactive city or state',400,'INACTIVE_LOCATION')
+    if(await ServiceAreaModel.exists({pincode:body.pincode,$or:[{locality:body.locality},{areaName:body.locality}]}).collation({locale:'en',strength:2}))throw new AppError('PIN and locality already registered',409,'DUPLICATE_PIN_LOCALITY')
+    const area=await ServiceAreaModel.create({...body,cityId:city._id,citySlug:city.slug,cityName:city.name,state:city.state,district:city.district||body.district,areaName:body.locality,isServiceable:body.isActive})
+    emitSyncEvent('location:updated',{pincode:area.pincode});
 
     await recordAuditLog(req, {
       action: 'CREATE_SERVICE_PINCODE',

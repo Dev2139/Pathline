@@ -288,6 +288,7 @@ export interface PackageRecord {
 }
 
 export interface AdminTestParameter {
+  methodology?:string;
   parameterCode?: string;
   name: string;
   abbreviation?: string;
@@ -309,6 +310,8 @@ export interface AdminTestParameterGroup {
 }
 
 export interface TestRecord {
+  isStandaloneBookable?:boolean;
+  prePromoPricePaise?:number;
   _id: string;
   code: string;
   name: string;
@@ -360,6 +363,7 @@ export interface PricingConfigRuleRecord {
   categoryCode?: string;
   description?: string;
   zoneCategory?: string;
+  servicePincodes?:string[];
   minOrderPaise?: number;
   maxOrderPaise?: number | null;
   percentageBps?: number;
@@ -825,7 +829,7 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
   getTerritories: () => opts.client.get<StateTerritoriesData>(`/admin/territories${regionQueryString()}`),
   createTerritoryCity: (payload: { name: string; district?: string; state?: string }) =>
     opts.client.post('/admin/territories/city', payload),
-  createTerritoryPincode: (payload: { cityId: string; pincode: string; locality: string; district?: string }) =>
+  createTerritoryPincode: (payload: { cityId: string; pincode: string; locality: string; district?: string; zoneRegion?:string; isActive?:boolean }) =>
     opts.client.post('/admin/territories/pincode', payload),
   inviteAgent: (payload: {
     fullName: string;

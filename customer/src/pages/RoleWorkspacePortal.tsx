@@ -115,6 +115,7 @@ export const RoleWorkspacePortal: React.FC<{
     }
     const prefixRegex = new RegExp(`^/${expectedScope}/(?:[^/]+/)?`);
     const rest = clean.replace(prefixRegex, '');
+    if (expectedScope === 'admin' && ['analytics','control-tower'].includes(rest)) return 'dashboard';
     return rest || 'dashboard';
   }, [expectedScope, location.pathname]);
 
@@ -229,6 +230,7 @@ export const RoleWorkspacePortal: React.FC<{
       navigate(`/${raw}`);
       return;
     }
+    if(!window.dispatchEvent(new Event('pathline:admin-navigation',{cancelable:true})))return;
     const cleanAdminSection = raw.replace(/^admin\/[^/]+\//, '');
     navigate(`/admin/${entityId}/${cleanAdminSection}`);
   };
@@ -502,7 +504,7 @@ export const RoleWorkspacePortal: React.FC<{
                 : normalizedSection === 'performance'
                   ? 'awards'
                   : normalizedSection
-              : normalizedSection.startsWith('labs/')
+              : normalizedSection.startsWith('catalog/') ? normalizedSection.split('/')[1] ?? 'dashboard' : normalizedSection.startsWith('labs/')
                 ? 'labs'
                 : normalizedSection
       }
@@ -750,6 +752,7 @@ export const RoleWorkspacePortal: React.FC<{
     return (
       <AdminPortalProvider
         value={{
+          brandLogoUrl:PATHLINE_LOGO_URL,
           adminApi,
           superAdminApi,
           user: adminUserSummary,

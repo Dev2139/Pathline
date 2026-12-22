@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlignCenter,
@@ -17,16 +18,41 @@ import {
 } from 'lucide-react';
 
 export function sanitizeRichHtml(input: string): string {
-  if (!input) return '';
-  return input
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, '')
-    .replace(/<(iframe|object|embed|form)[\s\S]*?<\/\1>/gi, '')
-    .replace(/<\/?(?:script|style|iframe|object|embed|form|input|button|meta|link)[^>]*>/gi, '')
-    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript\s*:/gi, '')
-    .replace(/vbscript\s*:/gi, '')
-    .replace(/data\s*:\s*text\/html/gi, '');
+  const fragment = DOMPurify.sanitize(input, {
+    RETURN_DOM_FRAGMENT: true,
+    ALLOWED_TAGS: [
+      'b',
+      'strong',
+      'i',
+      'em',
+      'u',
+      'del',
+      's',
+      'strike',
+      'font',
+      'span',
+      'div',
+      'p',
+      'br',
+      'h1',
+      'h2',
+      'h3',
+      'ul',
+      'ol',
+      'li',
+      'a',
+    ],
+    ALLOWED_ATTR: ['href', 'color', 'size', 'align', 'style'],
+  });
+  if (!fragment) return '';
+  for (const el of fragment.querySelectorAll<HTMLElement>('[style]')) {
+    const align = el.style.textAlign;
+    el.removeAttribute('style');
+    if (/^(left|right|center|justify)$/.test(align)) el.style.textAlign = align;
+  }
+  const container = document.createElement('div');
+  container.append(fragment);
+  return container.innerHTML;
 }
 
 function toInitialHtml(raw: string): string {
@@ -191,13 +217,31 @@ export const RichTextEditor: React.FC<{
 
         <span className="mx-1 h-4 w-px bg-[#E4E7EC]" />
 
-        <button type="button" title="Bold" disabled={disabled} onClick={() => exec('bold')} className={btnCls}>
+        <button
+          type="button"
+          title="Bold"
+          disabled={disabled}
+          onClick={() => exec('bold')}
+          className={btnCls}
+        >
           <Bold className="h-3.5 w-3.5" />
         </button>
-        <button type="button" title="Italic" disabled={disabled} onClick={() => exec('italic')} className={btnCls}>
+        <button
+          type="button"
+          title="Italic"
+          disabled={disabled}
+          onClick={() => exec('italic')}
+          className={btnCls}
+        >
           <Italic className="h-3.5 w-3.5" />
         </button>
-        <button type="button" title="Underline" disabled={disabled} onClick={() => exec('underline')} className={btnCls}>
+        <button
+          type="button"
+          title="Underline"
+          disabled={disabled}
+          onClick={() => exec('underline')}
+          className={btnCls}
+        >
           <Underline className="h-3.5 w-3.5" />
         </button>
         <button
@@ -233,28 +277,70 @@ export const RichTextEditor: React.FC<{
 
         <span className="mx-1 h-4 w-px bg-[#E4E7EC]" />
 
-        <button type="button" title="Align Left" disabled={disabled} onClick={() => exec('justifyLeft')} className={btnCls}>
+        <button
+          type="button"
+          title="Align Left"
+          disabled={disabled}
+          onClick={() => exec('justifyLeft')}
+          className={btnCls}
+        >
           <AlignLeft className="h-3.5 w-3.5" />
         </button>
-        <button type="button" title="Align Center" disabled={disabled} onClick={() => exec('justifyCenter')} className={btnCls}>
+        <button
+          type="button"
+          title="Align Center"
+          disabled={disabled}
+          onClick={() => exec('justifyCenter')}
+          className={btnCls}
+        >
           <AlignCenter className="h-3.5 w-3.5" />
         </button>
-        <button type="button" title="Align Right" disabled={disabled} onClick={() => exec('justifyRight')} className={btnCls}>
+        <button
+          type="button"
+          title="Align Right"
+          disabled={disabled}
+          onClick={() => exec('justifyRight')}
+          className={btnCls}
+        >
           <AlignRight className="h-3.5 w-3.5" />
         </button>
-        <button type="button" title="Justify" disabled={disabled} onClick={() => exec('justifyFull')} className={btnCls}>
+        <button
+          type="button"
+          title="Justify"
+          disabled={disabled}
+          onClick={() => exec('justifyFull')}
+          className={btnCls}
+        >
           <AlignJustify className="h-3.5 w-3.5" />
         </button>
 
         <span className="mx-1 h-4 w-px bg-[#E4E7EC]" />
 
-        <button type="button" title="Insert Hyperlink" disabled={disabled} onClick={insertLink} className={btnCls}>
+        <button
+          type="button"
+          title="Insert Hyperlink"
+          disabled={disabled}
+          onClick={insertLink}
+          className={btnCls}
+        >
           <Link2 className="h-3.5 w-3.5" />
         </button>
-        <button type="button" title="Undo" disabled={disabled} onClick={() => exec('undo')} className={btnCls}>
+        <button
+          type="button"
+          title="Undo"
+          disabled={disabled}
+          onClick={() => exec('undo')}
+          className={btnCls}
+        >
           <Undo2 className="h-3.5 w-3.5" />
         </button>
-        <button type="button" title="Redo" disabled={disabled} onClick={() => exec('redo')} className={btnCls}>
+        <button
+          type="button"
+          title="Redo"
+          disabled={disabled}
+          onClick={() => exec('redo')}
+          className={btnCls}
+        >
           <Redo2 className="h-3.5 w-3.5" />
         </button>
         <button
@@ -274,6 +360,7 @@ export const RichTextEditor: React.FC<{
         suppressContentEditableWarning
         onInput={emit}
         onBlur={emit}
+        onDrop={(e) => e.preventDefault()}
         onPaste={handlePaste}
         data-placeholder={placeholder}
         className={`${minHeightClass} prose prose-sm max-w-none p-3.5 text-[13px] leading-relaxed text-[#101828] focus:outline-none empty:before:pointer-events-none empty:before:text-[#98A2B3] empty:before:content-[attr(data-placeholder)]`}

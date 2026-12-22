@@ -73,6 +73,7 @@ export const TestsErpPage: React.FC<{ initialOpenNew?: boolean }> = ({ initialOp
     const q = search.trim().toLowerCase();
     return tests
       .filter((t) => {
+        if(t.isStandaloneBookable===false)return false;
         if (categoryFilter !== 'ALL' && t.categorySlug !== categoryFilter) return false;
         if (statusFilter === 'ACTIVE' && !t.isActive) return false;
         if (statusFilter === 'INACTIVE' && t.isActive) return false;
@@ -233,9 +234,9 @@ export const TestsErpPage: React.FC<{ initialOpenNew?: boolean }> = ({ initialOp
                 const discountPct = hasValidMrp
                   ? Math.round(((t.mrpPaise - t.pricePaise) / t.mrpPaise) * 100)
                   : 0;
-                const tatHours = t.reportTurnaroundHours ?? 12;
+                const tatHours = t.reportTurnaroundHours ?? 0;
                 const tatDisplay =
-                  tatHours >= 48 && tatHours % 24 === 0
+                  !tatHours ? "—" : tatHours >= 48 && tatHours % 24 === 0
                     ? `${tatHours / 24} Days`
                     : `${tatHours} Hrs`;
 

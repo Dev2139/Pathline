@@ -23,3 +23,6 @@ export * from './pages/erp/AdminCatalogErpPages.js';
 export * from './pages/erp/AdminOrdersAndEnquiriesPages.js';
 export * from './pages/erp/AdminPhleboAndRewardsPages.js';
 export * from './pages/erp/AdminUsersAndCmsPages.js';
+
+export {sanitizeRichHtml} from './components/catalog/RichTextEditor.js';
+export {contribution} from './pages/erp/PricingSettings.js';

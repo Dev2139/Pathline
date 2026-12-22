@@ -1,4 +1,5 @@
-import { StateModel } from '../models/Location.js';
+import {PricingRuleModel} from '../models/ControlTower.js';
+import { ServiceAreaModel,StateModel } from '../models/Location.js';
 import { LaboratoryModel } from '../models/Partner.js';
 import { AppError } from '../middleware/errorHandler.js';
 
@@ -34,6 +35,7 @@ export async function findEligibleFranchiseLabs(location?: {
   city?: string;
   pincode?: string;
   limit?: number;
+  labIds?:readonly unknown[];
 }) {
   const activeStateRegexes = await buildActiveStateRegexList();
   if (activeStateRegexes.length === 0) return [];
@@ -44,10 +46,12 @@ export async function findEligibleFranchiseLabs(location?: {
     businessModel: 'FRANCHISE',
     state: { $in: activeStateRegexes },
   };
+  if(location?.labIds?.length)filter._id={$in:location.labIds};
   if (location?.city && location.city.trim().toLowerCase() !== 'all') {
     filter.city = new RegExp(`^${escapeRegex(location.city.trim())}$`, 'i');
   }
   if (location?.pincode?.trim()) {
+    if(!await ServiceAreaModel.exists({pincode:location.pincode.trim(),state:{$in:activeStateRegexes},isActive:true,isServiceable:{$ne:false}}))return [];
     filter.pincodes = location.pincode.trim();
   }
 
@@ -63,4 +67,11 @@ export function assertCentralCatalogueWriteBlocked(): never {
     403,
     'CENTRAL_CATALOGUE_LOCKED',
   );
+}
+
+/** A mapped slab replaces the legacy listing fee once per home visit. */
+export async function mappedHomeFee(pin?:string) {
+ if(!pin)return undefined
+ const rule=await PricingRuleModel.findOne({ruleType:'HOME_COLLECTION',isActive:true,servicePincodes:pin}).select('collectionChargePaise').lean()
+ return rule?.collectionChargePaise
 }

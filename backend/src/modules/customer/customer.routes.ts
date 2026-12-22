@@ -1,3 +1,4 @@
+import {mappedHomeFee} from '../../utils/franchiseCatalogue.js';
 import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
 import { rateLimit } from 'express-rate-limit';
 import { Router, type Router as RouterType } from 'express';
@@ -115,13 +116,15 @@ async function findServiceableLab(
   _laboratoryName: string,
   pincode: string,
   _businessModel?: 'COLLABORATION' | 'FRANCHISE',
+  listing?:{coveredPincodes?:string[],performingLaboratoryIds?:readonly unknown[]}|null,
 ): Promise<{
   lab: { _id: mongoose.Types.ObjectId; name: string };
   city: string;
   state: string;
 } | null> {
+  if(listing?.coveredPincodes?.length&&!listing.coveredPincodes.includes(pincode))return null;
   const serviceArea = await ServiceAreaModel.findOne({
-    pincode,
+    isServiceable:{$ne:false},pincode,
     isActive: true,
     homeCollectionAvailable: true,
   }).lean();
@@ -130,7 +133,7 @@ async function findServiceableLab(
   if (!city || !city.isActive) return null;
   if (!(await isStateOperational(city.state))) return null;
 
-  const matchingLabs = await findEligibleFranchiseLabs({ pincode, limit: 1 });
+  const matchingLabs = await findEligibleFranchiseLabs({ pincode, limit: 1,labIds:listing?.performingLaboratoryIds });
   const lab = matchingLabs[0];
   if (!lab) return null;
   return { lab, city: city.name, state: city.state };
@@ -716,7 +719,7 @@ customerRouter.patch('/booking-drafts/:id/address', async (req, res, next) => {
     const serviceability = await findServiceableLab(
       targetLabName,
       address.pincode,
-      resolvedModel,
+      resolvedModel,packageInfo??testInfo,
     );
     if (!serviceability) {
       address.serviceable = false;
@@ -754,6 +757,8 @@ customerRouter.patch('/booking-drafts/:id/address', async (req, res, next) => {
       address.serviceable = true;
       address.serviceabilityCheckedAt = new Date();
       await address.save({ session: activeSession });
+      const fee=(await mappedHomeFee(address.pincode))??packageInfo?.collectionChargesPaise??testInfo?.collectionChargesPaise??0
+      currentDraft.quotedTotalPaise=(packageInfo?packagePrice(packageInfo,currentDraft.memberCount):testInfo!.pricePaise*currentDraft.memberCount)+fee
       currentDraft.addressId = address._id;
       currentDraft.laboratoryId = serviceability.lab._id;
       currentDraft.collectionSlotId = undefined;
@@ -1106,16 +1111,6 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
           : null;
       if (!packageInfo && (!testInfo || testInfo.homeCollectionAvailable === false))
         throw new AppError('This item is no longer available.', 404, 'PACKAGE_UNAVAILABLE');
-      const currentTotalPaise = packageInfo
-        ? packagePrice(packageInfo, draft.memberCount) + (packageInfo.collectionChargesPaise ?? 0)
-        : testInfo!.pricePaise * draft.memberCount + (testInfo!.collectionChargesPaise ?? 0);
-      if (currentTotalPaise !== draft.quotedTotalPaise) {
-        throw new AppError(
-          'Price changed. Restart booking to review the updated price.',
-          409,
-          'PRICE_CHANGED',
-        );
-      }
       const currentDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
         new Date(),
       );
@@ -1172,6 +1167,9 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
           'BOOKING_DETAILS_EXPIRED',
         );
       }
+      const confirmedFee=(await mappedHomeFee(address.pincode))??packageInfo?.collectionChargesPaise??testInfo?.collectionChargesPaise??0
+      const currentTotalPaise=(packageInfo?packagePrice(packageInfo,draft.memberCount):testInfo!.pricePaise*draft.memberCount)+confirmedFee
+      if(currentTotalPaise!==draft.quotedTotalPaise)throw new AppError('Price changed. Review your updated quote.',409,'PRICE_CHANGED')
       const targetLabNameConfirm = packageInfo?.laboratoryName ?? testInfo!.laboratoryName;
       const resolvedModelConfirm =
         packageInfo?.businessModel ??
@@ -1181,7 +1179,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
       const currentServiceability = await findServiceableLab(
         targetLabNameConfirm,
         address.pincode,
-        resolvedModelConfirm,
+        resolvedModelConfirm,packageInfo??testInfo,
       );
       if (
         !currentServiceability ||
@@ -1223,20 +1221,20 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
               : (testInfo!.configurationVersion ?? 1),
             packageSnapshot: packageInfo
               ? {
-                  name: packageInfo.name,
+                  name: packageInfo.name,preparation:packageInfo.preparation,
                   configurationVersion: packageInfo.configurationVersion ?? 1,
                   includedTests: packageInfo.includedTestNames,
                   parameterCount: packageInfo.parameterCount,
                   unitPricePaise: packageInfo.pricePaise,
-                  collectionChargesPaise: packageInfo.collectionChargesPaise ?? 0,
+                  collectionChargesPaise: confirmedFee,
                 }
               : {
-                  name: testInfo!.name,
+                  name: testInfo!.name,preparation:testInfo!.preparation,
                   configurationVersion: testInfo!.configurationVersion ?? 1,
                   includedTests: [testInfo!.name],
                   parameterCount: testInfo!.parameterCount,
                   unitPricePaise: testInfo!.pricePaise,
-                  collectionChargesPaise: testInfo!.collectionChargesPaise ?? 0,
+                  collectionChargesPaise: confirmedFee,
                 },
             memberCount: draft.memberCount,
             statusHistory: [

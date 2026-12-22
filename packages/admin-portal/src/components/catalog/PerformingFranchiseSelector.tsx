@@ -26,8 +26,7 @@ export const PerformingFranchiseSelector: React.FC<{
       labs.filter(
         (l) =>
           l.isActive &&
-          l.verificationStatus === 'APPROVED' &&
-          l.state.toLowerCase() === 'uttarakhand',
+          l.verificationStatus === 'APPROVED',
       ),
     [labs],
   );

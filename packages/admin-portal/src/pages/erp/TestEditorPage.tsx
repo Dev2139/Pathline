@@ -1,15 +1,7 @@
+import { useUnsavedChanges } from '../../components/catalog/useUnsavedChanges.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  Check,
-  FlaskConical,
-  Plus,
-  RefreshCw,
-  Search,
-  Star,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, Check, FlaskConical, Plus, RefreshCw, Search, Star, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@pathline/shared-ui';
 import { useAdminPortal } from '../../context/AdminPortalContext.js';
@@ -20,6 +12,7 @@ import { RichTextEditor, sanitizeRichHtml } from '../../components/catalog/RichT
 import { formatInr } from '../../utils/formatters.js';
 
 const SPECIMEN_OPTIONS = [
+  'Blood',
   'Blood (EDTA Whole Blood)',
   'Serum',
   'Plasma',
@@ -43,7 +36,7 @@ export const TestEditorPage: React.FC<{
   const [customParamInput, setCustomParamInput] = useState('');
   const [catSearch, setCatSearch] = useState('');
   const [tatUnit, setTatUnit] = useState<'HOURS' | 'DAYS'>('HOURS');
-  const [tatValue, setTatValue] = useState(12);
+  const [tatValue, setTatValue] = useState(0);
 
   const [form, setForm] = useState({
     name: '',
@@ -52,19 +45,20 @@ export const TestEditorPage: React.FC<{
     performingLaboratoryIds: [] as string[],
     categorySlug: '',
     parameterCount: 1,
-    sampleType: 'Serum',
+    sampleType: '',
     fastingRequired: false,
-    fastingHours: 10,
-    preparation: 'No special preparation required.',
+    fastingHours: 0,
+    preparation: '',
     aboutTest: '',
-    mrpRupees: 500,
-    priceRupees: 350,
+    mrpRupees: 0,
+    priceRupees: 0,
     specialDiscountPercent: 0,
     isRecommended: false,
     isActive: true,
     coveredPincodes: [] as string[],
   });
 
+  const [parametersChanged, markParametersChanged] = useState(false);
   const [selectedParams, setSelectedParams] = useState<AdminTestParameter[]>([]);
 
   const { data: categories = [] } = useQuery({
@@ -83,7 +77,11 @@ export const TestEditorPage: React.FC<{
     queryKey: ['admin', 'clinical-parameters'],
     queryFn: () => adminApi.getClinicalParameters(),
   });
-  const { data: existingTest, isLoading: loadingTest } = useQuery({
+  const {
+    data: existingTest,
+    error: detailError,
+    isLoading: loadingTest,
+  } = useQuery({
     queryKey: ['admin', 'test', testId],
     queryFn: () => adminApi.getTestById(testId!),
     enabled: Boolean(testId && mode !== 'new'),
@@ -97,8 +95,8 @@ export const TestEditorPage: React.FC<{
   }, [mode, categories, form.categorySlug]);
 
   useEffect(() => {
-    if (!existingTest || mode === 'new') return;
-    const hrs = existingTest.reportTurnaroundHours ?? 12;
+    if (dirty || !existingTest || mode === 'new') return;
+    const hrs = existingTest.reportTurnaroundHours ?? 0;
     if (hrs >= 48 && hrs % 24 === 0) {
       setTatUnit('DAYS');
       setTatValue(hrs / 24);
@@ -107,8 +105,9 @@ export const TestEditorPage: React.FC<{
       setTatValue(hrs);
     }
     const flatGroupParams = (existingTest.parameterGroups ?? []).flatMap((g) => g.parameters ?? []);
-    const initialParams =
-      (existingTest.parameters ?? []).length > 0 ? existingTest.parameters! : flatGroupParams;
+    const initialParams = flatGroupParams.length
+      ? flatGroupParams
+      : (existingTest.parameters ?? []);
     setSelectedParams(initialParams);
 
     setForm({
@@ -118,13 +117,15 @@ export const TestEditorPage: React.FC<{
       performingLaboratoryIds: existingTest.performingLaboratoryIds ?? [],
       categorySlug: existingTest.categorySlug,
       parameterCount: Math.max(1, initialParams.length || existingTest.parameterCount || 1),
-      sampleType: existingTest.sampleType || 'Serum',
+      sampleType: existingTest.sampleType || '',
       fastingRequired: Boolean(existingTest.fastingRequired),
-      fastingHours: existingTest.fastingHours ?? 10,
-      preparation: existingTest.preparation ?? 'No special preparation required.',
+      fastingHours: existingTest.fastingHours ?? 0,
+      preparation: existingTest.preparation ?? '',
       aboutTest: existingTest.aboutTest || existingTest.shortDescription || '',
-      mrpRupees: Math.round((existingTest.mrpPaise || existingTest.pricePaise || 0) / 100),
-      priceRupees: Math.round((existingTest.pricePaise || 0) / 100),
+      mrpRupees:
+        (existingTest.mrpPaise ?? existingTest.prePromoPricePaise ?? existingTest.pricePaise ?? 0) /
+        100,
+      priceRupees: (existingTest.prePromoPricePaise ?? existingTest.pricePaise ?? 0) / 100,
       specialDiscountPercent: existingTest.specialDiscountPercent ?? 0,
       isRecommended: Boolean(existingTest.isRecommended),
       isActive: existingTest.isActive !== false,
@@ -133,24 +134,10 @@ export const TestEditorPage: React.FC<{
     setDirty(false);
   }, [existingTest, mode]);
 
-  useEffect(() => {
-    if (!dirty || isView) return;
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty, isView]);
+  const markSaved = useUnsavedChanges(dirty && !isView);
 
   const activeUttarakhandFranchises = useMemo(
-    () =>
-      labs.filter(
-        (l) =>
-          l.isActive &&
-          l.verificationStatus === 'APPROVED' &&
-          l.state.toLowerCase() === 'uttarakhand',
-      ),
+    () => labs.filter((l) => l.isActive && l.verificationStatus === 'APPROVED'),
     [labs],
   );
 
@@ -176,9 +163,7 @@ export const TestEditorPage: React.FC<{
     const q = paramSearch.trim().toLowerCase();
     return paramLibrary.filter(
       (p) =>
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        (p.abbreviation ?? '').toLowerCase().includes(q),
+        !q || p.name.toLowerCase().includes(q) || (p.abbreviation ?? '').toLowerCase().includes(q),
     );
   }, [paramLibrary, paramSearch]);
 
@@ -187,6 +172,25 @@ export const TestEditorPage: React.FC<{
     [selectedParams],
   );
 
+  useEffect(() => {
+    if (mode !== 'new' || form.code || form.name.trim().length < 2) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void adminApi
+        .suggestTestCode(form.name)
+        .then((result) => {
+          if (active)
+            setForm((prev) => (prev.code ? prev : { ...prev, code: result.suggestedCode }));
+        })
+        .catch(() => {
+          if (active) toast.error('Enter a unique code manually or retry Suggest');
+        });
+    }, 500);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [mode, form.name, form.code, adminApi]);
   const handleSuggestCode = async () => {
     try {
       const res = await adminApi.suggestTestCode(form.name || 'TEST');
@@ -223,6 +227,7 @@ export const TestEditorPage: React.FC<{
           });
         }
       }
+      markParametersChanged(true);
       setSelectedParams(nextSelected);
       setForm((prev) => ({ ...prev, parameterCount: Math.max(1, nextSelected.length) }));
       setCustomParamInput('');
@@ -237,7 +242,14 @@ export const TestEditorPage: React.FC<{
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Unable to add parameter'),
   });
 
-  const toggleLibraryParam = (item: { name: string; specimenType?: string; unit?: string; referenceRangeNote?: string; description?: string; abbreviation?: string }) => {
+  const toggleLibraryParam = (item: {
+    name: string;
+    specimenType?: string;
+    unit?: string;
+    referenceRangeNote?: string;
+    description?: string;
+    abbreviation?: string;
+  }) => {
     if (isView) return;
     const key = item.name.trim().toLowerCase();
     const next = selectedParamKeys.has(key)
@@ -255,6 +267,7 @@ export const TestEditorPage: React.FC<{
             isActive: true,
           },
         ];
+    markParametersChanged(true);
     setSelectedParams(next);
     if (next.length > 0) {
       setForm((prev) => ({ ...prev, parameterCount: next.length }));
@@ -284,16 +297,33 @@ export const TestEditorPage: React.FC<{
         categorySlug: form.categorySlug,
         sampleType: form.sampleType.trim(),
         parameterCount: Math.max(1, selectedParams.length || Number(form.parameterCount) || 1),
-        parameters: selectedParams.map((p, idx) => ({ ...p, displayOrder: idx + 1, isActive: true })),
+        ...(mode === 'new' || parametersChanged
+          ? {
+              parameters: selectedParams.map((p, idx) => ({
+                ...p,
+                displayOrder: idx + 1,
+                isActive: true,
+              })),
+              ...(parametersChanged && existingTest?.parameterGroups?.length
+                ? { parameterGroups: [] }
+                : {}),
+            }
+          : {}),
         reportTurnaroundHours: tatHours,
         fastingRequired: form.fastingRequired,
         fastingHours: form.fastingRequired ? Math.max(1, form.fastingHours) : undefined,
-        preparation: form.preparation.trim() || 'No special preparation required.',
+        preparation: form.preparation.trim() || '',
         aboutTest: sanitizeRichHtml(form.aboutTest),
-        shortDescription: sanitizeRichHtml(form.aboutTest).replace(/<[^>]+>/g, ' ').trim().slice(0, 180),
-        mrpPaise: Math.round(Number(form.mrpRupees) * 100),
+        shortDescription: sanitizeRichHtml(form.aboutTest)
+          .replace(/<[^>]+>/g, ' ')
+          .trim()
+          .slice(0, 180),
+        mrpPaise: Math.round(Number(form.mrpRupees || form.priceRupees) * 100),
         pricePaise: Math.round(Number(form.priceRupees) * 100),
-        specialDiscountPercent: Math.min(100, Math.max(0, Number(form.specialDiscountPercent) || 0)),
+        specialDiscountPercent: Math.min(
+          100,
+          Math.max(0, Number(form.specialDiscountPercent) || 0),
+        ),
         isRecommended: form.isRecommended,
         isActive: form.isActive,
         coveredPincodes: form.coveredPincodes,
@@ -308,6 +338,8 @@ export const TestEditorPage: React.FC<{
       setDirty(false);
       void qc.invalidateQueries({ queryKey: ['admin', 'tests'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'categories'] });
+      void qc.invalidateQueries({ queryKey: ['admin'] });
+      markSaved();
       onNavigate('tests');
     },
     onError: (err) => {
@@ -319,7 +351,16 @@ export const TestEditorPage: React.FC<{
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (saveMutation.isPending) return;
     setFormError(null);
+    if (!Number.isInteger(tatValue) || tatValue < 1) {
+      setFormError('Enter the verified turnaround time.');
+      return;
+    }
+    if (form.fastingRequired && form.fastingHours < 1) {
+      setFormError('Enter verified fasting hours.');
+      return;
+    }
     if (form.name.trim().length < 2) {
       setFormError('Test Name is required (minimum 2 characters).');
       return;
@@ -336,6 +377,10 @@ export const TestEditorPage: React.FC<{
       setFormError('Sample Specimen Type is required.');
       return;
     }
+    if (form.specialDiscountPercent > 0 && !form.mrpRupees) {
+      setFormError('Enter the original MRP for a discounted listing.');
+      return;
+    }
     if (form.priceRupees < 1) {
       setFormError('Selling Price must be at least ₹1.');
       return;
@@ -344,6 +389,12 @@ export const TestEditorPage: React.FC<{
       setFormError('Selling Price cannot exceed Original MRP.');
       return;
     }
+    if (
+      parametersChanged &&
+      existingTest?.parameterGroups?.length &&
+      !confirm('Replace grouped parameters with the selected flat list?')
+    )
+      return;
     if (form.specialDiscountPercent < 0 || form.specialDiscountPercent > 100) {
       setFormError('Special Promo Discount % must be between 0 and 100.');
       return;
@@ -352,12 +403,10 @@ export const TestEditorPage: React.FC<{
   };
 
   const handleBack = () => {
-    if (dirty && !isView && !window.confirm('Discard unsaved test changes and return to tests list?')) {
-      return;
-    }
     onNavigate('tests');
   };
 
+  if (detailError) return <p role="alert">{detailError.message}</p>;
   if (mode !== 'new' && loadingTest) {
     return (
       <div className="rounded-2xl border border-[#E4E7EC] bg-white p-8 text-center text-xs text-[#667085]">
@@ -380,7 +429,8 @@ export const TestEditorPage: React.FC<{
                 : `Edit Pathology Test — ${form.code}`}
           </h1>
           <p className="mt-1 text-xs text-[#667085]">
-            Define clinical parameters, centralized pricing, turnaround time and franchise service availability.
+            Define clinical parameters, centralized pricing, turnaround time and franchise service
+            availability.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -449,7 +499,12 @@ export const TestEditorPage: React.FC<{
                     className="h-10 flex-1 rounded-xl border border-[#E4E7EC] px-3 font-mono text-xs font-bold focus:border-[#FFCC00] focus:outline-none disabled:bg-[#F8FAFC]"
                   />
                   {!isView ? (
-                    <Button type="button" variant="outline" size="sm" onClick={() => void handleSuggestCode()}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleSuggestCode()}
+                    >
                       Suggest
                     </Button>
                   ) : null}
@@ -554,7 +609,10 @@ export const TestEditorPage: React.FC<{
                   disabled={isView}
                   value={form.parameterCount}
                   onChange={(e) => {
-                    setForm((prev) => ({ ...prev, parameterCount: Math.max(1, Number(e.target.value) || 1) }));
+                    setForm((prev) => ({
+                      ...prev,
+                      parameterCount: Math.max(1, Number(e.target.value) || 1),
+                    }));
                     setDirty(true);
                   }}
                   className="mt-1.5 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 font-bold disabled:bg-[#F8FAFC]"
@@ -648,7 +706,8 @@ export const TestEditorPage: React.FC<{
                     Reusable Sub-Tests &amp; Clinical Parameters Library ({paramLibrary.length})
                   </h3>
                   <p className="text-[11px] text-[#667085]">
-                    Select existing clinical parameters or add new custom sub-tests (comma or newline separated).
+                    Select existing clinical parameters or add new custom sub-tests (comma or
+                    newline separated).
                   </p>
                 </div>
                 {!isView ? (
@@ -664,7 +723,8 @@ export const TestEditorPage: React.FC<{
                       toast.success(`Count synced: ${selectedParams.length} sub-test(s)`);
                     }}
                   >
-                    <RefreshCw className="mr-1.5 h-3 w-3" /> Re-count Sub-Tests ({selectedParams.length})
+                    <RefreshCw className="mr-1.5 h-3 w-3" /> Re-count Sub-Tests (
+                    {selectedParams.length})
                   </Button>
                 ) : null}
               </div>
@@ -719,7 +779,9 @@ export const TestEditorPage: React.FC<{
               {!isView ? (
                 <div className="max-h-40 overflow-y-auto rounded-xl border border-[#E4E7EC] bg-white p-2.5">
                   {paramsLoading ? (
-                    <p className="text-center text-[11px] text-[#667085]">Loading parameter library...</p>
+                    <p className="text-center text-[11px] text-[#667085]">
+                      Loading parameter library...
+                    </p>
                   ) : filteredParamLibrary.length === 0 ? (
                     <p className="text-center text-[11px] text-[#667085]">
                       No saved clinical parameters match your search.
@@ -756,7 +818,8 @@ export const TestEditorPage: React.FC<{
                 </p>
                 {selectedParams.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-[#E4E7EC] bg-white p-3 text-center text-[11px] text-[#667085]">
-                    No sub-tests selected yet. Pick parameters from the library above or add custom ones.
+                    No sub-tests selected yet. Pick parameters from the library above or add custom
+                    ones.
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
@@ -772,6 +835,7 @@ export const TestEditorPage: React.FC<{
                             aria-label={`Remove ${p.name}`}
                             onClick={() => {
                               const next = selectedParams.filter((_, i) => i !== idx);
+                              markParametersChanged(true);
                               setSelectedParams(next);
                               setForm((prev) => ({
                                 ...prev,
@@ -801,7 +865,8 @@ export const TestEditorPage: React.FC<{
               <div
                 className="prose prose-sm max-w-none rounded-xl border border-[#E4E7EC] bg-[#FAFAFA] p-4 text-xs text-[#101828]"
                 dangerouslySetInnerHTML={{
-                  __html: sanitizeRichHtml(form.aboutTest) || '<p>No clinical description recorded.</p>',
+                  __html:
+                    sanitizeRichHtml(form.aboutTest) || '<p>No clinical description recorded.</p>',
                 }}
               />
             ) : (
@@ -833,6 +898,7 @@ export const TestEditorPage: React.FC<{
                   type="number"
                   min={0}
                   disabled={isView}
+                  step="0.01"
                   value={form.mrpRupees}
                   onChange={(e) => {
                     setForm((prev) => ({ ...prev, mrpRupees: Number(e.target.value) || 0 }));
@@ -850,6 +916,7 @@ export const TestEditorPage: React.FC<{
                   type="number"
                   min={1}
                   disabled={isView}
+                  step="0.01"
                   value={form.priceRupees}
                   onChange={(e) => {
                     setForm((prev) => ({ ...prev, priceRupees: Number(e.target.value) || 0 }));
@@ -869,6 +936,7 @@ export const TestEditorPage: React.FC<{
                 min={0}
                 max={100}
                 disabled={isView}
+                step="0.01"
                 value={form.specialDiscountPercent}
                 onChange={(e) => {
                   const val = Math.min(100, Math.max(0, Number(e.target.value) || 0));

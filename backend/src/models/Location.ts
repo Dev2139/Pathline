@@ -96,6 +96,6 @@ const serviceAreaSchema = new Schema<IServiceArea>(
   { timestamps: true },
 );
 
-serviceAreaSchema.index({ cityId: 1, pincode: 1 }, { unique: true });
+serviceAreaSchema.index({ pincode: 1, locality: 1 }, { unique: true, collation: {locale:'en',strength:2}, partialFilterExpression: { locality: { $type:'string' } } });
 
 export const ServiceAreaModel = mongoose.model<IServiceArea>('ServiceArea', serviceAreaSchema);

@@ -1,3 +1,4 @@
+import {sanitizeRichHtml} from '@pathline/admin-portal';
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -461,9 +462,7 @@ export const TestDetailsPage: React.FC = () => {
                   {test.aboutTest ? (
                     <div>
                       <h2 className="text-lg font-bold text-[#101828]">About the Test</h2>
-                      <p className="mt-2 text-sm leading-relaxed text-[#475467]">
-                        {test.aboutTest}
-                      </p>
+                      <div className="mt-2 text-sm leading-relaxed text-[#475467]" dangerouslySetInnerHTML={{__html:sanitizeRichHtml(test.aboutTest)}}/>
                       {test.limitations ? (
                         <p className="mt-2 text-xs leading-relaxed text-[#667085]">
                           <strong>Clinical Limitations:</strong> {test.limitations}

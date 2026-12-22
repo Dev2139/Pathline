@@ -42,7 +42,7 @@ const ROLE_META: Record<
     closeAriaLabel: 'Close administrator profile panel',
     quickLinks: [
       { key: 'activity-logs', label: 'Activity & Audit Logs', icon: History },
-      { key: 'dashboard', label: 'Control Tower Overview', icon: LayoutDashboard },
+      { key: 'dashboard', label: 'Dashboard Overview', icon: LayoutDashboard },
     ],
   },
   'super-admin': {

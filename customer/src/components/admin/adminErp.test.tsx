@@ -1,3 +1,4 @@
+import {contribution} from '@pathline/admin-portal';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -189,7 +190,7 @@ describe('Admin & Super Admin ERP navigation & views', () => {
       'Prescriptions &amp; Health Advisor Callbacks',
     );
     expect(renderInPortal(<AdminPortalWorkspace routePath="pricing-slabs" />, stateUser)).toContain(
-      'Pricing Slabs &amp; Live Unit Margin Engine',
+      'Live Diagnostic Net Profit Calculator',
     );
   });
 
@@ -424,7 +425,7 @@ describe('Admin & Super Admin ERP navigation & views', () => {
     expect(drawerHtml).toContain('Change Password');
     expect(drawerHtml).toContain('Update Password');
     expect(drawerHtml).toContain('Activity &amp; Audit Logs');
-    expect(drawerHtml).toContain('Control Tower Overview');
+    expect(drawerHtml).toContain('Dashboard Overview');
     expect(drawerHtml).toContain('Logout');
 
     const superDrawerHtml = renderToStaticMarkup(
@@ -477,3 +478,15 @@ describe('Admin & Super Admin ERP navigation & views', () => {
     expect(superShellHtml).not.toContain('aria-label="Sign out"');
   });
 });
+
+it('computes handling costs and contribution in paise',()=>{
+ expect(contribution(200000,20000,60000,15000,389)).toEqual({gross:220000,handling:8558,net:136442,margin:'62.02'})
+ expect(contribution(0,0,100,0,0).margin).toBe('0.00')
+})
+it('resolves the dedicated admin editors and removes obsolete navigation',()=>{
+ const keys=ADMIN_NAV_GROUPS.flatMap(group=>group.items.map(item=>item.key))
+ expect(keys).not.toContain('analytics')
+ expect(keys).not.toContain('control-tower')
+ expect(renderInPortal(<AdminPortalWorkspace routePath="catalog/tests/new"/>,stateUser)).toContain('Create New Pathology Test')
+ expect(renderInPortal(<AdminPortalWorkspace routePath="catalog/packages/new"/>,stateUser)).toContain('Create New Health Package')
+})

@@ -1,13 +1,7 @@
+import { useUnsavedChanges } from '../../components/catalog/useUnsavedChanges.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  CheckCircle2,
-  Package,
-  Search,
-  Star,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Package, Search, Star, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@pathline/shared-ui';
 import { useAdminPortal } from '../../context/AdminPortalContext.js';
@@ -20,31 +14,32 @@ export const PackageEditorPage: React.FC<{
   mode: 'new' | 'edit' | 'view';
   packageId?: string;
 }> = ({ mode, packageId }) => {
-  const { adminApi, onNavigate } = useAdminPortal();
+  const { adminApi, onNavigate, hasPermission } = useAdminPortal();
   const qc = useQueryClient();
   const isView = mode === 'view';
 
+  const [reviewed, confirmReview] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [testSearch, setTestSearch] = useState('');
   const [mrpManuallyAdjusted, setMrpManuallyAdjusted] = useState(mode !== 'new');
   const [tatUnit, setTatUnit] = useState<'HOURS' | 'DAYS'>('HOURS');
-  const [tatValue, setTatValue] = useState(24);
+  const [tatValue, setTatValue] = useState(0);
 
   const [form, setForm] = useState({
     name: '',
     packageCode: '',
     diagnosticBrand: 'PATHLINE Diagnostics',
     performingLaboratoryIds: [] as string[],
-    categorySlug: 'full-body-checkup',
+    categorySlug: '',
     description: '',
     fastingRequired: false,
-    fastingHours: 10,
-    preparation: 'No special preparation details provided.',
+    fastingHours: 0,
+    preparation: '',
     includedTestIds: [] as string[],
     mrpRupees: 0,
-    priceRupees: 999,
-    b2bCostRupees: 0,
+    priceRupees: 0,
+    b2bCostRupees: '',
     isRecommended: false,
     isActive: true,
     coveredPincodes: [] as string[],
@@ -66,15 +61,19 @@ export const PackageEditorPage: React.FC<{
     queryKey: ['admin', 'territories'],
     queryFn: adminApi.getTerritories,
   });
-  const { data: existingPkg, isLoading: loadingPkg } = useQuery({
+  const {
+    data: existingPkg,
+    error: detailError,
+    isLoading: loadingPkg,
+  } = useQuery({
     queryKey: ['admin', 'package', packageId],
     queryFn: () => adminApi.getPackageById(packageId!),
     enabled: Boolean(packageId && mode !== 'new'),
   });
 
   useEffect(() => {
-    if (!existingPkg || mode === 'new') return;
-    const hrs = existingPkg.reportTurnaroundHours ?? 24;
+    if (dirty || !existingPkg || mode === 'new') return;
+    const hrs = existingPkg.reportTurnaroundHours ?? 0;
     if (hrs >= 48 && hrs % 24 === 0) {
       setTatUnit('DAYS');
       setTatValue(hrs / 24);
@@ -88,34 +87,25 @@ export const PackageEditorPage: React.FC<{
       packageCode: existingPkg.packageCode ?? '',
       diagnosticBrand: existingPkg.diagnosticBrand || 'PATHLINE Diagnostics',
       performingLaboratoryIds: existingPkg.performingLaboratoryIds ?? [],
-      categorySlug: existingPkg.categorySlug || 'full-body-checkup',
+      categorySlug: existingPkg.categorySlug || '',
       description: existingPkg.description || existingPkg.shortDescription || '',
       fastingRequired: Boolean(existingPkg.fastingRequired),
-      fastingHours: existingPkg.fastingHours ?? 10,
-      preparation: existingPkg.preparation ?? 'No special preparation details provided.',
+      fastingHours: existingPkg.fastingHours ?? 0,
+      preparation: existingPkg.preparation ?? '',
       includedTestIds: Array.from(new Set(existingPkg.includedTestIds ?? [])),
-      mrpRupees: Math.round((existingPkg.mrpPaise || 0) / 100),
-      priceRupees: Math.round((existingPkg.pricePaise || 0) / 100),
-      b2bCostRupees:
-        existingPkg.b2bCostPaise !== undefined
-          ? Math.round(existingPkg.b2bCostPaise / 100)
-          : 0,
+      mrpRupees: (existingPkg.mrpPaise || 0) / 100,
+      priceRupees: (existingPkg.pricePaise || 0) / 100,
+      b2bCostRupees: existingPkg.b2bCostPaise == null ? '' : String(existingPkg.b2bCostPaise / 100),
       isRecommended: Boolean(existingPkg.isRecommended || existingPkg.featured),
-      isActive: existingPkg.isActive !== false && existingPkg.publicationStatus !== 'ARCHIVED',
+      isActive:
+        existingPkg.publicationStatus === 'PENDING_REVIEW' ||
+        (existingPkg.isActive !== false && existingPkg.publicationStatus !== 'ARCHIVED'),
       coveredPincodes: existingPkg.coveredPincodes ?? [],
     });
     setDirty(false);
   }, [existingPkg, mode]);
 
-  useEffect(() => {
-    if (!dirty || isView) return;
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty, isView]);
+  const markSaved = useUnsavedChanges(dirty && !isView);
 
   const activeTests = useMemo(
     () => allTests.filter((t) => t.isActive || form.includedTestIds.includes(t._id)),
@@ -143,13 +133,11 @@ export const PackageEditorPage: React.FC<{
         .filter((g) => g.isActive)
         .flatMap((g) => g.parameters.filter((p) => p.isActive));
       const activeParams =
-        groupParams.length > 0
-          ? groupParams
-          : (t.parameters ?? []).filter((p) => p.isActive);
+        groupParams.length > 0 ? groupParams : (t.parameters ?? []).filter((p) => p.isActive);
       if (activeParams.length > 0) {
         for (const p of activeParams) {
-          const spec = (p.specimenType || t.sampleType || 'blood').toLowerCase().trim();
-          const key = `${(p.parameterCode || p.name).toLowerCase().trim()}::${spec}`;
+          const spec = (p.specimenType || t.sampleType || t._id).toLowerCase().trim();
+          const key = `${(p.parameterCode || p.name).toLowerCase().trim()}::${spec}::${p.methodology?.trim().toLowerCase() ?? ''}`;
           seenKeys.add(key);
         }
       } else {
@@ -163,7 +151,7 @@ export const PackageEditorPage: React.FC<{
     if (mode === 'new' && !mrpManuallyAdjusted && selectedTestsList.length > 0) {
       setForm((prev) => ({
         ...prev,
-        mrpRupees: Math.round(sumIndividualPaise / 100),
+        mrpRupees: sumIndividualPaise / 100,
       }));
     }
   }, [mode, mrpManuallyAdjusted, selectedTestsList.length, sumIndividualPaise]);
@@ -180,13 +168,7 @@ export const PackageEditorPage: React.FC<{
   }, [activeTests, testSearch]);
 
   const activeUttarakhandFranchises = useMemo(
-    () =>
-      labs.filter(
-        (l) =>
-          l.isActive &&
-          l.verificationStatus === 'APPROVED' &&
-          l.state.toLowerCase() === 'uttarakhand',
-      ),
+    () => labs.filter((l) => l.isActive && l.verificationStatus === 'APPROVED'),
     [labs],
   );
 
@@ -199,6 +181,27 @@ export const PackageEditorPage: React.FC<{
     return new Set(scopedLabs.flatMap((l) => l.pincodes ?? []));
   }, [activeUttarakhandFranchises, form.performingLaboratoryIds]);
 
+  useEffect(() => {
+    if (mode !== 'new' || form.packageCode || form.name.trim().length < 2) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void adminApi
+        .suggestPackageCode(form.name)
+        .then((result) => {
+          if (active)
+            setForm((prev) =>
+              prev.packageCode ? prev : { ...prev, packageCode: result.suggestedCode },
+            );
+        })
+        .catch(() => {
+          if (active) toast.error('Enter a unique code manually or retry Suggest');
+        });
+    }, 500);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [mode, form.name, form.packageCode, adminApi]);
   const handleSuggestCode = async () => {
     try {
       const res = await adminApi.suggestPackageCode(form.name || 'PKG');
@@ -224,8 +227,14 @@ export const PackageEditorPage: React.FC<{
   const mrpPaise = Math.round(Number(form.mrpRupees || 0) * 100);
   const pricePaise = Math.round(Number(form.priceRupees || 0) * 100);
   const discountPaise = Math.max(0, mrpPaise - pricePaise);
-  const discountPct = mrpPaise > 0 && discountPaise > 0 ? Math.round((discountPaise / mrpPaise) * 100) : 0;
+  const discountPct =
+    mrpPaise > 0 && discountPaise > 0 ? Math.round((discountPaise / mrpPaise) * 100) : 0;
 
+  const approved =
+    reviewed ||
+    existingPkg?.medicalReviewStatus === 'APPROVED' ||
+    existingPkg?.medicalReviewStatus === 'NOT_REQUIRED';
+  const pending = form.isActive && (!hasPermission('catalogue.publish') || !approved);
   const saveMutation = useMutation({
     mutationFn: async () => {
       const tatHours = tatUnit === 'DAYS' ? Math.max(1, tatValue) * 24 : Math.max(1, tatValue);
@@ -240,21 +249,30 @@ export const PackageEditorPage: React.FC<{
         categorySlug: form.categorySlug,
         reportTurnaroundHours: tatHours,
         description: cleanDesc,
-        shortDescription: cleanDesc.replace(/<[^>]+>/g, ' ').trim().slice(0, 180),
+        shortDescription: cleanDesc
+          .replace(/<[^>]+>/g, ' ')
+          .trim()
+          .slice(0, 180),
         fastingRequired: form.fastingRequired,
         fastingHours: form.fastingRequired ? Math.max(1, form.fastingHours) : undefined,
-        preparation: form.preparation.trim() || 'No special preparation details provided.',
+        preparation: form.preparation.trim() || '',
         includedTestIds: Array.from(new Set(form.includedTestIds)),
         mrpPaise,
         pricePaise,
         b2bCostPaise:
-          form.b2bCostRupees > 0 ? Math.round(Number(form.b2bCostRupees) * 100) : undefined,
+          hasPermission('finance.view') && form.b2bCostRupees !== ''
+            ? Math.round(Number(form.b2bCostRupees) * 100)
+            : undefined,
         isRecommended: form.isRecommended,
         featured: form.isRecommended,
         coveredPincodes: form.coveredPincodes,
-        isActive: form.isActive,
-        publicationStatus: (form.isActive ? 'PUBLISHED' : 'ARCHIVED') as 'PUBLISHED' | 'ARCHIVED',
-        medicalReviewStatus: 'APPROVED' as const,
+        isActive: form.isActive && !pending,
+        ...(reviewed ? { medicalReviewStatus: 'APPROVED' as const } : {}),
+        publicationStatus: (pending
+          ? 'PENDING_REVIEW'
+          : form.isActive
+            ? 'PUBLISHED'
+            : 'ARCHIVED') as 'PUBLISHED' | 'PENDING_REVIEW' | 'ARCHIVED',
       };
       if (mode === 'new') {
         return adminApi.createPackage(payload);
@@ -262,10 +280,18 @@ export const PackageEditorPage: React.FC<{
       return adminApi.updatePackage(packageId!, payload);
     },
     onSuccess: () => {
-      toast.success(mode === 'new' ? 'Health package published to catalog' : 'Package changes saved');
+      toast.success(
+        pending
+          ? 'Package submitted for review'
+          : form.isActive
+            ? 'Package saved to catalog'
+            : 'Inactive package saved',
+      );
       setDirty(false);
       void qc.invalidateQueries({ queryKey: ['admin', 'packages'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'categories'] });
+      void qc.invalidateQueries({ queryKey: ['admin'] });
+      markSaved();
       onNavigate('packages');
     },
     onError: (err) => {
@@ -277,9 +303,28 @@ export const PackageEditorPage: React.FC<{
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (saveMutation.isPending) return;
     setFormError(null);
+    if (!Number.isInteger(tatValue) || tatValue < 1) {
+      setFormError('Enter the verified turnaround time.');
+      return;
+    }
+    if (form.fastingRequired && form.fastingHours < 1) {
+      setFormError('Enter verified fasting hours.');
+      return;
+    }
     if (form.name.trim().length < 2) {
       setFormError('Package Title is required.');
+      return;
+    }
+    if (
+      pending &&
+      existingPkg?.isActive &&
+      ['PUBLISHED', 'APPROVED'].includes(existingPkg.publicationStatus)
+    ) {
+      setFormError(
+        'Editing this published package requires publishing permission and medical approval.',
+      );
       return;
     }
     if (!form.packageCode.trim()) {
@@ -294,6 +339,10 @@ export const PackageEditorPage: React.FC<{
       setFormError('Select at least one pathology test to include in this package.');
       return;
     }
+    if (mrpPaise < 100) {
+      setFormError('Enter a valid package MRP.');
+      return;
+    }
     if (pricePaise < 100) {
       setFormError('Package Bundle Selling Price must be at least ₹1.');
       return;
@@ -306,12 +355,10 @@ export const PackageEditorPage: React.FC<{
   };
 
   const handleBack = () => {
-    if (dirty && !isView && !window.confirm('Discard unsaved package changes and return to packages list?')) {
-      return;
-    }
     onNavigate('packages');
   };
 
+  if (detailError) return <p role="alert">{detailError.message}</p>;
   if (mode !== 'new' && loadingPkg) {
     return (
       <div className="rounded-2xl border border-[#E4E7EC] bg-white p-8 text-center text-xs text-[#667085]">
@@ -405,7 +452,12 @@ export const PackageEditorPage: React.FC<{
                     className="h-10 flex-1 rounded-xl border border-[#E4E7EC] px-3 font-mono text-xs font-bold focus:border-[#FFCC00] focus:outline-none disabled:bg-[#F8FAFC]"
                   />
                   {!isView ? (
-                    <Button type="button" variant="outline" size="sm" onClick={() => void handleSuggestCode()}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleSuggestCode()}
+                    >
                       Suggest
                     </Button>
                   ) : null}
@@ -442,11 +494,14 @@ export const PackageEditorPage: React.FC<{
                   }}
                   className="mt-1.5 h-10 w-full rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-semibold text-[#101828] disabled:bg-[#F8FAFC]"
                 >
-                  {categories.map((c) => (
-                    <option key={c._id} value={c.slug}>
-                      {c.name} ({c.slug})
-                    </option>
-                  ))}
+                  <option value="">Select category</option>
+                  {categories
+                    .filter((c) => c.isActive !== false || c.slug === form.categorySlug)
+                    .map((c) => (
+                      <option key={c._id} value={c.slug}>
+                        {c.name} ({c.slug})
+                      </option>
+                    ))}
                 </select>
               </div>
 
@@ -564,7 +619,8 @@ export const PackageEditorPage: React.FC<{
                   2. Select Included Pathology Tests
                 </h2>
                 <p className="text-[11px] text-[#667085]">
-                  Choose centralized tests and official package components to bundle into this package.
+                  Choose centralized tests and official package components to bundle into this
+                  package.
                 </p>
               </div>
               <span className="rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-bold text-[#1D4ED8]">
@@ -585,7 +641,12 @@ export const PackageEditorPage: React.FC<{
                   />
                 </div>
                 {testSearch ? (
-                  <Button type="button" variant="outline" size="sm" onClick={() => setTestSearch('')}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setTestSearch('')}
+                  >
                     Clear
                   </Button>
                 ) : null}
@@ -596,8 +657,8 @@ export const PackageEditorPage: React.FC<{
             {selectedTestsList.length > 0 ? (
               <div className="rounded-xl border border-[#FDE68A] bg-[#FFFCF2] p-3 space-y-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#946200]">
-                  Included in Package ({selectedTestsList.length} Tests • {uniqueClinicalParameterCount}{' '}
-                  Unique Parameters)
+                  Included in Package ({selectedTestsList.length} Tests •{' '}
+                  {uniqueClinicalParameterCount} Unique Parameters)
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {selectedTestsList.map((t) => (
@@ -703,6 +764,7 @@ export const PackageEditorPage: React.FC<{
                   type="number"
                   min={1}
                   disabled={isView}
+                  step="0.01"
                   value={form.mrpRupees}
                   onChange={(e) => {
                     setMrpManuallyAdjusted(true);
@@ -721,6 +783,7 @@ export const PackageEditorPage: React.FC<{
                   type="number"
                   min={1}
                   disabled={isView}
+                  step="0.01"
                   value={form.priceRupees}
                   onChange={(e) => {
                     setForm((prev) => ({ ...prev, priceRupees: Number(e.target.value) || 0 }));
@@ -731,33 +794,41 @@ export const PackageEditorPage: React.FC<{
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#344054]">
-                Net B2B Rate Paid to Lab (₹) <span className="text-[10px] text-[#667085]">(Admin-only)</span>
-              </label>
-              <input
-                type="number"
-                min={0}
-                disabled={isView}
-                value={form.b2bCostRupees}
-                onChange={(e) => {
-                  setForm((prev) => ({ ...prev, b2bCostRupees: Number(e.target.value) || 0 }));
-                  setDirty(true);
-                }}
-                placeholder="Internal settlement cost in INR"
-                className="mt-1.5 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 font-bold disabled:bg-[#F8FAFC]"
-              />
-            </div>
+            {hasPermission('finance.view') && (
+              <div>
+                <label className="block text-xs font-semibold text-[#344054]">
+                  Net B2B Rate Paid to Lab (₹){' '}
+                  <span className="text-[10px] text-[#667085]">(Admin-only)</span>
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  disabled={isView}
+                  step="0.01"
+                  value={form.b2bCostRupees}
+                  onChange={(e) => {
+                    setForm((prev) => ({ ...prev, b2bCostRupees: e.target.value }));
+                    setDirty(true);
+                  }}
+                  placeholder="Internal settlement cost in INR"
+                  className="mt-1.5 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 font-bold disabled:bg-[#F8FAFC]"
+                />
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3">
-                <p className="text-[10px] font-bold uppercase text-[#667085]">Total Included Tests</p>
+                <p className="text-[10px] font-bold uppercase text-[#667085]">
+                  Total Included Tests
+                </p>
                 <p className="mt-0.5 font-heading text-xl font-extrabold text-[#101828]">
                   {selectedTestsList.length}
                 </p>
               </div>
               <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3">
-                <p className="text-[10px] font-bold uppercase text-[#667085]">Clinical Parameters</p>
+                <p className="text-[10px] font-bold uppercase text-[#667085]">
+                  Clinical Parameters
+                </p>
                 <p className="mt-0.5 font-heading text-xl font-extrabold text-[#1D4ED8]">
                   {uniqueClinicalParameterCount}
                 </p>
@@ -833,6 +904,27 @@ export const PackageEditorPage: React.FC<{
             disabled={isView}
           />
 
+          {!isView &&
+            hasPermission('medical.review') &&
+            existingPkg?.medicalReviewStatus !== 'APPROVED' && (
+              <label className="block text-sm">
+                <input
+                  type="checkbox"
+                  checked={reviewed}
+                  onChange={(e) => {
+                    confirmReview(e.target.checked);
+                    setDirty(true);
+                  }}
+                />{' '}
+                I have reviewed and approve the medical content.
+              </label>
+            )}
+          {!isView && pending && (
+            <p className="text-sm">
+              Publication requires medical approval and catalogue publishing permission. This
+              submission will remain hidden until approved.
+            </p>
+          )}
           {!isView ? (
             <Button
               type="submit"
@@ -841,9 +933,11 @@ export const PackageEditorPage: React.FC<{
             >
               {saveMutation.isPending
                 ? 'Saving...'
-                : mode === 'new'
-                  ? 'Publish Health Package'
-                  : 'Save Changes'}
+                : pending
+                  ? 'Submit for Review'
+                  : mode === 'new' && form.isActive
+                    ? 'Publish Health Package'
+                    : 'Save Changes'}
             </Button>
           ) : null}
         </div>

@@ -21,6 +21,7 @@
     "@pathline/shared-types": "workspace:*",
     "@pathline/shared-ui": "workspace:*",
     "@tanstack/react-query": "^5.62.11",
+    "dompurify": "^3.5.2",
     "lucide-react": "^0.469.0",
     "recharts": "^3.11.3",
     "sonner": "^2.0.8"

@@ -1,31 +1,13 @@
+import { useUnsavedChanges } from '../../components/catalog/useUnsavedChanges.js';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  Archive,
-  Edit3,
-  Eye,
-  Layers,
-  Plus,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { AlertTriangle, Archive, Edit3, Eye, Layers, Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, SideDrawer } from '@pathline/shared-ui';
 import { useAdminPortal } from '../../context/AdminPortalContext.js';
 
-type CategoryItem = {
-  _id: string;
-  name: string;
-  slug: string;
-  categoryType?: string;
-  shortDescription?: string;
-  description?: string;
-  displayOrder?: number;
-  isActive?: boolean;
-  testsCount?: number;
-  packagesCount?: number;
-};
+import type { AdminApi } from '../../services/adminApi.js';
+type CategoryItem = Awaited<ReturnType<AdminApi['getCategories']>>[number];
 
 export const CategoriesErpPage: React.FC = () => {
   const { adminApi } = useAdminPortal();
@@ -44,9 +26,14 @@ export const CategoriesErpPage: React.FC = () => {
     isActive: true,
   });
 
-  const { data: categories = [], isLoading, isError, refetch } = useQuery({
+  const {
+    data: categories = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['admin', 'categories'],
-    queryFn: () => adminApi.getCategories() as Promise<CategoryItem[]>,
+    queryFn: adminApi.getCategories,
   });
 
   const filtered = useMemo(() => {
@@ -113,7 +100,11 @@ export const CategoriesErpPage: React.FC = () => {
   });
 
   const archiveMutation = useMutation({
-    mutationFn: (opts: { id: string; mode?: 'auto' | 'archive' | 'delete'; reassignToSlug?: string }) =>
+    mutationFn: (opts: {
+      id: string;
+      mode?: 'auto' | 'archive' | 'delete';
+      reassignToSlug?: string;
+    }) =>
       adminApi.archiveCategory(opts.id, { mode: opts.mode, reassignToSlug: opts.reassignToSlug }),
     onSuccess: () => {
       toast.success('Category archived safely');
@@ -150,6 +141,16 @@ export const CategoriesErpPage: React.FC = () => {
     setDrawerMode(mode);
   };
 
+  const dirty =
+    form.name !== (selected?.name ?? '') ||
+    form.displayOrder !== (selected?.displayOrder ?? 0) ||
+    form.description !== (selected?.description ?? selected?.shortDescription ?? '') ||
+    form.isActive !== (selected?.isActive !== false);
+  useUnsavedChanges(dirty && (drawerMode === 'NEW' || drawerMode === 'EDIT'));
+  const closeDrawer = () => {
+    if (createMutation.isPending || updateMutation.isPending) return;
+    if (!dirty || window.confirm('Discard unsaved category changes?')) setDrawerMode('NONE');
+  };
   const handleSave = () => {
     setFormError(null);
     const trimmedName = form.name.trim();
@@ -234,7 +235,11 @@ export const CategoriesErpPage: React.FC = () => {
               <tr>
                 <td colSpan={6} className="p-8 text-center text-[#DC2626]">
                   Unable to load categories.{' '}
-                  <button type="button" onClick={() => void refetch()} className="font-bold underline">
+                  <button
+                    type="button"
+                    onClick={() => void refetch()}
+                    className="font-bold underline"
+                  >
                     Retry
                   </button>
                 </td>
@@ -323,7 +328,7 @@ export const CategoriesErpPage: React.FC = () => {
       {/* Add / Edit / View Diagnostic Category Right-Side Drawer */}
       <SideDrawer
         open={drawerMode !== 'NONE'}
-        onClose={() => setDrawerMode('NONE')}
+        onClose={closeDrawer}
         title={
           drawerMode === 'NEW'
             ? 'Add Diagnostic Category'
@@ -401,7 +406,7 @@ export const CategoriesErpPage: React.FC = () => {
           ) : null}
 
           <div className="flex justify-end gap-2 border-t border-[#E4E7EC] pt-4">
-            <Button variant="outline" size="sm" onClick={() => setDrawerMode('NONE')}>
+            <Button variant="outline" size="sm" onClick={closeDrawer}>
               {drawerMode === 'VIEW' ? 'Close' : 'Cancel'}
             </Button>
             {drawerMode !== 'VIEW' ? (

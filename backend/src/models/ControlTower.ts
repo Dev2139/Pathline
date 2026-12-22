@@ -6,6 +6,7 @@ export interface IPricingRule extends Document {
   categoryCode?: string;
   description?: string;
   zoneCategory?: string;
+  servicePincodes?:string[];
   minOrderPaise?: number;
   maxOrderPaise?: number;
   percentageBps?: number;
@@ -32,6 +33,7 @@ const pricingRuleSchema = new Schema<IPricingRule>(
     },
     categoryCode: { type: String, trim: true },
     description: { type: String, trim: true },
+    servicePincodes:{type:[String],default:undefined},
     zoneCategory: { type: String, trim: true },
     minOrderPaise: { type: Number, min: 0 },
     maxOrderPaise: { type: Number, min: 0 },
@@ -50,6 +52,8 @@ const pricingRuleSchema = new Schema<IPricingRule>(
   { timestamps: true },
 );
 
+pricingRuleSchema.index({ruleType:1,categoryCode:1},{unique:true,partialFilterExpression:{ruleType:{$in:['HOME_COLLECTION','PLATFORM_FEE','PAYMENT_GATEWAY']},categoryCode:{$type:'string'}}})
+pricingRuleSchema.index({servicePincodes:1},{unique:true,partialFilterExpression:{ruleType:'HOME_COLLECTION','servicePincodes.0':{$exists:true}}})
 export const PricingRuleModel = mongoose.model<IPricingRule>('PricingRule', pricingRuleSchema);
 
 export interface IPhleboAreaRequest extends Document {

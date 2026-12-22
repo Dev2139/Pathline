@@ -205,7 +205,7 @@ export interface SuperAdminNavBadges {
 
 export const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
-    label: 'CONTROL TOWER',
+    label: 'OVERVIEW',
     items: [
       { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     ],

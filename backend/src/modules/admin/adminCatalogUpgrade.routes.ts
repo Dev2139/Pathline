@@ -172,7 +172,9 @@ adminCatalogUpgradeRouter.post(
       const splitNames = rawInput
         .split(/[\n,]+/)
         .map((n) => normalizeWhitespace(n))
-        .filter((n) => n.length >= 2);
+        .filter(Boolean);
+      if (splitNames.some((n) => n.length < 2 || n.length > 200))
+        throw new AppError('Use 2 to 200 characters per parameter', 400, 'INVALID_PARAMETER');
 
       if (splitNames.length === 0) {
         throw new AppError(
@@ -337,7 +339,9 @@ adminCatalogUpgradeRouter.post(
         })
         .parse(req.body);
 
-      const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl.trim());
+      const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(
+        dataUrl.trim(),
+      );
       if (!match) {
         throw new AppError(
           'Logo must be a valid PNG, JPG, or WebP image file.',
@@ -355,7 +359,11 @@ adminCatalogUpgradeRouter.post(
 
       const validMagics = LOGO_MIME_TO_MAGIC[mime] ?? [];
       if (!validMagics.some((prefix) => b64.startsWith(prefix))) {
-        throw new AppError('Uploaded file signature does not match image format.', 400, 'INVALID_IMAGE_HEADER');
+        throw new AppError(
+          'Uploaded file signature does not match image format.',
+          400,
+          'INVALID_IMAGE_HEADER',
+        );
       }
 
       await recordAuditLog(req, {
@@ -391,9 +399,15 @@ adminCatalogUpgradeRouter.patch(
       }
       const body = z
         .object({
-          pincode: z.string().regex(/^[1-9]\d{5}$/, 'PIN code must be 6 digits').optional(),
+          pincode: z
+            .string()
+            .regex(/^[1-9]\d{5}$/, 'PIN code must be 6 digits')
+            .optional(),
           locality: z.string().trim().min(2).optional(),
-          cityId: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
+          cityId: z
+            .string()
+            .regex(/^[0-9a-fA-F]{24}$/)
+            .optional(),
           district: z.string().trim().optional(),
           zoneRegion: z.string().trim().optional(),
           isActive: z.boolean().optional(),
@@ -403,8 +417,14 @@ adminCatalogUpgradeRouter.patch(
       const area = await ServiceAreaModel.findById(id);
       if (!area) throw new AppError('Service PIN not found', 404, 'NOT_FOUND');
 
-      if (!isResourceInRegion(req.principal, { state: area.state ?? '', city: area.cityName ?? '' })) {
-        throw new AppError('Service PIN is outside your assigned state.', 403, 'CROSS_STATE_FORBIDDEN');
+      if (
+        !isResourceInRegion(req.principal, { state: area.state ?? '', city: area.cityName ?? '' })
+      ) {
+        throw new AppError(
+          'Service PIN is outside your assigned state.',
+          403,
+          'CROSS_STATE_FORBIDDEN',
+        );
       }
 
       const nextPin = body.pincode ?? area.pincode;
@@ -413,11 +433,22 @@ adminCatalogUpgradeRouter.patch(
       if (body.cityId && body.cityId !== String(area.cityId)) {
         targetCity = await CityModel.findById(body.cityId).lean();
         if (!targetCity) throw new AppError('Selected city not found', 404, 'CITY_NOT_FOUND');
-        if (!isResourceInRegion(req.principal, { state: targetCity.state, city: targetCity.name })) {
-          throw new AppError('Target city is outside your assigned state.', 403, 'CROSS_STATE_FORBIDDEN');
+        if (
+          !isResourceInRegion(req.principal, { state: targetCity.state, city: targetCity.name })
+        ) {
+          throw new AppError(
+            'Target city is outside your assigned state.',
+            403,
+            'CROSS_STATE_FORBIDDEN',
+          );
         }
       }
 
+      if (
+        !targetCity?.isActive ||
+        !(await buildActiveStateRegexList()).some((rx) => rx.test(targetCity.state))
+      )
+        throw new AppError('Select an active city and state', 400, 'INVALID_LOCATION');
       const dup = await ServiceAreaModel.findOne({
         _id: { $ne: area._id },
         pincode: nextPin,
@@ -443,7 +474,7 @@ adminCatalogUpgradeRouter.patch(
         area.citySlug = targetCity.slug;
         area.cityName = targetCity.name;
         area.state = targetCity.state;
-        area.district = body.district ?? targetCity.district ?? area.district;
+        area.district = targetCity.district ?? body.district ?? area.district;
       } else if (body.district !== undefined) {
         area.district = body.district;
       }
@@ -579,7 +610,8 @@ const DEFAULT_PAYMENT_GATEWAY_FEES = [
   {
     name: 'Payment Gateway MDR',
     categoryCode: 'GATEWAY_MDR',
-    description: 'Standard online card / UPI / netbanking payment gateway MDR charge (proposed baseline)',
+    description:
+      'Standard online card / UPI / netbanking payment gateway MDR charge (proposed baseline)',
     paymentMethod: 'ONLINE_ALL',
     percentageBps: 290,
     sortOrder: 1,
@@ -601,49 +633,35 @@ export async function ensureDefaultStructuredPricingConfig(): Promise<void> {
     PricingRuleModel.countDocuments({ ruleType: 'PAYMENT_GATEWAY' }),
   ]);
 
-  if (hcCount === 0) {
-    await PricingRuleModel.insertMany(
-      DEFAULT_HOME_COLLECTION_SLABS.map((s) => ({
-        ...s,
-        ruleType: 'HOME_COLLECTION',
-        scope: 'STATE',
-        regionValue: 'Uttarakhand',
-        markupPaise: 0,
-        commissionBps: 0,
-        phleboPayoutPaise: 0,
-        isActive: true,
-      })),
+  async function seed(
+    ruleType: 'HOME_COLLECTION' | 'PLATFORM_FEE' | 'PAYMENT_GATEWAY',
+    rows: { categoryCode: string; percentageBps?: number }[],
+  ) {
+    await Promise.all(
+      rows.map((row) =>
+        PricingRuleModel.updateOne(
+          { ruleType, categoryCode: row.categoryCode },
+          {
+            $setOnInsert: {
+              markupPaise: 0,
+              collectionChargePaise: 0,
+              commissionBps: row.percentageBps ?? 0,
+              phleboPayoutPaise: 0,
+              ...row,
+              ruleType,
+              scope: ruleType === 'HOME_COLLECTION' ? 'STATE' : 'GLOBAL',
+              regionValue: ruleType === 'HOME_COLLECTION' ? 'Uttarakhand' : 'PATHLINE Network',
+              isActive: ruleType !== 'PAYMENT_GATEWAY',
+            },
+          },
+          { upsert: true, setDefaultsOnInsert: true },
+        ),
+      ),
     );
   }
-  if (pfCount === 0) {
-    await PricingRuleModel.insertMany(
-      DEFAULT_PLATFORM_FEE_SLABS.map((s) => ({
-        ...s,
-        ruleType: 'PLATFORM_FEE',
-        scope: 'GLOBAL',
-        regionValue: 'PATHLINE Network',
-        commissionBps: 0,
-        collectionChargePaise: 0,
-        phleboPayoutPaise: 0,
-        isActive: true,
-      })),
-    );
-  }
-  if (gwCount === 0) {
-    await PricingRuleModel.insertMany(
-      DEFAULT_PAYMENT_GATEWAY_FEES.map((s) => ({
-        ...s,
-        ruleType: 'PAYMENT_GATEWAY',
-        scope: 'GLOBAL',
-        regionValue: 'Online Payments',
-        markupPaise: 0,
-        commissionBps: s.percentageBps,
-        collectionChargePaise: 0,
-        phleboPayoutPaise: 0,
-        isActive: true,
-      })),
-    );
-  }
+  if (!hcCount) await seed('HOME_COLLECTION', DEFAULT_HOME_COLLECTION_SLABS);
+  if (!pfCount) await seed('PLATFORM_FEE', DEFAULT_PLATFORM_FEE_SLABS);
+  if (!gwCount) await seed('PAYMENT_GATEWAY', DEFAULT_PAYMENT_GATEWAY_FEES);
 }
 
 export function validatePlatformSlabBoundaries(
@@ -661,7 +679,8 @@ export function validatePlatformSlabBoundaries(
     name: string;
   }>,
 ): string | null {
-  if (!candidate.isActive) return null;
+  if (!candidate.isActive && !siblings.some((r) => r.isActive))
+    return 'At least one complete active range is required.';
   if (candidate.minOrderPaise < 0) return 'Minimum order value cannot be negative.';
   if (
     candidate.maxOrderPaise !== undefined &&
@@ -684,7 +703,11 @@ export function validatePlatformSlabBoundaries(
       min: candidate.minOrderPaise,
       max: candidate.maxOrderPaise ?? Infinity,
     },
-  ].sort((a, b) => a.min - b.min);
+  ]
+    .filter((_, i, rows) => candidate.isActive || i < rows.length - 1)
+    .sort((a, b) => a.min - b.min);
+  if (activeRanges[0]?.min !== 0 || activeRanges.at(-1)?.max !== Infinity)
+    return 'Slabs must cover all amounts from zero to unlimited.';
 
   for (let i = 0; i < activeRanges.length - 1; i++) {
     const cur = activeRanges[i]!;
@@ -701,6 +724,7 @@ export function validatePlatformSlabBoundaries(
 
 adminCatalogUpgradeRouter.get(
   '/pricing-config',
+  requirePermission('finance.view'),
   requirePermission('catalogue.read'),
   async (req, res, next) => {
     try {
@@ -712,7 +736,11 @@ adminCatalogUpgradeRouter.get(
           .sort({ ruleType: 1, sortOrder: 1, createdAt: 1 })
           .lean(),
         CompensationRuleModel.find({ isActive: true }).sort({ effectiveFrom: -1 }).lean(),
-        HealthPackageModel.find({ isActive: true, businessModel: 'FRANCHISE' })
+        HealthPackageModel.find({
+          isActive: true,
+          businessModel: 'FRANCHISE',
+          publicationStatus: { $in: ['PUBLISHED', 'APPROVED'] },
+        })
           .select('name packageCode pricePaise mrpPaise b2bCostPaise collectionChargesPaise')
           .sort({ displayOrder: 1, name: 1 })
           .lean(),
@@ -724,7 +752,7 @@ adminCatalogUpgradeRouter.get(
 
       const combinedGatewayPct =
         paymentGatewayFees
-          .filter((f) => f.isActive)
+          .filter((f) => f.isActive && (!f.paymentMethod || f.paymentMethod === 'ONLINE_ALL'))
           .reduce((sum, f) => sum + (f.percentageBps ?? f.commissionBps ?? 0), 0) / 100;
 
       sendSuccess(req, res, {
@@ -747,6 +775,7 @@ adminCatalogUpgradeRouter.get(
 
 adminCatalogUpgradeRouter.patch(
   '/pricing-config/rules/:id',
+  requirePermission('finance.view'),
   requirePermission('catalogue.manage'),
   async (req, res, next) => {
     try {
@@ -761,6 +790,7 @@ adminCatalogUpgradeRouter.patch(
         .object({
           name: z.string().trim().min(2).max(120).optional(),
           description: z.string().trim().max(400).optional(),
+          servicePincodes: z.array(z.string().regex(/^[1-9]\d{5}$/)).optional(),
           zoneCategory: z.string().trim().max(120).optional(),
           collectionChargePaise: z.coerce.number().int().min(0).optional(),
           markupPaise: z.coerce.number().int().min(0).optional(),
@@ -772,10 +802,69 @@ adminCatalogUpgradeRouter.patch(
         })
         .parse(req.body);
 
+      if (rule.ruleType === 'HOME_COLLECTION' && rule.servicePincodes?.length) {
+        const allowed = await ServiceAreaModel.distinct('pincode', {
+          $and: [buildRegionQuery(req.principal), { pincode: { $in: rule.servicePincodes } }],
+        });
+        if (allowed.length !== rule.servicePincodes.length)
+          throw new AppError(
+            'Slab contains PINs outside your assigned territory',
+            403,
+            'FORBIDDEN_REGION',
+          );
+      }
+      if (body.servicePincodes) {
+        const pins = [...new Set(body.servicePincodes)];
+        const valid = await ServiceAreaModel.distinct('pincode', {
+          $and: [
+            buildRegionQuery(req.principal),
+            {
+              isActive: true,
+              state: { $in: await buildActiveStateRegexList() },
+              pincode: { $in: pins },
+            },
+          ],
+        });
+        if (rule.ruleType !== 'HOME_COLLECTION' || valid.length !== pins.length)
+          throw new AppError('Select active PINs in your region', 400, 'INVALID_ZONE');
+        if (
+          await PricingRuleModel.exists({
+            _id: { $ne: rule._id },
+            ruleType: 'HOME_COLLECTION',
+            servicePincodes: { $in: pins },
+          })
+        )
+          throw new AppError(
+            'A selected PIN already belongs to another slab',
+            409,
+            'DUPLICATE_ZONE',
+          );
+        rule.servicePincodes = pins.length ? pins : undefined;
+      }
+      if (rule.ruleType === 'LEGACY_SLAB')
+        throw new AppError('Legacy pricing is managed separately', 403, 'FORBIDDEN');
+      if (rule.ruleType === 'PAYMENT_GATEWAY') {
+        if (body.paymentMethod) body.paymentMethod = body.paymentMethod.trim().toUpperCase();
+        if (
+          (body.isActive ?? rule.isActive) &&
+          (await PricingRuleModel.exists({
+            _id: { $ne: rule._id },
+            ruleType: rule.ruleType,
+            isActive: true,
+            categoryCode: rule.categoryCode,
+            ...((body.paymentMethod ?? rule.paymentMethod) === 'ONLINE_ALL'
+              ? {}
+              : {
+                  paymentMethod: { $in: [body.paymentMethod ?? rule.paymentMethod, 'ONLINE_ALL'] },
+                }),
+          }))
+        )
+          throw new AppError('Fee already applied', 409, 'DUPLICATE_FEE');
+      }
       if (rule.ruleType === 'PLATFORM_FEE') {
         const nextMin = body.minOrderPaise ?? rule.minOrderPaise ?? 0;
         const nextMax =
-          body.maxOrderPaise === null ? undefined : body.maxOrderPaise ?? rule.maxOrderPaise;
+          body.maxOrderPaise === null ? undefined : (body.maxOrderPaise ?? rule.maxOrderPaise);
         const nextActive = body.isActive ?? rule.isActive;
         const siblings = await PricingRuleModel.find({
           ruleType: 'PLATFORM_FEE',
@@ -800,7 +889,6 @@ adminCatalogUpgradeRouter.patch(
 
       if (body.name !== undefined) {
         rule.name = body.name;
-        rule.categoryCode = body.name;
       }
       if (body.description !== undefined) rule.description = body.description;
       if (body.zoneCategory !== undefined) rule.zoneCategory = body.zoneCategory;

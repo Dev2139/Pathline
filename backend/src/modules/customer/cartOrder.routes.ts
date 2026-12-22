@@ -1,3 +1,4 @@
+import {mappedHomeFee} from '../../utils/franchiseCatalogue.js';
 import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
@@ -120,7 +121,7 @@ async function evaluateCartServerSide(
     const labs = await findEligibleFranchiseLabs({
       city: cityName,
       pincode,
-      limit: 10,
+      limit: 0,
     });
     matchingLabsCache.set(cacheKey, labs);
     return labs;
@@ -166,6 +167,9 @@ async function evaluateCartServerSide(
   for (const raw of rawItems) {
     const effectiveCity = location?.city || raw.city;
     const effectivePin = location?.pincode || raw.pincode;
+    const listing=raw.itemType==='PACKAGE'?pkgMap.get(raw.itemId):testMap.get(raw.itemId)
+    const ids=listing?.performingLaboratoryIds?.map(String)
+    const eligible=(lab:{_id:unknown})=>(!ids?.length||ids.includes(String(lab._id)))&&(!effectivePin||!listing?.coveredPincodes?.length||listing.coveredPincodes.includes(effectivePin))
     const assignedIds = Array.from(new Set((raw.assignedPatientIds ?? []).filter((id) => patientMap.has(id))));
     const assignedPatients = assignedIds.map((id) => {
       const p = patientMap.get(id)!;
@@ -175,7 +179,7 @@ async function evaluateCartServerSide(
     if (raw.itemType === 'PACKAGE') {
       const pkg = pkgMap.get(raw.itemId);
       if (!pkg) continue;
-      const labs = await getLabsForCity(effectiveCity, effectivePin);
+      const labs = (await getLabsForCity(effectiveCity, effectivePin)).filter(eligible);
       const offering = resolvePackageOffering(pkg, {
         city: effectiveCity,
         matchingLabs: labs as never,
@@ -244,7 +248,7 @@ async function evaluateCartServerSide(
       const test = testMap.get(raw.itemId);
       if (!test) continue;
       const memberCount = Math.max(1, Math.min(4, raw.memberCount)) as 1 | 2 | 3 | 4;
-      const matching = await getLabsForCity(effectiveCity, effectivePin);
+      const matching = (await getLabsForCity(effectiveCity, effectivePin)).filter(eligible);
       const chosenLab = matching[0];
       const lineTotal = test.pricePaise * memberCount;
       const origTotal = Math.max(test.pricePaise, test.mrpPaise ?? test.pricePaise) * memberCount;
@@ -337,7 +341,7 @@ async function evaluateCartServerSide(
   const allLab = evaluatedItems.every((i) => i.collectionMethod === 'LAB_VISIT');
   const hasFasting = evaluatedItems.some((i) => i.fastingRequired);
   const collectionChargesPaise =
-    allLab || evaluatedItems.length === 0 ? 0 : maxCollectionChargePaise;
+    allLab || evaluatedItems.length === 0 ? 0 : (await mappedHomeFee(location?.pincode))??maxCollectionChargePaise;
   const taxPaise = 0; // Diagnostic laboratory services exempt in India
   const totalPayablePaise = Math.max(
     0,
@@ -904,7 +908,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       isActive: true,
     }).lean();
     if (!cityDoc || !(await isStateOperational(cityDoc.state)) || !await ServiceAreaModel.exists({
-      pincode: address.pincode, isActive: true,
+      pincode: address.pincode, isActive: true,isServiceable:{$ne:false},
       $or: [{ cityId: cityDoc._id }, { citySlug: cityDoc.slug }],
       ...(body.items.some(item => item.collectionMethod === 'HOME') ? { homeCollectionAvailable: true } : {}),
     })) throw new AppError('Address outside service area.', 409, 'LOCATION_UNAVAILABLE');

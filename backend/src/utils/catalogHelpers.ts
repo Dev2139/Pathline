@@ -1,3 +1,4 @@
+import sanitizeHtml from 'sanitize-html';
 import type { IHealthPackage, ITest } from '../models/Catalogue.js';
 
 export type LeanTestInput = Pick<
@@ -40,17 +41,13 @@ export type LeanPackageInput = Pick<
   | 'isActive'
 >;
 
-export function sanitizeCatalogHtml(input: string): string {
-  if (!input) return '';
-  return input
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, '')
-    .replace(/<(iframe|object|embed|form)[\s\S]*?<\/\1>/gi, '')
-    .replace(/<\/?(?:script|style|iframe|object|embed|form|input|button|meta|link)[^>]*>/gi, '')
-    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript\s*:/gi, '')
-    .replace(/vbscript\s*:/gi, '')
-    .replace(/data\s*:\s*text\/html/gi, '');
+export function sanitizeCatalogHtml(input:string):string{
+ return sanitizeHtml(input,{
+ allowedTags:['b','strong','i','em','u','del','s','strike','font','span','div','p','br','h1','h2','h3','ul','ol','li','a'],
+ allowedAttributes:{a:['href'],font:['color','size'],'*':['style','align']},
+ allowedSchemes:['https','http','mailto'],allowProtocolRelative:false,
+ allowedStyles:{'*':{'text-align':[/^(left|right|center|justify)$/],color:[/^#[a-f0-9]{3,8}$/i,/^rgb\([0-9, ]+\)$/],'font-size':[/^\d{1,2}px$/],'font-weight':[/^(bold|[1-9]00)$/],'font-style':[/^italic$/],'text-decoration':[/^(underline|line-through)$/]}}
+ })
 }
 
 export function formatCurrencyInr(paise: number): string {
@@ -132,7 +129,7 @@ export function computePackageComposition(
   // Deduplicate overlapping analyte measurements across panels within the same specimen type
   const seenMeasurementKeys = new Set<string>();
   const specimenSet = new Set<string>();
-  let totalRawParameterCount = 0;
+  let fallbackCount = 0;
 
   const includedTests = orderedTests.map((test) => {
     if (test.sampleType) specimenSet.add(test.sampleType);
@@ -150,10 +147,10 @@ export function computePackageComposition(
         ? groupParams
         : (test.parameters ?? []).filter((p) => p.isActive).sort((a, b) => a.displayOrder - b.displayOrder);
 
+    if(!activeParams.length)fallbackCount+=test.parameterCount||0;
     for (const p of activeParams) {
-      totalRawParameterCount += 1;
-      const spec = (p.specimenType || test.sampleType || 'blood').toLowerCase().trim();
-      const key = `${(p.parameterCode || p.name).toLowerCase().trim()}::${spec}`;
+      const spec = (p.specimenType || test.sampleType || String(test._id)).toLowerCase().trim();
+      const key = `${(p.parameterCode || p.name).toLowerCase().trim()}::${spec}::${p.methodology?.trim().toLowerCase()??""}`;
       seenMeasurementKeys.add(key);
     }
 
@@ -181,10 +178,10 @@ export function computePackageComposition(
     };
   });
 
-  const uniqueParameterCount = seenMeasurementKeys.size || totalRawParameterCount;
+  const uniqueParameterCount = seenMeasurementKeys.size + fallbackCount;
   return {
     testCount: includedTests.length,
-    totalRawParameterCount,
+    totalRawParameterCount:includedTests.reduce((n,t)=>n+t.parameterCount,0),
     uniqueParameterCount,
     sampleTypes: Array.from(specimenSet),
     includedTests,

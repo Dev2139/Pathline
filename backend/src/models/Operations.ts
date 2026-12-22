@@ -35,6 +35,7 @@ export interface IBooking extends Document {
   isInternalTest?: boolean;
   configurationVersion?: number;
   packageSnapshot?: {
+    preparation?:string;
     name: string;
     configurationVersion: number;
     includedTests: string[];
@@ -125,6 +126,7 @@ const bookingSchema = new Schema<IBooking>(
     configurationVersion: { type: Number },
     packageSnapshot: {
       type: {
+        preparation:{type:String},
         name: { type: String },
         configurationVersion: { type: Number },
         includedTests: { type: [String], default: [] },

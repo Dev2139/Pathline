@@ -1,3 +1,4 @@
+import {validateBranch} from './catalogueChecks.js';
 import { Router, type Request, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
@@ -564,7 +565,11 @@ adminErpExtRouter.patch(
         .object({
           name: z.string().trim().min(2).optional(),
           brandName: z.string().trim().optional(),
-          laboratoryCode: z.string().trim().optional(),
+          laboratoryCode:z.string().trim().min(2).toUpperCase().optional(),
+          city:z.string().min(2).optional(),state:z.string().min(2).optional(),district:z.string().optional(),zoneTerritory:z.string().optional(),
+          contactPersonName:z.string().trim().optional(),contactPersonMobile:z.string().trim().optional(),contactPersonDesignation:z.string().trim().optional(),
+          logoUrl:z.string().max(1900000).regex(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
+          accreditationStatus:z.enum(['NABL','ISO_15189','CAP','PENDING_VERIFICATION','NOT_ACCREDITED']).optional(),
           laboratoryType: z.string().trim().optional(),
           branchArea: z.string().trim().optional(),
           address: z.string().trim().optional(),
@@ -586,6 +591,16 @@ adminErpExtRouter.patch(
         throw new AppError('Laboratory is outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
       }
 
+      if(body.accreditations||body.accreditationStatus&&body.accreditationStatus!==lab.accreditationStatus&&!['PENDING_VERIFICATION','NOT_ACCREDITED'].includes(body.accreditationStatus))throw new AppError('Accreditation requires verification',400,'UNVERIFIED')
+      if(body.brandName&&body.brandName!=='PATHLINE Diagnostics')throw new AppError('Invalid brand',400,'INVALID_BRAND')
+      const target={...lab.toObject(),...body}
+      if(!isResourceInRegion(req.principal,target))throw new AppError('Outside your assigned region',403,'FORBIDDEN_REGION')
+      if(body.pincodes||body.primaryPincode||body.city||body.state) {
+       const primary=target.primaryPincode??''
+       body.pincodes=[...new Set([primary,...target.pincodes])]
+       await validateBranch(target.state,target.city,primary,body.pincodes)
+      }
+      if(body.accreditationStatus&&body.accreditationStatus!==lab.accreditationStatus)lab.accreditations=[]
       Object.assign(lab, {
         ...body,
         ...(body.contactEmail === '' ? { contactEmail: undefined } : {}),

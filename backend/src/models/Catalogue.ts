@@ -136,6 +136,7 @@ export interface ITest extends Document {
   mrpPaise: number;
   pricePaise: number;
   b2bCostPaise?: number;
+  prePromoPricePaise?:number;
   specialDiscountPercent?: number;
   diagnosticBrand?: string;
   performingLaboratoryIds?: mongoose.Types.ObjectId[];
@@ -229,7 +230,8 @@ const testSchema = new Schema<ITest>(
     collectionChargesPaise: { type: Number, default: 0, min: 0 },
     mrpPaise: { type: Number, required: true, min: 0 },
     pricePaise: { type: Number, required: true, min: 0 },
-    b2bCostPaise: { type: Number, min: 0 },
+    b2bCostPaise: { type: Number, min: 0,select:false },
+    prePromoPricePaise:{type:Number,min:0},
     specialDiscountPercent: { type: Number, min: 0, max: 100, default: 0 },
     diagnosticBrand: { type: String, trim: true, default: 'PATHLINE Diagnostics' },
     performingLaboratoryIds: {
@@ -533,7 +535,7 @@ const packageSchema = new Schema<IHealthPackage>(
     laboratoryName: { type: String, required: true },
     mrpPaise: { type: Number, required: true },
     pricePaise: { type: Number, required: true },
-    b2bCostPaise: { type: Number, min: 0 },
+    b2bCostPaise: { type: Number, min: 0,select:false },
     isRecommended: { type: Boolean, default: false },
     coveredPincodes: { type: [String], default: [] },
     fastingRequired: { type: Boolean, default: false },
@@ -720,6 +722,7 @@ const packageSchema = new Schema<IHealthPackage>(
   { timestamps: true },
 );
 
+packageSchema.index({packageCode:1},{unique:true,partialFilterExpression:{packageCode:{$type:'string',$gt:''}}});
 packageSchema.index({ publicationStatus: 1, isActive: 1, displayOrder: 1 });
 packageSchema.index({ categorySlug: 1, publicationStatus: 1, isActive: 1 });
 

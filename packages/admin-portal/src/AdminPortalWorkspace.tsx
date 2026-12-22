@@ -1,3 +1,9 @@
+import { TestEditorPage } from './pages/erp/TestEditorPage.js';
+import { PackageEditorPage } from './pages/erp/PackageEditorPage.js';
+import { CategoriesErpPage as AdminCategories } from './pages/erp/CategoriesManagementSection.js';
+import { TestsErpPage as AdminTests } from './pages/erp/TestsManagementSection.js';
+import { FranchiseDirectory, ZoneDirectory } from './pages/erp/NetworkDirectory.js';
+import { PricingSettings } from './pages/erp/PricingSettings.js';
 import React from 'react';
 import { useAdminPortal } from './context/AdminPortalContext.js';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.js';
@@ -7,8 +13,6 @@ import { EscalationsAndExtrasView } from './pages/ControlTowerModulesPage.js';
 import { PackageManagementPage } from './pages/PackageManagementPage.js';
 import {
   PaginatedBookingsDirectoryView,
-  StateAnalyticsPage,
-  StateControlTowerPage,
   StateLaboratoryDetailPage,
   StateSettlementsPage,
 } from './pages/StateAdminWorkspacePages.js';
@@ -263,26 +267,30 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
     return <StateLaboratoryDetailPage labId={labId} />;
   }
 
+  const editor = /^catalog\/(tests|packages)\/(new|[a-f\d]{24})(\/edit)?$/i.exec(section);
+  if (editor) {
+    const id = editor[2] === 'new' ? undefined : editor[2];
+    const mode = !id ? 'new' : editor[3] ? 'edit' : 'view';
+    return editor[1] === 'tests'
+      ? <TestEditorPage key={section} mode={mode} testId={id} />
+      : <PackageEditorPage key={section} mode={mode} packageId={id} />;
+  }
   switch (section) {
     case '':
     case 'dashboard':
       return <AdminDashboardPage onNavigate={onNavigate} />;
-    case 'analytics':
-      return <StateAnalyticsPage />;
-    case 'control-tower':
-      return <StateControlTowerPage />;
     case 'categories':
-      return <CategoriesErpPage />;
+      return <AdminCategories />;
     case 'tests':
-      return <TestsErpPage initialOpenNew={initialOpenNew} />;
+      return <AdminTests initialOpenNew={initialOpenNew} />;
     case 'packages':
       return <PackageManagementPage initialOpenNew={initialOpenNew} />;
     case 'labs':
-      return <LabsErpPage />;
+      return <FranchiseDirectory />;
     case 'territories':
-      return <ServicePinsErpPage />;
+      return <ZoneDirectory />;
     case 'pricing-slabs':
-      return <PricingProfitMasterPage />;
+      return <PricingSettings />;
     case 'bookings':
       return <PatientBookingsErpPage />;
     case 'bookings-directory':

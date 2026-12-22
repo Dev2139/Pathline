@@ -4,6 +4,7 @@ import type { SuperAdminApi } from '../services/superAdminApi.js';
 import type { AdminUserSummary } from '../utils/formatters.js';
 
 export interface AdminPortalContextValue {
+  brandLogoUrl?:string;
   adminApi: AdminApi;
   superAdminApi: SuperAdminApi;
   user: AdminUserSummary;

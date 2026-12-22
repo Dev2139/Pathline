@@ -1,3 +1,4 @@
+import {mappedHomeFee} from '../../utils/franchiseCatalogue.js';
 import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
@@ -95,11 +96,11 @@ function buildParameterPayload(test: Pick<ITest, 'name' | 'sampleType' | 'parame
 }
 
 async function resolveTestOfferings(
-  test: Pick<ITest, '_id' | 'laboratoryId' | 'laboratoryName' | 'businessModel' | 'mrpPaise' | 'pricePaise' | 'sampleType' | 'fastingRequired' | 'fastingHours' | 'preparation' | 'reportTurnaroundHours' | 'homeCollectionAvailable' | 'labVisitAvailable' | 'collectionChargesPaise'>,
+  test: Pick<ITest, 'performingLaboratoryIds'|'coveredPincodes'|'_id' | 'laboratoryId' | 'laboratoryName' | 'businessModel' | 'mrpPaise' | 'pricePaise' | 'sampleType' | 'fastingRequired' | 'fastingHours' | 'preparation' | 'reportTurnaroundHours' | 'homeCollectionAvailable' | 'labVisitAvailable' | 'collectionChargesPaise'>,
   location?: { city?: string; pincode?: string },
 ) {
-  const matchingLabs = await findEligibleFranchiseLabs({
-    city: location?.city,
+  const matchingLabs = location?.pincode&&test.coveredPincodes?.length&&!test.coveredPincodes.includes(location.pincode)?[]:await findEligibleFranchiseLabs({
+    labIds:test.performingLaboratoryIds,city: location?.city,
     pincode: location?.pincode,
     limit: 20,
   });
@@ -604,11 +605,12 @@ function isFranchisePackage(pkg: Pick<IHealthPackage, 'businessModel' | 'laborat
 }
 
 async function findMatchingLabsForPackage(
-  _pkg: Pick<IHealthPackage, 'businessModel' | 'laboratoryName'>,
+  _pkg: Pick<IHealthPackage, 'performingLaboratoryIds'|'coveredPincodes'|'businessModel' | 'laboratoryName'>,
   location?: { city?: string; pincode?: string },
 ) {
+  if(location?.pincode&&_pkg.coveredPincodes?.length&&!_pkg.coveredPincodes.includes(location.pincode))return [];
   return findEligibleFranchiseLabs({
-    city: location?.city,
+    labIds:_pkg.performingLaboratoryIds,city: location?.city,
     pincode: location?.pincode,
     limit: 50,
   });
@@ -715,7 +717,7 @@ catalogRouter.post('/bookings/quote', async (req, res, next) => {
         (body.city || body.pincode ? offer.availableInLocation : true) &&
         test.pricePaise >= 100;
       const subtotalPaise = test.pricePaise * body.memberCount;
-      const collectionChargePaise = test.collectionChargesPaise ?? 0;
+      const collectionChargePaise = (await mappedHomeFee(body.pincode))??test.collectionChargesPaise ?? 0;
       const totalPaise = subtotalPaise + collectionChargePaise;
       sendSuccess(req, res, {
         kind: 'TEST',
@@ -752,7 +754,7 @@ catalogRouter.post('/bookings/quote', async (req, res, next) => {
     const clampedMemberCount = Math.max(1, Math.min(pkg.maxMembers ?? 4, body.memberCount));
     const chosenTier = tiers.find((t) => t.memberCount === clampedMemberCount) ?? tiers[0]!;
     const totalPackagePaise = chosenTier.totalPricePaise;
-    const collectionChargePaise = offer.collectionChargesPaise ?? 0;
+    const collectionChargePaise = (await mappedHomeFee(body.pincode))??offer.collectionChargesPaise ?? 0;
     const totalPaise = totalPackagePaise + collectionChargePaise;
 
     sendSuccess(req, res, {
@@ -826,9 +828,7 @@ async function queryFilteredLocationPackages(opts: {
       pincode: opts.pincode,
       limit: 50,
     });
-    if (labsInLocation.length === 0) {
-      packages = [];
-    }
+    packages=packages.filter(p=>(!opts.pincode||!p.coveredPincodes?.length||p.coveredPincodes.includes(opts.pincode))&&labsInLocation.some(l=>!p.performingLaboratoryIds?.length||p.performingLaboratoryIds.map(String).includes(String(l._id))))
   }
 
   if (opts.audience && opts.audience !== 'all' && opts.audience !== 'ALL') {

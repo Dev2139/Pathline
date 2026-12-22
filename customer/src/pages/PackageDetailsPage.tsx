@@ -1,3 +1,4 @@
+import {sanitizeRichHtml} from '@pathline/admin-portal';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -579,9 +580,7 @@ export const PackageDetailsPage: React.FC = () => {
                     ))}
                   </div>
                 ) : (
-                  <p className="mt-3 text-sm leading-relaxed text-[#344054]">
-                    {pkg.description || pkg.shortDescription || 'Detailed medical overview is pending clinical review.'}
-                  </p>
+                  <div className="mt-3 text-sm leading-relaxed text-[#344054]" dangerouslySetInnerHTML={{__html:sanitizeRichHtml(pkg.description || pkg.shortDescription || 'Detailed medical overview is pending clinical review.')}}/>
                 )}
               </section>
               ) : null}
