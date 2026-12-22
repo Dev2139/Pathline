@@ -68,9 +68,11 @@ const VOID_TAGS = new Set(['br']);
 const BLOCKED_CONTENT_TAGS =
   /<(script|style|iframe|object|embed|noscript|template|svg|math|form)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
 
+const COLOR_VALUE_REGEX = /^(#[a-f0-9]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i;
+
 const ALLOWED_STYLE_RULES: Record<string, RegExp> = {
   'text-align': /^(left|right|center|justify)$/i,
-  color: /^(#[a-f0-9]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i,
+  color: COLOR_VALUE_REGEX,
   'font-size': /^\d{1,2}px$/i,
   'font-weight': /^(bold|[1-9]00)$/i,
   'font-style': /^italic$/i,
@@ -154,7 +156,7 @@ function sanitizeAttributes(tagName: string, attrSource: string): string {
       const safeHref = sanitizeHref(rawVal);
       if (safeHref) kept.push(`href="${escapeHtmlAttr(safeHref)}"`);
     } else if (tagName === 'font' && attrName === 'color') {
-      if (ALLOWED_STYLE_RULES.color.test(rawVal.trim())) {
+      if (COLOR_VALUE_REGEX.test(rawVal.trim())) {
         kept.push(`color="${rawVal.trim()}"`);
       }
     } else if (tagName === 'font' && attrName === 'size') {
