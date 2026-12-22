@@ -11,8 +11,8 @@ export const Footer: React.FC = () => {
   return (
     <footer className="border-t border-[#F3DC9A]/70 bg-white pb-24 text-[#344054] lg:pb-10">
       <div className="mx-auto max-w-[1400px] px-4 pt-12 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-1 gap-8 border-b border-[#E4E7EC] pb-10 md:grid-cols-2 lg:grid-cols-6">
-          <div className="lg:col-span-2">
+        <div className="grid grid-cols-1 gap-8 border-b border-[#E4E7EC] pb-10 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="sm:col-span-2 lg:col-span-3">
             <BrandMark darkText />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#667085]">
               Making diagnostic healthcare more accessible through a connected network of laboratories,
@@ -30,7 +30,7 @@ export const Footer: React.FC = () => {
             </div>
           </div>
 
-          <div>
+          <div className="lg:col-span-2">
             <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-[#101828]">
               Healthcare Services
             </h3>
@@ -44,7 +44,7 @@ export const Footer: React.FC = () => {
             </ul>
           </div>
 
-          <div>
+          <div className="lg:col-span-2">
             <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-[#101828]">
               Company &amp; Partners
             </h3>
@@ -59,6 +59,34 @@ export const Footer: React.FC = () => {
           </div>
 
           <div className="lg:col-span-2">
+            <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-[#101828]">
+              LEGAL &amp; POLICIES
+            </h3>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              <li>
+                <Link to="/refund-policy" className="hover:text-[#A16207]">
+                  Money Back and Refund Policy
+                </Link>
+              </li>
+              <li>
+                <Link to="/privacy-policy" className="hover:text-[#A16207]">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link to="/phlebo-portal-policy" className="hover:text-[#A16207]">
+                  Phlebo Portal Policy
+                </Link>
+              </li>
+              <li>
+                <Link to="/terms-and-conditions" className="hover:text-[#A16207]">
+                  Terms and Conditions
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="sm:col-span-2 lg:col-span-3">
             <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-[#101828]">
               Offices &amp; Legal
             </h3>
@@ -96,7 +124,7 @@ export const Footer: React.FC = () => {
             <button type="button" onClick={openPreferences} className="hover:text-[#101828]">
               Cookie Preferences
             </button>
-            <Link to="/terms" className="hover:text-[#101828]">Terms &amp; Conditions</Link>
+            <Link to="/terms-and-conditions" className="hover:text-[#101828]">Terms and Conditions</Link>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3 py-1 text-[#101828]">
             <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />

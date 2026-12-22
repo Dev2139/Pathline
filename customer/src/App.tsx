@@ -119,6 +119,18 @@ const CollectionPartnerPage = lazy(() =>
 );
 const InfoPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.InfoPage })));
 const FaqPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.FaqPage })));
+const RefundPolicyPage = lazy(() =>
+  import('./pages/RefundPolicyPage').then((m) => ({ default: m.RefundPolicyPage })),
+);
+const PrivacyPolicyPage = lazy(() =>
+  import('./pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
+);
+const PhleboPortalPolicyPage = lazy(() =>
+  import('./pages/PhleboPortalPolicyPage').then((m) => ({ default: m.PhleboPortalPolicyPage })),
+);
+const TermsAndConditionsPage = lazy(() =>
+  import('./pages/TermsAndConditionsPage').then((m) => ({ default: m.TermsAndConditionsPage })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -401,53 +413,11 @@ export function App() {
                 }
               />
               <Route path="/faq" element={<FaqPage />} />
-              <Route
-                path="/privacy-policy"
-                element={
-                  <InfoPage
-                    title="Privacy Policy (Draft)"
-                    subtitle="Subject to legal review prior to production launch."
-                    sections={[
-                      {
-                        heading: 'Medical Data Confidentiality',
-                        content:
-                          'Diagnostic reports and prescriptions are encrypted in transit and at rest and accessible only to the patient or explicitly authorized representatives.',
-                      },
-                    ]}
-                  />
-                }
-              />
-              <Route
-                path="/terms"
-                element={
-                  <InfoPage
-                    title="Terms & Conditions (Draft)"
-                    subtitle="Subject to legal review prior to production launch."
-                    sections={[
-                      {
-                        heading: 'Marketplace Role',
-                        content: `${BRAND.name} facilitates booking and doorstep sample logistics between patients and independent partner diagnostic laboratories.`,
-                      },
-                    ]}
-                  />
-                }
-              />
-              <Route
-                path="/refund-policy"
-                element={
-                  <InfoPage
-                    title="Refund Policy (Draft)"
-                    subtitle="Subject to legal review prior to production launch."
-                    sections={[
-                      {
-                        heading: 'Eligible Refunds',
-                        content:
-                          'Refunds for eligible cancellations prior to sample collection are processed back to the original payment instrument.',
-                      },
-                    ]}
-                  />
-                }
-              />
+              <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+              <Route path="/terms-and-conditions" element={<TermsAndConditionsPage />} />
+              <Route path="/terms" element={<Navigate to="/terms-and-conditions" replace />} />
+              <Route path="/refund-policy" element={<RefundPolicyPage />} />
+              <Route path="/phlebo-portal-policy" element={<PhleboPortalPolicyPage />} />
               <Route
                 path="/cancellation-policy"
                 element={
