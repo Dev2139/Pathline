@@ -208,7 +208,6 @@ export const PackageCard: React.FC<PackageCardProps> = ({
   }
 
   if (variant === 'carousel') {
-    const audience = pkg.recommendedAudiences?.[0] || pkg.recommendedPatientGroup || 'Everyone';
     const inlineTestSummary = buildCompactTestSummary(pkg.includedTests);
     const fastingText = pkg.fastingRequired
       ? pkg.fastingHours
@@ -286,13 +285,26 @@ export const PackageCard: React.FC<PackageCardProps> = ({
             </p>
           </div>
 
-          {/* Members selector */}
-          <div className="mt-auto flex items-center justify-end pt-3">
+          {/* Two quick facts beside member selector */}
+          <div className="mt-auto flex items-center justify-between gap-3 py-3">
+            <div className="min-w-0 space-y-1 text-[11px] leading-tight text-[#475467]">
+              <span className="flex items-center gap-1.5">
+                <Droplet className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
+                <span className="truncate">{fastingText}</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Clock3 className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
+                <span className="truncate">
+                  Reports within {formatTurnaround(pkg.reportTurnaroundHours)}
+                </span>
+              </span>
+            </div>
+
             <select
               aria-label={`Select members for ${pkg.name}`}
               value={memberCount}
               onChange={(e) => setMemberCount(Number(e.target.value) as 1 | 2 | 3 | 4)}
-              className="h-10 cursor-pointer rounded-xl border border-[#F0D98A] bg-[#FFF6D6] px-3 text-[13px] font-semibold text-[#101828] outline-none focus:border-[#FFC700]"
+              className="h-10 shrink-0 cursor-pointer rounded-xl border border-[#F0D98A] bg-[#FFF6D6] px-3 text-[13px] font-semibold text-[#101828] outline-none focus:border-[#FFC700]"
             >
               {tiers.map((t) => (
                 <option key={t.memberCount} value={t.memberCount}>
@@ -300,24 +312,6 @@ export const PackageCard: React.FC<PackageCardProps> = ({
                 </option>
               ))}
             </select>
-          </div>
-
-          <div className="mt-3 border-t border-dashed border-[#E4D9B8]" />
-
-          {/* Quick facts */}
-          <div className="grid grid-cols-3 gap-2 py-3 text-[10.5px] leading-tight text-[#667085]">
-            <span className="flex items-start gap-1.5">
-              <Droplet className="mt-px h-3.5 w-3.5 shrink-0 text-[#A16207]" />
-              {fastingText}
-            </span>
-            <span className="flex items-start gap-1.5">
-              <Users className="mt-px h-3.5 w-3.5 shrink-0 text-[#A16207]" />
-              <span className="line-clamp-2">Recommended for {audience}</span>
-            </span>
-            <span className="flex items-start gap-1.5">
-              <Clock3 className="mt-px h-3.5 w-3.5 shrink-0 text-[#A16207]" />
-              Reports within {formatTurnaround(pkg.reportTurnaroundHours)}
-            </span>
           </div>
         </div>
 

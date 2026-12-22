@@ -1,9 +1,9 @@
 import { AUDIENCE_CATEGORIES } from '../components/navigation/SearchAutocomplete';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, MapPin, ShoppingCart, SlidersHorizontal, X } from 'lucide-react';
+import { CheckCircle2, Filter, MapPin, ShoppingCart, SlidersHorizontal, X } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
-import { EmptyState, LoadingSkeleton, YellowButton } from '../components/ui/Primitives';
+import { EmptyState, LoadingSkeleton, Modal, YellowButton } from '../components/ui/Primitives';
 import { PackageCard } from '../components/packages/PackageCard';
 import { usePackageDiscovery } from '../hooks/useMarketplace';
 import { useLocationStore } from '../stores/locationStore';
@@ -22,10 +22,12 @@ const SORT_OPTIONS: Array<{ value: PackageSortOption; label: string }> = [
 
 export const PackagesPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
-  const audience = AUDIENCE_CATEGORIES.find(item => item.query === params.get('q'))?.query ?? '';
+  const audience = AUDIENCE_CATEGORIES.find((item) => item.query === params.get('q'))?.query ?? '';
   const navigate = useNavigate();
   const [category, setCategory] = useState('ALL');
+  const [fastingFilter, setFastingFilter] = useState<'all' | 'fasting' | 'no-fasting'>('all');
   const [sortBy, setSortBy] = useState<PackageSortOption>('recommended');
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [cartConfirmation, setCartConfirmation] = useState<{
     name: string;
     memberCount: number;
@@ -40,23 +42,97 @@ export const PackagesPage: React.FC = () => {
     pincode: selectedLocation?.pincode,
   });
 
-  const packages = discovery?.packages ?? [];
-  const filterTabs = discovery?.filterTabs ?? [{ slug: 'ALL', label: 'All Packages', count: packages.length }];
+  const packages = useMemo(() => {
+    const raw = discovery?.packages ?? [];
+    if (fastingFilter === 'fasting') return raw.filter((p) => p.fastingRequired);
+    if (fastingFilter === 'no-fasting') return raw.filter((p) => !p.fastingRequired);
+    return raw;
+  }, [discovery?.packages, fastingFilter]);
+
+  const filterTabs = discovery?.filterTabs ?? [
+    { slug: 'ALL', label: 'All Packages', count: packages.length },
+  ];
+
+  const filterPanel = (
+    <div className="space-y-6">
+      {(params.get('browse') === 'audience' || audience) && (
+        <label className="block text-sm font-bold text-[#101828]">
+          Audience Wise
+          <select
+            className="mt-2 w-full rounded-lg border border-[#E4E7EC] bg-white p-2 text-xs font-medium text-[#101828]"
+            value={audience}
+            onChange={(event) => setParams({ browse: 'audience', q: event.target.value })}
+          >
+            <option value="">All audiences</option>
+            {AUDIENCE_CATEGORIES.map((item) => (
+              <option key={item.query} value={item.query}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      <div>
+        <h3 className="text-sm font-bold text-[#101828]">Package Category</h3>
+        <div className="mt-2.5 space-y-1.5">
+          {filterTabs.map((tab) => {
+            const active = category === tab.slug;
+            return (
+              <button
+                key={tab.slug}
+                type="button"
+                onClick={() => setCategory(tab.slug)}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs font-medium transition ${
+                  active
+                    ? 'bg-[#FFF4C2] font-bold text-[#101828]'
+                    : 'text-[#344054] hover:bg-[#F8FAFC]'
+                }`}
+              >
+                <span className="truncate">{tab.label}</span>
+                <span className="ml-2 shrink-0 text-[11px] tabular-nums text-[#667085]">
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <h3 className="text-sm font-bold text-[#101828]">Fasting Requirement</h3>
+        <div className="mt-2 space-y-1.5 text-xs text-[#344054]">
+          {[
+            { value: 'all', label: 'All Packages' },
+            { value: 'no-fasting', label: 'No Fasting Required' },
+            { value: 'fasting', label: 'Fasting Required' },
+          ].map((opt) => (
+            <label key={opt.value} className="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name="package-fasting"
+                checked={fastingFilter === opt.value}
+                onChange={() => setFastingFilter(opt.value as typeof fastingFilter)}
+              />
+              <span>{opt.label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <MainLayout>
-      <div className="bg-[#FFFCF2] min-h-screen">
-        <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 lg:px-16">
-          <div className="rounded-[20px] border border-[#F0D98A] bg-white p-6 sm:p-10 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="min-h-screen bg-[#FFFCF2]">
+        <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-8 sm:py-5 lg:px-16">
+          <div className="rounded-[20px] border border-[#F0D98A] bg-white px-5 py-3.5 shadow-xs sm:px-6 sm:py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#B8860B]">
-                  Preventive Health Panels
-                </p>
-                <h1 className="mt-1.5 text-2xl font-extrabold text-[#101828] sm:text-4xl">
+                <h1 className="text-2xl font-extrabold leading-tight text-[#101828] sm:text-3xl">
                   Comprehensive Health Checkup Packages
                 </h1>
-                <p className="mt-2 max-w-2xl text-sm text-[#667085]">
+                <p className="mt-1 max-w-2xl text-sm text-[#667085]">
                   Curated multi-parameter panels from verified partner laboratories with transparent
                   value comparisons and doorstep collection.
                 </p>
@@ -78,41 +154,21 @@ export const PackagesPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-col gap-3">
-            {(params.get('browse') === 'audience' || audience) && (
-              <label className="text-sm font-semibold">Audience Wise
-                <select className="ml-2 rounded-lg border bg-white p-2" value={audience}
-                  onChange={event => setParams({ browse: 'audience', q: event.target.value })}>
-                  <option value="">All audiences</option>
-                  {AUDIENCE_CATEGORIES.map(item => <option key={item.query} value={item.query}>{item.label}</option>)}
-                </select>
-              </label>
-            )}
-            <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {filterTabs.map((tab) => (
-                <button
-                  key={tab.slug}
-                  type="button"
-                  onClick={() => setCategory(tab.slug)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
-                    category === tab.slug
-                      ? 'bg-[#FFC700] text-[#101828]'
-                      : 'border border-[#E7E5DF] bg-white text-[#344054] hover:border-[#FFC700] hover:bg-[#FFF9E5]'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-[10px]">
-                    {tab.count}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#E7E5DF] py-3">
-              <p className="text-xs font-semibold text-[#475467]">
-                Showing <strong className="text-[#101828]">{packages.length}</strong>{' '}
-                {packages.length === 1 ? 'Package' : 'Packages'}
-              </p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E5DF] pb-3">
+            <p className="text-xs font-semibold text-[#475467]">
+              Showing <strong className="text-[#101828]">{packages.length}</strong>{' '}
+              {packages.length === 1 ? 'Package' : 'Packages'}
+            </p>
+            <div className="flex items-center gap-3">
+              <YellowButton
+                variant="outline"
+                size="sm"
+                className="lg:hidden"
+                onClick={() => setMobileFilterOpen(true)}
+              >
+                <Filter className="h-4 w-4" />
+                Filters
+              </YellowButton>
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-[#B8860B]" />
                 <select
@@ -166,32 +222,59 @@ export const PackagesPage: React.FC = () => {
             </div>
           ) : null}
 
-          <div className="mt-6">
-            {isLoading ? (
-              <LoadingSkeleton count={3} />
-            ) : packages.length === 0 ? (
-              <EmptyState
-                title="No packages in this category"
-                description="Explore all preventive health checkups across partner laboratories."
-                action={<YellowButton onClick={() => { setCategory('ALL'); if (audience) setParams({ browse: 'audience' }); }}>Show All Packages</YellowButton>}
-              />
-            ) : (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {packages.map((pkg) => (
-                  <PackageCard
-                    key={pkg.id}
-                    pkg={pkg}
-                    variant="grid"
-                    onAddedToCart={(added, count) =>
-                      setCartConfirmation({ name: added.name, memberCount: count })
-                    }
-                  />
-                ))}
-              </div>
-            )}
+          <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[260px_1fr]">
+            <aside className="hidden h-fit rounded-2xl border border-[#E4E7EC] bg-white p-5 lg:block">
+              {filterPanel}
+            </aside>
+
+            <div>
+              {isLoading ? (
+                <LoadingSkeleton count={3} className="lg:grid-cols-3" />
+              ) : packages.length === 0 ? (
+                <EmptyState
+                  title="No packages in this category"
+                  description="Explore all preventive health checkups across partner laboratories."
+                  action={
+                    <YellowButton
+                      onClick={() => {
+                        setCategory('ALL');
+                        setFastingFilter('all');
+                        if (audience) setParams({ browse: 'audience' });
+                      }}
+                    >
+                      Show All Packages
+                    </YellowButton>
+                  }
+                />
+              ) : (
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                  {packages.map((pkg) => (
+                    <PackageCard
+                      key={pkg.id}
+                      pkg={pkg}
+                      variant="grid"
+                      onAddedToCart={(added, count) =>
+                        setCartConfirmation({ name: added.name, memberCount: count })
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
+
+      <Modal
+        open={mobileFilterOpen}
+        onClose={() => setMobileFilterOpen(false)}
+        title="Filter Health Packages"
+      >
+        {filterPanel}
+        <YellowButton className="mt-6 w-full" onClick={() => setMobileFilterOpen(false)}>
+          Apply Filters
+        </YellowButton>
+      </Modal>
     </MainLayout>
   );
 };
