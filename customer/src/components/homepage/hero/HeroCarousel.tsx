@@ -5,7 +5,7 @@ import { HeroSlide } from './HeroSlide';
 import { HERO_SLIDES } from './heroSlidesConfig';
 import { QuickAccess } from './QuickAccess';
 
-const AUTOPLAY_INTERVAL_MS = 5000;
+const AUTOPLAY_INTERVAL_MS = 4500;
 
 export function HeroCarousel() {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -118,8 +118,6 @@ export function HeroCarousel() {
               slides={HERO_SLIDES}
               activeIndex={activeIndex}
               onSelect={setActiveIndex}
-              onPrev={() => stepSlide(-1)}
-              onNext={() => stepSlide(1)}
             />
           </div>
         </div>

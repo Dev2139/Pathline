@@ -65,6 +65,10 @@ describe('HeroCarousel & HERO_SLIDES', () => {
     expect(html).toContain('My Reports');
     expect(html).toContain('Nearby Labs');
     expect(html).toContain('role="tab"');
+    expect(html).toContain('animate-qa-icon');
+    expect(html).toContain('animate-qa-arrow');
+    expect(html).not.toContain('Previous hero banner');
+    expect(html).not.toContain('Next hero banner');
   });
 
   it('renders banners 2, 3, and 4 dynamically with curved underlines and deferred loading', () => {

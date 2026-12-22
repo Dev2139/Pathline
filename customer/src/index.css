@@ -62,6 +62,64 @@
   animation: heroSlideEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes qaIconFloat {
+  0%,
+  24%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 196, 0, 0);
+  }
+  12% {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 6px rgba(255, 196, 0, 0.18);
+  }
+}
+
+@keyframes qaArrowNudge {
+  0%,
+  24%,
+  100% {
+    transform: translateX(0);
+    color: #475569;
+  }
+  12% {
+    transform: translateX(5px);
+    color: #b88000;
+  }
+}
+
+@keyframes qaTitleTint {
+  0%,
+  24%,
+  100% {
+    color: #111827;
+  }
+  12% {
+    color: #b88000;
+  }
+}
+
+.animate-qa-icon {
+  animation: qaIconFloat 4.8s ease-in-out infinite;
+  animation-delay: var(--qa-delay, 0s);
+}
+
+.animate-qa-arrow {
+  animation: qaArrowNudge 4.8s ease-in-out infinite;
+  animation-delay: var(--qa-delay, 0s);
+}
+
+.animate-qa-title {
+  animation: qaTitleTint 4.8s ease-in-out infinite;
+  animation-delay: var(--qa-delay, 0s);
+}
+
+.qa-list-container:hover .animate-qa-icon,
+.qa-list-container:hover .animate-qa-arrow,
+.qa-list-container:hover .animate-qa-title {
+  animation-play-state: paused;
+}
+
 /* Glowy golden-yellow hover aura for yellow-accented interactive boxes, buttons, and links */
 @media (hover: hover) {
   [class*='hover:bg-[#FACC15]']:hover,

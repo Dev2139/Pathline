@@ -104,7 +104,7 @@ export function CollectionQuery({ close }: { close: () => void }) {
   }
 
   const field =
-    'mt-1.5 block min-h-11 w-full min-w-0 rounded-xl border border-[#DBDDE1] bg-white px-3 py-2 text-sm font-normal focus:border-[#D59B00] focus:outline-none focus:ring-2 focus:ring-amber-100';
+    'mt-1 block h-9 w-full min-w-0 rounded-xl border border-[#DBDDE1] bg-white px-3 py-1.5 text-sm font-normal focus:border-[#D59B00] focus:outline-none focus:ring-2 focus:ring-amber-100';
   const now = indiaNow();
   return (
     <dialog
@@ -114,41 +114,38 @@ export function CollectionQuery({ close }: { close: () => void }) {
         close();
       }}
       aria-labelledby="collection-title"
-      className="fixed inset-0 m-auto max-h-[90dvh] w-[94vw] max-w-[600px] overflow-y-auto overscroll-contain rounded-3xl bg-white p-5 text-[#101828] shadow-2xl backdrop:bg-slate-950/55 sm:p-8"
+      className="fixed inset-0 z-50 m-auto max-h-[calc(100dvh-1.5rem)] w-[94vw] max-w-[620px] overflow-y-auto overscroll-contain rounded-3xl bg-white px-5 py-4 text-[#101828] shadow-2xl backdrop:bg-slate-950/55 sm:px-7 sm:py-5"
     >
-      <button
-        type="button"
-        aria-label="Close query form"
-        className="absolute right-4 top-4 rounded-full bg-slate-100 p-2"
-        onClick={close}
-      >
-        <X size={18} />
-      </button>
-      <h2 id="collection-title" className="pr-9 text-xl font-bold">
-        Home Collection Query Form
-      </h2>
+      <div className="mb-3 flex items-center justify-between border-b border-[#F2F4F7] pb-2.5">
+        <h2 id="collection-title" className="text-lg font-extrabold text-[#101828] sm:text-xl">
+          Home Collection Query Form
+        </h2>
+        <button
+          type="button"
+          aria-label="Close query form"
+          className="rounded-full bg-slate-100 p-1.5 text-[#475467] transition-colors hover:bg-slate-200 hover:text-[#101828]"
+          onClick={close}
+        >
+          <X size={17} />
+        </button>
+      </div>
       {done ? (
-        <p role="status" className="mt-5 rounded-xl bg-green-50 p-4 text-sm text-green-900">
+        <p role="status" className="mt-3 rounded-xl bg-green-50 p-4 text-sm text-green-900">
           Your home collection request has been submitted successfully. Our team will contact you to
           confirm your preferred collection schedule.
         </p>
       ) : (
-        <>
-          <p className="mb-5 mt-2 text-sm text-slate-600">
-            Book a convenient sample collection from the comfort of your home with Pathline
-            Diagnostics.
-          </p>
-          <form
-            onInvalid={(event) => {
-              const input = event.target;
-              if (input instanceof HTMLInputElement || input instanceof HTMLSelectElement) {
-                setError(input.validity.patternMismatch ? input.title : input.validationMessage);
-              }
-            }}
-            onInput={() => setError('')}
-            className="grid gap-4 text-xs font-semibold sm:grid-cols-2 [&_label]:min-w-0"
-            onSubmit={submit}
-          >
+        <form
+          onInvalid={(event) => {
+            const input = event.target;
+            if (input instanceof HTMLInputElement || input instanceof HTMLSelectElement) {
+              setError(input.validity.patternMismatch ? input.title : input.validationMessage);
+            }
+          }}
+          onInput={() => setError('')}
+          className="grid gap-2.5 text-xs font-semibold sm:grid-cols-2 [&_label]:min-w-0"
+          onSubmit={submit}
+        >
             <label>
               First Name *
               <input
@@ -173,7 +170,7 @@ export function CollectionQuery({ close }: { close: () => void }) {
             <label>
               Mobile Number *
               <span className="relative block">
-                <span className="absolute left-3 top-3.5 text-sm">+91</span>
+                <span className="absolute left-3 top-2 text-sm text-[#475467]">+91</span>
                 <input
                   className={field + ' !pl-12'}
                   type="tel"
@@ -274,25 +271,29 @@ export function CollectionQuery({ close }: { close: () => void }) {
             </label>
             <label className="sm:col-span-2">
               Other Requirements
-              <textarea className={field} name="otherRequirements" rows={2} maxLength={1000} />
+              <textarea
+                className="mt-1 block w-full min-w-0 rounded-xl border border-[#DBDDE1] bg-white px-3 py-1.5 text-sm font-normal focus:border-[#D59B00] focus:outline-none focus:ring-2 focus:ring-amber-100"
+                name="otherRequirements"
+                rows={1}
+                maxLength={1000}
+              />
             </label>
-            <p className="font-normal text-slate-600 sm:col-span-2">
+            <p className="text-[11px] font-normal text-slate-500 sm:col-span-2">
               Preferred date and time (IST) are subject to confirmation.
             </p>
             {(error || isError || pins.isError) && (
-              <p role="alert" className="text-red-700 sm:col-span-2">
+              <p role="alert" className="text-xs text-red-700 sm:col-span-2">
                 {error || 'Unable to load cities. Please reopen the form to retry.'}
               </p>
             )}
             <button
               type="submit"
               disabled={busy || !supported.length}
-              className="rounded-xl bg-[#FFC700] p-3.5 text-sm font-bold hover:bg-amber-400 disabled:opacity-60 sm:col-span-2"
+              className="h-10 rounded-xl bg-[#FFC700] px-4 text-sm font-bold text-[#101828] hover:bg-amber-400 disabled:opacity-60 sm:col-span-2"
             >
               {busy ? 'Submitting...' : 'Submit Home Collection Request'}
             </button>
           </form>
-        </>
       )}
     </dialog>
   );

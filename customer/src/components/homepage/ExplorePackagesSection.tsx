@@ -339,8 +339,8 @@ export const ExplorePackagesSection: React.FC = () => {
 
             {/* Right Side — 15 Disease-Wise Categories Carousel */}
             <div className="flex flex-col justify-between lg:col-span-8">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#475467]">
+              <div className="mb-3 flex items-center justify-end gap-2.5">
+                <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-[#475467]">
                   {categories.length > 0
                     ? `${desktopStart + 1}–${desktopEnd} of ${categories.length}`
                     : 'Disease Categories'}

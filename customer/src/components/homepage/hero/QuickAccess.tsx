@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -89,21 +89,30 @@ export function QuickAccess({
           </p>
         </div>
 
-        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 lg:mt-4 lg:grid-cols-1 lg:gap-x-0">
-          {items.map((item) => {
+        <div className="qa-list-container mt-3 grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 lg:mt-4 lg:grid-cols-1 lg:gap-x-0">
+          {items.map((item, index) => {
             const Icon = item.icon;
             const rowClasses =
               'group flex w-full items-center gap-3 border-b border-[#111827]/12 py-2.5 text-left transition-colors duration-200 last:border-b-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] sm:border-b sm:last:border-b lg:py-3 lg:last:border-b-0';
+            const animStyle = { '--qa-delay': `${index * 1.2}s` } as CSSProperties;
 
             const inner = (
               <>
-                <Icon
-                  className="h-5 w-5 shrink-0 text-[#B88000] transition-transform duration-200 group-hover:scale-105"
-                  strokeWidth={1.8}
-                  aria-hidden="true"
-                />
+                <span
+                  style={animStyle}
+                  className="animate-qa-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFF4C2]/65 transition-transform duration-200 group-hover:scale-105 group-hover:bg-[#FFC400]/25"
+                >
+                  <Icon
+                    className="h-[19px] w-[19px] text-[#B88000]"
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                  />
+                </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-heading text-[15.5px] font-bold leading-snug text-[#111827] transition-colors group-hover:text-[#B88000] xl:text-[16.5px]">
+                  <span
+                    style={animStyle}
+                    className="animate-qa-title block font-heading text-[15.5px] font-bold leading-snug text-[#111827] transition-colors group-hover:text-[#B88000] xl:text-[16.5px]"
+                  >
                     {item.label}
                   </span>
                   <span className="mt-0.5 block text-[13px] leading-snug text-[#475569] xl:text-[13.5px]">
@@ -111,7 +120,8 @@ export function QuickAccess({
                   </span>
                 </span>
                 <ArrowRight
-                  className="h-4 w-4 shrink-0 text-[#475569] transition-all duration-200 group-hover:translate-x-1 group-hover:text-[#B88000]"
+                  style={animStyle}
+                  className="animate-qa-arrow h-4 w-4 shrink-0 text-[#475569] transition-all duration-200 group-hover:translate-x-1 group-hover:text-[#B88000]"
                   strokeWidth={1.8}
                   aria-hidden="true"
                 />
