@@ -27,6 +27,21 @@ interface PackageCardProps {
   onAddedToCart?: (pkg: HealthPackage, memberCount: 1 | 2 | 3 | 4) => void;
 }
 
+function buildCompactTestSummary(tests: string[], maxChars = 66): string {
+  if (tests.length === 0) return '';
+  const first = tests[0]!;
+  if (first.length >= maxChars) {
+    return `${first.slice(0, maxChars - 1).trimEnd()}…`;
+  }
+  let summary = first;
+  for (let i = 1; i < tests.length; i += 1) {
+    const candidate = `${summary}, ${tests[i]}`;
+    if (candidate.length > maxChars) break;
+    summary = candidate;
+  }
+  return summary;
+}
+
 export const PackageCard: React.FC<PackageCardProps> = ({
   pkg,
   variant = 'grid',
@@ -194,6 +209,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
 
   if (variant === 'carousel') {
     const audience = pkg.recommendedAudiences?.[0] || pkg.recommendedPatientGroup || 'Everyone';
+    const inlineTestSummary = buildCompactTestSummary(pkg.includedTests);
     const fastingText = pkg.fastingRequired
       ? pkg.fastingHours
         ? `${pkg.fastingHours} hrs Fasting Required`
@@ -241,24 +257,33 @@ export const PackageCard: React.FC<PackageCardProps> = ({
         </div>
 
         <div className="flex flex-1 flex-col px-5">
-          {/* Included tests (2 lines + Know More) */}
+          {/* Included tests (2 lines with inline black bold + Know More) */}
           <div className="border-t border-dashed border-[#E4D9B8] pt-3">
-            <p className="line-clamp-2 min-h-[38px] text-[12.5px] leading-[1.5] text-[#475467]">
+            <p className="min-h-[38px] text-[12.5px] leading-[1.5] text-[#475467]">
               {pkg.includedTests.length > 0 ? (
                 <>
                   <strong className="font-semibold text-[#101828]">Tests Included:</strong>{' '}
-                  {topTests.join(', ')}
+                  {inlineTestSummary}
+                  {inlineTestSummary !== pkg.includedTests.join(', ') ? ',' : ''}{' '}
+                  <Link
+                    to={detailsUrl}
+                    className="inline whitespace-nowrap font-bold text-[#101828] hover:text-[#A16207] hover:underline"
+                  >
+                    + Know More
+                  </Link>
                 </>
               ) : (
-                pkg.shortDescription || 'Comprehensive diagnostic health panel.'
+                <>
+                  {pkg.shortDescription || 'Comprehensive diagnostic health panel.'}{' '}
+                  <Link
+                    to={detailsUrl}
+                    className="inline whitespace-nowrap font-bold text-[#101828] hover:text-[#A16207] hover:underline"
+                  >
+                    + Know More
+                  </Link>
+                </>
               )}
             </p>
-            <Link
-              to={detailsUrl}
-              className="mt-1.5 inline-block text-[13px] font-bold text-[#A16207] hover:text-[#101828]"
-            >
-              + Know More
-            </Link>
           </div>
 
           {/* Members selector */}
