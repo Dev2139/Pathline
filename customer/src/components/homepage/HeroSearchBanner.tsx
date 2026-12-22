@@ -383,8 +383,8 @@ export function HeroSearchBanner() {
       />
     </div>
   ) : (
-    <div className="relative h-[620px] overflow-hidden bg-[radial-gradient(ellipse_at_top_right,#FFF6D6_0%,#FFFFFF_55%)]">
-      {/* Tapered brand band sweeping up under the slider (behind it) */}
+    <div className="relative overflow-hidden bg-[#FCF9ED] lg:h-[430px] xl:h-[500px] 2xl:h-[540px]">
+      {/* Tapered brand band sweeping up under non-integrated slides (behind them) */}
       <div
         aria-hidden="true"
         className="absolute inset-x-0 bottom-0 h-[320px] bg-gradient-to-r from-[#101828] via-[#7A4D00] to-[#FFC700]"
@@ -433,10 +433,10 @@ export function HeroSearchBanner() {
                               src={slide.imageSrc}
                               alt={slide.imageAlt}
                               loading={isActive ? 'eager' : 'lazy'}
-                              className="h-full w-full select-none object-contain object-left"
+                              className="h-full w-full select-none object-contain object-left-top"
                             />
                           ) : null}
-                          <div className="absolute inset-y-0 right-0 flex w-[25%] min-w-[248px] max-w-[390px] items-center pl-3 pr-4 lg:pl-4 lg:pr-6 xl:pl-5 xl:pr-8">
+                          <div className="absolute inset-y-0 right-0 flex w-[26%] min-w-[260px] max-w-[380px] items-center pl-3 pr-5 xl:pl-4 xl:pr-8">
                             <IntegratedQuickAccess
                               interactive={isActive}
                               onHomeCollectionClick={() => setCollectionOpen(true)}
@@ -929,7 +929,7 @@ function HeroPagination({
       className={
         mobile
           ? 'mt-2 flex items-center justify-center'
-          : 'absolute bottom-[68px] left-[max(1.5rem,calc((100vw-1560px)/2+1.5rem))] z-20 flex items-center gap-2'
+          : 'absolute bottom-5 left-[max(1.5rem,calc((100vw-1560px)/2+1.5rem))] z-20 flex items-center gap-2 xl:bottom-6'
       }
     >
       {HERO_SLIDES.map((slide, index) => (

@@ -75,16 +75,17 @@ export function IntegratedQuickAccess({
       className={`bg-transparent ${isMobile ? 'py-2' : 'w-full'} ${className}`}
     >
       <div className={isMobile ? 'px-1' : ''}>
+        <span className="mb-2 block h-1 w-9 rounded-full bg-[#FFC700]" />
         <h2
           className={`font-heading font-extrabold leading-tight tracking-tight text-[#101828] ${
-            isMobile ? 'text-[17px]' : 'text-[17px] xl:text-[20px]'
+            isMobile ? 'text-[18px]' : 'text-[18px] xl:text-[21px]'
           }`}
         >
           Your Health, Made Simpler.
         </h2>
         <p
           className={`mt-1 leading-snug text-[#475467] ${
-            isMobile ? 'text-[12px]' : 'text-[11.5px] xl:text-[12.5px]'
+            isMobile ? 'text-[12.5px]' : 'text-[12px] xl:text-[13px]'
           }`}
         >
           Access essential diagnostic services, all in one place.
@@ -92,40 +93,42 @@ export function IntegratedQuickAccess({
       </div>
 
       <div
-        className={`divide-y divide-[#101828]/10 ${isMobile ? 'mt-2.5 px-1' : 'mt-3 xl:mt-4'}`}
+        className={`divide-y divide-[#E8D8AD]/75 border-t border-[#E8D8AD]/75 ${
+          isMobile ? 'mt-3 px-1' : 'mt-3.5'
+        }`}
       >
         {actions.map((action) => {
           const Icon = action.icon;
-          const rowClass = `group flex w-full items-center gap-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700] ${
+          const rowClass = `group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3.5 rounded-lg px-2 text-left transition-all duration-200 hover:bg-[#FFF5D1]/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700] ${
             isMobile ? 'py-2.5' : 'py-2.5 xl:py-3'
           }`;
           const content = (
             <>
               <Icon
-                className={`shrink-0 text-[#B48216] transition-transform duration-200 group-hover:scale-105 group-hover:text-[#9A6700] ${
-                  isMobile ? 'h-[18px] w-[18px]' : 'h-[18px] w-[18px] xl:h-5 xl:w-5'
+                className={`shrink-0 text-[#B47B00] transition-transform duration-200 group-hover:scale-110 group-hover:text-[#8F5F00] ${
+                  isMobile ? 'h-[19px] w-[19px]' : 'h-[19px] w-[19px] xl:h-5 xl:w-5'
                 }`}
-                strokeWidth={1.7}
+                strokeWidth={1.85}
               />
               <span className="min-w-0 flex-1">
                 <span
-                  className={`block font-heading font-bold leading-snug text-[#101828] transition-colors group-hover:text-[#9A6700] ${
-                    isMobile ? 'text-[13.5px]' : 'text-[13px] xl:text-[14px]'
+                  className={`block font-heading font-bold leading-snug text-[#101828] transition-colors group-hover:text-[#8F5F00] ${
+                    isMobile ? 'text-[13.5px]' : 'text-[13.5px] xl:text-[14.5px]'
                   }`}
                 >
                   {action.label}
                 </span>
                 <span
-                  className={`mt-0.5 block leading-snug text-[#475467] ${
-                    isMobile ? 'text-[11.5px]' : 'text-[11px] xl:text-[12px]'
+                  className={`mt-0.5 block font-medium leading-snug text-[#667085] ${
+                    isMobile ? 'text-[11.5px]' : 'text-[11.5px] xl:text-[12px]'
                   }`}
                 >
                   {action.integratedHint}
                 </span>
               </span>
               <ArrowRight
-                className="h-3.5 w-3.5 shrink-0 text-[#667085] transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-[#9A6700]"
-                strokeWidth={1.75}
+                className="h-4 w-4 shrink-0 text-[#98A2B3] transition-all duration-200 group-hover:translate-x-1 group-hover:text-[#8F5F00]"
+                strokeWidth={1.85}
               />
             </>
           );
