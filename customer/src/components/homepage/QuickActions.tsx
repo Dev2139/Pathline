@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   FileText,
@@ -22,6 +22,8 @@ interface Action {
 
 export function QuickActions({ className = '' }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
+  const { pathname } = useLocation();
   const signedIn = useAuthStore((s) => s.isAuthenticated && !!s.user);
   const cartCount = useCartStore((s) => s.items.length);
   const cardRef = useRef<HTMLElement>(null);
@@ -55,6 +57,11 @@ export function QuickActions({ className = '' }: { className?: string }) {
     ...actions.map((a) => ({ ...a, badge: 0 })),
   ];
 
+  const highlightedTileClasses =
+    'border-transparent bg-gradient-to-r from-[#101828] via-[#3B2F0B] to-[#A16207] text-white shadow-[0_10px_24px_rgba(16,24,40,0.3)] [clip-path:polygon(0_0,100%_0,100%_calc(100%-14px),calc(100%-14px)_100%,0_100%)]';
+  const interactiveTileClasses =
+    'border-dotted border-[#101828]/35 bg-white text-[#101828] hover:border-transparent hover:bg-gradient-to-r hover:from-[#101828] hover:via-[#3B2F0B] hover:to-[#A16207] hover:text-white hover:shadow-[0_10px_24px_rgba(16,24,40,0.3)] hover:[clip-path:polygon(0_0,100%_0,100%_calc(100%-14px),calc(100%-14px)_100%,0_100%)] focus-visible:border-transparent focus-visible:bg-gradient-to-r focus-visible:from-[#101828] focus-visible:via-[#3B2F0B] focus-visible:to-[#A16207] focus-visible:text-white focus-visible:shadow-[0_10px_24px_rgba(16,24,40,0.3)] focus-visible:[clip-path:polygon(0_0,100%_0,100%_calc(100%-14px),calc(100%-14px)_100%,0_100%)]';
+
   return (
     <>
       <section
@@ -70,19 +77,23 @@ export function QuickActions({ className = '' }: { className?: string }) {
         </h2>
 
         <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-1 lg:gap-3">
-          {actions.map((action, index) => {
+          {actions.map((action) => {
             const Icon = action.icon;
-            const primary = index === 0;
-            const tile = `group relative flex min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700] sm:gap-3 sm:px-4 ${
-              primary
-                ? 'bg-gradient-to-r from-[#101828] via-[#3B2F0B] to-[#A16207] text-white shadow-[0_10px_24px_rgba(16,24,40,0.3)] [clip-path:polygon(0_0,100%_0,100%_calc(100%-14px),calc(100%-14px)_100%,0_100%)]'
-                : 'border-2 border-dotted border-[#101828]/35 bg-white text-[#101828] hover:border-solid hover:border-[#FFC700] hover:bg-[#FFF6D6]'
+            const routePath = action.to?.split('?')[0];
+            const isSelected =
+              selectedLabel === action.label ||
+              (action.label === 'Home Collection' && open) ||
+              (!!routePath && pathname === routePath);
+            const tile = `group relative flex min-w-0 items-center gap-2.5 rounded-xl border-2 px-2.5 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700] sm:gap-3 sm:px-4 ${
+              isSelected ? highlightedTileClasses : interactiveTileClasses
             }`;
             const body = (
               <>
                 <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 ${
-                    primary ? 'bg-[#FFC700] text-[#101828]' : 'bg-[#FFF1C2] text-[#A16207]'
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors sm:h-10 sm:w-10 ${
+                    isSelected
+                      ? 'bg-[#FFC700] text-[#101828]'
+                      : 'bg-[#FFF1C2] text-[#A16207] group-hover:bg-[#FFC700] group-hover:text-[#101828] group-focus-visible:bg-[#FFC700] group-focus-visible:text-[#101828]'
                   }`}
                 >
                   <Icon className="h-5 w-5" />
@@ -92,8 +103,10 @@ export function QuickActions({ className = '' }: { className?: string }) {
                     {action.label}
                   </span>
                   <span
-                    className={`hidden truncate text-[11.5px] font-medium sm:block ${
-                      primary ? 'text-white/70' : 'text-[#667085]'
+                    className={`hidden truncate text-[11.5px] font-medium transition-colors sm:block ${
+                      isSelected
+                        ? 'text-white/70'
+                        : 'text-[#667085] group-hover:text-white/70 group-focus-visible:text-white/70'
                     }`}
                   >
                     {action.hint}
@@ -103,22 +116,38 @@ export function QuickActions({ className = '' }: { className?: string }) {
               </>
             );
             return action.to ? (
-              <Link key={action.label} to={action.to} className={tile}>
+              <Link
+                key={action.label}
+                to={action.to}
+                onClick={() => setSelectedLabel(action.label)}
+                className={tile}
+              >
                 {body}
               </Link>
             ) : (
               <button
                 key={action.label}
                 type="button"
+                aria-pressed={isSelected}
                 className={tile}
-                onClick={() => setOpen(true)}
+                onClick={() => {
+                  setSelectedLabel(action.label);
+                  setOpen(true);
+                }}
               >
                 {body}
               </button>
             );
           })}
         </div>
-        {open && <CollectionQuery close={() => setOpen(false)} />}
+        {open && (
+          <CollectionQuery
+            close={() => {
+              setOpen(false);
+              setSelectedLabel((curr) => (curr === 'Home Collection' ? null : curr));
+            }}
+          />
+        )}
       </section>
 
       {/* Docked quick-action rail (desktop) */}
