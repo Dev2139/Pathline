@@ -29,17 +29,19 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
   const cartItems = useCartStore((s) => s.items);
 
   const { data: allCities = [], isLoading: citiesLoading, isError, refetch } = useCities(false);
-  const popularCities = allCities.filter((c) => c.isPopular);
+  const flaggedPopular = allCities.filter((c) => c.isPopular);
+  const popularCities = flaggedPopular.length > 0 ? flaggedPopular : allCities.slice(0, 7);
 
   const [activeCity, setActiveCity] = useState<City | null>(null);
-  const [showUttarakhandCities, setShowUttarakhandCities] = useState(false);
   const [detectedResult, setDetectedResult] = useState<ServiceabilityResult | null>(null);
+  const [pinLookupError, setPinLookupError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) {
       setActiveCity(null);
       setDetectedResult(null);
+      setPinLookupError(null);
       return;
     }
 
@@ -73,11 +75,15 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
       if (permission?.state === 'denied') return;
       navigator.geolocation.getCurrentPosition(({ coords }) => {
         if (!canDetect()) return;
-        void locationService.reverseGeocode(coords.latitude, coords.longitude).then(result => {
+        void locationService.reverseGeocode(coords.latitude, coords.longitude).then((result) => {
           if (!canDetect() || !result.serviceable || !result.cityId) return;
           setSelectedLocation({
-            cityId: result.cityId, cityName: result.cityName, state: result.state ?? '',
-            pincode: result.pincode, locality: result.locality, serviceabilityStatus: 'available',
+            cityId: result.cityId,
+            cityName: result.cityName,
+            state: result.state ?? '',
+            pincode: result.pincode,
+            locality: result.locality,
+            serviceabilityStatus: 'available',
           });
           for (const name of ['labs', 'tests', 'packages', 'package-discovery']) {
             void queryClient.invalidateQueries({ queryKey: [name] });
@@ -107,6 +113,7 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
   };
 
   const handleSelectSearchResult = (res: LocationSearchResult) => {
+    setPinLookupError(null);
     if (res.type === 'area' && res.area) {
       setActiveCity(res.city);
       setDetectedResult({
@@ -114,10 +121,11 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
         cityId: res.city.id,
         cityName: res.city.name,
         state: res.city.state,
+        district: res.city.district ?? res.area.district,
         locality: res.area.locality,
         pincode: res.area.pincode,
-        availableLabCount: 2,
-        message: 'Great! Home sample collection is available in your area.',
+        availableLabCount: res.area.homeCollectionAvailable ? 1 : 0,
+        message: `Home collection & doorstep bookings available in ${res.area.locality}, ${res.city.name}.`,
       });
     } else {
       setActiveCity(res.city);
@@ -125,12 +133,46 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
     }
   };
 
+  const handleDirectPincodeCheck = async (pin: string) => {
+    setPinLookupError(null);
+    try {
+      const result = await locationService.checkServiceability(pin);
+      if (result.serviceable) {
+        const matchedCity =
+          allCities.find(
+            (c) => c.id === result.cityId || c.name.toLowerCase() === result.cityName.toLowerCase(),
+          ) ?? {
+            id: result.cityId ?? `uk-${result.cityName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+            name: result.cityName,
+            slug: `uttarakhand-${result.cityName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+            state: result.state ?? 'Uttarakhand',
+            district: result.district,
+            aliases: [],
+            landmarkName: result.cityName,
+            landmarkIconKey: 'uttarakhand-hills',
+            isPopular: false,
+            isActive: true,
+            displayOrder: 50,
+          };
+        setActiveCity(matchedCity);
+        setDetectedResult(result);
+      } else {
+        setPinLookupError(result.message);
+      }
+    } catch {
+      setPinLookupError(`Unable to verify PIN ${pin}. Please select a city below.`);
+    }
+  };
+
   const handleDetected = (result: ServiceabilityResult) => {
+    setPinLookupError(null);
     const matchedCity =
       allCities.find((c) => c.id === result.cityId || c.name === result.cityName) ?? allCities[0];
     if (matchedCity) {
       setActiveCity(matchedCity);
       setDetectedResult(result);
+    } else if (!result.serviceable) {
+      setPinLookupError(result.message);
     }
   };
 
@@ -211,7 +253,19 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
             <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6 sm:px-8 sm:py-6">
               {!activeCity ? (
                 <>
-                  <LocationSearch onSelectResult={handleSelectSearchResult} />
+                  <LocationSearch
+                    onSelectResult={handleSelectSearchResult}
+                    onCheckPincode={(pin) => void handleDirectPincodeCheck(pin)}
+                  />
+
+                  {pinLookupError ? (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-xs font-medium text-[#DC2626]"
+                    >
+                      {pinLookupError}
+                    </div>
+                  ) : null}
 
                   <DetectLocationButton onDetected={handleDetected} />
 
@@ -234,61 +288,13 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
                         <PopularCities
                           cities={popularCities}
                           selectedCityId={selectedLocation?.cityId}
-                          isUttarakhandSelected={allCities.some(
-                            (c) => c.id === selectedLocation?.cityId && c.state.toLowerCase() === 'uttarakhand',
-                          )}
                           isLoading={citiesLoading}
                           onSelectCity={(city) => {
                             setActiveCity(city);
                             setDetectedResult(null);
-                            setShowUttarakhandCities(false);
+                            setPinLookupError(null);
                           }}
-                          onSelectUttarakhand={() => setShowUttarakhandCities((v) => !v)}
                         />
-
-                        {showUttarakhandCities && (
-                          <div className="rounded-2xl border border-[#FFC700] bg-[#FFFBEB] p-4">
-                            <div className="flex items-center justify-between gap-2">
-                              <div>
-                                <h4 className="text-sm font-bold text-[#101828]">
-                                  Select Your City in Uttarakhand
-                                </h4>
-                                <p className="text-xs text-[#667085]">
-                                  Discover Pathline diagnostic centres and home sample collection services available near you.
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => setShowUttarakhandCities(false)}
-                                className="text-xs font-semibold text-[#667085] hover:text-[#101828]"
-                              >
-                                Close
-                              </button>
-                            </div>
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              {allCities
-                                .filter((c) => c.state.toLowerCase() === 'uttarakhand')
-                                .map((city) => (
-                                  <button
-                                    key={city.id}
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveCity(city);
-                                      setDetectedResult(null);
-                                      setShowUttarakhandCities(false);
-                                    }}
-                                    className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                                      city.id === selectedLocation?.cityId
-                                        ? 'border-[#FFC700] bg-[#FFC700] text-[#101828]'
-                                        : 'border-[#E4E7EC] bg-white text-[#101828] hover:border-[#FFC700]'
-                                    }`}
-                                  >
-                                    {city.name}
-                                  </button>
-                                ))}
-                            </div>
-                          </div>
-                        )}
 
                         <AllCities
                           cities={allCities}
@@ -296,6 +302,7 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
                           onSelectCity={(city) => {
                             setActiveCity(city);
                             setDetectedResult(null);
+                            setPinLookupError(null);
                           }}
                         />
                       </>
@@ -311,11 +318,17 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
                     setDetectedResult(null);
                   }}
                   onConfirmLocation={(res) => {
+                    const matchedCity = res.cityId
+                      ? allCities.find((c) => c.id === res.cityId)
+                      : allCities.find(
+                          (c) => c.name.toLowerCase() === res.cityName.toLowerCase(),
+                        );
                     applyConfirmedLocation({
-                      cityId: activeCity.id,
-                      cityName: activeCity.name,
-                      state: activeCity.state,
-                      landmarkIconKey: activeCity.landmarkIconKey,
+                      cityId: matchedCity?.id ?? res.cityId ?? activeCity.id,
+                      cityName: matchedCity?.name ?? res.cityName ?? activeCity.name,
+                      state: matchedCity?.state ?? res.state ?? activeCity.state,
+                      landmarkIconKey:
+                        matchedCity?.landmarkIconKey ?? activeCity.landmarkIconKey,
                       locality: res.locality,
                       pincode: res.pincode,
                       serviceabilityStatus: 'available',

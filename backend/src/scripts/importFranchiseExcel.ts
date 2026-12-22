@@ -14,6 +14,7 @@ import {
 } from '../models/Catalogue.js';
 import { computePackageComposition } from '../utils/catalogHelpers.js';
 import { CENTRAL_FRANCHISE_LAB_NAME } from '../utils/franchiseCatalogue.js';
+import { getCityMetaForUttarakhand } from '../utils/uttarakhandPinsExcel.js';
 import { DISEASE_CATEGORIES, DISEASE_TEST_SPECS } from './diseaseCatalogueData.js';
 
 const isDryRun = process.argv.includes('--dry-run');
@@ -277,18 +278,7 @@ const INTERNAL_PACKAGE_COMPONENTS: Record<
   },
 };
 
-const POPULAR_UTTARAKHAND_CITIES = new Set([
-  'haldwani',
-  'dehradun',
-  'haridwar',
-  'roorkee',
-  'rishikesh',
-  'rudrapur',
-  'nainital',
-  'almora',
-  'pithoragarh',
-  'srinagar',
-]);
+// Popular city metadata is sourced from getCityMetaForUttarakhand() in ../utils/uttarakhandPinsExcel.ts
 
 function parseNumberCell(raw: unknown): number {
   const num = Number(String(raw ?? '').replace(/[^0-9.]/g, ''));
@@ -577,10 +567,9 @@ async function runImport() {
     );
 
     // 3. Upsert 188 Uttarakhand locations & PIN codes
-    let cityOrder = 1;
     for (const g of parsed.geoRecords) {
       const citySlug = toSlug(`${g.state}-${g.city}`);
-      const isPopular = POPULAR_UTTARAKHAND_CITIES.has(g.city.toLowerCase());
+      const cityMeta = getCityMetaForUttarakhand(g.city, g.district);
       const cityDoc = await CityModel.findOneAndUpdate(
         { slug: citySlug },
         {
@@ -589,12 +578,12 @@ async function runImport() {
             slug: citySlug,
             state: 'Uttarakhand',
             district: g.district,
-            aliases: [g.district].filter(Boolean),
-            landmarkName: g.district || g.city,
-            landmarkIconKey: 'default',
-            isPopular,
+            aliases: cityMeta.aliases,
+            landmarkName: cityMeta.landmarkName,
+            landmarkIconKey: cityMeta.landmarkIconKey,
+            isPopular: cityMeta.isPopular,
             isActive: true,
-            displayOrder: isPopular ? cityOrder++ : 100,
+            displayOrder: cityMeta.displayOrder,
           },
         },
         { upsert: true, new: true, ...sOpt },

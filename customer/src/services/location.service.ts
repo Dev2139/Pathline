@@ -11,6 +11,7 @@ interface BackendCity {
   name: string;
   slug: string;
   state: string;
+  district?: string;
   aliases: string[];
   landmarkName: string;
   landmarkIconKey: string;
@@ -22,7 +23,10 @@ interface BackendCity {
 interface BackendArea {
   _id: string;
   cityId: string | BackendCity;
-  locality: string;
+  locality?: string;
+  areaName?: string;
+  cityName?: string;
+  district?: string;
   pincode: string;
   isActive: boolean;
   homeCollectionAvailable: boolean;
@@ -34,12 +38,13 @@ function mapCity(c: BackendCity): City {
     name: c.name,
     slug: c.slug,
     state: c.state,
-    aliases: c.aliases,
+    district: c.district,
+    aliases: c.aliases ?? [],
     landmarkName: c.landmarkName,
     landmarkIconKey: c.landmarkIconKey,
-    isPopular: c.isPopular,
-    isActive: c.isActive,
-    displayOrder: c.displayOrder,
+    isPopular: Boolean(c.isPopular),
+    isActive: Boolean(c.isActive),
+    displayOrder: c.displayOrder ?? 100,
   };
 }
 
@@ -57,10 +62,10 @@ export const locationService = {
       `/locations/search?q=${encodeURIComponent(q)}`,
     );
     const results: LocationSearchResult[] = [];
-    for (const c of data.cities) {
+    for (const c of data.cities ?? []) {
       results.push({ type: 'city', city: mapCity(c) });
     }
-    for (const a of data.areas) {
+    for (const a of data.areas ?? []) {
       if (typeof a.cityId === 'object' && a.cityId !== null) {
         results.push({
           type: 'area',
@@ -68,8 +73,9 @@ export const locationService = {
           area: {
             id: a._id,
             cityId: a.cityId._id,
-            locality: a.locality,
+            locality: a.locality || a.areaName || a.cityName || a.pincode,
             pincode: a.pincode,
+            district: a.district,
             isActive: a.isActive,
             homeCollectionAvailable: a.homeCollectionAvailable,
           },
@@ -86,8 +92,9 @@ export const locationService = {
     return rows.map((a) => ({
       id: a._id,
       cityId: typeof a.cityId === 'string' ? a.cityId : a.cityId._id,
-      locality: a.locality,
+      locality: a.locality || a.areaName || a.cityName || a.pincode,
       pincode: a.pincode,
+      district: a.district,
       isActive: a.isActive,
       homeCollectionAvailable: a.homeCollectionAvailable,
     }));
@@ -97,8 +104,11 @@ export const locationService = {
     const res = await customerApiClient.get<{
       serviceable: boolean;
       pincode: string;
+      district?: string;
       locality?: string;
       city?: BackendCity;
+      availableLabCount?: number;
+      franchiseAssigned?: boolean;
       message: string;
     }>(`/locations/serviceability?pincode=${encodeURIComponent(pincode.trim())}`);
 
@@ -107,9 +117,11 @@ export const locationService = {
       cityId: res.city?._id,
       cityName: res.city?.name ?? 'Unsupported Area',
       state: res.city?.state,
+      district: res.district ?? res.city?.district,
       locality: res.locality,
       pincode: res.pincode,
-      availableLabCount: res.serviceable ? 1 : 0,
+      availableLabCount: res.availableLabCount ?? (res.serviceable ? 1 : 0),
+      franchiseAssigned: res.franchiseAssigned,
       message: res.message,
     };
   },

@@ -3,6 +3,7 @@ export interface City {
   name: string;
   slug: string;
   state: string;
+  district?: string;
   aliases: string[];
   landmarkName: string;
   landmarkIconKey: string;
@@ -16,6 +17,7 @@ export interface ServiceArea {
   cityId: string;
   locality: string;
   pincode: string;
+  district?: string;
   isActive: boolean;
   homeCollectionAvailable: boolean;
 }
@@ -35,9 +37,11 @@ export interface ServiceabilityResult {
   cityId?: string;
   cityName: string;
   state?: string;
+  district?: string;
   locality?: string;
   pincode: string;
   availableLabCount: number;
+  franchiseAssigned?: boolean;
   message: string;
 }
 

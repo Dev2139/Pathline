@@ -14,10 +14,11 @@ export const CityCard: React.FC<{
       onClick={() => onSelect(city)}
       aria-label={city.name}
       aria-pressed={selected}
+      title={city.landmarkName ? `${city.name} • ${city.landmarkName}` : city.name}
       className={`group relative flex h-[112px] w-full flex-col items-center justify-center gap-1.5 rounded-xl border p-2 text-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#101828] ${
         selected
-          ? 'border-[#FFCC00] bg-[#FFF4C2] shadow-sm'
-          : 'border-transparent bg-transparent hover:-translate-y-0.5 hover:border-[#FDE68A] hover:bg-[#FFF9E5]'
+          ? 'border-[#FFCC00] bg-[#FFF4C2] shadow-sm ring-1 ring-[#FFCC00]'
+          : 'border-[#E4E7EC] bg-[#FFFCF5]/75 hover:-translate-y-0.5 hover:border-[#FFC700] hover:bg-[#FFF9E5]'
       }`}
     >
       {selected ? (
@@ -32,11 +33,11 @@ export const CityCard: React.FC<{
       <CityLandmarkIcon
         iconKey={city.landmarkIconKey}
         selected={selected}
-        className="h-16 w-16 text-[#344054] transition-colors group-hover:text-[#101828]"
+        className="h-14 w-14 text-[#344054] transition-transform duration-150 group-hover:scale-105 group-hover:text-[#101828]"
       />
       <span
         className={`text-[13px] leading-tight line-clamp-1 ${
-          selected ? 'font-semibold text-[#101828]' : 'font-medium text-[#344054]'
+          selected ? 'font-bold text-[#101828]' : 'font-semibold text-[#344054]'
         }`}
       >
         {city.name}

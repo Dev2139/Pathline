@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import { CityModel, ServiceAreaModel } from '../../models/Location.js';
@@ -6,11 +7,17 @@ import { authenticatePortal, recordAuditLog, requirePermission } from '../../mid
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { buildActiveStateRegexList } from '../../utils/franchiseCatalogue.js';
+import {
+  ensureUttarakhandLocationsSynced,
+  getCityMetaForUttarakhand,
+  loadUttarakhandPinsFromExcel,
+} from '../../utils/uttarakhandPinsExcel.js';
 
 export const locationsRouter: RouterType = Router();
 
 locationsRouter.get('/cities', async (req, res, next) => {
   try {
+    await ensureUttarakhandLocationsSynced();
     const popularOnly = req.query.popular === 'true';
     const activeStates = await buildActiveStateRegexList();
     if (activeStates.length === 0) {
@@ -20,7 +27,17 @@ locationsRouter.get('/cities', async (req, res, next) => {
     const filter: Record<string, unknown> = { isActive: true, state: { $in: activeStates } };
     if (popularOnly) filter.isPopular = true;
     const cities = await CityModel.find(filter).sort({ displayOrder: 1, name: 1 }).lean();
-    sendSuccess(req, res, cities);
+    const enriched = cities.map((city) => {
+      if (city.state?.toLowerCase() !== 'uttarakhand') return city;
+      const meta = getCityMetaForUttarakhand(city.name, city.district);
+      const needsIcon = !city.landmarkIconKey || city.landmarkIconKey === 'default';
+      return {
+        ...city,
+        landmarkIconKey: needsIcon ? meta.landmarkIconKey : city.landmarkIconKey,
+        landmarkName: city.landmarkName || meta.landmarkName,
+      };
+    });
+    sendSuccess(req, res, enriched);
   } catch (err) {
     next(err);
   }
@@ -28,9 +45,10 @@ locationsRouter.get('/cities', async (req, res, next) => {
 
 locationsRouter.get('/search', async (req, res, next) => {
   try {
+    await ensureUttarakhandLocationsSynced();
     const q = String(req.query.q ?? '').trim();
     if (!q) {
-      sendSuccess(req, res, []);
+      sendSuccess(req, res, { cities: [], areas: [] });
       return;
     }
     const activeStates = await buildActiveStateRegexList();
@@ -39,23 +57,63 @@ locationsRouter.get('/search', async (req, res, next) => {
       return;
     }
     const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    const [cities, areas] = await Promise.all([
+    const [cities, rawAreas] = await Promise.all([
       CityModel.find({
         isActive: true,
         state: { $in: activeStates },
         $or: [{ name: regex }, { aliases: regex }, { district: regex }, { state: regex }],
       })
-        .limit(8)
-        .lean(),
-      ServiceAreaModel.find({
-        isActive: true,
-        state: { $in: activeStates },
-        $or: [{ locality: regex }, { areaName: regex }, { cityName: regex }, { district: regex }, { pincode: regex }],
-      })
-        .populate('cityId')
+        .sort({ displayOrder: 1, name: 1 })
         .limit(10)
         .lean(),
+      ServiceAreaModel.find({
+        isActive: { $ne: false },
+        state: { $in: activeStates },
+        $or: [
+          { locality: regex },
+          { areaName: regex },
+          { cityName: regex },
+          { district: regex },
+          { pincode: regex },
+        ],
+      })
+        .populate('cityId')
+        .sort({ pincode: 1, locality: 1 })
+        .limit(25)
+        .lean(),
     ]);
+
+    const unresolvedSlugs = Array.from(
+      new Set(
+        rawAreas
+          .filter((a) => !a.cityId && a.citySlug)
+          .map((a) => String(a.citySlug).toLowerCase()),
+      ),
+    );
+    const fallbackCities =
+      unresolvedSlugs.length > 0
+        ? await CityModel.find({
+            slug: { $in: unresolvedSlugs },
+            isActive: true,
+            state: { $in: activeStates },
+          }).lean()
+        : [];
+    const fallbackCityMap = new Map(fallbackCities.map((c) => [c.slug.toLowerCase(), c]));
+
+    const areas = rawAreas.map((a) => {
+      const resolvedCity =
+        a.cityId && typeof a.cityId === 'object' && '_id' in a.cityId
+          ? a.cityId
+          : a.citySlug
+            ? fallbackCityMap.get(String(a.citySlug).toLowerCase()) ?? a.cityId
+            : a.cityId;
+      return {
+        ...a,
+        cityId: resolvedCity,
+        locality: a.locality || a.areaName || a.cityName || a.pincode,
+      };
+    });
+
     sendSuccess(req, res, { cities, areas });
   } catch (err) {
     next(err);
@@ -64,13 +122,34 @@ locationsRouter.get('/search', async (req, res, next) => {
 
 locationsRouter.get('/cities/:cityId/areas', async (req, res, next) => {
   try {
+    await ensureUttarakhandLocationsSynced();
     const activeStates = await buildActiveStateRegexList();
+    if (activeStates.length === 0) {
+      sendSuccess(req, res, []);
+      return;
+    }
+
+    const rawCityId = String(req.params.cityId ?? '').trim();
+    const cityFilter = mongoose.isValidObjectId(rawCityId)
+      ? { cityId: rawCityId }
+      : { citySlug: rawCityId.toLowerCase() };
+
     const areas = await ServiceAreaModel.find({
-      cityId: req.params.cityId,
-      isActive: true,
+      ...cityFilter,
+      isActive: { $ne: false },
       state: { $in: activeStates },
-    }).lean();
-    sendSuccess(req, res, areas);
+    })
+      .sort({ pincode: 1, locality: 1 })
+      .lean();
+
+    sendSuccess(
+      req,
+      res,
+      areas.map((a) => ({
+        ...a,
+        locality: a.locality || a.areaName || a.cityName || a.pincode,
+      })),
+    );
   } catch (err) {
     next(err);
   }
@@ -78,8 +157,27 @@ locationsRouter.get('/cities/:cityId/areas', async (req, res, next) => {
 
 locationsRouter.get('/serviceability', async (req, res, next) => {
   try {
+    await ensureUttarakhandLocationsSynced();
     const pincode = String(req.query.pincode ?? '').trim();
+    if (!/^[1-9]\d{5}$/.test(pincode)) {
+      sendSuccess(req, res, {
+        serviceable: false,
+        pincode,
+        message: 'Enter a valid 6-digit Indian PIN code.',
+      });
+      return;
+    }
+
     const activeStates = await buildActiveStateRegexList();
+    if (activeStates.length === 0) {
+      sendSuccess(req, res, {
+        serviceable: false,
+        pincode,
+        message: "We haven't reached your area yet.",
+      });
+      return;
+    }
+
     const area = await ServiceAreaModel.findOne({
       pincode,
       isActive: { $ne: false },
@@ -87,45 +185,67 @@ locationsRouter.get('/serviceability', async (req, res, next) => {
     })
       .populate('cityId')
       .lean();
-    if (area && (area.homeCollectionAvailable || area.isServiceable)) {
+
+    const uttarakhandActive = activeStates.some((rx) => rx.test('Uttarakhand'));
+    const excelMatch = uttarakhandActive
+      ? loadUttarakhandPinsFromExcel().pinMap.get(pincode)
+      : undefined;
+
+    if ((area && (area.homeCollectionAvailable || area.isServiceable)) || excelMatch) {
       const resolvedCity =
-        area.cityId ||
-        (area.citySlug
-          ? await CityModel.findOne({ slug: area.citySlug, isActive: true, state: { $in: activeStates } }).lean()
+        (area?.cityId && typeof area.cityId === 'object' && '_id' in area.cityId
+          ? area.cityId
           : null) ||
-        (area.cityName ? { name: area.cityName, state: area.state ?? '' } : null);
-      const hasFranchise = await LaboratoryModel.exists({
+        (area?.citySlug || excelMatch?.citySlug
+          ? await CityModel.findOne({
+              slug: area?.citySlug || excelMatch?.citySlug,
+              isActive: true,
+              state: { $in: activeStates },
+            }).lean()
+          : null) ||
+        (area?.cityName || excelMatch?.city
+          ? {
+              _id: `uk-${excelMatch?.citySlug || 'city'}`,
+              name: area?.cityName || excelMatch?.city || '',
+              state: area?.state || excelMatch?.state || 'Uttarakhand',
+              district: area?.district || excelMatch?.district,
+            }
+          : null);
+
+      const franchiseCount = await LaboratoryModel.countDocuments({
         businessModel: 'FRANCHISE',
         isActive: true,
         verificationStatus: 'APPROVED',
         state: { $in: activeStates },
         pincodes: pincode,
       });
-      if (!hasFranchise) {
-        sendSuccess(req, res, {
-          serviceable: false,
-          coveragePending: true,
-          pincode,
-          locality: area.locality || area.areaName || area.cityName || '',
-          city: resolvedCity,
-          message:
-            'Franchise coverage for this PIN code is pending configuration. You may submit a home collection enquiry.',
-        });
-        return;
-      }
+
+      const resolvedLocality =
+        area?.locality || area?.areaName || excelMatch?.area || area?.cityName || excelMatch?.city || '';
+      const resolvedCityName =
+        resolvedCity && 'name' in resolvedCity ? String(resolvedCity.name) : area?.cityName || '';
+
       sendSuccess(req, res, {
         serviceable: true,
+        franchiseAssigned: franchiseCount > 0,
+        availableLabCount: franchiseCount,
         pincode,
-        locality: area.locality || area.areaName || area.cityName || '',
+        district: area?.district || excelMatch?.district || '',
+        locality: resolvedLocality,
         city: resolvedCity,
-        message: 'Great! Home sample collection is available in your area.',
+        message:
+          franchiseCount > 0
+            ? 'Great! Home sample collection is available in your area.'
+            : `Home collection & doorstep bookings available in ${resolvedLocality}${resolvedCityName ? `, ${resolvedCityName}` : ''}.`,
       });
       return;
     }
+
     sendSuccess(req, res, {
       serviceable: false,
       pincode,
-      message: "We haven't reached your area yet.",
+      message:
+        "Currently serving verified Uttarakhand PIN codes. We haven't reached this PIN code yet.",
     });
   } catch (err) {
     next(err);
@@ -134,9 +254,14 @@ locationsRouter.get('/serviceability', async (req, res, next) => {
 
 locationsRouter.get('/service-pins', async (req, res, next) => {
   try {
+    await ensureUttarakhandLocationsSynced();
     const q = String(req.query.q ?? '').trim().toLowerCase();
     const stateFilter = String(req.query.state ?? '').trim();
     const activeStates = await buildActiveStateRegexList();
+    if (activeStates.length === 0) {
+      sendSuccess(req, res, { items: [], states: [], totalActive: 0 });
+      return;
+    }
 
     const [activeCities, serviceAreas, activeLabs] = await Promise.all([
       CityModel.find({ isActive: true, state: { $in: activeStates } })
@@ -154,10 +279,6 @@ locationsRouter.get('/service-pins', async (req, res, next) => {
         .select('name city state branchArea pincodes')
         .lean(),
     ]);
-
-    const coveredPinSet = new Set(
-      activeLabs.flatMap((lab) => (Array.isArray(lab.pincodes) ? lab.pincodes.map((p) => String(p).trim()) : [])),
-    );
 
     const cityById = new Map(activeCities.map((c) => [String(c._id), c]));
     const cityBySlug = new Map(activeCities.map((c) => [c.slug.toLowerCase(), c]));
@@ -180,9 +301,7 @@ locationsRouter.get('/service-pins', async (req, res, next) => {
 
         seenPincodes.add(area.pincode);
         statesSet.add(state);
-        const serviceable =
-          (area.homeCollectionAvailable !== false || area.isServiceable === true) &&
-          coveredPinSet.has(area.pincode);
+        const serviceable = area.homeCollectionAvailable !== false || area.isServiceable === true;
 
         return {
           id: String(area._id),
@@ -205,7 +324,7 @@ locationsRouter.get('/service-pins', async (req, res, next) => {
         const pin = String(rawPin).trim();
         if (!/^[1-9]\d{5}$/.test(pin) || seenPincodes.has(pin)) continue;
         seenPincodes.add(pin);
-        const state = lab.state?.trim() || 'India';
+        const state = lab.state?.trim() || 'Uttarakhand';
         const cityName = lab.city?.trim() || '';
         statesSet.add(state);
         labItems.push({
@@ -221,8 +340,8 @@ locationsRouter.get('/service-pins', async (req, res, next) => {
       }
     }
 
-    const allItems = [...areaItems, ...labItems].sort((a, b) =>
-      a.state.localeCompare(b.state) || a.pincode.localeCompare(b.pincode),
+    const allItems = [...areaItems, ...labItems].sort(
+      (a, b) => a.state.localeCompare(b.state) || a.pincode.localeCompare(b.pincode),
     );
 
     const filtered = allItems.filter((item) => {
