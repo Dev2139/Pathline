@@ -88,10 +88,7 @@ export const ExplorePackagesSection: React.FC = () => {
           {/* 1. Heading + Top Pagination Controls */}
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#A16207]">
-                Health Concerns
-              </p>
-              <h2 className="mt-0.5 font-heading text-[18px] font-extrabold leading-[1.22] tracking-[-0.01em] text-[#101828] sm:text-xl">
+              <h2 className="font-heading text-[18px] font-extrabold leading-[1.22] tracking-[-0.01em] text-[#101828] sm:text-xl">
                 Find Tests by Health Concern
               </h2>
             </div>
@@ -267,24 +264,13 @@ export const ExplorePackagesSection: React.FC = () => {
 
         {/* ==================== DESKTOP LAYOUT (lg+, PRESERVED) ==================== */}
         <div className="hidden lg:block">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#A16207]">
-                Health Concerns
-              </p>
-              <h2 className="mt-1 font-heading text-[30px] font-extrabold tracking-tight text-[#101828]">
-                Find Tests by Health Concern
-              </h2>
-              <p className="mt-1 text-sm text-[#475467]">
-                Browse preventive full-body screenings and disease-wise laboratory tests.
-              </p>
-            </div>
-            <Link
-              to="/packages"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#101828] bg-white px-5 py-2.5 text-xs font-bold text-[#101828] transition-all hover:bg-[#101828] hover:text-white"
-            >
-              View All <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+          <div>
+            <h2 className="font-heading text-[30px] font-extrabold tracking-tight text-[#101828]">
+              Find Tests by Health Concern
+            </h2>
+            <p className="mt-1 text-sm text-[#475467]">
+              Browse preventive full-body screenings and disease-wise laboratory tests.
+            </p>
           </div>
 
           <div className="mt-7 grid gap-5 lg:grid-cols-12">

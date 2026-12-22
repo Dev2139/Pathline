@@ -35,15 +35,15 @@ function ReviewCard({
   return (
     <article
       aria-hidden={isDuplicate || undefined}
-      className="flex h-[248px] w-[290px] shrink-0 flex-col justify-between rounded-[22px] border border-[#EFE6CC] bg-white p-5 shadow-[0_4px_18px_rgba(17,24,39,0.05)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_16px_36px_rgba(17,24,39,0.10)] sm:h-[260px] sm:w-[390px] sm:p-6 lg:w-[420px]"
+      className="group flex w-[275px] shrink-0 flex-col justify-between rounded-[18px] border border-[#EFE6CC] bg-white p-4 shadow-[0_4px_16px_rgba(17,24,39,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_14px_30px_rgba(184,128,0,0.12)] sm:w-[325px] sm:p-5 lg:w-[345px]"
     >
       <div>
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1" aria-label={`${review.rating} out of 5 stars`}>
+          <div className="flex items-center gap-0.5" aria-label={`${review.rating} out of 5 stars`}>
             {Array.from({ length: 5 }).map((_, starIdx) => (
               <Star
                 key={starIdx}
-                className={`h-4 w-4 ${
+                className={`h-3.5 w-3.5 ${
                   starIdx < review.rating
                     ? 'fill-[#FACC15] text-[#F59E0B]'
                     : 'fill-[#E5E7EB] text-[#E5E7EB]'
@@ -52,14 +52,14 @@ function ReviewCard({
             ))}
           </div>
           {review.verifiedBooking ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
-              <BadgeCheck className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2 py-0.5 text-[10.5px] font-semibold text-[#15803D]">
+              <BadgeCheck className="h-3 w-3" />
               Verified Booking
             </span>
           ) : null}
         </div>
 
-        <blockquote className="mt-3.5 text-[15px] leading-[1.65] text-[#111827] sm:text-[16px]">
+        <blockquote className="mt-3 text-[13.5px] leading-[1.55] text-[#1D2939] sm:text-[14px]">
           &ldquo;{displayComment}&rdquo;
           {isLong && !isDuplicate ? (
             <button
@@ -73,17 +73,17 @@ function ReviewCard({
         </blockquote>
       </div>
 
-      <div className="flex items-center gap-3 pt-2">
+      <div className="mt-3.5 flex items-center gap-2.5 border-t border-[#F2F4F7] pt-3">
         <div
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-heading text-xs font-bold ${avatarTone}`}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-heading text-[11px] font-bold ${avatarTone}`}
         >
           {getInitials(review.displayName)}
         </div>
         <div className="min-w-0">
-          <p className="truncate font-heading text-[15px] font-semibold text-[#111827]">
+          <p className="truncate font-heading text-[13.5px] font-bold text-[#111827]">
             {review.displayName}
           </p>
-          <p className="truncate text-xs text-[#64748B]">
+          <p className="truncate text-[11.5px] text-[#64748B]">
             {review.city}, {review.state}
           </p>
         </div>
@@ -170,7 +170,7 @@ export function CustomerReviewsSection() {
     const el = trackRef.current;
     if (!el) return;
     const card = el.querySelector<HTMLElement>('article');
-    const step = (card?.offsetWidth ?? 400) + 24;
+    const step = (card?.offsetWidth ?? 345) + 20;
     const p = period();
     holdUntil.current = performance.now() + 1500;
     // Pre-wrap so the smooth scroll never crosses an edge mid-animation.
@@ -187,17 +187,14 @@ export function CustomerReviewsSection() {
     <section
       ref={sectionRef}
       aria-label="Customer Reviews"
-      className="overflow-hidden border-y border-[#F3DC9A]/60 bg-gradient-to-b from-white to-[#FFFCF2] py-10 sm:py-14"
+      className="overflow-hidden border-y border-[#F3DC9A]/60 bg-gradient-to-b from-white to-[#FFFCF2] py-10 sm:py-12"
     >
       <div className="mx-auto flex max-w-[1360px] flex-wrap items-end justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <div className="max-w-2xl">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#A16207]">
-            Testimonials
-          </p>
-          <h2 className="mt-1 font-heading text-[26px] font-extrabold tracking-tight text-[#111827] sm:text-[32px]">
+          <h2 className="font-heading text-[26px] font-extrabold tracking-tight text-[#111827] sm:text-[32px]">
             What Our Customers Say
           </h2>
-          <p className="mt-2 text-[15px] text-[#344054]">
+          <p className="mt-1.5 text-[15px] text-[#344054]">
             Real experiences from customers who have booked diagnostic tests through Pathline.
           </p>
         </div>
@@ -284,7 +281,7 @@ export function CustomerReviewsSection() {
               event.preventDefault();
               event.stopPropagation();
             }}
-            className="flex cursor-grab select-none gap-6 overflow-x-auto px-4 py-2 [scrollbar-width:none] active:cursor-grabbing sm:px-6 lg:px-10 [&::-webkit-scrollbar]:hidden"
+            className="flex cursor-grab select-none gap-5 overflow-x-auto px-4 py-2 [scrollbar-width:none] active:cursor-grabbing sm:px-6 lg:px-10 [&::-webkit-scrollbar]:hidden"
           >
             {[0, 1].map((copy) =>
               reviews.map((rev, idx) => (

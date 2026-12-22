@@ -52,6 +52,9 @@ export function CardCarousel({
     });
   };
 
+  const showDesktopArrows = children.length > 3;
+  const isThreeOrFewer = children.length > 0 && children.length <= 3;
+
   return (
     <div aria-label={ariaLabel ?? title}>
       <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -75,50 +78,68 @@ export function CardCarousel({
             </Link>
           ) : null}
 
-          <div className="hidden items-center gap-2 sm:flex">
-            <button
-              type="button"
-              onClick={() => scrollByPage('prev')}
-              disabled={!canPrev}
-              aria-label={`Previous ${title}`}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollByPage('next')}
-              disabled={!canNext}
-              aria-label={`Next ${title}`}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+          {showDesktopArrows ? (
+            <div className="hidden items-center gap-2 sm:flex">
+              <button
+                type="button"
+                onClick={() => scrollByPage('prev')}
+                disabled={!canPrev}
+                aria-label={`Previous ${title}`}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollByPage('next')}
+                disabled={!canNext}
+                aria-label={`Next ${title}`}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
 
-      <div
-        ref={trackRef}
-        onScroll={updateScrollButtons}
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            scrollByPage('next');
-          } else if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            scrollByPage('prev');
-          }
-        }}
-        className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-2 focus:outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {children.map((child, idx) => (
-          <div key={idx} className={itemClassName}>
-            {child}
-          </div>
-        ))}
-      </div>
+      {isThreeOrFewer ? (
+        <div
+          className={`mx-auto grid gap-5 pb-2 ${
+            children.length === 1
+              ? 'max-w-[360px] grid-cols-1'
+              : children.length === 2
+                ? 'max-w-[720px] grid-cols-1 sm:grid-cols-2'
+                : 'max-w-[1080px] grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+          }`}
+        >
+          {children.map((child, idx) => (
+            <div key={idx}>{child}</div>
+          ))}
+        </div>
+      ) : (
+        <div
+          ref={trackRef}
+          onScroll={updateScrollButtons}
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              scrollByPage('next');
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              scrollByPage('prev');
+            }
+          }}
+          className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-2 focus:outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {children.map((child, idx) => (
+            <div key={idx} className={itemClassName}>
+              {child}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -89,13 +89,10 @@ export function PackageDiscoveryTabs({
 
   return (
     <div className="bg-white">
-      {/* Header + Location & View All */}
+      {/* Header + Location */}
       <div className="flex flex-col items-center text-center">
         <div className="max-w-3xl">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#A16207]">
-            Health Checkups
-          </p>
-          <h2 className="mt-1 font-heading text-[24px] font-extrabold leading-tight tracking-tight text-[#101828] sm:text-[32px]">
+          <h2 className="font-heading text-[24px] font-extrabold leading-tight tracking-tight text-[#101828] sm:text-[32px]">
             Popular Health Checkup Packages
           </h2>
           <p className="mt-1.5 text-sm text-[#667085]">

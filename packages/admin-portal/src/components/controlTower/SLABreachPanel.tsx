@@ -239,23 +239,45 @@ export const SLABreachPanel: React.FC = () => {
                         </p>
                       </td>
                       <td className="px-3.5 py-3.5">
-                        <div
-                          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
-                            b.severity === 'CRITICAL'
-                              ? 'border-[#FECACA] bg-[#FEE2E2] text-[#DC2626]'
-                              : 'border-[#FDE68A] bg-[#FEF3C7] text-[#D97706]'
-                          }`}
-                        >
-                          <Clock className="h-3.5 w-3.5 shrink-0" />
-                          <div className="leading-tight">
-                            <p className="whitespace-nowrap font-bold">
-                              {formatCompactDuration(b.elapsedMinutes)}
-                            </p>
-                            <p className="mt-0.5 whitespace-nowrap text-[10px] font-bold">
-                              {formatLifecycleStatus(b.severity).label}
-                            </p>
-                          </div>
-                        </div>
+                        {(() => {
+                          const isCritical = b.severity === 'CRITICAL';
+                          const severityLabel = formatLifecycleStatus(b.severity).label;
+                          const durationLabel = formatCompactDuration(b.elapsedMinutes);
+                          return (
+                            <div
+                              title={`${durationLabel} — ${severityLabel}`}
+                              aria-label={`${durationLabel} — ${severityLabel}`}
+                              className={`inline-flex flex-col items-start gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] ${
+                                isCritical
+                                  ? 'border-[#FECACA] bg-[#FEF2F2]'
+                                  : 'border-[#FDE68A] bg-[#FFFBEB]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-1.5 font-bold text-[#101828]">
+                                <Clock
+                                  className="h-3.5 w-3.5 shrink-0 text-[#101828]"
+                                  strokeWidth={2.4}
+                                  aria-hidden="true"
+                                />
+                                <span className="whitespace-nowrap">{durationLabel}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 pl-0.5" aria-hidden="true">
+                                {[0, 1, 2, 3].map((dotIdx) => (
+                                  <span
+                                    key={dotIdx}
+                                    className={`h-2 w-2 rounded-full ${
+                                      isCritical
+                                        ? 'bg-[#DC2626]'
+                                        : dotIdx < 2
+                                          ? 'bg-[#D97706]'
+                                          : 'bg-[#FDE68A]'
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-3.5 py-3.5">
                         <div className="space-y-2">

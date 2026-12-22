@@ -9,6 +9,7 @@ import {
   FlaskConical,
   HeartPulse,
   Home,
+  Layers,
   Plus,
   ShieldCheck,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ const POPULAR_PRIORITY_PATTERNS: RegExp[] = [
   /lipid profile(?!\s+extended)/i,
   /glucose fasting|fasting glucose/i,
   /vitamin d\s*25|25\s*hydroxy/i,
+  /vitamin\s*b12|cyanocobalamin|iron studies/i,
 ];
 
 function getDiagnosticIcon(test: DiagnosticTest) {
@@ -46,7 +48,7 @@ function getDiagnosticIcon(test: DiagnosticTest) {
   return FlaskConical;
 }
 
-function selectPopularTests(tests: DiagnosticTest[], limit = 8): DiagnosticTest[] {
+function selectPopularTests(tests: DiagnosticTest[], limit = 9): DiagnosticTest[] {
   const picked: DiagnosticTest[] = [];
   const usedIds = new Set<string>();
 
@@ -74,7 +76,7 @@ export const PopularTestsSection: React.FC = () => {
   const { data: tests = [], isLoading, isError, refetch } = useTests();
   const { items, addItem } = useCartStore();
 
-  const popularTests = useMemo(() => selectPopularTests(tests, 8), [tests]);
+  const popularTests = useMemo(() => selectPopularTests(tests, 9), [tests]);
 
   const handleAddToCart = (test: DiagnosticTest) => {
     addItem({
@@ -93,14 +95,11 @@ export const PopularTestsSection: React.FC = () => {
   };
 
   return (
-    <section className="bg-[#FFFCF2] py-8 lg:py-10">
+    <section className="bg-[#FFFCF2] py-8 lg:py-11">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#A16207]">
-              Standardized Diagnostics
-            </p>
-            <h2 className="mt-1 font-heading text-2xl font-extrabold tracking-tight text-[#101828] sm:text-3xl">
+            <h2 className="font-heading text-2xl font-extrabold tracking-tight text-[#101828] sm:text-3xl">
               Popular Diagnostic Tests
             </h2>
             <p className="mt-1.5 max-w-2xl text-sm text-[#475467]">
@@ -118,11 +117,11 @@ export const PopularTestsSection: React.FC = () => {
         </div>
 
         {isLoading ? (
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, idx) => (
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-56 animate-pulse rounded-2xl border border-[#EFE6CC] bg-white p-5"
+                className="h-52 animate-pulse rounded-2xl border border-[#EFE6CC] bg-white p-5"
               />
             ))}
           </div>
@@ -144,83 +143,98 @@ export const PopularTestsSection: React.FC = () => {
             No diagnostic tests available right now.
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {popularTests.map((test) => {
               const Icon = getDiagnosticIcon(test);
               const inCart = items.some((i) => i.id === test.id);
               const hasSampleInfo =
                 Boolean(test.sampleType) && test.sampleType !== 'Requires Lab Review';
+              const summaryText = test.description?.trim() || test.preparation?.trim();
 
               return (
                 <article
                   key={test.id}
-                  className="flex h-full flex-col justify-between rounded-2xl border border-[#EFE6CC] bg-white p-4 shadow-[0_2px_10px_rgba(16,24,40,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FFC700]"
+                  className="group flex h-full flex-col justify-between rounded-2xl border border-[#EFE6CC] bg-white p-5 shadow-[0_3px_14px_rgba(16,24,40,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_10px_28px_rgba(184,128,0,0.10)]"
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      {test.homeCollection ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF3] px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
-                          <Home className="h-3 w-3" />
-                          Home Collection
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
+                          <Icon className="h-5 w-5" />
                         </span>
-                      ) : null}
+                        <div className="min-w-0">
+                          <Link to={`/tests/${test.slug}`} className="block">
+                            <h3 className="font-heading text-[15.5px] font-bold leading-snug text-[#101828] transition-colors group-hover:text-[#A16207] line-clamp-2">
+                              {test.name}
+                            </h3>
+                          </Link>
+                          {test.homeCollection ? (
+                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#ECFDF3] px-2 py-0.5 text-[10.5px] font-semibold text-[#15803D]">
+                              <Home className="h-3 w-3" />
+                              Home Collection
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <p className="font-heading text-[19px] font-extrabold leading-none text-[#101828]">
+                          {formatInr(test.pricePaise)}
+                        </p>
+                        {test.mrpPaise > test.pricePaise ? (
+                          <p className="mt-1 text-[11px] text-[#667085] line-through">
+                            {formatInr(test.mrpPaise)}
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
 
-                    <Link to={`/tests/${test.slug}`} className="mt-3 block group">
-                      <h3 className="font-heading text-[15px] font-bold leading-snug text-[#101828] group-hover:text-[#A16207] line-clamp-2">
-                        {test.name}
-                      </h3>
-                    </Link>
+                    {summaryText ? (
+                      <p className="mt-3 text-[12.5px] leading-relaxed text-[#475467] line-clamp-2">
+                        {summaryText}
+                      </p>
+                    ) : null}
 
-                    <div className="mt-2.5 space-y-1 text-xs text-[#475467]">
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11.5px] font-medium text-[#344054]">
                       {hasSampleInfo ? (
-                        <p className="flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-[#F3DC9A]/70 bg-[#FBF7EE] px-2.5 py-1">
                           <Droplets className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
-                          <span className="truncate">{test.sampleType}</span>
-                        </p>
+                          <span className="truncate max-w-[150px]">{test.sampleType}</span>
+                        </span>
                       ) : null}
-                      <p className="flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-1">
                         <Clock className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
                         <span>
                           {test.fastingRequired
                             ? `Fasting ${test.fastingHours ?? 8}h`
-                            : 'No fasting required'}
+                            : 'No fasting'}
                           {test.reportTurnaroundHours
                             ? ` • ${formatTurnaround(test.reportTurnaroundHours)}`
                             : ''}
                         </span>
-                      </p>
+                      </span>
+                      {test.parameterCount > 1 ? (
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-1">
+                          <Layers className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
+                          <span>{test.parameterCount} Parameters</span>
+                        </span>
+                      ) : null}
                     </div>
                   </div>
 
-                  <div className="mt-4 border-t border-[#E4E7EC] pt-3">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="font-heading text-lg font-extrabold text-[#101828]">
-                          {formatInr(test.pricePaise)}
-                        </span>
-                        {test.mrpPaise > test.pricePaise ? (
-                          <span className="text-xs text-[#667085] line-through">
-                            {formatInr(test.mrpPaise)}
-                          </span>
-                        ) : null}
-                      </div>
-                      <Link
-                        to={`/tests/${test.slug}`}
-                        className="text-xs font-bold text-[#A16207] hover:underline"
-                      >
-                        Know More
-                      </Link>
-                    </div>
+                  <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#F2F4F7] pt-3.5">
+                    <Link
+                      to={`/tests/${test.slug}`}
+                      className="inline-flex h-9 items-center justify-center rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-bold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF9E5]"
+                    >
+                      Know More
+                    </Link>
 
                     <button
                       type="button"
                       onClick={() => handleAddToCart(test)}
                       disabled={inCart}
-                      className={`mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition ${
+                      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition ${
                         inCart
                           ? 'border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'
                           : 'bg-[#FFC700] text-[#101828] hover:bg-[#F5B800]'
@@ -229,7 +243,7 @@ export const PopularTestsSection: React.FC = () => {
                       {inCart ? (
                         <>
                           <Check className="h-3.5 w-3.5" />
-                          Added to Cart
+                          Added
                         </>
                       ) : (
                         <>
