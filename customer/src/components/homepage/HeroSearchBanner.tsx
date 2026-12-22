@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useLocationStore } from '../../stores/locationStore';
 import { useAuthStore } from '../../stores/authStore';
-import { QuickActions } from './QuickActions';
+import { IntegratedQuickAccess, QuickActions } from './QuickActions';
 
 const AUTOPLAY_INTERVAL = 5000;
 const MOBILE_BREAKPOINT = '(max-width: 1023px)';
@@ -34,16 +34,19 @@ interface HeroSlide {
   secondaryLabel: string;
   secondaryTo: string;
   phoneNote?: string;
+  integratedLayout?: boolean;
 }
 
 const BASE_HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
   {
     id: 'doorstep-care',
+    integratedLayout: true,
     imageSrc:
-      'https://res.cloudinary.com/urzka7oz/image/upload/v1797916227/Family_Healthcare_at_Home.png',
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797921276/Confident_Health_Journey_Banner.webp',
     mobileImageSrc:
-      'https://res.cloudinary.com/urzka7oz/image/upload/v1797223981/1797177213670.png',
-    imageAlt: 'Family receiving doorstep diagnostic sample collection',
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797921276/Confident_Health_Journey_Banner.webp',
+    imageAlt:
+      'Confident health journey diagnostic laboratory banner with clinical photography and service highlights',
     title: ['Doorstep Care Across', 'Multiple Locations'],
     description:
       'Easy Slot Booking • Home Sample Pickup • Safe Sample Transfer • Fast Digital Reports',
@@ -64,11 +67,12 @@ const BASE_HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
   },
   {
     id: 'organ-panels',
+    integratedLayout: true,
     imageSrc:
-      'https://res.cloudinary.com/urzka7oz/image/upload/v1797916554/Modern_Wellness_Screening_Banner.webp',
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797921625/Health_Progress_Lab_Insights.webp',
     mobileImageSrc:
-      'https://res.cloudinary.com/urzka7oz/image/upload/v1797223980/1797177396014.png',
-    imageAlt: 'Man with liver, thyroid, kidney and lipid profile health indicators',
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797921625/Health_Progress_Lab_Insights.webp',
+    imageAlt: 'Health progress and laboratory insights diagnostic banner',
     title: ['Check Vital Organs', 'Before Symptoms Start'],
     description: 'LFT • KFT • TFT • Lipid Profile • CBC • Home Pickup in Haldwani',
     mobileHighlights: () => [
@@ -89,11 +93,12 @@ const BASE_HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
   },
   {
     id: 'health-progress',
+    integratedLayout: true,
     imageSrc:
-      'https://res.cloudinary.com/urzka7oz/image/upload/v1797916837/Family_Health_Progress_Snapshot.webp',
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797920658/Accurate_Diagnostics_Better_Health.webp',
     mobileImageSrc:
-      'https://res.cloudinary.com/urzka7oz/image/upload/v1797223981/1797177327109.png',
-    imageAlt: 'Family with illustrative health progress trend graph',
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797920658/Accurate_Diagnostics_Better_Health.webp',
+    imageAlt: 'Accurate diagnostics laboratory banner with clinical photography and service highlights',
     title: ['Track Your Health', 'Progress Over Time'],
     description: 'HbA1c • Ferritin • Iron Studies • ESR • CRP • Digital Reports',
     mobileHighlights: () => ['Compare Reports', 'View Health Trends', 'Make Informed Decisions'],
@@ -106,11 +111,12 @@ const BASE_HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
   },
   {
     id: 'preventive-screening',
+    integratedLayout: true,
     imageSrc:
-      'https://res.cloudinary.com/urzka7oz/image/upload/v1797915500/Golden_Arc_Laboratory_Hero_Scene.webp',
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797921437/Test_Don_t_Guess_Your_Health.webp',
     mobileImageSrc:
-      'https://res.cloudinary.com/urzka7oz/image/upload/v1797223981/1797176910256.png',
-    imageAlt: 'Laboratory professional operating diagnostic laboratory equipment',
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797921437/Test_Don_t_Guess_Your_Health.webp',
+    imageAlt: "Test, Don't Guess Your Health preventive screening diagnostic banner",
     title: ["Test, Don't Guess", 'Your Health'],
     description: 'Sugar • HbA1c • Vitamin D & B12 • Uric Acid • Pathline Diagnostics Labs',
     mobileHighlights: () => [
@@ -158,6 +164,7 @@ export function HeroSearchBanner() {
   const [userPaused, setUserPaused] = useState(false);
   const [interacting, setInteracting] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
+  const [collectionOpen, setCollectionOpen] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const touchStart = useRef<number | null>(null);
   const suppressClick = useRef(false);
@@ -165,6 +172,7 @@ export function HeroSearchBanner() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   const activeSlideIndex = (trackPosition - 1 + HERO_SLIDES.length) % HERO_SLIDES.length;
+  const isIntegratedSlideActive = Boolean(HERO_SLIDES[activeSlideIndex]?.integratedLayout);
   const cityName = selectedLocation?.cityName;
   const isHaldwani = !cityName || cityName.toLowerCase().includes('haldwani');
   const locationLabel = isHaldwani
@@ -222,12 +230,12 @@ export function HeroSearchBanner() {
     });
 
   useEffect(() => {
-    if (reducedMotion || userPaused || interacting || !tabVisible) return;
+    if (reducedMotion || userPaused || interacting || !tabVisible || collectionOpen) return;
     const timer = window.setInterval(() => {
       stepSlide(1);
     }, AUTOPLAY_INTERVAL);
     return () => window.clearInterval(timer);
-  }, [reducedMotion, userPaused, interacting, tabVisible, trackPosition]);
+  }, [reducedMotion, userPaused, interacting, tabVisible, collectionOpen, trackPosition]);
 
   useEffect(() => {
     if (trackPosition > 0 && trackPosition <= HERO_SLIDES.length) return;
@@ -360,7 +368,19 @@ export function HeroSearchBanner() {
           </div>
         </div>
       </section>
-      <QuickActions className="mx-4 sm:mx-6" />
+      {isIntegratedSlideActive ? (
+        <IntegratedQuickAccess
+          variant="mobile"
+          onHomeCollectionClick={() => setCollectionOpen(true)}
+          className="mx-4 sm:mx-6"
+        />
+      ) : null}
+      <QuickActions
+        className={isIntegratedSlideActive ? 'hidden' : 'mx-4 sm:mx-6'}
+        hideHeroCard={isIntegratedSlideActive}
+        collectionOpen={collectionOpen}
+        onCollectionOpenChange={setCollectionOpen}
+      />
     </div>
   ) : (
     <div className="relative h-[620px] overflow-hidden bg-[radial-gradient(ellipse_at_top_right,#FFF6D6_0%,#FFFFFF_55%)]">
@@ -377,8 +397,7 @@ export function HeroSearchBanner() {
       />
         <section
           {...commonProps}
-          className="absolute inset-y-0 left-0 right-[calc(max(1.25rem,calc((100vw-1560px)/2+1.25rem))+312px)] overflow-hidden bg-[#FCF9ED] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700] xl:right-[calc(max(1.25rem,calc((100vw-1560px)/2+1.25rem))+340px)]"
-          style={{ clipPath: 'polygon(0 0, 100% 0, 100% 84%, 0 95%)' }}
+          className="absolute inset-0 overflow-hidden bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC700]"
         >
           <div className="relative h-full overflow-hidden">
             <div
@@ -395,6 +414,7 @@ export function HeroSearchBanner() {
                 const isClone = physicalIndex === 0 || physicalIndex === TRACK_SLIDES.length - 1;
                 const isActive = physicalIndex === trackPosition && !isClone;
                 const shouldLoadImage = Math.abs(physicalIndex - trackPosition) <= 1;
+                const isIntegratedBanner = Boolean(slide.integratedLayout);
                 return (
                   <div
                     key={`${physicalIndex}-${slide.id}`}
@@ -402,31 +422,57 @@ export function HeroSearchBanner() {
                     aria-hidden={!isActive || undefined}
                     aria-roledescription="slide"
                     aria-label={`${slideIndex + 1} of ${HERO_SLIDES.length}`}
-                    className="relative flex h-full items-center gap-3 bg-[#FCF9ED] pl-[max(1.5rem,calc((100vw-1560px)/2+1.5rem))] pr-3 xl:gap-6 xl:pr-5"
+                    className="relative h-full"
                     style={{ flex: `0 0 calc(100% / ${TRACK_SLIDES.length})` }}
                   >
-                    {shouldLoadImage ? (
-                      <>
-                        <img
-                          src={slide.imageSrc}
-                          alt=""
-                          aria-hidden="true"
-                          loading={isActive ? 'eager' : 'lazy'}
-                          className="absolute inset-0 h-full w-full object-cover object-right"
+                    {isIntegratedBanner ? (
+                      <div className="relative h-full w-full overflow-hidden bg-[#FCF9ED]">
+                        <div className="relative mx-auto h-full w-full max-w-[1560px]">
+                          {shouldLoadImage ? (
+                            <img
+                              src={slide.imageSrc}
+                              alt={slide.imageAlt}
+                              loading={isActive ? 'eager' : 'lazy'}
+                              className="h-full w-full select-none object-contain object-left"
+                            />
+                          ) : null}
+                          <div className="absolute inset-y-0 right-0 flex w-[25%] min-w-[248px] max-w-[390px] items-center pl-3 pr-4 lg:pl-4 lg:pr-6 xl:pl-5 xl:pr-8">
+                            <IntegratedQuickAccess
+                              interactive={isActive}
+                              onHomeCollectionClick={() => setCollectionOpen(true)}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        className="absolute inset-y-0 left-0 right-[calc(max(1.25rem,calc((100vw-1560px)/2+1.25rem))+312px)] flex items-center gap-3 overflow-hidden bg-[#FCF9ED] pl-[max(1.5rem,calc((100vw-1560px)/2+1.5rem))] pr-3 xl:right-[calc(max(1.25rem,calc((100vw-1560px)/2+1.25rem))+340px)] xl:gap-6 xl:pr-5"
+                        style={{ clipPath: 'polygon(0 0, 100% 0, 100% 84%, 0 95%)' }}
+                      >
+                        {shouldLoadImage ? (
+                          <>
+                            <img
+                              src={slide.imageSrc}
+                              alt=""
+                              aria-hidden="true"
+                              loading={isActive ? 'eager' : 'lazy'}
+                              className="absolute inset-0 h-full w-full object-cover object-right"
+                            />
+                            <div
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FCF9ED]/94 from-[24%] via-[#FCF9ED]/60 via-[42%] to-transparent to-[64%]"
+                            />
+                          </>
+                        ) : null}
+                        <DesktopSlideContent
+                          slide={slide}
+                          cityName={cityName}
+                          locationLabel={locationLabel}
+                          active={isActive}
+                          uploadDestination={uploadDestination}
                         />
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FCF9ED]/94 from-[24%] via-[#FCF9ED]/60 via-[42%] to-transparent to-[64%]"
-                        />
-                      </>
-                    ) : null}
-                    <DesktopSlideContent
-                      slide={slide}
-                      cityName={cityName}
-                      locationLabel={locationLabel}
-                      active={isActive}
-                      uploadDestination={uploadDestination}
-                    />
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -437,7 +483,12 @@ export function HeroSearchBanner() {
             Focus the carousel and press Space to stop or resume automatic slide changes.
           </span>
         </section>
-        <QuickActions className="absolute right-[max(1.25rem,calc((100vw-1560px)/2+1.25rem))] top-1/2 z-20 w-[296px] -translate-y-1/2 xl:w-[320px]" />
+        <QuickActions
+          hideHeroCard={isIntegratedSlideActive}
+          collectionOpen={collectionOpen}
+          onCollectionOpenChange={setCollectionOpen}
+          className="absolute right-[max(1.25rem,calc((100vw-1560px)/2+1.25rem))] top-1/2 z-20 w-[296px] -translate-y-1/2 xl:w-[320px]"
+        />
     </div>
   );
 }
@@ -651,6 +702,48 @@ function MobileHeroSlide({
   const isOrganPanels = slide.id === 'organ-panels';
   const isHealthProgress = slide.id === 'health-progress';
   const isHaldwani = !cityName || cityName.toLowerCase().includes('haldwani');
+
+  if (slide.integratedLayout) {
+    return (
+      <div className="flex h-full flex-col items-center px-1 text-center">
+        {/* Pagination Dots Only */}
+        <div className="mt-1 flex items-center justify-center gap-1.5">
+          {HERO_SLIDES.map((s, idx) => (
+            <button
+              key={s.id}
+              type="button"
+              tabIndex={interactive ? undefined : -1}
+              onClick={() => onSelectSlide(idx)}
+              aria-label={`View slide ${idx + 1}`}
+              className="p-0.5"
+            >
+              <span
+                className={`block h-2 rounded-full transition-all ${
+                  idx === slideIndex
+                    ? 'w-4 bg-[#FFC700]'
+                    : 'w-2 border border-[#98A2B3] bg-transparent'
+                }`}
+              />
+            </button>
+          ))}
+        </div>
+
+        {/* Full embedded banner image preserving aspect ratio */}
+        <div className="relative mt-2.5 w-full overflow-hidden rounded-[14px] border border-[#EFE6CC] bg-[#FCF9ED] shadow-sm">
+          {showImage ? (
+            <img
+              src={slide.mobileImageSrc}
+              alt={slide.imageAlt}
+              loading={active ? 'eager' : 'lazy'}
+              className="block h-auto w-full object-contain"
+            />
+          ) : (
+            <div aria-hidden="true" className="aspect-[16/9] w-full" />
+          )}
+        </div>
+      </div>
+    );
+  }
   const badgeText =
     slide.id === 'doorstep-care'
       ? 'Haldwani & Surrounding Locations · 8 AM – 8 PM'

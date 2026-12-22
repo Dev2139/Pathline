@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
@@ -8,6 +8,7 @@ import {
   MapPin,
   ShieldCheck,
   ShoppingCart,
+  type LucideIcon,
 } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 import { useCartStore } from '../../stores/cartStore';
@@ -16,12 +17,162 @@ import { CollectionQuery } from './CollectionQuery';
 interface Action {
   label: string;
   hint: string;
-  icon: ComponentType<{ className?: string }>;
+  integratedHint: string;
+  icon: LucideIcon;
   to?: string;
 }
 
-export function QuickActions({ className = '' }: { className?: string }) {
-  const [open, setOpen] = useState(false);
+function useQuickActionItems(signedIn: boolean): Action[] {
+  return [
+    {
+      label: 'Popular Tests',
+      hint: 'Browse & book lab tests',
+      integratedHint: 'Explore available diagnostic tests.',
+      icon: FlaskConical,
+      to: '/tests',
+    },
+    {
+      label: 'Home Collection',
+      hint: 'Sample pickup at your door',
+      integratedHint: 'Sample collection at your doorstep.',
+      icon: HousePlus,
+    },
+    {
+      label: 'My Reports',
+      hint: 'View & download reports',
+      integratedHint: 'View and download your reports.',
+      icon: FileText,
+      to: signedIn ? '/account/reports' : '/login?redirect=%2Faccount%2Freports',
+    },
+    {
+      label: 'Nearby Labs',
+      hint: 'Verified partner labs',
+      integratedHint: 'Find verified partner laboratories.',
+      icon: MapPin,
+      to: '/labs',
+    },
+  ];
+}
+
+export function IntegratedQuickAccess({
+  onHomeCollectionClick,
+  interactive = true,
+  variant = 'desktop',
+  className = '',
+}: {
+  onHomeCollectionClick: () => void;
+  interactive?: boolean;
+  variant?: 'desktop' | 'mobile';
+  className?: string;
+}) {
+  const signedIn = useAuthStore((s) => s.isAuthenticated && !!s.user);
+  const actions = useQuickActionItems(signedIn);
+  const isMobile = variant === 'mobile';
+
+  return (
+    <div
+      aria-label="Quick access services"
+      className={`bg-transparent ${isMobile ? 'py-2' : 'w-full'} ${className}`}
+    >
+      <div className={isMobile ? 'px-1' : ''}>
+        <h2
+          className={`font-heading font-extrabold leading-tight tracking-tight text-[#101828] ${
+            isMobile ? 'text-[17px]' : 'text-[17px] xl:text-[20px]'
+          }`}
+        >
+          Your Health, Made Simpler.
+        </h2>
+        <p
+          className={`mt-1 leading-snug text-[#475467] ${
+            isMobile ? 'text-[12px]' : 'text-[11.5px] xl:text-[12.5px]'
+          }`}
+        >
+          Access essential diagnostic services, all in one place.
+        </p>
+      </div>
+
+      <div
+        className={`divide-y divide-[#101828]/10 ${isMobile ? 'mt-2.5 px-1' : 'mt-3 xl:mt-4'}`}
+      >
+        {actions.map((action) => {
+          const Icon = action.icon;
+          const rowClass = `group flex w-full items-center gap-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700] ${
+            isMobile ? 'py-2.5' : 'py-2.5 xl:py-3'
+          }`;
+          const content = (
+            <>
+              <Icon
+                className={`shrink-0 text-[#B48216] transition-transform duration-200 group-hover:scale-105 group-hover:text-[#9A6700] ${
+                  isMobile ? 'h-[18px] w-[18px]' : 'h-[18px] w-[18px] xl:h-5 xl:w-5'
+                }`}
+                strokeWidth={1.7}
+              />
+              <span className="min-w-0 flex-1">
+                <span
+                  className={`block font-heading font-bold leading-snug text-[#101828] transition-colors group-hover:text-[#9A6700] ${
+                    isMobile ? 'text-[13.5px]' : 'text-[13px] xl:text-[14px]'
+                  }`}
+                >
+                  {action.label}
+                </span>
+                <span
+                  className={`mt-0.5 block leading-snug text-[#475467] ${
+                    isMobile ? 'text-[11.5px]' : 'text-[11px] xl:text-[12px]'
+                  }`}
+                >
+                  {action.integratedHint}
+                </span>
+              </span>
+              <ArrowRight
+                className="h-3.5 w-3.5 shrink-0 text-[#667085] transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-[#9A6700]"
+                strokeWidth={1.75}
+              />
+            </>
+          );
+
+          return action.to ? (
+            <Link
+              key={action.label}
+              to={action.to}
+              tabIndex={interactive ? undefined : -1}
+              className={rowClass}
+            >
+              {content}
+            </Link>
+          ) : (
+            <button
+              key={action.label}
+              type="button"
+              tabIndex={interactive ? undefined : -1}
+              onClick={onHomeCollectionClick}
+              className={rowClass}
+            >
+              {content}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function QuickActions({
+  className = '',
+  hideHeroCard = false,
+  collectionOpen,
+  onCollectionOpenChange,
+}: {
+  className?: string;
+  hideHeroCard?: boolean;
+  collectionOpen?: boolean;
+  onCollectionOpenChange?: (open: boolean) => void;
+}) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = collectionOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    setInternalOpen(next);
+    onCollectionOpenChange?.(next);
+  };
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
   const { pathname } = useLocation();
   const signedIn = useAuthStore((s) => s.isAuthenticated && !!s.user);
@@ -40,17 +191,7 @@ export function QuickActions({ className = '' }: { className?: string }) {
     return () => observer.disconnect();
   }, []);
 
-  const actions: Action[] = [
-    { label: 'Popular Tests', hint: 'Browse & book lab tests', icon: FlaskConical, to: '/tests' },
-    { label: 'Home Collection', hint: 'Sample pickup at your door', icon: HousePlus },
-    {
-      label: 'My Reports',
-      hint: 'View & download reports',
-      icon: FileText,
-      to: signedIn ? '/account/reports' : '/login?redirect=%2Faccount%2Freports',
-    },
-    { label: 'Nearby Labs', hint: 'Verified partner labs', icon: MapPin, to: '/labs' },
-  ];
+  const actions = useQuickActionItems(signedIn);
 
   const railItems = [
     { label: 'My Cart', icon: ShoppingCart, to: '/cart', badge: cartCount },
@@ -67,7 +208,10 @@ export function QuickActions({ className = '' }: { className?: string }) {
       <section
         ref={cardRef}
         aria-label="Quick actions"
-        className={`rounded-[24px] border border-[#EFE6CC] bg-white p-4 shadow-[0_24px_60px_rgba(16,24,40,0.18)] sm:p-4 xl:p-5 ${className}`}
+        aria-hidden={hideHeroCard || undefined}
+        className={`rounded-[24px] border border-[#EFE6CC] bg-white p-4 shadow-[0_24px_60px_rgba(16,24,40,0.18)] transition-opacity duration-300 sm:p-4 xl:p-5 ${
+          hideHeroCard ? 'pointer-events-none invisible opacity-0' : 'opacity-100'
+        } ${className}`}
       >
         <p className="font-heading text-[15px] font-medium leading-snug text-[#344054] sm:text-[15.5px] xl:text-[16.5px]">
           Your Trusted Partner for Diagnostic Tests at Home
@@ -119,6 +263,7 @@ export function QuickActions({ className = '' }: { className?: string }) {
               <Link
                 key={action.label}
                 to={action.to}
+                tabIndex={hideHeroCard ? -1 : undefined}
                 onClick={() => setSelectedLabel(action.label)}
                 className={tile}
               >
@@ -129,6 +274,7 @@ export function QuickActions({ className = '' }: { className?: string }) {
                 key={action.label}
                 type="button"
                 aria-pressed={isSelected}
+                tabIndex={hideHeroCard ? -1 : undefined}
                 className={tile}
                 onClick={() => {
                   setSelectedLabel(action.label);
@@ -140,15 +286,15 @@ export function QuickActions({ className = '' }: { className?: string }) {
             );
           })}
         </div>
-        {open && (
-          <CollectionQuery
-            close={() => {
-              setOpen(false);
-              setSelectedLabel((curr) => (curr === 'Home Collection' ? null : curr));
-            }}
-          />
-        )}
       </section>
+      {open && (
+        <CollectionQuery
+          close={() => {
+            setOpen(false);
+            setSelectedLabel((curr) => (curr === 'Home Collection' ? null : curr));
+          }}
+        />
+      )}
 
       {/* Docked quick-action rail (desktop) */}
       <nav

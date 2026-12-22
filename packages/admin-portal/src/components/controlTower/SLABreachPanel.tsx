@@ -293,6 +293,21 @@ export const SLABreachPanel: React.FC = () => {
                               ) : null}
                             </div>
 
+                            <Button
+                              size="sm"
+                              disabled={!rs.selectedAgentId || assignMutation.isPending}
+                              className="h-8 shrink-0 whitespace-nowrap bg-[#DC2626] px-3 text-white hover:bg-[#B91C1C]"
+                              onClick={() => {
+                                if (!rs.selectedAgentId) return;
+                                assignMutation.mutate({
+                                  bookingId: b._id,
+                                  agentId: rs.selectedAgentId,
+                                });
+                              }}
+                            >
+                              Assign
+                            </Button>
+
                             <div className="inline-flex shrink-0 overflow-hidden rounded-full border border-[#FECACA] bg-white text-[10px] font-bold">
                               <button
                                 type="button"
@@ -322,21 +337,6 @@ export const SLABreachPanel: React.FC = () => {
                                 All
                               </button>
                             </div>
-
-                            <Button
-                              size="sm"
-                              disabled={!rs.selectedAgentId || assignMutation.isPending}
-                              className="h-8 shrink-0 whitespace-nowrap bg-[#DC2626] px-3 text-white hover:bg-[#B91C1C]"
-                              onClick={() => {
-                                if (!rs.selectedAgentId) return;
-                                assignMutation.mutate({
-                                  bookingId: b._id,
-                                  agentId: rs.selectedAgentId,
-                                });
-                              }}
-                            >
-                              Assign
-                            </Button>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2">
