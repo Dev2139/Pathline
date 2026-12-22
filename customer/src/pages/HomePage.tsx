@@ -6,6 +6,7 @@ import { HeroSearchBanner } from '../components/homepage/HeroSearchBanner';
 import { ExplorePackagesSection } from '../components/homepage/ExplorePackagesSection';
 import { WhyBookWithPathline } from '../components/homepage/WhyBookWithPathline';
 import { PackageDiscoveryTabs } from '../components/homepage/PackageDiscoveryTabs';
+import { PopularTestsSection } from '../components/homepage/PopularTestsSection';
 import { CustomerReviewsSection } from '../components/homepage/CustomerReviewsSection';
 import { HomeCallbackBar } from '../components/homepage/HomeCallbackBar';
 import { LifeStageBannerCard } from '../components/homepage/HomepageCards';
@@ -45,6 +46,9 @@ export function HomePage() {
             />
           </div>
         </section>
+
+        {/* 5. Popular Diagnostic Tests */}
+        <PopularTestsSection />
 
         {/* 6. Packages for Every Life Stage */}
         {lifeStageLoading || safeLifeStages.length > 0 ? (

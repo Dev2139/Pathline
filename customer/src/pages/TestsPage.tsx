@@ -5,23 +5,20 @@ import { Filter, SlidersHorizontal } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { EmptyState, LoadingSkeleton, Modal, YellowButton } from '../components/ui/Primitives';
 import { TestCard } from '../components/tests/TestCard';
-import { useCategories, useLabs, useTests } from '../hooks/useMarketplace';
+import { useCategories, useTests } from '../hooks/useMarketplace';
 
 export const TestsPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const organ = ORGAN_CATEGORIES.find(item => item.query === params.get('q'))?.query;
   const { slug: categoryParam } = useParams<{ slug?: string }>();
   const [selectedCategory, setSelectedCategory] = useState<string>(categoryParam ?? '');
-  const [selectedLab, setSelectedLab] = useState<string>('');
   const [fastingFilter, setFastingFilter] = useState<'all' | 'fasting' | 'no-fasting'>('all');
   const [sortBy, setSortBy] = useState<'relevance' | 'price-asc' | 'price-desc'>('relevance');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const { data: categories = [] } = useCategories();
-  const { data: labs = [] } = useLabs();
   const { data: tests = [], isLoading } = useTests({
     category: selectedCategory || undefined,
-    labId: selectedLab || undefined,
   });
 
   const filtered = useMemo(() => {
@@ -75,23 +72,6 @@ export const TestsPage: React.FC = () => {
             </button>
           ))}
         </div>
-      </div>
-
-      <div>
-        <h3 className="text-sm font-bold text-[#101828]">Partner Laboratory</h3>
-        <select
-          value={selectedLab}
-          onChange={(e) => setSelectedLab(e.target.value)}
-          aria-label="Filter by partner laboratory"
-          className="mt-2 h-10 w-full rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs text-[#101828]"
-        >
-          <option value="">All Laboratories</option>
-          {labs.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name}
-            </option>
-          ))}
-        </select>
       </div>
 
       <div>
@@ -174,7 +154,6 @@ export const TestsPage: React.FC = () => {
                   <YellowButton
                     onClick={() => {
                       setSelectedCategory('');
-                      setSelectedLab('');
                       setFastingFilter('all');
                     }}
                   >

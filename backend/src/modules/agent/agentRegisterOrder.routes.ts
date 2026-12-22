@@ -7,7 +7,9 @@ import {
   HealthPackageModel,
   TestModel,
   publicCatalogueFilter,
+  standaloneTestFilter,
 } from '../../models/Catalogue.js';
+import { buildActiveStateRegexList, isStateOperational } from '../../utils/franchiseCatalogue.js';
 import { CityModel, ServiceAreaModel } from '../../models/Location.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { BookingModel } from '../../models/Operations.js';
@@ -97,9 +99,12 @@ agentRegisterOrderRouter.get('/catalog', async (req, res, next) => {
       typeof req.query.pincode === 'string' && /^[1-9]\d{5}$/.test(req.query.pincode.trim())
         ? req.query.pincode.trim()
         : undefined;
+    const activeStates = await buildActiveStateRegexList();
     const matchingLabs = await LaboratoryModel.find({
       isActive: true,
       verificationStatus: 'APPROVED',
+      businessModel: 'FRANCHISE',
+      state: { $in: activeStates },
       ...(requestedPincode
         ? { pincodes: requestedPincode }
         : cityName
@@ -125,7 +130,7 @@ agentRegisterOrderRouter.get('/catalog', async (req, res, next) => {
       itemTypeFilter === 'PACKAGES'
         ? Promise.resolve([])
         : TestModel.find({
-            ...publicCatalogueFilter,
+            ...standaloneTestFilter,
             isActive: true,
           })
             .sort({ name: 1 })
@@ -398,11 +403,15 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
       : await CityModel.findOne({ slug: serviceArea.citySlug }).lean();
     const resolvedCity = serviceArea.cityName || cityDoc?.name || agent.city;
     const resolvedState = serviceArea.state || cityDoc?.state || agent.state;
+    if (!(await isStateOperational(resolvedState))) {
+      throw new AppError('Service is not currently active in this state.', 409, 'LOCATION_UNAVAILABLE');
+    }
 
     const matchingLabs = await LaboratoryModel.find({
       pincodes: body.pincode,
       isActive: true,
       verificationStatus: 'APPROVED',
+      businessModel: 'FRANCHISE',
     })
       .sort({ rating: -1 })
       .lean();
@@ -428,7 +437,7 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
         : Promise.resolve([]),
       testIds.length
         ? TestModel.find({
-            ...publicCatalogueFilter,
+            ...standaloneTestFilter,
             _id: { $in: testIds },
             isActive: true,
           }).lean()

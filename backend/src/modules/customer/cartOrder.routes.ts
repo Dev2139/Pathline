@@ -1,4 +1,4 @@
-import { publicCatalogueFilter } from '../../models/Catalogue.js';
+import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { randomBytes } from 'node:crypto';
@@ -26,6 +26,11 @@ import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { resolvePackageOffering } from '../../utils/catalogHelpers.js';
 import { computeMemberPricingTiers } from '../../utils/packageRankingEngine.js';
+import {
+  buildActiveStateRegexList,
+  findEligibleFranchiseLabs,
+  isStateOperational,
+} from '../../utils/franchiseCatalogue.js';
 
 export const cartOrderRouter: RouterType = Router();
 
@@ -81,7 +86,7 @@ async function evaluateCartServerSide(
         }).lean()
       : Promise.resolve([]),
     testIds.length
-      ? TestModel.find({ ...publicCatalogueFilter, _id: { $in: testIds }, isActive: true }).lean()
+      ? TestModel.find({ ...standaloneTestFilter, _id: { $in: testIds }, isActive: true }).lean()
       : Promise.resolve([]),
     CustomerPatientModel.find({ customerId, isActive: true }).lean(),
     couponCode
@@ -112,12 +117,11 @@ async function evaluateCartServerSide(
   const getLabsForCity = async (cityName?: string, pincode?: string) => {
     const cacheKey = `${cityName ?? ''}:${pincode ?? ''}`;
     if (matchingLabsCache.has(cacheKey)) return matchingLabsCache.get(cacheKey)!;
-    const filter: Record<string, unknown> = { isActive: true, verificationStatus: 'APPROVED' };
-    if (cityName && cityName.toLowerCase() !== 'all') {
-      filter.city = new RegExp(`^${cityName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    }
-    if (pincode) filter.pincodes = pincode.trim();
-    const labs = await LaboratoryModel.find(filter).sort({ rating: -1 }).limit(10).lean();
+    const labs = await findEligibleFranchiseLabs({
+      city: cityName,
+      pincode,
+      limit: 10,
+    });
     matchingLabsCache.set(cacheKey, labs);
     return labs;
   };
@@ -241,8 +245,7 @@ async function evaluateCartServerSide(
       if (!test) continue;
       const memberCount = Math.max(1, Math.min(4, raw.memberCount)) as 1 | 2 | 3 | 4;
       const matching = await getLabsForCity(effectiveCity, effectivePin);
-      const chosenLab = matching.find(lab => test.laboratoryId
-        ? String(lab._id) === String(test.laboratoryId) : lab.name === test.laboratoryName);
+      const chosenLab = matching[0];
       const lineTotal = test.pricePaise * memberCount;
       const origTotal = Math.max(test.pricePaise, test.mrpPaise ?? test.pricePaise) * memberCount;
 
@@ -427,7 +430,7 @@ cartOrderRouter.post('/cart/items', async (req, res, next) => {
       name = pkg.name;
       slug = pkg.slug;
     } else {
-      const test = await TestModel.findOne({ ...publicCatalogueFilter, _id: body.itemId, isActive: true }).lean();
+      const test = await TestModel.findOne({ ...standaloneTestFilter, _id: body.itemId, isActive: true }).lean();
       if (!test) throw new AppError('Test not found or unavailable.', 404, 'TEST_NOT_FOUND');
       name = test.name;
       slug = test.slug;
@@ -615,7 +618,14 @@ cartOrderRouter.post('/cart/merge', async (req, res, next) => {
       const itemKey = `${incoming.itemType}:${incoming.itemId}`;
       if (existingKeys.has(itemKey)) continue;
       if (incoming.itemType === 'PACKAGE') {
-        const pkg = await HealthPackageModel.findById(incoming.itemId).select('name slug').lean();
+        const pkg = await HealthPackageModel.findOne({
+          ...publicCatalogueFilter,
+          _id: incoming.itemId,
+          isActive: true,
+          publicationStatus: { $in: PUBLISHED_STATUSES },
+        })
+          .select('name slug')
+          .lean();
         if (!pkg) continue;
         cart.items.push({
           itemKey,
@@ -631,7 +641,13 @@ cartOrderRouter.post('/cart/merge', async (req, res, next) => {
           addedAt: new Date(),
         });
       } else {
-        const test = await TestModel.findById(incoming.itemId).select('name slug').lean();
+        const test = await TestModel.findOne({
+          ...standaloneTestFilter,
+          _id: incoming.itemId,
+          isActive: true,
+        })
+          .select('name slug')
+          .lean();
         if (!test) continue;
         cart.items.push({
           itemKey,
@@ -731,10 +747,12 @@ cartOrderRouter.get('/collection-slots', async (req, res, next) => {
       return;
     }
 
+    const activeStates = await buildActiveStateRegexList();
     const area = await ServiceAreaModel.findOne({
       pincode,
       isActive: true,
       homeCollectionAvailable: true,
+      state: { $in: activeStates },
     }).lean();
     if (!area) {
       sendSuccess(req, res, []);
@@ -743,6 +761,8 @@ cartOrderRouter.get('/collection-slots', async (req, res, next) => {
     const lab = await LaboratoryModel.findOne({
       ...(typeof req.query.laboratoryId === 'string' && mongoose.isValidObjectId(req.query.laboratoryId)
         ? {_id: req.query.laboratoryId} : {}),
+      businessModel: 'FRANCHISE',
+      state: { $in: activeStates },
       pincodes: pincode,
       isActive: true,
       verificationStatus: 'APPROVED',
@@ -883,7 +903,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       name: new RegExp(`^${address.city.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
       isActive: true,
     }).lean();
-    if (!cityDoc || !await ServiceAreaModel.exists({
+    if (!cityDoc || !(await isStateOperational(cityDoc.state)) || !await ServiceAreaModel.exists({
       pincode: address.pincode, isActive: true,
       $or: [{ cityId: cityDoc._id }, { citySlug: cityDoc.slug }],
       ...(body.items.some(item => item.collectionMethod === 'HOME') ? { homeCollectionAvailable: true } : {}),

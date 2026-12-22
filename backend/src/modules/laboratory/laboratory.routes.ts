@@ -6,16 +6,16 @@ import { z } from 'zod';
 import { UserModel } from '../../models/User.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
 import {
-  DiseaseCategoryTestMapModel,
   HealthCategoryModel,
   HealthPackageModel,
   TestModel,
+  standaloneTestFilter,
 } from '../../models/Catalogue.js';
 import { SettlementModel } from '../../models/Finance.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
-import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/catalogHelpers.js';
+import { assertCentralCatalogueWriteBlocked } from '../../utils/franchiseCatalogue.js';
 
 import { recordAuditLog } from '../../middleware/auth.js';
 import { createAuthenticatedSession, normalizePhoneInput } from '../../services/identityService.js';
@@ -388,13 +388,25 @@ laboratoryRouter.get('/reports/:id/download', async (req, res, next) => {
 
 laboratoryRouter.get('/catalogue', async (req, res, next) => {
   try {
-    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
-    const baseName = laboratoryName.replace(/\s*\(Demo\)\s*/i, '').trim();
-    const labRegex = new RegExp(`^${baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
     const [tests, packages, masterTests, diseaseCategories] = await Promise.all([
-      TestModel.find({ laboratoryName: labRegex }).sort({ updatedAt: -1 }).lean(),
-      HealthPackageModel.find({ laboratoryName: labRegex }).sort({ updatedAt: -1 }).lean(),
-      TestModel.find({ isActive: true })
+      TestModel.find({
+        ...standaloneTestFilter,
+        isActive: true,
+        businessModel: 'FRANCHISE',
+      })
+        .sort({ code: 1, name: 1 })
+        .lean(),
+      HealthPackageModel.find({
+        isActive: true,
+        businessModel: 'FRANCHISE',
+      })
+        .sort({ displayOrder: 1, pricePaise: 1 })
+        .lean(),
+      TestModel.find({
+        ...standaloneTestFilter,
+        isActive: true,
+        businessModel: 'FRANCHISE',
+      })
         .select('code name slug shortName sampleType parameterCount parameters parameterGroups categorySlug pricePaise mrpPaise')
         .sort({ name: 1 })
         .lean(),
@@ -403,541 +415,53 @@ laboratoryRouter.get('/catalogue', async (req, res, next) => {
         .sort({ displayOrder: 1, name: 1 })
         .lean(),
     ]);
-    sendSuccess(req, res, { tests, packages, masterTests, diseaseCategories });
-  } catch (err) {
-    next(err);
-  }
-});
-
-const labParameterSchema = z.object({
-  parameterCode: z.string().optional(),
-  name: z.string().min(1),
-  abbreviation: z.string().optional(),
-  description: z.string().optional(),
-  clinicalSignificance: z.string().optional(),
-  unit: z.string().optional(),
-  specimenType: z.string().optional(),
-  method: z.string().optional(),
-  methodology: z.string().optional(),
-  referenceRange: z.string().optional(),
-  referenceRangeNote: z.string().optional(),
-  interpretationNotes: z.string().optional(),
-  displayOrder: z.coerce.number().int().default(0),
-  isActive: z.boolean().default(true),
-});
-
-function normalizeLabParameters(params: z.infer<typeof labParameterSchema>[]) {
-  return params.map((p, idx) => ({
-    parameterCode: p.parameterCode,
-    name: p.name.trim(),
-    abbreviation: p.abbreviation,
-    description: p.description || p.clinicalSignificance,
-    unit: p.unit,
-    specimenType: p.specimenType,
-    methodology: p.methodology || p.method,
-    referenceRangeNote: p.referenceRangeNote || p.referenceRange,
-    interpretationNotes: p.interpretationNotes || p.clinicalSignificance,
-    displayOrder: p.displayOrder || idx + 1,
-    isActive: p.isActive,
-  }));
-}
-
-const labFaqSchema = z.object({
-  question: z.string().min(2),
-  answer: z.string().min(2),
-  displayOrder: z.coerce.number().int().default(0),
-  reviewStatus: z.enum(['DRAFT', 'PENDING_REVIEW', 'REVIEWED']).default('REVIEWED'),
-  isActive: z.boolean().default(true),
-});
-
-async function syncLabTestCategories(testId: mongoose.Types.ObjectId, slugs: string[]) {
-  const uniqueSlugs = Array.from(new Set(slugs.map((s) => s.trim().toLowerCase()).filter(Boolean)));
-  const cats = await HealthCategoryModel.find({ slug: { $in: uniqueSlugs } }).lean();
-  const catIds = cats.map((c) => c._id);
-  await DiseaseCategoryTestMapModel.updateMany(
-    { testId, categoryId: { $nin: catIds } },
-    { $set: { isActive: false } },
-  );
-  for (const cat of cats) {
-    await DiseaseCategoryTestMapModel.updateOne(
-      { categoryId: cat._id, testId },
-      {
-        $set: { categorySlug: cat.slug, isActive: true },
-        $setOnInsert: { displayOrder: 99 },
-      },
-      { upsert: true },
-    );
-  }
-}
-
-async function cascadeTestParameterUpdateToPackages(testId: mongoose.Types.ObjectId) {
-  const affected = await HealthPackageModel.find({
-    $or: [{ includedTestIds: testId }, { 'includedTestsConfig.testId': testId }],
-  });
-  for (const pkg of affected) {
-    const queryIds = pkg.includedTestsConfig?.length
-      ? pkg.includedTestsConfig.filter((c) => c.isActive).map((c) => c.testId)
-      : pkg.includedTestIds;
-    const tests = queryIds.length
-      ? await TestModel.find({ _id: { $in: queryIds }, isActive: true }).lean()
-      : [];
-    const comp = computePackageComposition(pkg, tests);
-    pkg.testCount = comp.testCount;
-    pkg.parameterCount = comp.uniqueParameterCount || Math.max(1, pkg.parameterCount);
-    pkg.includedTestNames = comp.includedTests.map((t) => t.name);
-    if (comp.sampleTypes.length > 0) pkg.sampleTypes = comp.sampleTypes;
-    pkg.configurationVersion = (pkg.configurationVersion ?? 1) + 1;
-    await pkg.save();
-  }
-}
-
-const labTestUpsertSchema = z.object({
-  name: z.string().min(2),
-  code: z.string().min(2),
-  shortName: z.string().optional(),
-  aliases: z.array(z.string()).default([]),
-  category: z.string().optional(),
-  categorySlug: z.string().optional(),
-  categorySlugs: z.array(z.string()).optional(),
-  testType: z.enum(['INDIVIDUAL', 'PANEL', 'COMBINED_PANEL']).default('INDIVIDUAL'),
-  sampleType: z.string().min(2).default('EDTA Whole Blood'),
-  fastingRequired: z.boolean().default(false),
-  fastingHours: z.coerce.number().int().min(0).optional(),
-  preparation: z.string().default('No special preparation required.'),
-  turnaroundHours: z.coerce.number().min(1).optional(),
-  reportTurnaroundHours: z.coerce.number().min(1).optional(),
-  pricePaise: z.coerce.number().min(100),
-  mrpPaise: z.coerce.number().min(100).optional(),
-  description: z.string().optional(),
-  shortDescription: z.string().optional(),
-  aboutTest: z.string().optional(),
-  clinicalPurpose: z.string().optional(),
-  indications: z.array(z.string()).default([]),
-  whatItMeasures: z.string().optional(),
-  generalResultInformation: z.string().optional(),
-  limitations: z.string().optional(),
-  homeCollectionAvailable: z.boolean().default(true),
-  labVisitAvailable: z.boolean().default(true),
-  parameters: z.array(labParameterSchema).default([]),
-  faqs: z.array(labFaqSchema).default([]),
-  status: z.enum(['ACTIVE', 'DRAFT', 'INACTIVE', 'ARCHIVED']).default('ACTIVE'),
-  isActive: z.boolean().optional(),
-});
-
-laboratoryRouter.post('/catalogue/tests', async (req, res, next) => {
-  try {
-    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
-    const body = labTestUpsertSchema.parse(req.body);
-    const primarySlug =
-      body.categorySlug ||
-      (body.category
-        ? body.category.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-        : 'blood-disorders-anemia');
-    const categorySlugs = body.categorySlugs?.length ? body.categorySlugs : [primarySlug];
-    const slugBase = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const slugExists = await TestModel.exists({ slug: slugBase });
-    const slug = slugExists ? `${slugBase}-${Date.now().toString().slice(-4)}` : slugBase;
-
-    const normalizedParams = normalizeLabParameters(body.parameters);
-    const activeParams = normalizedParams.filter((p) => p.isActive);
-    const parameterCount = Math.max(1, activeParams.length);
-    const shortDescription = sanitizeCatalogHtml(body.shortDescription || body.description || '');
-    const turnaroundHours = body.reportTurnaroundHours ?? body.turnaroundHours ?? 24;
-
-    const created = await TestModel.create({
-      code: body.code.toUpperCase(),
-      name: body.name.trim(),
-      slug,
-      shortName: body.shortName,
-      aliases: body.aliases,
-      categorySlug: primarySlug,
-      categorySlugs,
-      testType: activeParams.length > 1 ? 'PANEL' : body.testType,
-      shortDescription,
-      aboutTest: sanitizeCatalogHtml(body.aboutTest || shortDescription),
-      clinicalPurpose: sanitizeCatalogHtml(body.clinicalPurpose || ''),
-      indications: body.indications,
-      whatItMeasures: sanitizeCatalogHtml(body.whatItMeasures || ''),
-      generalResultInformation: sanitizeCatalogHtml(body.generalResultInformation || ''),
-      limitations: sanitizeCatalogHtml(body.limitations || ''),
-      sampleType: body.sampleType,
-      parameterCount,
-      fastingRequired: body.fastingRequired,
-      fastingHours: body.fastingHours,
-      preparation: body.preparation,
-      reportTurnaroundHours: turnaroundHours,
-      homeCollectionAvailable: body.homeCollectionAvailable,
-      labVisitAvailable: body.labVisitAvailable,
-      pricePaise: body.pricePaise,
-      mrpPaise: body.mrpPaise ?? Math.round(body.pricePaise * 1.25),
-      laboratoryName,
-      clinicalReviewed: true,
-      contentReviewStatus: 'REVIEWED',
-      parameters: normalizedParams,
-      parameterGroups:
-        activeParams.length > 0
-          ? [
-              {
-                groupId: 'primary',
-                title: body.name.trim(),
-                sampleType: body.sampleType,
-                displayOrder: 1,
-                isActive: true,
-                parameters: activeParams,
-              },
-            ]
-          : [],
-      faqs: body.faqs,
-      isActive: body.isActive ?? body.status === 'ACTIVE',
-    });
-    await syncLabTestCategories(created._id, categorySlugs);
-    emitSyncEvent('catalog:updated', { type: 'test', id: String(created._id) });
-    sendSuccess(req, res, created, 201);
-  } catch (err) {
-    next(err);
-  }
-});
-
-laboratoryRouter.patch('/catalogue/tests/:id', async (req, res, next) => {
-  try {
-    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
-    const baseName = laboratoryName.replace(/\s*\(Demo\)\s*/i, '').trim();
-    const labRegex = new RegExp(`^${baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
-    const body = labTestUpsertSchema.partial().parse(req.body);
-
-    const existing = await TestModel.findOne({ _id: req.params.id, laboratoryName: labRegex });
-    if (!existing) throw new AppError('Test not found for this laboratory', 404, 'NOT_FOUND');
-
-    if (body.name !== undefined) existing.name = body.name.trim();
-    if (body.shortName !== undefined) existing.shortName = body.shortName;
-    if (body.aliases !== undefined) existing.aliases = body.aliases;
-    if (body.categorySlug !== undefined || body.category !== undefined) {
-      existing.categorySlug =
-        body.categorySlug ||
-        body.category!.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    }
-    if (body.categorySlugs !== undefined) existing.categorySlugs = body.categorySlugs;
-    if (body.sampleType !== undefined) existing.sampleType = body.sampleType;
-    if (body.fastingRequired !== undefined) existing.fastingRequired = body.fastingRequired;
-    if (body.fastingHours !== undefined) existing.fastingHours = body.fastingHours;
-    if (body.preparation !== undefined) existing.preparation = body.preparation;
-    if (body.reportTurnaroundHours !== undefined || body.turnaroundHours !== undefined) {
-      existing.reportTurnaroundHours =
-        body.reportTurnaroundHours ?? body.turnaroundHours ?? existing.reportTurnaroundHours;
-    }
-    if (body.pricePaise !== undefined) existing.pricePaise = body.pricePaise;
-    if (body.mrpPaise !== undefined) existing.mrpPaise = body.mrpPaise;
-    if (body.shortDescription !== undefined || body.description !== undefined) {
-      existing.shortDescription = sanitizeCatalogHtml(
-        body.shortDescription ?? body.description ?? '',
-      );
-    }
-    if (body.aboutTest !== undefined) existing.aboutTest = sanitizeCatalogHtml(body.aboutTest);
-    if (body.clinicalPurpose !== undefined)
-      existing.clinicalPurpose = sanitizeCatalogHtml(body.clinicalPurpose);
-    if (body.indications !== undefined) existing.indications = body.indications;
-    if (body.whatItMeasures !== undefined)
-      existing.whatItMeasures = sanitizeCatalogHtml(body.whatItMeasures);
-    if (body.generalResultInformation !== undefined)
-      existing.generalResultInformation = sanitizeCatalogHtml(body.generalResultInformation);
-    if (body.limitations !== undefined) existing.limitations = sanitizeCatalogHtml(body.limitations);
-    if (body.homeCollectionAvailable !== undefined)
-      existing.homeCollectionAvailable = body.homeCollectionAvailable;
-    if (body.labVisitAvailable !== undefined) existing.labVisitAvailable = body.labVisitAvailable;
-    if (body.faqs !== undefined) existing.faqs = body.faqs;
-    if (body.isActive !== undefined) existing.isActive = body.isActive;
-
-    if (body.parameters !== undefined) {
-      const normalizedParams = normalizeLabParameters(body.parameters);
-      existing.parameters = normalizedParams;
-      const activeParams = normalizedParams.filter((p) => p.isActive);
-      existing.parameterGroups =
-        activeParams.length > 0
-          ? [
-              {
-                groupId: existing.parameterGroups?.[0]?.groupId || 'primary',
-                title: existing.name,
-                sampleType: existing.sampleType,
-                displayOrder: 1,
-                isActive: true,
-                parameters: activeParams,
-              },
-            ]
-          : [];
-      existing.parameterCount = Math.max(1, activeParams.length);
-      existing.configurationVersion = (existing.configurationVersion ?? 1) + 1;
-    }
-
-    await existing.save();
-    if (body.categorySlug !== undefined || body.categorySlugs !== undefined || body.category !== undefined) {
-      await syncLabTestCategories(
-        existing._id,
-        Array.from(new Set([existing.categorySlug, ...(existing.categorySlugs ?? [])].filter(Boolean))),
-      );
-    }
-    if (body.parameters !== undefined) {
-      await cascadeTestParameterUpdateToPackages(existing._id);
-    }
-    emitSyncEvent('catalog:updated', { type: 'test', id: String(existing._id) });
-    sendSuccess(req, res, existing);
-  } catch (err) {
-    next(err);
-  }
-});
-
-laboratoryRouter.delete('/catalogue/tests/:id', async (req, res, next) => {
-  try {
-    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
-    const baseName = laboratoryName.replace(/\s*\(Demo\)\s*/i, '').trim();
-    const labRegex = new RegExp(`^${baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
-    const deleted = await TestModel.findOneAndDelete({
-      _id: req.params.id,
-      laboratoryName: labRegex,
-    }).lean();
-    if (!deleted) throw new AppError('Test not found for this laboratory', 404, 'NOT_FOUND');
-    emitSyncEvent('catalog:updated', { type: 'test', id: String(deleted._id) });
-    sendSuccess(req, res, { deletedId: String(deleted._id) });
-  } catch (err) {
-    next(err);
-  }
-});
-
-const labPackageUpsertSchema = z.object({
-  name: z.string().min(2),
-  shortName: z.string().optional(),
-  aliases: z.array(z.string()).default([]),
-  category: z.string().optional(),
-  categorySlug: z.string().optional(),
-  parameterCount: z.coerce.number().min(1).default(1),
-  testsIncluded: z.array(z.string()).default([]),
-  includedTestIds: z.array(z.string().refine(mongoose.isValidObjectId)).default([]),
-  turnaroundHours: z.coerce.number().min(1).optional(),
-  reportTurnaroundHours: z.coerce.number().int().min(1).optional(),
-  fastingRequired: z.boolean().default(false),
-  fastingHours: z.coerce.number().int().min(0).optional(),
-  preparation: z.string().default('No special preparation details provided.'),
-  recommendedPatientGroup: z.string().optional(),
-  twoMemberPricePaise: z.coerce.number().int().min(100).optional(),
-  collectionChargesPaise: z.coerce.number().int().min(0).default(0),
-  homeCollection: z.boolean().default(true),
-  labVisitAvailable: z.boolean().default(true),
-  pricePaise: z.coerce.number().min(100),
-  mrpPaise: z.coerce.number().min(100).optional(),
-  shortDescription: z.string().optional(),
-  description: z.string().optional(),
-  medicalContentBlocks: z
-    .array(
-      z.object({
-        blockId: z.string().optional(),
-        sectionKey: z.string().default('overview'),
-        heading: z.string().min(1),
-        contentType: z
-          .enum([
-            'PARAGRAPH',
-            'RICH_TEXT',
-            'NUMBERED_LIST',
-            'BULLET_LIST',
-            'TABLE',
-            'INFO_NOTE',
-            'WARNING_NOTE',
-          ])
-          .default('PARAGRAPH'),
-        content: z.string().default(''),
-        listItems: z.array(z.string()).default([]),
-        displayOrder: z.coerce.number().int().default(0),
-        visibility: z.boolean().default(true),
-      }),
-    )
-    .default([]),
-  faqs: z
-    .array(
-      z.object({
-        faqId: z.string().optional(),
-        question: z.string().min(2),
-        answer: z.string().min(2),
-        displayOrder: z.coerce.number().int().default(0),
-        isActive: z.boolean().default(true),
-      }),
-    )
-    .default([]),
-  isActive: z.boolean().default(true),
-});
-
-laboratoryRouter.post('/catalogue/packages', async (req, res, next) => {
-  try {
-    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
-    const body = labPackageUpsertSchema.parse(req.body);
-    const slugBase = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const slugExists = await HealthPackageModel.exists({ slug: slugBase });
-    const slug = slugExists ? `${slugBase}-${Date.now().toString().slice(-4)}` : slugBase;
-
-    const objectIds = body.includedTestIds.map((id) => new mongoose.Types.ObjectId(id));
-    const tests = objectIds.length
-      ? await TestModel.find({ _id: { $in: objectIds }, isActive: true }).lean()
-      : [];
-    const comp = computePackageComposition(
-      {
-        name: body.name,
-        includedTestNames: body.testsIncluded,
-        includedTestIds: objectIds,
-        includedTestsConfig: [],
-      },
+    sendSuccess(req, res, {
       tests,
-    );
-
-    const created = await HealthPackageModel.create({
-      name: body.name.trim(),
-      slug,
-      shortName: body.shortName,
-      aliases: body.aliases,
-      categorySlug:
-        body.categorySlug ||
-        (body.category ?? 'full-body-checkup').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-      includedTestIds: objectIds,
-      includedTestsConfig: objectIds.map((id, idx) => ({
-        testId: id,
-        displayOrder: idx + 1,
-        isRequired: true,
-        isActive: true,
-        configurationVersion: 1,
-      })),
-      includedTestNames:
-        comp.includedTests.length > 0 ? comp.includedTests.map((t) => t.name) : body.testsIncluded,
-      testCount: comp.testCount || body.testsIncluded.length,
-      parameterCount: Math.max(1, comp.uniqueParameterCount || body.parameterCount),
-      sampleTypes: comp.sampleTypes.length > 0 ? comp.sampleTypes : ['Blood'],
-      mrpPaise: body.mrpPaise ?? Math.round(body.pricePaise * 1.3),
-      pricePaise: body.pricePaise,
-      fastingRequired: body.fastingRequired,
-      fastingHours: body.fastingHours,
-      preparation: body.preparation,
-      recommendedPatientGroup: body.recommendedPatientGroup,
-      reportTurnaroundHours: body.reportTurnaroundHours ?? body.turnaroundHours ?? 24,
-      twoMemberPricePaise: body.twoMemberPricePaise,
-      collectionChargesPaise: body.collectionChargesPaise,
-      homeCollection: body.homeCollection,
-      labVisitAvailable: body.labVisitAvailable,
-      shortDescription: sanitizeCatalogHtml(body.shortDescription || body.description || ''),
-      description: sanitizeCatalogHtml(body.description || body.shortDescription || ''),
-      medicalContentBlocks: body.medicalContentBlocks.map((b, idx) => ({
-        ...b,
-        blockId: b.blockId || `${b.sectionKey || 'block'}-${idx + 1}`,
-        content: sanitizeCatalogHtml(b.content),
-        reviewStatus: 'PUBLISHED',
-        version: 1,
-      })),
-      faqs: body.faqs.map((f, idx) => ({
-        ...f,
-        faqId: f.faqId || `faq-${idx + 1}`,
-        reviewStatus: 'PUBLISHED',
-      })),
-      publicationStatus: 'PENDING_REVIEW',
-      medicalReviewStatus: 'PENDING',
-      laboratoryName,
-      isActive: body.isActive,
+      packages,
+      masterTests,
+      diseaseCategories,
+      readOnlyCatalogue: true,
     });
-    emitSyncEvent('catalog:updated', { type: 'package', id: String(created._id) });
-    sendSuccess(req, res, created, 201);
   } catch (err) {
     next(err);
   }
 });
 
-laboratoryRouter.patch('/catalogue/packages/:id', async (req, res, next) => {
+laboratoryRouter.post('/catalogue/tests', (_req, _res, next) => {
   try {
-    const { laboratoryName } = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
-    const baseName = laboratoryName.replace(/\s*\(Demo\)\s*/i, '').trim();
-    const labRegex = new RegExp(`^${baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
-    const body = labPackageUpsertSchema.partial().parse(req.body);
+    assertCentralCatalogueWriteBlocked();
+  } catch (err) {
+    next(err);
+  }
+});
 
-    const existing = await HealthPackageModel.findOne({ _id: req.params.id, laboratoryName: labRegex });
-    if (!existing) throw new AppError('Package not found for this laboratory', 404, 'NOT_FOUND');
+laboratoryRouter.patch('/catalogue/tests/:id', (_req, _res, next) => {
+  try {
+    assertCentralCatalogueWriteBlocked();
+  } catch (err) {
+    next(err);
+  }
+});
 
-    if (body.name !== undefined) existing.name = body.name.trim();
-    if (body.shortName !== undefined) existing.shortName = body.shortName;
-    if (body.aliases !== undefined) existing.aliases = body.aliases;
-    if (body.categorySlug !== undefined || body.category !== undefined) {
-      existing.categorySlug =
-        body.categorySlug ||
-        body.category!.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    }
-    if (body.includedTestIds !== undefined) {
-      const objectIds = body.includedTestIds.map((id) => new mongoose.Types.ObjectId(id));
-      const tests = objectIds.length
-        ? await TestModel.find({ _id: { $in: objectIds }, isActive: true }).lean()
-        : [];
-      const comp = computePackageComposition(
-        {
-          name: existing.name,
-          includedTestNames: [],
-          includedTestIds: objectIds,
-          includedTestsConfig: [],
-        },
-        tests,
-      );
-      const nextVer = (existing.configurationVersion ?? 1) + 1;
-      existing.includedTestIds = objectIds;
-      existing.includedTestsConfig = objectIds.map((id, idx) => ({
-        testId: id,
-        displayOrder: idx + 1,
-        isRequired: true,
-        isActive: true,
-        configurationVersion: nextVer,
-      }));
-      existing.includedTestNames = comp.includedTests.map((t) => t.name);
-      existing.testCount = comp.testCount;
-      existing.parameterCount = Math.max(1, comp.uniqueParameterCount);
-      if (comp.sampleTypes.length > 0) existing.sampleTypes = comp.sampleTypes;
-      existing.configurationVersion = nextVer;
-    } else if (body.testsIncluded !== undefined) {
-      existing.includedTestNames = body.testsIncluded;
-      existing.testCount = body.testsIncluded.length;
-    }
-    if (body.parameterCount !== undefined && body.includedTestIds === undefined) {
-      existing.parameterCount = body.parameterCount;
-    }
-    if (body.fastingRequired !== undefined) existing.fastingRequired = body.fastingRequired;
-    if (body.fastingHours !== undefined) existing.fastingHours = body.fastingHours;
-    if (body.preparation !== undefined) existing.preparation = body.preparation;
-    if (body.recommendedPatientGroup !== undefined)
-      existing.recommendedPatientGroup = body.recommendedPatientGroup;
-    if (body.reportTurnaroundHours !== undefined || body.turnaroundHours !== undefined) {
-      existing.reportTurnaroundHours =
-        body.reportTurnaroundHours ?? body.turnaroundHours ?? existing.reportTurnaroundHours;
-    }
-    if (body.twoMemberPricePaise !== undefined)
-      existing.twoMemberPricePaise = body.twoMemberPricePaise;
-    if (body.collectionChargesPaise !== undefined)
-      existing.collectionChargesPaise = body.collectionChargesPaise;
-    if (body.homeCollection !== undefined) existing.homeCollection = body.homeCollection;
-    if (body.labVisitAvailable !== undefined) existing.labVisitAvailable = body.labVisitAvailable;
-    if (body.pricePaise !== undefined) existing.pricePaise = body.pricePaise;
-    if (body.mrpPaise !== undefined) existing.mrpPaise = body.mrpPaise;
-    if (body.shortDescription !== undefined)
-      existing.shortDescription = sanitizeCatalogHtml(body.shortDescription);
-    if (body.description !== undefined)
-      existing.description = sanitizeCatalogHtml(body.description);
-    if (body.medicalContentBlocks !== undefined) {
-      existing.medicalContentBlocks = body.medicalContentBlocks.map((b, idx) => ({
-        ...b,
-        blockId: b.blockId || `${b.sectionKey || 'block'}-${idx + 1}`,
-        content: sanitizeCatalogHtml(b.content),
-        reviewStatus: 'PUBLISHED',
-        version: existing.configurationVersion ?? 1,
-      }));
-    }
-    if (body.faqs !== undefined) {
-      existing.faqs = body.faqs.map((f, idx) => ({
-        ...f,
-        faqId: f.faqId || `faq-${idx + 1}`,
-        reviewStatus: 'PUBLISHED',
-      }));
-    }
-    if (body.isActive !== undefined) existing.isActive = body.isActive;
+laboratoryRouter.delete('/catalogue/tests/:id', (_req, _res, next) => {
+  try {
+    assertCentralCatalogueWriteBlocked();
+  } catch (err) {
+    next(err);
+  }
+});
 
-    await existing.save();
-    emitSyncEvent('catalog:updated', { type: 'package', id: String(existing._id) });
-    sendSuccess(req, res, existing);
+laboratoryRouter.post('/catalogue/packages', (_req, _res, next) => {
+  try {
+    assertCentralCatalogueWriteBlocked();
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.patch('/catalogue/packages/:id', (_req, _res, next) => {
+  try {
+    assertCentralCatalogueWriteBlocked();
   } catch (err) {
     next(err);
   }

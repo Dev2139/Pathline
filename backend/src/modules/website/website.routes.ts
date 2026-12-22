@@ -8,6 +8,7 @@ import {
 } from '../../models/Website.js';
 import { LaboratoryModel } from '../../models/Partner.js';
 import { sendSuccess } from '../../utils/response.js';
+import { buildActiveStateRegexList } from '../../utils/franchiseCatalogue.js';
 
 export const websiteRouter: RouterType = Router();
 
@@ -52,9 +53,15 @@ async function ensureDefaultOffices() {
 websiteRouter.get('/locations', async (req, res, next) => {
   try {
     await ensureDefaultOffices();
+    const activeStates = await buildActiveStateRegexList();
     const [offices, labs] = await Promise.all([
       OfficeLocationModel.find({ isPublic: true }).sort({ displayOrder: 1 }).lean(),
-      LaboratoryModel.find({ verificationStatus: 'APPROVED', isActive: true })
+      LaboratoryModel.find({
+        verificationStatus: 'APPROVED',
+        isActive: true,
+        businessModel: 'FRANCHISE',
+        state: { $in: activeStates },
+      })
         .select('name slug state city branchArea pincodes businessModel')
         .lean(),
     ]);

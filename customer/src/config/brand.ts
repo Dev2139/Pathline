@@ -50,8 +50,8 @@ export const BRAND: CustomerBrandConfig = {
   whatsappDefaultMessage:
     'Hello Pathline Diagnostics, I would like to enquire about diagnostic tests and health checkup packages. Please assist me.',
   grievanceEmail: 'grievance@pathlinehealth.in',
-  cityDefault: 'Mumbai',
-  pincodeDefault: '400001',
+  cityDefault: 'Haldwani',
+  pincodeDefault: '263139',
   announcementText:
     'Morning home sample collection slots open from 6:30 AM • Verified partner labs • Digital reports in your private locker',
 };

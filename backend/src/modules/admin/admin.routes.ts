@@ -932,6 +932,7 @@ adminRouter.post(
           : [],
         verificationStatus: 'PENDING',
         isActive: false,
+        businessModel: 'FRANCHISE',
       });
 
       await recordAuditLog(req, {

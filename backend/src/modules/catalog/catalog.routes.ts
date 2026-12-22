@@ -1,4 +1,4 @@
-import { publicCatalogueFilter } from '../../models/Catalogue.js';
+import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
@@ -15,6 +15,10 @@ import { CouponModel } from '../../models/Finance.js';
 import { PlatformSettingModel } from '../../models/Governance.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
+import {
+  buildActiveStateRegexList,
+  findEligibleFranchiseLabs,
+} from '../../utils/franchiseCatalogue.js';
 import {
   computePackageComposition,
   resolveFaqTemplateVariables,
@@ -94,34 +98,14 @@ async function resolveTestOfferings(
   test: Pick<ITest, '_id' | 'laboratoryId' | 'laboratoryName' | 'businessModel' | 'mrpPaise' | 'pricePaise' | 'sampleType' | 'fastingRequired' | 'fastingHours' | 'preparation' | 'reportTurnaroundHours' | 'homeCollectionAvailable' | 'labVisitAvailable' | 'collectionChargesPaise'>,
   location?: { city?: string; pincode?: string },
 ) {
-  const city = location?.city?.trim();
-  const pincode = location?.pincode?.trim();
-  const labFilter: Record<string, unknown> = {
-    isActive: true,
-    verificationStatus: 'APPROVED',
-  };
-  if (test.businessModel === 'FRANCHISE') {
-    labFilter.businessModel = 'FRANCHISE';
-  } else if (test.laboratoryId) {
-    labFilter._id = test.laboratoryId;
-  } else {
-    const cleanName = test.laboratoryName.replace(/\s*\(Demo\)\s*$/i, '').trim();
-    labFilter.name = new RegExp(escapeRegex(cleanName), 'i');
-  }
+  const matchingLabs = await findEligibleFranchiseLabs({
+    city: location?.city,
+    pincode: location?.pincode,
+    limit: 20,
+  });
 
-  if (city && city.toLowerCase() !== 'all') {
-    labFilter.city = new RegExp(`^${escapeRegex(city)}$`, 'i');
-  }
-  if (pincode) {
-    labFilter.pincodes = pincode;
-  }
-
-  const matchingLabs = await LaboratoryModel.find(labFilter)
-    .sort({ rating: -1, createdAt: -1 })
-    .limit(20)
-    .lean();
-
-  const available = matchingLabs.length > 0 && Number.isSafeInteger(test.pricePaise) && test.pricePaise >= 100;
+  const available =
+    matchingLabs.length > 0 && Number.isSafeInteger(test.pricePaise) && test.pricePaise >= 100;
   const offerings = matchingLabs.map((lab) => ({
     offeringId: `${String(test._id)}:${String(lab._id)}`,
     laboratoryId: String(lab._id),
@@ -151,10 +135,10 @@ async function resolveTestOfferings(
 
 async function findTestByIdOrSlug(idOrSlug: string) {
   if (mongoose.isValidObjectId(idOrSlug)) {
-    const byId = await TestModel.findOne({ ...publicCatalogueFilter, _id: idOrSlug, isActive: true }).lean();
+    const byId = await TestModel.findOne({ ...standaloneTestFilter, _id: idOrSlug, isActive: true }).lean();
     if (byId) return byId;
   }
-  return TestModel.findOne({ ...publicCatalogueFilter, slug: idOrSlug.toLowerCase(), isActive: true }).lean();
+  return TestModel.findOne({ ...standaloneTestFilter, slug: idOrSlug.toLowerCase(), isActive: true }).lean();
 }
 
 catalogRouter.get('/categories', async (req, res, next) => {
@@ -165,6 +149,22 @@ catalogRouter.get('/categories', async (req, res, next) => {
     const categories = await HealthCategoryModel.find(filter)
       .sort({ displayOrder: 1, name: 1 })
       .lean();
+
+    if (type === 'LIFE_STAGE') {
+      const activePkgSlugs = await HealthPackageModel.distinct('categorySlug', {
+        ...publicCatalogueFilter,
+        isActive: true,
+        publicationStatus: { $in: ['APPROVED', 'PUBLISHED'] },
+      });
+      const activeSet = new Set(activePkgSlugs.map((s) => String(s).toLowerCase()));
+      sendSuccess(
+        req,
+        res,
+        categories.filter((c) => activeSet.has(c.slug.toLowerCase())),
+      );
+      return;
+    }
+
     sendSuccess(req, res, categories);
   } catch (err) {
     next(err);
@@ -173,23 +173,46 @@ catalogRouter.get('/categories', async (req, res, next) => {
 
 catalogRouter.get('/health-categories', async (req, res, next) => {
   try {
-    const categories = await HealthCategoryModel.find({
-      categoryType: 'DISEASE',
-      isActive: true,
-    })
-      .sort({ displayOrder: 1, name: 1 })
+    const [categories, activeTests] = await Promise.all([
+      HealthCategoryModel.find({
+        categoryType: 'DISEASE',
+        isActive: true,
+      })
+        .sort({ displayOrder: 1, name: 1 })
+        .lean(),
+      TestModel.find({ ...standaloneTestFilter, isActive: true })
+        .select('_id categorySlug categorySlugs')
+        .lean(),
+    ]);
+
+    const activeTestIdSet = new Set(activeTests.map((t) => String(t._id)));
+    const maps = await DiseaseCategoryTestMapModel.find({ isActive: true })
+      .select('categorySlug testId')
       .lean();
 
-    const maps = await DiseaseCategoryTestMapModel.aggregate<{ _id: string; count: number }>([
-      { $match: { isActive: true } },
-      { $group: { _id: '$categorySlug', count: { $sum: 1 } } },
-    ]);
-    const countMap = new Map(maps.map((m) => [m._id, m.count]));
+    const catTestSets = new Map<string, Set<string>>();
+    for (const m of maps) {
+      const tid = String(m.testId);
+      if (!activeTestIdSet.has(tid)) continue;
+      const slug = m.categorySlug.toLowerCase();
+      if (!catTestSets.has(slug)) catTestSets.set(slug, new Set());
+      catTestSets.get(slug)!.add(tid);
+    }
+    for (const t of activeTests) {
+      const tid = String(t._id);
+      for (const s of [t.categorySlug, ...(t.categorySlugs ?? [])].filter(Boolean)) {
+        const slug = s.toLowerCase();
+        if (!catTestSets.has(slug)) catTestSets.set(slug, new Set());
+        catTestSets.get(slug)!.add(tid);
+      }
+    }
 
-    const enriched = categories.map((cat) => ({
-      ...cat,
-      testCount: countMap.get(cat.slug) ?? 0,
-    }));
+    const enriched = categories
+      .map((cat) => ({
+        ...cat,
+        testCount: catTestSets.get(cat.slug.toLowerCase())?.size ?? 0,
+      }))
+      .filter((cat) => cat.testCount > 0);
     sendSuccess(req, res, enriched);
   } catch (err) {
     next(err);
@@ -215,11 +238,11 @@ catalogRouter.get('/health-categories/:slug', async (req, res, next) => {
       .lean();
 
     let tests = mappings.length > 0
-      ? await TestModel.find({ ...publicCatalogueFilter,
+      ? await TestModel.find({ ...standaloneTestFilter,
           _id: { $in: mappings.map((m) => m.testId) },
           isActive: true,
         }).lean()
-      : await TestModel.find({ ...publicCatalogueFilter,
+      : await TestModel.find({ ...standaloneTestFilter,
           isActive: true,
           $or: [{ categorySlug: category.slug }, { categorySlugs: category.slug }],
         }).lean();
@@ -273,8 +296,8 @@ catalogRouter.get('/health-categories/:slug/tests', async (req, res, next) => {
       .lean();
 
     const tests = mappings.length > 0
-      ? await TestModel.find({ ...publicCatalogueFilter, _id: { $in: mappings.map((m) => m.testId) }, isActive: true }).lean()
-      : await TestModel.find({ ...publicCatalogueFilter,
+      ? await TestModel.find({ ...standaloneTestFilter, _id: { $in: mappings.map((m) => m.testId) }, isActive: true }).lean()
+      : await TestModel.find({ ...standaloneTestFilter,
           isActive: true,
           $or: [{ categorySlug: category.slug }, { categorySlugs: category.slug }],
         }).lean();
@@ -327,7 +350,7 @@ catalogRouter.get('/tests', async (req, res, next) => {
         filter.$or = searchCond;
       }
     }
-    const tests = await TestModel.find({ ...filter, ...publicCatalogueFilter }).sort({ createdAt: -1 }).lean();
+    const tests = await TestModel.find({ ...filter, ...standaloneTestFilter }).sort({ createdAt: -1 }).lean();
     sendSuccess(
       req,
       res,
@@ -363,7 +386,7 @@ catalogRouter.get('/tests/:slug', async (req, res, next) => {
         .sort({ displayOrder: 1 })
         .lean(),
       resolveTestOfferings(test, { city, pincode }),
-      TestModel.find({ ...publicCatalogueFilter,
+      TestModel.find({ ...standaloneTestFilter,
         _id: { $ne: test._id },
         isActive: true,
         $or: [
@@ -466,7 +489,7 @@ catalogRouter.get('/tests/:id/related-tests', async (req, res, next) => {
     const categorySlugs = Array.from(
       new Set([test.categorySlug, ...(test.categorySlugs ?? [])].filter(Boolean)),
     );
-    const related = await TestModel.find({ ...publicCatalogueFilter,
+    const related = await TestModel.find({ ...standaloneTestFilter,
       _id: { $ne: test._id },
       isActive: true,
       $or: [{ categorySlug: { $in: categorySlugs } }, { categorySlugs: { $in: categorySlugs } }],
@@ -489,9 +512,12 @@ catalogRouter.get('/search', async (req, res, next) => {
       return;
     }
     const regex = new RegExp(escapeRegex(q), 'i');
+    const activeStateRegexes = await buildActiveStateRegexList();
     const labFilter: Record<string, unknown> = {
       verificationStatus: 'APPROVED',
       isActive: true,
+      businessModel: 'FRANCHISE',
+      state: { $in: activeStateRegexes },
       $or: [{ name: regex }, { branchArea: regex }, { city: regex }, { pincodes: regex }],
     };
     if (city && city.toLowerCase() !== 'all') {
@@ -507,7 +533,7 @@ catalogRouter.get('/search', async (req, res, next) => {
         .sort({ displayOrder: 1 })
         .limit(8)
         .lean(),
-      TestModel.find({ ...publicCatalogueFilter,
+      TestModel.find({ ...standaloneTestFilter,
         isActive: true,
         $or: [
           { name: regex },
@@ -574,28 +600,14 @@ function isFranchisePackage(pkg: Pick<IHealthPackage, 'businessModel' | 'laborat
 }
 
 async function findMatchingLabsForPackage(
-  pkg: Pick<IHealthPackage, 'businessModel' | 'laboratoryName'>,
+  _pkg: Pick<IHealthPackage, 'businessModel' | 'laboratoryName'>,
   location?: { city?: string; pincode?: string },
 ) {
-  const labFilter: Record<string, unknown> = {
-    isActive: true,
-    verificationStatus: 'APPROVED',
-  };
-  if (isFranchisePackage(pkg)) {
-    labFilter.businessModel = 'FRANCHISE';
-  } else {
-    labFilter.name = new RegExp(
-      escapeRegex(pkg.laboratoryName.replace(/\s*\(Demo\)\s*$/i, '').trim()),
-      'i',
-    );
-  }
-  if (location?.city && location.city.toLowerCase() !== 'all') {
-    labFilter.city = new RegExp(`^${escapeRegex(location.city.trim())}$`, 'i');
-  }
-  if (location?.pincode) {
-    labFilter.pincodes = location.pincode.trim();
-  }
-  return LaboratoryModel.find(labFilter).sort({ rating: -1, city: 1 }).lean();
+  return findEligibleFranchiseLabs({
+    city: location?.city,
+    pincode: location?.pincode,
+    limit: 50,
+  });
 }
 
 async function findPackageByIdOrSlug(idOrSlug: string) {
@@ -659,28 +671,6 @@ async function buildCityPricesForPackage(
     }
   }
 
-  const now = new Date();
-  for (const offer of pkg.locationOfferings ?? []) {
-    if (!offer.isActive) continue;
-    if (offer.effectiveFrom && new Date(offer.effectiveFrom) > now) continue;
-    if (offer.effectiveTo && new Date(offer.effectiveTo) < now) continue;
-    const matchKey = [...cities.keys()].find((k) => k.startsWith(`${offer.city.toLowerCase()}:`));
-    if (matchKey) {
-      const existing = cities.get(matchKey)!;
-      if (offer.availabilityStatus === 'UNAVAILABLE') {
-        cities.set(matchKey, { ...existing, available: false });
-      } else {
-        cities.set(matchKey, {
-          ...existing,
-          pricePaise: offer.sellingPricePaise,
-          mrpPaise: offer.originalPricePaise ?? existing.mrpPaise,
-          laboratoryName: offer.laboratoryName ?? existing.laboratoryName,
-          available: true,
-        });
-      }
-    }
-  }
-
   return [...cities.values()]
     .filter((row) => row.available)
     .sort((a, b) => a.city.localeCompare(b.city));
@@ -711,7 +701,7 @@ catalogRouter.post('/bookings/quote', async (req, res, next) => {
       .parse(req.body);
 
     if (body.testId) {
-      const test = await TestModel.findOne({ ...publicCatalogueFilter, _id: body.testId, isActive: true }).lean();
+      const test = await TestModel.findOne({ ...standaloneTestFilter, _id: body.testId, isActive: true }).lean();
       if (!test) throw new AppError('Test not found', 404, 'NOT_FOUND');
       const offer = await resolveTestOfferings(test, {
         city: body.city,
@@ -818,55 +808,23 @@ async function queryFilteredLocationPackages(opts: {
       filter.$or = searchOr;
     }
   }
-  let packages = await HealthPackageModel.find({ ...filter, ...publicCatalogueFilter })
+  let packages = await HealthPackageModel.find({
+    ...filter,
+    ...publicCatalogueFilter,
+    businessModel: 'FRANCHISE',
+  })
     .sort({ featured: -1, displayOrder: 1, createdAt: -1 })
     .lean();
 
-  let labsInLocation: Array<{ name: string; businessModel: string }> = [];
   if (opts.city || opts.pincode) {
-    const labFilter: Record<string, unknown> = {
-      isActive: true,
-      verificationStatus: 'APPROVED',
-    };
-    if (opts.city) labFilter.city = new RegExp(`^${escapeRegex(opts.city)}$`, 'i');
-    if (opts.pincode) labFilter.pincodes = opts.pincode;
-    labsInLocation = await LaboratoryModel.find(labFilter).select('name businessModel').lean();
-    const hasFranchiseLab = labsInLocation.some((lab) => lab.businessModel === 'FRANCHISE');
-    const labNames = new Set(
-      labsInLocation.map((lab) => lab.name.replace(/\s*\(Demo\)\s*$/i, '').trim().toLowerCase()),
-    );
-    packages = packages.filter((pkg) => {
-      if (isFranchisePackage(pkg)) return hasFranchiseLab;
-      const baseName = pkg.laboratoryName.replace(/\s*\(Demo\)\s*$/i, '').trim().toLowerCase();
-      return labNames.has(baseName);
+    const labsInLocation = await findEligibleFranchiseLabs({
+      city: opts.city,
+      pincode: opts.pincode,
+      limit: 50,
     });
-  }
-
-  // Apply location-specific price overrides when city is active
-  if (opts.city) {
-    const cityNorm = opts.city.trim().toLowerCase();
-    packages = packages
-      .filter((pkg) => {
-        const offer = (pkg.locationOfferings ?? []).find(
-          (o) => o.isActive && o.city.trim().toLowerCase() === cityNorm,
-        );
-        return !offer || offer.availabilityStatus !== 'UNAVAILABLE';
-      })
-      .map((pkg) => {
-        const offer = (pkg.locationOfferings ?? []).find(
-          (o) => o.isActive && o.city.trim().toLowerCase() === cityNorm,
-        );
-        if (!offer) return pkg;
-        return {
-          ...pkg,
-          pricePaise: offer.sellingPricePaise,
-          mrpPaise: offer.originalPricePaise ?? pkg.mrpPaise,
-          collectionChargesPaise: offer.collectionChargesPaise ?? pkg.collectionChargesPaise,
-          homeCollection: offer.homeCollectionAvailable,
-          labVisitAvailable: offer.labVisitAvailable,
-          reportTurnaroundHours: offer.reportTurnaroundHours ?? pkg.reportTurnaroundHours,
-        };
-      });
+    if (labsInLocation.length === 0) {
+      packages = [];
+    }
   }
 
   if (opts.audience && opts.audience !== 'all' && opts.audience !== 'ALL') {
@@ -1012,7 +970,7 @@ catalogRouter.get('/packages/:slug', async (req, res, next) => {
           .sort({ featured: -1, displayOrder: 1 })
           .limit(6)
           .lean(),
-        TestModel.find({ ...publicCatalogueFilter, isActive: true, clinicalReviewed: true })
+        TestModel.find({ ...standaloneTestFilter, isActive: true, clinicalReviewed: true })
           .sort({ parameterCount: -1 })
           .limit(8)
           .lean(),
@@ -1288,7 +1246,13 @@ catalogRouter.get('/labs', async (req, res, next) => {
     const city = req.query.city ? String(req.query.city) : undefined;
     const pincode = req.query.pincode ? String(req.query.pincode) : undefined;
     const q = req.query.q ? String(req.query.q).trim() : undefined;
-    const filter: Record<string, unknown> = { verificationStatus: 'APPROVED', isActive: true };
+    const activeStateRegexes = await buildActiveStateRegexList();
+    const filter: Record<string, unknown> = {
+      verificationStatus: 'APPROVED',
+      isActive: true,
+      businessModel: 'FRANCHISE',
+      state: { $in: activeStateRegexes },
+    };
     if (city && city.toLowerCase() !== 'all') {
       filter.city = new RegExp(`^${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
     }
@@ -1306,10 +1270,13 @@ catalogRouter.get('/labs', async (req, res, next) => {
 
 catalogRouter.get('/labs/:slug', async (req, res, next) => {
   try {
+    const activeStateRegexes = await buildActiveStateRegexList();
     const lab = await LaboratoryModel.findOne({
       slug: req.params.slug,
       verificationStatus: 'APPROVED',
       isActive: true,
+      businessModel: 'FRANCHISE',
+      state: { $in: activeStateRegexes },
     }).lean();
     if (!lab) throw new AppError('Laboratory not found', 404, 'NOT_FOUND');
     sendSuccess(req, res, lab);

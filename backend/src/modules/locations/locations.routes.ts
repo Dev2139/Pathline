@@ -5,13 +5,19 @@ import { LaboratoryModel } from '../../models/Partner.js';
 import { authenticatePortal, recordAuditLog, requirePermission } from '../../middleware/auth.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
+import { buildActiveStateRegexList } from '../../utils/franchiseCatalogue.js';
 
 export const locationsRouter: RouterType = Router();
 
 locationsRouter.get('/cities', async (req, res, next) => {
   try {
     const popularOnly = req.query.popular === 'true';
-    const filter: Record<string, unknown> = { isActive: true };
+    const activeStates = await buildActiveStateRegexList();
+    if (activeStates.length === 0) {
+      sendSuccess(req, res, []);
+      return;
+    }
+    const filter: Record<string, unknown> = { isActive: true, state: { $in: activeStates } };
     if (popularOnly) filter.isPopular = true;
     const cities = await CityModel.find(filter).sort({ displayOrder: 1, name: 1 }).lean();
     sendSuccess(req, res, cities);
@@ -27,14 +33,27 @@ locationsRouter.get('/search', async (req, res, next) => {
       sendSuccess(req, res, []);
       return;
     }
+    const activeStates = await buildActiveStateRegexList();
+    if (activeStates.length === 0) {
+      sendSuccess(req, res, { cities: [], areas: [] });
+      return;
+    }
     const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     const [cities, areas] = await Promise.all([
-      CityModel.find({ isActive: true, $or: [{ name: regex }, { aliases: regex }, { state: regex }] })
-        .limit(6)
-        .lean(),
-      ServiceAreaModel.find({ isActive: true, $or: [{ locality: regex }, { pincode: regex }] })
-        .populate('cityId')
+      CityModel.find({
+        isActive: true,
+        state: { $in: activeStates },
+        $or: [{ name: regex }, { aliases: regex }, { district: regex }, { state: regex }],
+      })
         .limit(8)
+        .lean(),
+      ServiceAreaModel.find({
+        isActive: true,
+        state: { $in: activeStates },
+        $or: [{ locality: regex }, { areaName: regex }, { cityName: regex }, { district: regex }, { pincode: regex }],
+      })
+        .populate('cityId')
+        .limit(10)
         .lean(),
     ]);
     sendSuccess(req, res, { cities, areas });
@@ -45,7 +64,12 @@ locationsRouter.get('/search', async (req, res, next) => {
 
 locationsRouter.get('/cities/:cityId/areas', async (req, res, next) => {
   try {
-    const areas = await ServiceAreaModel.find({ cityId: req.params.cityId, isActive: true }).lean();
+    const activeStates = await buildActiveStateRegexList();
+    const areas = await ServiceAreaModel.find({
+      cityId: req.params.cityId,
+      isActive: true,
+      state: { $in: activeStates },
+    }).lean();
     sendSuccess(req, res, areas);
   } catch (err) {
     next(err);
@@ -55,17 +79,40 @@ locationsRouter.get('/cities/:cityId/areas', async (req, res, next) => {
 locationsRouter.get('/serviceability', async (req, res, next) => {
   try {
     const pincode = String(req.query.pincode ?? '').trim();
+    const activeStates = await buildActiveStateRegexList();
     const area = await ServiceAreaModel.findOne({
       pincode,
       isActive: { $ne: false },
+      state: { $in: activeStates },
     })
       .populate('cityId')
       .lean();
     if (area && (area.homeCollectionAvailable || area.isServiceable)) {
       const resolvedCity =
         area.cityId ||
-        (area.citySlug ? await CityModel.findOne({ slug: area.citySlug, isActive: true }).lean() : null) ||
+        (area.citySlug
+          ? await CityModel.findOne({ slug: area.citySlug, isActive: true, state: { $in: activeStates } }).lean()
+          : null) ||
         (area.cityName ? { name: area.cityName, state: area.state ?? '' } : null);
+      const hasFranchise = await LaboratoryModel.exists({
+        businessModel: 'FRANCHISE',
+        isActive: true,
+        verificationStatus: 'APPROVED',
+        state: { $in: activeStates },
+        pincodes: pincode,
+      });
+      if (!hasFranchise) {
+        sendSuccess(req, res, {
+          serviceable: false,
+          coveragePending: true,
+          pincode,
+          locality: area.locality || area.areaName || area.cityName || '',
+          city: resolvedCity,
+          message:
+            'Franchise coverage for this PIN code is pending configuration. You may submit a home collection enquiry.',
+        });
+        return;
+      }
       sendSuccess(req, res, {
         serviceable: true,
         pincode,
@@ -89,16 +136,28 @@ locationsRouter.get('/service-pins', async (req, res, next) => {
   try {
     const q = String(req.query.q ?? '').trim().toLowerCase();
     const stateFilter = String(req.query.state ?? '').trim();
+    const activeStates = await buildActiveStateRegexList();
 
     const [activeCities, serviceAreas, activeLabs] = await Promise.all([
-      CityModel.find({ isActive: true }).sort({ displayOrder: 1, name: 1 }).lean(),
-      ServiceAreaModel.find({ isActive: { $ne: false } })
+      CityModel.find({ isActive: true, state: { $in: activeStates } })
+        .sort({ displayOrder: 1, name: 1 })
+        .lean(),
+      ServiceAreaModel.find({ isActive: { $ne: false }, state: { $in: activeStates } })
         .sort({ pincode: 1, locality: 1, areaName: 1 })
         .lean(),
-      LaboratoryModel.find({ isActive: true, verificationStatus: 'APPROVED' })
+      LaboratoryModel.find({
+        isActive: true,
+        verificationStatus: 'APPROVED',
+        businessModel: 'FRANCHISE',
+        state: { $in: activeStates },
+      })
         .select('name city state branchArea pincodes')
         .lean(),
     ]);
+
+    const coveredPinSet = new Set(
+      activeLabs.flatMap((lab) => (Array.isArray(lab.pincodes) ? lab.pincodes.map((p) => String(p).trim()) : [])),
+    );
 
     const cityById = new Map(activeCities.map((c) => [String(c._id), c]));
     const cityBySlug = new Map(activeCities.map((c) => [c.slug.toLowerCase(), c]));
@@ -121,7 +180,9 @@ locationsRouter.get('/service-pins', async (req, res, next) => {
 
         seenPincodes.add(area.pincode);
         statesSet.add(state);
-        const serviceable = area.homeCollectionAvailable !== false || area.isServiceable === true;
+        const serviceable =
+          (area.homeCollectionAvailable !== false || area.isServiceable === true) &&
+          coveredPinSet.has(area.pincode);
 
         return {
           id: String(area._id),

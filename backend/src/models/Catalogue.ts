@@ -129,6 +129,7 @@ export interface ITest extends Document {
   faqs: ITestFaq[];
   parameterGroups: ITestParameterGroup[];
   isActive: boolean;
+  isStandaloneBookable?: boolean;
   businessModel: 'COLLABORATION' | 'FRANCHISE';
   sourceImportRef?: string;
   parameters: ITestParameterItem[];
@@ -260,6 +261,7 @@ const testSchema = new Schema<ITest>(
       default: [],
     },
     isActive: { type: Boolean, default: true },
+    isStandaloneBookable: { type: Boolean, default: true, index: true },
     businessModel: {
       type: String,
       enum: ['COLLABORATION', 'FRANCHISE'],
@@ -681,4 +683,9 @@ export const publicCatalogueFilter = {
   isFixture: { $ne: true }, isDevSeed: { $ne: true }, isInternalTest: { $ne: true },
   isPublished: { $ne: false }, contentReviewStatus: { $ne: 'DRAFT' },
   $nor: [{ slug: /^e2e[-_]/i }, { code: /^E2E[-_]/i }, { packageCode: /^E2E[-_]/i }],
+};
+
+export const standaloneTestFilter = {
+  ...publicCatalogueFilter,
+  isStandaloneBookable: { $ne: false },
 };

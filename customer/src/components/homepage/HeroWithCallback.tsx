@@ -88,7 +88,7 @@ export function HeroWithCallback() {
 
   const currentSlide = HERO_BANNERS[slideIdx] ?? HERO_BANNERS[0]!;
   const activeCity = selectedLocation?.cityName ?? cityOverride.trim();
-  const activeState = selectedLocation?.state ?? 'Gujarat';
+  const activeState = selectedLocation?.state ?? 'Uttarakhand';
 
   const nextSlide = () => setSlideIdx((i) => (i + 1) % HERO_BANNERS.length);
   const prevSlide = () => setSlideIdx((i) => (i - 1 + HERO_BANNERS.length) % HERO_BANNERS.length);
@@ -349,7 +349,7 @@ export function HeroWithCallback() {
                         required
                         value={cityOverride}
                         onChange={(e) => setCityOverride(e.target.value)}
-                        placeholder="Enter your city (e.g., Ahmedabad)"
+                        placeholder="Enter your city (e.g., Haldwani)"
                         className="h-10 w-full rounded-[10px] border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFCC00] focus:bg-white focus:outline-none"
                       />
                     </div>

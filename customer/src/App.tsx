@@ -111,9 +111,6 @@ const SupportPage = lazy(() =>
 const PartnerOverviewPage = lazy(() =>
   import('./pages/PartnerPages').then((m) => ({ default: m.PartnerOverviewPage })),
 );
-const LaboratoryPartnerPage = lazy(() =>
-  import('./pages/LaboratoryPartnerPage').then((m) => ({ default: m.LaboratoryPartnerPage })),
-);
 const CollectionPartnerPage = lazy(() =>
   import('./pages/CollectionPartnerPage').then((m) => ({ default: m.CollectionPartnerPage })),
 );
@@ -395,7 +392,7 @@ export function App() {
               <Route path="/support/tickets" element={<SupportPage />} />
               <Route path="/partner-with-us" element={<PartnerOverviewPage />} />
               <Route path="/partner/collection" element={<CollectionPartnerPage />} />
-              <Route path="/partner/laboratory" element={<LaboratoryPartnerPage />} />
+              <Route path="/partner/laboratory" element={<Navigate to="/partner-with-us" replace />} />
 
               <Route
                 path="/about"

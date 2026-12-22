@@ -32,11 +32,6 @@ import { toast } from 'sonner';
 
 const PARTNER_LINKS = [
   {
-    to: '/partner/laboratory',
-    label: 'Laboratory Partner',
-    hint: 'Grow your lab with Pathline',
-  },
-  {
     to: '/partner/collection',
     label: 'Collection Partner',
     hint: 'Join our sample collection network',
@@ -44,7 +39,7 @@ const PARTNER_LINKS = [
   {
     to: '/partner-with-us',
     label: 'Partnership Overview',
-    hint: 'All ways to work with us',
+    hint: 'Franchise & collection opportunities',
   },
 ];
 

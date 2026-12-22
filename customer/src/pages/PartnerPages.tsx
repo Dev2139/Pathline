@@ -16,8 +16,8 @@ export const PartnerOverviewPage: React.FC = () => {
             Partner with Pathline Diagnostics
           </h1>
           <p className="mt-3 text-base text-[#344054]">
-            Join our diagnostic healthcare network as an accredited laboratory partner or qualified
-            home sample collection professional.
+            PATHLINE operates as a centrally managed diagnostic franchise network in Uttarakhand
+            with standardized test catalogues and transparent pricing.
           </p>
         </div>
 
@@ -26,13 +26,13 @@ export const PartnerOverviewPage: React.FC = () => {
             <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
               <Building2 className="h-6 w-6" />
             </span>
-            <h2 className="mt-4 text-xl font-bold text-[#101828]">Become a Laboratory Partner</h2>
+            <h2 className="mt-4 text-xl font-bold text-[#101828]">Franchise Network Enquiries</h2>
             <p className="mt-2 text-sm text-[#667085]">
-              List your diagnostic test catalogue, receive verified samples with chain of custody,
-              and publish signed digital reports to patients.
+              Public third-party laboratory marketplace onboarding is closed. All PATHLINE centers
+              operate under centralized franchise governance and unified test pricing.
             </p>
-            <YellowButton className="mt-6" onClick={() => navigate('/partner/laboratory')}>
-              Apply as Laboratory Partner
+            <YellowButton className="mt-6" onClick={() => navigate('/contact')}>
+              Contact Corporate Team
             </YellowButton>
           </div>
 
@@ -64,9 +64,9 @@ export const PartnerApplicationPage: React.FC<{
     organizationName: '',
     phone: '',
     email: '',
-    state: 'Gujarat',
-    city: 'Ahmedabad',
-    pincodes: '380015',
+    state: 'Uttarakhand',
+    city: 'Haldwani',
+    pincodes: '263139',
     roleOrBranches: isLab ? '1 Branch' : 'Qualified Phlebotomist (DMLT)',
   });
   const [submittedCode, setSubmittedCode] = useState<string | null>(null);

@@ -1,4 +1,4 @@
-import { publicCatalogueFilter } from '../../models/Catalogue.js';
+import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
 import { rateLimit } from 'express-rate-limit';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
@@ -37,6 +37,10 @@ import {
   encryptCollectionPin,
   generateCollectionPin,
 } from '../../utils/collectionPin.js';
+import {
+  findEligibleFranchiseLabs,
+  isStateOperational,
+} from '../../utils/franchiseCatalogue.js';
 import { cartOrderRouter } from './cartOrder.routes.js';
 
 export const customerRouter: RouterType = Router();
@@ -95,10 +99,6 @@ function packagePrice(
     : packageInfo.pricePaise * memberCount;
 }
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function toAddressSummary(address: {
   houseNumber: string;
   buildingName?: string;
@@ -112,9 +112,9 @@ function toAddressSummary(address: {
 }
 
 async function findServiceableLab(
-  laboratoryName: string,
+  _laboratoryName: string,
   pincode: string,
-  businessModel?: 'COLLABORATION' | 'FRANCHISE',
+  _businessModel?: 'COLLABORATION' | 'FRANCHISE',
 ): Promise<{
   lab: { _id: mongoose.Types.ObjectId; name: string };
   city: string;
@@ -128,23 +128,10 @@ async function findServiceableLab(
   if (!serviceArea) return null;
   const city = await CityModel.findById(serviceArea.cityId).lean();
   if (!city || !city.isActive) return null;
+  if (!(await isStateOperational(city.state))) return null;
 
-  const name = laboratoryName.replace(/\s*\(Demo\)\s*$/i, '').trim();
-  const labFilter: Record<string, unknown> =
-    businessModel === 'FRANCHISE'
-      ? {
-          businessModel: 'FRANCHISE',
-          pincodes: pincode,
-          isActive: true,
-          verificationStatus: 'APPROVED',
-        }
-      : {
-          name: new RegExp(`^${escapeRegex(name)}(?:\\s*\\(Demo\\))?$`, 'i'),
-          pincodes: pincode,
-          isActive: true,
-          verificationStatus: 'APPROVED',
-        };
-  const lab = await LaboratoryModel.findOne(labFilter).sort({ rating: -1 }).lean();
+  const matchingLabs = await findEligibleFranchiseLabs({ pincode, limit: 1 });
+  const lab = matchingLabs[0];
   if (!lab) return null;
   return { lab, city: city.name, state: city.state };
 }
@@ -361,7 +348,7 @@ customerRouter.post('/addresses', async (req, res, next) => {
         'AREA_NOT_SERVICEABLE',
       );
     const city = await CityModel.findById(area.cityId).lean();
-    if (!city || !city.isActive)
+    if (!city || !city.isActive || !(await isStateOperational(city.state)))
       throw new AppError(
         'Home collection is not available at this PIN code.',
         422,
@@ -408,7 +395,7 @@ customerRouter.patch('/addresses/:id', async (req, res, next) => {
       homeCollectionAvailable: true,
     }).lean();
     const city = area ? await CityModel.findById(area.cityId).lean() : null;
-    if (!area || !city || !city.isActive) {
+    if (!area || !city || !city.isActive || !(await isStateOperational(city.state))) {
       throw new AppError(
         'Home collection is not available at this PIN code.',
         422,
@@ -462,7 +449,7 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
       .parse(req.body);
 
     if (body.testId) {
-      const testInfo = await TestModel.findOne({ ...publicCatalogueFilter,
+      const testInfo = await TestModel.findOne({ ...standaloneTestFilter,
         _id: body.testId,
         isActive: true,
       }).lean();
@@ -1112,7 +1099,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
           : null;
       const testInfo =
         isTestDraft && draft.testId
-          ? await TestModel.findOne({ ...publicCatalogueFilter,
+          ? await TestModel.findOne({ ...standaloneTestFilter,
               _id: draft.testId,
               isActive: true,
             }).session(activeSession)
@@ -1561,6 +1548,14 @@ customerRouter.post('/partner-applications', async (req, res, next) => {
       })
       .parse(req.body);
 
+    if (body.partnerType === 'LABORATORY_PARTNER') {
+      throw new AppError(
+        'Public independent laboratory registration is disabled. PATHLINE operates as a centrally managed franchise diagnostic network.',
+        410,
+        'MARKETPLACE_ONBOARDING_DISABLED',
+      );
+    }
+
     if (body.applyingRole === 'PHLEBOTOMIST' && !body.qualification) {
       throw new AppError(
         'Qualification is required for clinical collection applicants',
@@ -1637,7 +1632,7 @@ customerRouter.post('/callbacks', collectionLimit, async (req, res, next) => {
         throw new AppError('Choose a future collection schedule.', 400, 'INVALID_SCHEDULE');
       }
       const city = await CityModel.findOne({ _id: data.cityId, isActive: true }).lean();
-      if (!city || !await ServiceAreaModel.exists({
+      if (!city || !(await isStateOperational(city.state)) || !await ServiceAreaModel.exists({
         isActive: { $ne: false },
         $and: [
           { $or: [{ cityId: city._id }, { citySlug: city.slug }] },
@@ -1669,8 +1664,8 @@ customerRouter.post('/callbacks', collectionLimit, async (req, res, next) => {
         phone: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
         testOrPackage: z.string().optional(),
         preferredTime: z.string().optional(),
-        state: z.string().default('Gujarat'),
-        city: z.string().default('Ahmedabad'),
+        state: z.string().default('Uttarakhand'),
+        city: z.string().default('Haldwani'),
         pincode: z
           .string()
           .regex(/^[1-9][0-9]{5}$/)

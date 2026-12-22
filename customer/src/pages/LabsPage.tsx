@@ -110,8 +110,8 @@ export const LabsPage: React.FC = () => {
     if (!userCoords) return base;
 
     return [...base].sort((a, b) => {
-      const ac = CITY_COORDS[a.city.toLowerCase()] ?? CITY_COORDS.ahmedabad!;
-      const bc = CITY_COORDS[b.city.toLowerCase()] ?? CITY_COORDS.ahmedabad!;
+      const ac = CITY_COORDS[a.city.toLowerCase()] ?? CITY_COORDS.haldwani!;
+      const bc = CITY_COORDS[b.city.toLowerCase()] ?? CITY_COORDS.haldwani!;
       return (
         haversineKm(userCoords.lat, userCoords.lng, ac.lat, ac.lng) -
         haversineKm(userCoords.lat, userCoords.lng, bc.lat, bc.lng)
@@ -127,10 +127,10 @@ export const LabsPage: React.FC = () => {
 
   const activeMapCoords = useMemo(() => {
     if (selectedLab) {
-      return CITY_COORDS[selectedLab.city.toLowerCase()] ?? { lat: 23.0225, lng: 72.5714 };
+      return CITY_COORDS[selectedLab.city.toLowerCase()] ?? CITY_COORDS.haldwani!;
     }
     if (userCoords) return userCoords;
-    return CITY_COORDS[cityFilter.toLowerCase()] ?? { lat: 23.0225, lng: 72.5714 };
+    return CITY_COORDS[cityFilter.toLowerCase()] ?? CITY_COORDS.haldwani!;
   }, [selectedLab, userCoords, cityFilter]);
 
   const handleUsePreciseLocation = () => {
@@ -434,7 +434,7 @@ export const LabsPage: React.FC = () => {
                   filteredLabs.map((lab) => {
                     const isSelected = selectedLab?.id === lab.id;
                     const openNow = isLabOpenNow(lab.operatingHours);
-                    const coords = CITY_COORDS[lab.city.toLowerCase()] ?? CITY_COORDS.ahmedabad!;
+                    const coords = CITY_COORDS[lab.city.toLowerCase()] ?? CITY_COORDS.haldwani!;
                     const distanceKm = userCoords
                       ? haversineKm(userCoords.lat, userCoords.lng, coords.lat, coords.lng)
                       : null;

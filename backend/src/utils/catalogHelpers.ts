@@ -202,43 +202,10 @@ export function resolvePackageOffering(
     }>;
   },
 ) {
-  const now = new Date();
   const cityQuery = options.city?.trim();
-
-  const validOfferings = (pkg.locationOfferings ?? []).filter((offer) => {
-    if (!offer.isActive) return false;
-    if (offer.effectiveFrom && new Date(offer.effectiveFrom) > now) return false;
-    if (offer.effectiveTo && new Date(offer.effectiveTo) < now) return false;
-    return true;
-  });
+  const lab = options.matchingLabs[0];
 
   if (cityQuery) {
-    const cityOffer = validOfferings.find(
-      (offer) => offer.city.toLowerCase() === cityQuery.toLowerCase(),
-    );
-    if (cityOffer) {
-      const lab = options.matchingLabs.find(candidate => cityOffer.laboratoryId
-        ? String(candidate._id) === String(cityOffer.laboratoryId)
-        : !cityOffer.laboratoryName || candidate.name === cityOffer.laboratoryName);
-      return {
-        laboratoryId: cityOffer.laboratoryId ?? lab?._id,
-        available: cityOffer.availabilityStatus === 'AVAILABLE' && !!lab,
-        pricePaise: cityOffer.sellingPricePaise,
-        mrpPaise: cityOffer.originalPricePaise ?? pkg.mrpPaise,
-        collectionChargesPaise: cityOffer.collectionChargesPaise ?? pkg.collectionChargesPaise ?? 0,
-        homeCollectionAvailable: cityOffer.homeCollectionAvailable,
-        labVisitAvailable: cityOffer.labVisitAvailable,
-        reportTurnaroundHours: cityOffer.reportTurnaroundHours ?? lab?.reportTurnaroundHours ?? pkg.reportTurnaroundHours,
-        fastingRequired: cityOffer.fastingRequired ?? pkg.fastingRequired,
-        fastingHours: cityOffer.fastingHours ?? pkg.fastingHours,
-        preparation: cityOffer.preparation ?? pkg.preparation,
-        laboratoryName: lab?.name ?? cityOffer.laboratoryName ?? pkg.laboratoryName,
-        city: cityOffer.city,
-        state: cityOffer.state ?? lab?.state,
-      };
-    }
-
-    const lab = options.matchingLabs[0];
     if (!lab) {
       return {
         available: false,
@@ -258,7 +225,7 @@ export function resolvePackageOffering(
     }
 
     return {
-      available: true,
+      available: pkg.pricePaise >= 100 && pkg.isActive,
       pricePaise: pkg.pricePaise,
       mrpPaise: pkg.mrpPaise,
       collectionChargesPaise: pkg.collectionChargesPaise ?? 0,
@@ -276,7 +243,7 @@ export function resolvePackageOffering(
   }
 
   return {
-    available: pkg.pricePaise >= 100 && pkg.isActive,
+    available: pkg.pricePaise >= 100 && pkg.isActive && options.matchingLabs.length > 0,
     pricePaise: pkg.pricePaise,
     mrpPaise: pkg.mrpPaise,
     collectionChargesPaise: pkg.collectionChargesPaise ?? 0,
@@ -286,8 +253,8 @@ export function resolvePackageOffering(
     fastingRequired: pkg.fastingRequired,
     fastingHours: pkg.fastingHours,
     preparation: pkg.preparation,
-    laboratoryName: options.matchingLabs[0]?.name ?? pkg.laboratoryName,
-    city: options.matchingLabs[0]?.city ?? '',
-    state: options.matchingLabs[0]?.state,
+    laboratoryName: lab?.name ?? pkg.laboratoryName,
+    city: lab?.city ?? '',
+    state: lab?.state,
   };
 }
