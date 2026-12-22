@@ -9,13 +9,13 @@ const CONTENT_SLIDES = HERO_SLIDES.filter((s): s is HeroContentSlide => 'heading
 const IMAGE_ONLY_SLIDES = HERO_SLIDES.filter((s) => !('headingLines' in s));
 
 describe('HeroCarousel & HERO_SLIDES', () => {
-  it('configures four content banners and two image-only banners with unique images', () => {
-    expect(IMAGE_ONLY_SLIDES).toHaveLength(2);
+  it('configures three content banners and one image-only banner with unique images', () => {
+    expect(HERO_SLIDES).toHaveLength(4);
+    expect(IMAGE_ONLY_SLIDES).toHaveLength(1);
     expect(CONTENT_SLIDES.map((s) => s.id)).toEqual([
       'preventive-screening',
       'health-monitoring',
       'health-progress',
-      'diagnostic-excellence',
     ]);
 
     const uniqueImages = new Set(HERO_SLIDES.map((s) => s.image.src));
@@ -42,9 +42,6 @@ describe('HeroCarousel & HERO_SLIDES', () => {
       'ESR',
       'CRP',
     ]);
-    expect(CONTENT_SLIDES[3]!.testInfo).toBe(
-      'HbA1c · Ferritin · Iron Studies · ESR · CRP · Digital Reports',
-    );
   });
 
   it('renders the carousel with stationary Quick Access outside it, and indicators', () => {

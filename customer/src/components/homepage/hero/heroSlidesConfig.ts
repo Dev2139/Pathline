@@ -8,17 +8,14 @@ import {
   Home,
   ShieldCheck,
   TestTube,
-  TrendingUp,
   type LucideIcon,
 } from 'lucide-react';
-import homeCollectionImg from '../../../assets/images/hero-home-collection.jpg';
 import wellnessImg from '../../../assets/images/health-package-wellness.jpg';
 
 export type HeroLayoutVariant =
   | 'preventive-checklist'
   | 'monitoring'
-  | 'progress-icons'
-  | 'diagnostic-excellence';
+  | 'progress-icons';
 
 export interface HeroFeatureHighlight {
   label: string;
@@ -104,14 +101,6 @@ export const HERO_SLIDES: [HeroSlideConfig, ...HeroSlideConfig[]] = [
     testInfo: 'HbA1c · Ferritin · Iron Studies · ESR · CRP · Digital Reports',
   },
   {
-    id: 'home-collection-photo',
-    image: {
-      src: homeCollectionImg,
-      alt: 'Phlebotomist preparing a home sample collection for a patient',
-      objectPosition: '50% 35%',
-    },
-  },
-  {
     id: 'health-progress',
     layoutVariant: 'progress-icons',
     headingLines: ['Track Your Health', 'Progress Over Time'],
@@ -135,25 +124,6 @@ export const HERO_SLIDES: [HeroSlideConfig, ...HeroSlideConfig[]] = [
       { label: 'ESR', icon: TestTube },
       { label: 'CRP', icon: HeartPulse },
     ],
-  },
-  {
-    id: 'diagnostic-excellence',
-    layoutVariant: 'diagnostic-excellence',
-    headingLines: ['Accurate Tests.', 'Clear Answers.', 'Better Health.'],
-    highlightedText: 'Better Health.',
-    description:
-      'Advanced diagnostics, reliable reports, and expert health insights—all in one place.',
-    image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto,w_1600,c_limit/v1797924504/WhatsApp_Image_2026-12-21_at_6.48.35_PM_2.webp',
-      alt: 'Wide diagnostic laboratory view with technicians operating clinical stations',
-      objectPosition: '50% 28%',
-    },
-    features: [
-      { label: 'Wide Range of Tests', icon: FlaskConical },
-      { label: 'Health Trend Insights', icon: TrendingUp },
-      { label: 'Trusted & Accurate Results', icon: ShieldCheck },
-    ],
-    testInfo: 'HbA1c · Ferritin · Iron Studies · ESR · CRP · Digital Reports',
   },
   {
     id: 'wellness-photo',
