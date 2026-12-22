@@ -76,19 +76,19 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#101828] sm:text-3xl">
+        <h1 className="text-xl font-extrabold tracking-tight text-[#101828] sm:text-2xl">
           Welcome Back
         </h1>
-        <p className="mt-1.5 text-xs leading-relaxed text-[#667085] sm:text-sm">
+        <p className="mt-1 text-xs leading-snug text-[#667085]">
           Sign in to your Pathline Diagnostics account with your registered email address or mobile
           number.
         </p>
       </div>
 
       {destinationHint ? (
-        <div className="flex items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#92400E]">
+        <div className="flex items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1.5 text-xs font-semibold text-[#92400E]">
           <UserCheck className="h-4 w-4 shrink-0 text-[#CA8A04]" />
           <span>Sign in to continue to {destinationHint}.</span>
         </div>
@@ -97,20 +97,20 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
       {error ? (
         <div
           role="alert"
-          className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#DC2626]"
+          className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#DC2626]"
         >
           {error}
         </div>
       ) : null}
 
       {!mfaRequired ? (
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} className="space-y-2.5">
           <div>
             <label htmlFor="pathline-identifier" className="block text-xs font-semibold text-[#344054]">
               Email Address or Mobile Number
             </label>
-            <div className="relative mt-1.5">
-              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+            <div className="relative mt-1">
+              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
               <input
                 id="pathline-identifier"
                 type="text"
@@ -118,7 +118,7 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 placeholder="name@example.com or 9876543210"
-                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-10 pr-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] focus:border-[#FACC15] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25"
+                className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] focus:border-[#FACC15] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25"
               />
             </div>
           </div>
@@ -127,8 +127,8 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
             <label htmlFor="pathline-password" className="block text-xs font-semibold text-[#344054]">
               Password
             </label>
-            <div className="relative mt-1.5">
-              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+            <div className="relative mt-1">
+              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
               <input
                 id="pathline-password"
                 type={showPassword ? 'text' : 'password'}
@@ -136,7 +136,7 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-10 pr-10 text-sm text-[#101828] placeholder:text-[#98A2B3] focus:border-[#FACC15] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25"
+                className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-9 text-sm text-[#101828] placeholder:text-[#98A2B3] focus:border-[#FACC15] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25"
               />
               <button
                 type="button"
@@ -173,13 +173,13 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="mt-1 flex h-11 w-full items-center justify-center rounded-xl bg-[#FACC15] px-5 text-sm font-bold text-[#101828] shadow-sm transition-all hover:bg-[#EAB308] hover:shadow-[0_6px_20px_rgba(250,204,21,0.35)] disabled:opacity-60"
+            className="flex h-10 w-full items-center justify-center rounded-xl bg-[#FACC15] px-5 text-sm font-bold text-[#101828] shadow-sm transition-all hover:bg-[#EAB308] hover:shadow-[0_6px_20px_rgba(250,204,21,0.35)] disabled:opacity-60"
           >
             {loading ? 'Signing in...' : 'Login'}
           </button>
 
           {onRegisterClick ? (
-            <p className="pt-1 text-center text-xs text-[#667085]">
+            <p className="pt-0.5 text-center text-xs text-[#667085]">
               New patient on Pathline?{' '}
               <button
                 type="button"

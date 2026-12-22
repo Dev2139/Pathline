@@ -381,20 +381,20 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
         : null;
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-gradient-to-br from-[#FACC15] via-[#FDE047] to-[#FFE885] px-4 py-6 sm:px-6 sm:py-10">
-      <div className="w-full max-w-[1060px] rounded-[24px] bg-white p-6 shadow-[0_24px_60px_rgba(16,24,40,0.14)] sm:p-10 lg:px-14 lg:py-10">
-        <div className="flex items-center justify-between gap-4">
+    <div className="flex h-dvh w-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#FACC15] via-[#FDE047] to-[#FFE885] px-3 py-3 sm:px-6 sm:py-4">
+      <div className="flex max-h-full w-full max-w-[1040px] flex-col justify-between overflow-y-auto rounded-[24px] bg-white px-5 py-4 shadow-[0_24px_60px_rgba(16,24,40,0.14)] sm:px-8 sm:py-5 lg:px-10 lg:py-6">
+        <div className="flex shrink-0 items-center justify-between gap-4">
           <BrandMark darkText />
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#FFFCF2] px-3.5 py-1.5 text-xs font-bold text-[#344054] transition-colors hover:border-[#FACC15] hover:text-[#101828]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#FFFCF2] px-3 py-1 text-xs font-bold text-[#344054] transition-colors hover:border-[#FACC15] hover:text-[#101828]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Home</span>
           </Link>
         </div>
 
-        <div className="mt-7 grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="mt-3 grid grid-cols-1 items-center gap-5 lg:mt-4 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5">
             {mode === 'login' && !useMobileOtp ? (
               <>
@@ -405,7 +405,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                   onRegisterClick={() => navigate(`/register${redirectQuery}`)}
                   destinationHint={destinationLabel}
                 />
-                <div className="mt-4 border-t border-[#F2F4F7] pt-3 text-center">
+                <div className="mt-2.5 border-t border-[#F2F4F7] pt-2 text-center">
                   <button
                     type="button"
                     onClick={() => setUseMobileOtp(true)}
@@ -499,60 +499,60 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
             ) : null}
 
             {mode === 'register' ? (
-              <div className="space-y-4">
+              <div className="space-y-2.5">
                 <div>
-                  <h1 className="text-2xl font-extrabold text-[#101828] sm:text-3xl">
+                  <h1 className="text-xl font-extrabold text-[#101828] sm:text-2xl">
                     Create Patient Account
                   </h1>
-                  <p className="mt-1 text-xs text-[#667085]">
+                  <p className="mt-0.5 text-xs text-[#667085]">
                     Register to book diagnostic tests, compare labs, and access verified reports.
                   </p>
                 </div>
                 {error ? (
-                  <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#DC2626]">
+                  <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#DC2626]">
                     {error}
                   </div>
                 ) : null}
-                <form onSubmit={handleRegister} className="space-y-3">
+                <form onSubmit={handleRegister} className="space-y-2">
                   <div>
-                    <label htmlFor="reg-name" className="block text-xs font-semibold text-[#344054]">
+                    <label htmlFor="reg-name" className="block text-[11px] font-semibold text-[#344054]">
                       Full Name
                     </label>
-                    <div className="relative mt-1">
-                      <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                    <div className="relative mt-0.5">
+                      <User className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#667085]" />
                       <input
                         id="reg-name"
                         type="text"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Enter your full name"
-                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                        className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div>
-                      <label htmlFor="reg-email" className="block text-xs font-semibold text-[#344054]">
+                      <label htmlFor="reg-email" className="block text-[11px] font-semibold text-[#344054]">
                         Email Address
                       </label>
-                      <div className="relative mt-1">
-                        <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                      <div className="relative mt-0.5">
+                        <Mail className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#667085]" />
                         <input
                           id="reg-email"
                           type="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="name@example.com"
-                          className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                          className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-2.5 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
                         />
                       </div>
                     </div>
                     <div>
-                      <label htmlFor="reg-phone" className="block text-xs font-semibold text-[#344054]">
+                      <label htmlFor="reg-phone" className="block text-[11px] font-semibold text-[#344054]">
                         Mobile Number
                       </label>
-                      <div className="relative mt-1">
-                        <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                      <div className="relative mt-0.5">
+                        <Phone className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#667085]" />
                         <input
                           id="reg-phone"
                           type="tel"
@@ -560,14 +560,14 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                           value={phone}
                           onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
                           placeholder="10-digit mobile"
-                          className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                          className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-2.5 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
                         />
                       </div>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label htmlFor="reg-dob" className="block text-xs font-semibold text-[#344054]">
+                      <label htmlFor="reg-dob" className="block text-[11px] font-semibold text-[#344054]">
                         Date of Birth
                       </label>
                       <input
@@ -576,18 +576,18 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                         max={new Date().toISOString().slice(0, 10)}
                         value={dateOfBirth}
                         onChange={(e) => setDateOfBirth(e.target.value)}
-                        className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                        className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2.5 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
                       />
                     </div>
                     <div>
-                      <label htmlFor="reg-gender" className="block text-xs font-semibold text-[#344054]">
+                      <label htmlFor="reg-gender" className="block text-[11px] font-semibold text-[#344054]">
                         Gender
                       </label>
                       <select
                         id="reg-gender"
                         value={gender}
                         onChange={(e) => setGender(e.target.value as 'Male' | 'Female' | 'Other')}
-                        className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                        className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2.5 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
                       >
                         <option value="Female">Female</option>
                         <option value="Male">Male</option>
@@ -595,20 +595,20 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                       </select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div>
-                      <label htmlFor="reg-pass" className="block text-xs font-semibold text-[#344054]">
+                      <label htmlFor="reg-pass" className="block text-[11px] font-semibold text-[#344054]">
                         Password
                       </label>
-                      <div className="relative mt-1">
-                        <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                      <div className="relative mt-0.5">
+                        <Lock className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#667085]" />
                         <input
                           id="reg-pass"
                           type={showPassword ? 'text' : 'password'}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="Min 8 chars + number"
-                          className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-8 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                          className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-8 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
                         />
                         <button
                           type="button"
@@ -616,12 +616,12 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
                           className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#667085]"
                         >
-                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                         </button>
                       </div>
                     </div>
                     <div>
-                      <label htmlFor="reg-confirm" className="block text-xs font-semibold text-[#344054]">
+                      <label htmlFor="reg-confirm" className="block text-[11px] font-semibold text-[#344054]">
                         Confirm Password
                       </label>
                       <input
@@ -630,22 +630,22 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Repeat password"
-                        className="mt-1 h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                        className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2.5 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
                       />
                     </div>
                   </div>
                   {otpSent && <>
-                    <label className="block text-sm">Verification code
+                    <label className="block text-xs font-semibold text-[#344054]">Verification code
                       <input autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} inputMode="numeric"
                         value={otp.join('')} onChange={event => setOtp(event.target.value.replace(/[^0-9]/g, '').split(''))}
-                        className="mt-1 block h-11 w-full rounded-xl border px-3" />
+                        className="mt-0.5 block h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-sm" />
                     </label>
                     {resendButton}
                   </>}
                   <button
                     type="submit"
                     disabled={working}
-                    className="h-11 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] shadow-sm hover:bg-[#EAB308] disabled:opacity-60"
+                    className="h-10 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] shadow-sm hover:bg-[#EAB308] disabled:opacity-60"
                   >
                     {working ? 'Please wait...' : otpSent ? 'Create Patient Account' : 'Send OTP'}
                   </button>
@@ -758,7 +758,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
               </div>
             ) : null}
 
-            <p className="mt-5 flex items-center gap-1.5 text-[11px] text-[#667085]">
+            <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-[#667085]">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
               <span>
                 Single Pathline identity security. Agree to{' '}
@@ -778,12 +778,12 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
             <img
               src={authIllustrationImg}
               alt="Pathline Diagnostics unified healthcare platform"
-              className="w-full max-w-[520px] rounded-2xl object-contain"
+              className="max-h-[340px] w-full max-w-[460px] rounded-2xl object-contain"
             />
           </div>
         </div>
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#F2F4F7] pt-4 text-[11px] text-[#667085]">
+        <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#F2F4F7] pt-3 text-[11px] text-[#667085]">
           <span>&copy; {new Date().getFullYear()} Pathline Diagnostics</span>
           <div className="flex flex-wrap items-center gap-4">
             <Link to="/partner/laboratory" className="font-semibold text-[#344054] hover:underline">

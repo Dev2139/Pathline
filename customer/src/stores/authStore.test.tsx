@@ -36,6 +36,8 @@ describe('Unified Auth Persistence & AuthPage UI', () => {
     expect(loginHtml).toContain('My Reports');
     expect(loginHtml).toContain('Login');
     expect(loginHtml).toContain('Create Patient Account');
+    expect(loginHtml).toContain('h-dvh');
+    expect(loginHtml).toContain('overflow-hidden');
     expect(loginHtml).not.toContain('Admin Login');
     expect(loginHtml).not.toContain('Laboratory Login');
 
@@ -45,6 +47,7 @@ describe('Unified Auth Persistence & AuthPage UI', () => {
       </MemoryRouter>,
     );
     expect(registerHtml).toContain('Create Patient Account');
+    expect(registerHtml).toContain('h-dvh');
     expect(registerHtml).not.toContain('SUPER_ADMIN');
   });
 });
