@@ -1,19 +1,16 @@
 import React, { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   ArrowRight,
-  Check,
   Clock,
   Droplets,
   FlaskConical,
   HeartPulse,
   Home,
   Layers,
-  Plus,
   ShieldCheck,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { useTests } from '../../hooks/useMarketplace';
 import { useCartStore } from '../../stores/cartStore';
 import type { DiagnosticTest } from '../../types/marketplace';
@@ -48,7 +45,7 @@ function getDiagnosticIcon(test: DiagnosticTest) {
   return FlaskConical;
 }
 
-function selectPopularTests(tests: DiagnosticTest[], limit = 9): DiagnosticTest[] {
+function selectPopularTests(tests: DiagnosticTest[], limit = 3): DiagnosticTest[] {
   const picked: DiagnosticTest[] = [];
   const usedIds = new Set<string>();
 
@@ -74,11 +71,12 @@ function selectPopularTests(tests: DiagnosticTest[], limit = 9): DiagnosticTest[
 
 export const PopularTestsSection: React.FC = () => {
   const { data: tests = [], isLoading, isError, refetch } = useTests();
-  const { items, addItem } = useCartStore();
+  const navigate = useNavigate();
+  const addItem = useCartStore((s) => s.addItem);
 
-  const popularTests = useMemo(() => selectPopularTests(tests, 9), [tests]);
+  const popularTests = useMemo(() => selectPopularTests(tests), [tests]);
 
-  const handleAddToCart = (test: DiagnosticTest) => {
+  const handleBookNow = (test: DiagnosticTest) => {
     addItem({
       id: test.id,
       kind: 'test',
@@ -91,7 +89,7 @@ export const PopularTestsSection: React.FC = () => {
       fastingRequired: test.fastingRequired,
       preparation: test.preparation,
     });
-    toast.success(`${test.shortName || test.name} added to cart`);
+    navigate('/checkout');
   };
 
   return (
@@ -118,7 +116,7 @@ export const PopularTestsSection: React.FC = () => {
 
         {isLoading ? (
           <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, idx) => (
+            {Array.from({ length: 3 }).map((_, idx) => (
               <div
                 key={idx}
                 className="h-52 animate-pulse rounded-2xl border border-[#EFE6CC] bg-white p-5"
@@ -143,10 +141,9 @@ export const PopularTestsSection: React.FC = () => {
             No diagnostic tests available right now.
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="no-scrollbar mt-6 flex snap-x gap-5 overflow-x-auto py-1 lg:grid lg:grid-cols-3 lg:overflow-visible">
             {popularTests.map((test) => {
               const Icon = getDiagnosticIcon(test);
-              const inCart = items.some((i) => i.id === test.id);
               const hasSampleInfo =
                 Boolean(test.sampleType) && test.sampleType !== 'Requires Lab Review';
               const summaryText = test.description?.trim() || test.preparation?.trim();
@@ -154,7 +151,7 @@ export const PopularTestsSection: React.FC = () => {
               return (
                 <article
                   key={test.id}
-                  className="group flex h-full flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_3px_14px_rgba(16,24,40,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_10px_28px_rgba(184,128,0,0.10)]"
+                  className="group flex w-[86%] shrink-0 snap-start flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_3px_14px_rgba(16,24,40,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_10px_28px_rgba(184,128,0,0.10)] sm:w-[48%] lg:w-auto"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
@@ -232,25 +229,11 @@ export const PopularTestsSection: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() => handleAddToCart(test)}
-                      disabled={inCart}
-                      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition ${
-                        inCart
-                          ? 'border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'
-                          : 'bg-[#FFC700] text-[#101828] hover:bg-[#F5B800]'
-                      }`}
+                      onClick={() => handleBookNow(test)}
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-3 text-xs font-bold text-[#101828] transition hover:bg-[#FB8B3C]"
                     >
-                      {inCart ? (
-                        <>
-                          <Check className="h-3.5 w-3.5" />
-                          Added
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="h-3.5 w-3.5" />
-                          Add to Cart
-                        </>
-                      )}
+                      Book Now
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </article>

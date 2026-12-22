@@ -80,26 +80,23 @@ export function HeroCarousel() {
   const currentSlide = HERO_SLIDES[activeIndex] ?? HERO_SLIDES[0];
 
   return (
-    <section
-      role="region"
-      aria-roledescription="carousel"
-      aria-label="Pathline Diagnostics highlights"
-      aria-keyshortcuts="ArrowLeft ArrowRight Space"
-      tabIndex={0}
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
-      onKeyDown={handleKeyDown}
-      className="relative w-full overflow-hidden bg-[#FBF7EE] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC400] lg:h-[495px] xl:h-[520px]"
-      style={{ touchAction: 'pan-y' }}
-    >
-      {/* Full-width dynamically coded cream, arcs & yellow waves background */}
+    <div className="relative w-full overflow-hidden bg-[#FBF7EE]">
       <HeroBackground />
 
-      {/* Hero foreground layout (100% viewport width, compact responsive padding) */}
-      <div className="relative z-10 grid w-full grid-cols-1 gap-6 px-6 pb-8 pt-6 md:px-8 md:pb-10 md:pt-7 lg:h-full lg:grid-cols-[73fr_27fr] lg:items-center lg:gap-7 lg:px-10 lg:py-0 xl:gap-9 xl:px-12">
-        {/* Slides 1–4 stage (Left 30% + Center 43% = 73% total width) */}
-        <div className="relative flex flex-col justify-center lg:h-full lg:py-6">
+      <div className="relative z-10 mx-auto grid max-w-[1400px] grid-cols-1 gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_132px] lg:gap-5 lg:px-10">
+        <section
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Pathline Diagnostics highlights"
+          aria-keyshortcuts="ArrowLeft ArrowRight Space"
+          tabIndex={0}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onKeyDown={handleKeyDown}
+          className="relative overflow-hidden rounded-2xl bg-[#FFFCF2] shadow-[0_8px_28px_rgba(184,128,0,0.16)] outline-none focus-visible:ring-2 focus-visible:ring-[#FFC400] lg:h-[480px]"
+          style={{ touchAction: 'pan-y' }}
+        >
           <div
             key={currentSlide.id}
             role="group"
@@ -107,33 +104,29 @@ export function HeroCarousel() {
             aria-label={`${activeIndex + 1} of ${HERO_SLIDES.length}`}
             className="animate-hero-slide-enter lg:h-full"
           >
-            <HeroSlide
-              slide={currentSlide}
-              prioritizeImage={activeIndex === 0}
-            />
+            <HeroSlide slide={currentSlide} prioritizeImage={activeIndex === 0} />
           </div>
 
-          <div className="mt-4 lg:absolute lg:bottom-5 lg:left-0 lg:mt-0 xl:bottom-6">
+          <div className="absolute bottom-3 left-5 rounded-full bg-white/80 px-2">
             <CarouselIndicators
               slides={HERO_SLIDES}
               activeIndex={activeIndex}
               onSelect={setActiveIndex}
             />
           </div>
-        </div>
 
-        {/* Stationary Quick Access column (Right 27% on desktop, below on tablet/mobile) */}
-        <div className="lg:flex lg:items-center">
-          <QuickAccess
-            collectionOpen={collectionOpen}
-            onCollectionOpenChange={setCollectionOpen}
-          />
-        </div>
+          <span className="sr-only">
+            Use Left or Right arrow keys to change slides, or press Space to pause automatic
+            rotation.
+          </span>
+        </section>
+
+        {/* Stationary shortcuts, outside the slider (right on desktop, below on tablet/mobile) */}
+        <QuickAccess
+          collectionOpen={collectionOpen}
+          onCollectionOpenChange={setCollectionOpen}
+        />
       </div>
-
-      <span className="sr-only">
-        Use Left or Right arrow keys to change slides, or press Space to pause automatic rotation.
-      </span>
-    </section>
+    </div>
   );
 }

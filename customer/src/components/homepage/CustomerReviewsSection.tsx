@@ -35,7 +35,7 @@ function ReviewCard({
   return (
     <article
       aria-hidden={isDuplicate || undefined}
-      className="group flex w-[275px] shrink-0 flex-col justify-between rounded-[18px] border border-[#F3DC9A] bg-[#FFFCF2] p-4 shadow-[0_4px_16px_rgba(17,24,39,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_14px_30px_rgba(184,128,0,0.12)] sm:w-[325px] sm:p-5 lg:w-[345px]"
+      className="group flex w-[240px] shrink-0 flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-3.5 shadow-[0_4px_16px_rgba(17,24,39,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_14px_30px_rgba(184,128,0,0.12)] sm:w-[270px] lg:w-[calc((100%-48px)/4)]"
     >
       <div>
         <div className="flex items-center justify-between gap-2">
@@ -59,7 +59,7 @@ function ReviewCard({
           ) : null}
         </div>
 
-        <blockquote className="mt-3 text-[13.5px] leading-[1.55] text-[#1D2939] sm:text-[14px]">
+        <blockquote className="mt-2.5 text-[13px] leading-[1.5] text-[#1D2939]">
           &ldquo;{displayComment}&rdquo;
           {isLong && !isDuplicate ? (
             <button
@@ -73,7 +73,7 @@ function ReviewCard({
         </blockquote>
       </div>
 
-      <div className="mt-3.5 flex items-center gap-2.5 border-t border-[#F2F4F7] pt-3">
+      <div className="mt-3 flex items-center gap-2.5 border-t border-[#F2F4F7] pt-2.5">
         <div
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-heading text-[11px] font-bold ${avatarTone}`}
         >
@@ -170,7 +170,7 @@ export function CustomerReviewsSection() {
     const el = trackRef.current;
     if (!el) return;
     const card = el.querySelector<HTMLElement>('article');
-    const step = (card?.offsetWidth ?? 345) + 20;
+    const step = (card?.offsetWidth ?? 270) + 16;
     const p = period();
     holdUntil.current = performance.now() + 1500;
     // Pre-wrap so the smooth scroll never crosses an edge mid-animation.
@@ -227,8 +227,9 @@ export function CustomerReviewsSection() {
           ))}
         </div>
       ) : (
+        <div className="mx-auto mt-5 max-w-[1360px] px-4 sm:px-6 lg:px-10">
         <div
-          className="relative mt-5"
+          className="relative"
           onPointerEnter={(event) => {
             if (event.pointerType === 'mouse') setHovered(true);
           }}
@@ -242,11 +243,11 @@ export function CustomerReviewsSection() {
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[#FFFDF6] to-transparent sm:w-24"
+            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-white to-transparent"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[#FFFDF6] to-transparent sm:w-24"
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-white to-transparent"
           />
           <div
             ref={trackRef}
@@ -281,7 +282,7 @@ export function CustomerReviewsSection() {
               event.preventDefault();
               event.stopPropagation();
             }}
-            className="flex cursor-grab select-none gap-5 overflow-x-auto px-4 py-2 [scrollbar-width:none] active:cursor-grabbing sm:px-6 lg:px-10 [&::-webkit-scrollbar]:hidden"
+            className="flex cursor-grab select-none gap-4 overflow-x-auto py-2 [scrollbar-width:none] active:cursor-grabbing [&::-webkit-scrollbar]:hidden"
           >
             {[0, 1].map((copy) =>
               reviews.map((rev, idx) => (
@@ -294,6 +295,7 @@ export function CustomerReviewsSection() {
               )),
             )}
           </div>
+        </div>
         </div>
       )}
     </section>

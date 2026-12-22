@@ -75,48 +75,12 @@
   }
 }
 
-@keyframes qaArrowNudge {
-  0%,
-  24%,
-  100% {
-    transform: translateX(0);
-    color: #475569;
-  }
-  12% {
-    transform: translateX(5px);
-    color: #b88000;
-  }
-}
-
-@keyframes qaTitleTint {
-  0%,
-  24%,
-  100% {
-    color: #111827;
-  }
-  12% {
-    color: #b88000;
-  }
-}
-
 .animate-qa-icon {
   animation: qaIconFloat 4.8s ease-in-out infinite;
   animation-delay: var(--qa-delay, 0s);
 }
 
-.animate-qa-arrow {
-  animation: qaArrowNudge 4.8s ease-in-out infinite;
-  animation-delay: var(--qa-delay, 0s);
-}
-
-.animate-qa-title {
-  animation: qaTitleTint 4.8s ease-in-out infinite;
-  animation-delay: var(--qa-delay, 0s);
-}
-
-.qa-list-container:hover .animate-qa-icon,
-.qa-list-container:hover .animate-qa-arrow,
-.qa-list-container:hover .animate-qa-title {
+.qa-list-container:hover .animate-qa-icon {
   animation-play-state: paused;
 }
 

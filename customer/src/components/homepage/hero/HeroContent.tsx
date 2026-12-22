@@ -1,5 +1,5 @@
 import { Check, CheckCircle2 } from 'lucide-react';
-import type { HeroSlideConfig } from './heroSlidesConfig';
+import type { HeroContentSlide } from './heroSlidesConfig';
 
 function YellowCurvedUnderline() {
   return (
@@ -37,33 +37,33 @@ function renderHeadingLine(line: string, highlightedText: string) {
   );
 }
 
-export function HeroHeadingBlock({ slide }: { slide: HeroSlideConfig }) {
+export function HeroHeadingBlock({ slide }: { slide: HeroContentSlide }) {
   return (
     <div>
-      <h1 className="font-heading text-[clamp(1.95rem,2.7vw,3.1rem)] font-extrabold leading-[1.12] tracking-tight text-[#111827]">
+      <h1 className="font-heading text-[28px] lg:text-[clamp(1.35rem,1.75vw,1.85rem)] font-extrabold leading-[1.12] tracking-tight text-[#111827]">
         {slide.headingLines.map((line) => (
           <span key={line} className="block">
             {renderHeadingLine(line, slide.highlightedText)}
           </span>
         ))}
       </h1>
-      <p className="mt-3 max-w-xl text-[15px] leading-[1.55] text-[#475569] sm:text-[16px] xl:text-[17.5px]">
+      <p className="mt-3 lg:hidden xl:block text-[14px] leading-[1.5] text-[#475569]">
         {slide.description}
       </p>
     </div>
   );
 }
 
-export function HeroDetailsBlock({ slide }: { slide: HeroSlideConfig }) {
+export function HeroDetailsBlock({ slide }: { slide: HeroContentSlide }) {
   return (
     <div className="space-y-3.5">
       {/* Banner 1: Two-column essential preventive test checklist */}
       {slide.layoutVariant === 'preventive-checklist' && slide.checklistTests ? (
-        <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-1">
           {slide.checklistTests.map((testName) => (
             <div
               key={testName}
-              className="flex items-center gap-2 text-[13.5px] font-medium text-[#111827] xl:text-[14.5px]"
+              className="flex items-center gap-2 text-[13px] font-medium text-[#111827]"
             >
               <CheckCircle2
                 className="h-4 w-4 shrink-0 text-[#B88000]"
@@ -82,7 +82,7 @@ export function HeroDetailsBlock({ slide }: { slide: HeroSlideConfig }) {
           {slide.features.map((feat) => (
             <div
               key={feat.label}
-              className="flex items-center gap-1.5 text-[14px] font-semibold text-[#111827] xl:text-[15px]"
+              className="flex items-center gap-1.5 text-[13px] font-semibold text-[#111827]"
             >
               <Check className="h-4 w-4 shrink-0 text-[#B88000]" strokeWidth={2.4} aria-hidden="true" />
               <span>{feat.label}</span>
@@ -90,15 +90,15 @@ export function HeroDetailsBlock({ slide }: { slide: HeroSlideConfig }) {
           ))}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-y-2 border-t border-[#111827]/10 pt-3">
+        <div className="flex flex-wrap items-center gap-y-2 border-t border-[#111827]/10 pt-3 lg:flex-col lg:items-start">
           {slide.features.map((feat, idx) => {
             const Icon = feat.icon;
             return (
               <div
                 key={feat.label}
-                className={`flex items-center gap-1.5 text-[13.5px] font-semibold text-[#111827] xl:text-[14.5px] ${
+                className={`flex items-center gap-1.5 text-[13px] font-semibold text-[#111827] ${
                   idx > 0
-                    ? 'mr-3 border-l border-[#111827]/15 pl-3 sm:mr-3.5 sm:pl-3.5'
+                    ? 'mr-3 border-l border-[#111827]/15 pl-3 sm:mr-3.5 sm:pl-3.5 lg:mr-0 lg:border-l-0 lg:pl-0'
                     : 'mr-3 sm:mr-3.5'
                 }`}
               >
@@ -122,8 +122,8 @@ export function HeroDetailsBlock({ slide }: { slide: HeroSlideConfig }) {
             return (
               <div
                 key={cat.label}
-                className={`flex items-center gap-1.5 text-[13.5px] font-semibold text-[#475569] xl:text-[14.5px] ${
-                  idx > 0 ? 'mr-3 border-l border-[#111827]/15 pl-3' : 'mr-3'
+                className={`flex items-center gap-1.5 text-[13px] font-semibold text-[#475569] ${
+                  idx > 0 ? 'mr-3 border-l border-[#111827]/15 pl-3 lg:border-l-0 lg:pl-0' : 'mr-3'
                 }`}
               >
                 <Icon
@@ -140,7 +140,7 @@ export function HeroDetailsBlock({ slide }: { slide: HeroSlideConfig }) {
 
       {/* Banner 2 & Banner 4: Test information strip */}
       {slide.testInfo ? (
-        <p className="border-t border-[#111827]/10 pt-2.5 text-[13.5px] font-medium leading-relaxed text-[#475569] xl:text-[15px]">
+        <p className="border-t border-[#111827]/10 pt-2.5 text-[13px] font-medium leading-relaxed text-[#475569]">
           {slide.testInfo}
         </p>
       ) : null}
