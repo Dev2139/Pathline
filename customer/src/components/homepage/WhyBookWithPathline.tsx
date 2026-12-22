@@ -65,106 +65,73 @@ const TRUST_POINTS = [
 
 export const WhyBookWithPathline: React.FC = () => (
   <section className="relative overflow-hidden bg-white py-4 lg:py-6">
-    <div className="relative mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
-      {/* Header */}
-      <div className="mx-auto max-w-3xl text-center">
-        <p className="inline-flex items-center gap-2 rounded-full border border-[#F3DC9A] bg-[#FFF6D6] px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#A16207]">
-          <ShieldCheck className="h-3.5 w-3.5" /> Why Pathline
-        </p>
-        <h2 className="mt-3 font-heading text-[30px] font-extrabold leading-[1.08] tracking-tight text-[#101828] sm:text-[42px]">
+    <div className="relative mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
+      {/* Clean Header */}
+      <div className="mx-auto max-w-2xl text-center">
+        <h2 className="font-heading text-[26px] font-extrabold leading-[1.12] tracking-tight text-[#101828] sm:text-[34px]">
           Why Book Tests With{' '}
           <span className="relative isolate inline-block">
             Pathline?
             <span
               aria-hidden="true"
-              className="absolute -bottom-1 left-0 -z-10 h-4 w-full rounded-full bg-[#FFC700]/70 sm:h-5"
+              className="absolute -bottom-0.5 left-0 -z-10 h-3.5 w-full rounded-full bg-[#FFC700]/75 sm:h-4"
             />
           </span>
         </h2>
-        <p className="mt-3 text-[15px] leading-relaxed text-[#475467] sm:text-base">
-          Every sample is handled with care, processed on calibrated systems and reviewed by
-          trained laboratory professionals, from your doorstep to your digital report.
+        <p className="mt-2 text-[14px] leading-relaxed text-[#475467] sm:text-[15px]">
+          Calibrated systems, verified sample tracking, and trained professionals from doorstep pickup to digital report.
         </p>
       </div>
 
-      {/* Feature medallions */}
-      <div className="relative mt-8">
-        <div
-          aria-hidden="true"
-          className="absolute left-[12.5%] right-[12.5%] top-[52px] hidden border-t-2 border-dashed border-[#F0D98A] lg:block"
-        />
-        <ol className="relative grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-          {FEATURES.map((f, idx) => {
-            const Icon = f.icon;
-            return (
-              <li
-                key={f.title}
-                className="group rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] p-5 text-center shadow-[0_2px_10px_rgba(16,24,40,0.03)] transition-all hover:border-[#FFC700]"
-              >
-                <div className="relative mx-auto h-[104px] w-[104px]">
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-full border-2 border-dashed border-[#FFC700] bg-[#FFFCF2] transition-transform duration-700 group-hover:rotate-180"
-                  />
-                  <span className="absolute inset-[10px] flex items-center justify-center rounded-full bg-gradient-to-br from-[#1D2939] to-[#101828] text-[#FFC700] shadow-[0_14px_30px_rgba(16,24,40,0.28)] transition-transform duration-300 group-hover:scale-105">
-                    <Icon className="h-9 w-9" />
-                  </span>
-                  <span className="absolute -right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#FFC700] font-heading text-[12px] font-extrabold text-[#101828] ring-4 ring-[#FFFCF2]">
-                    {String(idx + 1).padStart(2, '0')}
-                  </span>
-                </div>
-                <h3 className="mt-4 font-heading text-[16px] font-extrabold text-[#101828] sm:text-[18px]">
-                  {f.title}
-                </h3>
-                <p className="mx-auto mt-1.5 max-w-[270px] text-[13px] leading-relaxed text-[#667085] sm:text-sm">
-                  {f.desc}
-                </p>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-
-      {/* Lab gallery */}
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {FEATURES.map((f) => {
+      {/* Unified 4-Card Clinical Quality Showcase */}
+      <ol className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+        {FEATURES.map((f, idx) => {
+          const Icon = f.icon;
           const slide = LAB_SLIDES[f.slide]!;
           return (
-            <figure
-              key={slide.src}
-              className="group relative h-48 overflow-hidden rounded-[22px] bg-[#F2F4F7] sm:h-72"
+            <li
+              key={f.title}
+              className="group flex flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_16px_rgba(16,24,40,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_14px_30px_rgba(184,128,0,0.12)]"
             >
-              <img
-                src={slide.src}
-                alt={slide.alt}
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#101828]/85 via-[#101828]/10 to-transparent" />
-              <figcaption className="absolute inset-x-4 bottom-4 text-[12.5px] font-semibold leading-snug text-white sm:text-sm">
-                <span className="mb-2 block h-1 w-8 rounded-full bg-[#FFC700] transition-all duration-300 group-hover:w-14" />
-                {f.title}
-              </figcaption>
-            </figure>
+              <div className="relative h-40 overflow-hidden bg-[#FFF4C2]/50 sm:h-44">
+                <img
+                  src={slide.src}
+                  alt={slide.alt}
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#101828]/45 via-transparent to-transparent" />
+                <span className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#FFC700] font-heading text-[11px] font-extrabold text-[#101828] shadow-sm">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+              </div>
+
+              <div className="relative flex flex-1 flex-col px-5 pb-5 pt-3">
+                <span className="-mt-8 mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#FFFCF2] bg-[#101828] text-[#FFC700] shadow-md transition-transform duration-300 group-hover:scale-105">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <h3 className="font-heading text-[16px] font-extrabold leading-snug text-[#101828]">
+                  {f.title}
+                </h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-[#475467]">
+                  {f.desc}
+                </p>
+              </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
 
-      {/* Trust bar */}
-      <ul className="mt-8 grid grid-cols-1 overflow-hidden rounded-[22px] bg-gradient-to-r from-[#101828] via-[#1D2939] to-[#3B2F0B] shadow-[0_20px_44px_rgba(16,24,40,0.22)] sm:grid-cols-2 lg:grid-cols-4">
-        {TRUST_POINTS.map((point, idx) => {
+      {/* Compact single-row Trust Bar */}
+      <ul className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] px-5 py-3 text-[13px] font-bold text-[#101828] sm:justify-between">
+        {TRUST_POINTS.map((point) => {
           const Icon = point.icon;
           return (
-            <li
-              key={point.label}
-              className={`flex items-center gap-3 border-white/10 px-5 py-4 text-[13.5px] font-bold text-white sm:px-6 sm:py-5 sm:text-[15px] ${
-                idx > 0 ? 'border-t lg:border-l lg:border-t-0' : ''
-              } ${idx % 2 === 1 ? 'sm:border-l' : ''} ${idx === 1 ? 'sm:border-t-0' : ''}`}
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFC700] text-[#101828]">
-                <Icon className="h-5 w-5" />
+            <li key={point.label} className="flex items-center gap-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF1C2] text-[#A16207]">
+                <Icon className="h-4 w-4" />
               </span>
-              {point.label}
+              <span>{point.label}</span>
             </li>
           );
         })}
