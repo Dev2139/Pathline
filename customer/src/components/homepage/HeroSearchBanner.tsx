@@ -90,7 +90,7 @@ const BASE_HERO_SLIDES: [HeroSlide, HeroSlide, HeroSlide, HeroSlide] = [
   {
     id: 'health-progress',
     imageSrc:
-      'https://res.cloudinary.com/urzka7oz/image/upload/v1797161769/WhatsApp_Image_2026-12-13_at_1.31.12_PM_2.jpg',
+      'https://res.cloudinary.com/urzka7oz/image/upload/v1797916837/Family_Health_Progress_Snapshot.webp',
     mobileImageSrc:
       'https://res.cloudinary.com/urzka7oz/image/upload/v1797223981/1797177327109.png',
     imageAlt: 'Family with illustrative health progress trend graph',
@@ -395,10 +395,6 @@ export function HeroSearchBanner() {
                 const isClone = physicalIndex === 0 || physicalIndex === TRACK_SLIDES.length - 1;
                 const isActive = physicalIndex === trackPosition && !isClone;
                 const shouldLoadImage = Math.abs(physicalIndex - trackPosition) <= 1;
-                const isBgSceneSlide =
-                  slide.id === 'preventive-screening' ||
-                  slide.id === 'doorstep-care' ||
-                  slide.id === 'organ-panels';
                 return (
                   <div
                     key={`${physicalIndex}-${slide.id}`}
@@ -409,7 +405,7 @@ export function HeroSearchBanner() {
                     className="relative flex h-full items-center gap-3 bg-[#FCF9ED] pl-[max(1.5rem,calc((100vw-1560px)/2+1.5rem))] pr-3 xl:gap-6 xl:pr-5"
                     style={{ flex: `0 0 calc(100% / ${TRACK_SLIDES.length})` }}
                   >
-                    {isBgSceneSlide && shouldLoadImage ? (
+                    {shouldLoadImage ? (
                       <>
                         <img
                           src={slide.imageSrc}
@@ -431,19 +427,6 @@ export function HeroSearchBanner() {
                       active={isActive}
                       uploadDestination={uploadDestination}
                     />
-                    {!isBgSceneSlide ? (
-                      <div className="flex h-full min-w-0 flex-1 items-center justify-center pb-[114px] pt-4 xl:pb-[118px] xl:pt-5">
-                        {shouldLoadImage ? (
-                          <img
-                            src={slide.imageSrc}
-                            alt=""
-                            aria-hidden="true"
-                            loading={isActive ? 'eager' : 'lazy'}
-                            className="h-auto max-h-full w-auto max-w-full rounded-[18px] object-contain shadow-[0_12px_32px_rgba(16,24,40,0.07)]"
-                          />
-                        ) : null}
-                      </div>
-                    ) : null}
                   </div>
                 );
               })}
