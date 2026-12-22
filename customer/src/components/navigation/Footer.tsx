@@ -75,7 +75,7 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <Link to="/phlebo-portal-policy" className="hover:text-[#A16207]">
-                  Phlebo Portal Policy
+                  Phlebo &amp; Lab Portal Policy
                 </Link>
               </li>
               <li>

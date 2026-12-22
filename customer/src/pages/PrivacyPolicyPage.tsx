@@ -1,6 +1,19 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { LegalPolicyLayout } from '../components/legal/LegalPolicyLayout';
+import { LegalPolicyLayout, type LegalPolicySectionLink } from '../components/legal/LegalPolicyLayout';
+
+const PRIVACY_SECTIONS: LegalPolicySectionLink[] = [
+  { id: 'section-1', label: '1. Extent Applied' },
+  { id: 'section-2', label: '2. Categories of Data' },
+  { id: 'section-3', label: '3. Payment Particulars' },
+  { id: 'section-4', label: '4. Data Usage & Disclosure' },
+  { id: 'section-5', label: '5. Security Safeguards' },
+  { id: 'section-6', label: '6. Access & Corrections' },
+  { id: 'section-7', label: '7. Platform Restrictions' },
+  { id: 'section-8', label: '8. Policy Amendments' },
+  { id: 'section-9', label: '9. Grievance Officer' },
+  { id: 'section-10', label: '10. Governing Laws' },
+];
 
 export const PrivacyPolicyPage: React.FC = () => (
   <LegalPolicyLayout
@@ -8,11 +21,12 @@ export const PrivacyPolicyPage: React.FC = () => (
     seoDescription="Read the official Customer Privacy Policy of Pathline Diagnostic Lab detailing data collection, payment handling, security safeguards, platform restrictions, and grievance contact."
     canonicalPath="/privacy-policy"
     documentTitle="PRIVACY POLICY"
+    sections={PRIVACY_SECTIONS}
   >
-    <p>
+    <p className="rounded-xl border border-[#F3DC9A] border-l-4 border-l-[#FFC700] bg-[#FFFCF2] px-4 py-3 text-[14px] text-[#101828]">
       This policy is intended exclusively for Customers. Where the Privacy Policy applicable to
       Phlebotomists is required, it may be accessed via the designated link{' '}
-      <Link to="/phlebo-portal-policy" className="font-semibold text-[#1D4ED8] underline">
+      <Link to="/phlebo-portal-policy" className="font-bold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
         here
       </Link>
       .
@@ -45,9 +59,15 @@ export const PrivacyPolicyPage: React.FC = () => (
       registration must not be finalized.
     </p>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        1. Extent to Which This Privacy Policy Is Applied
+    <section
+      id="section-1"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          1
+        </span>
+        <span>1. Extent to Which This Privacy Policy Is Applied</span>
       </h2>
       <p>
         The categories of data gathered, retained, deployed, and safeguarded by the Company during
@@ -75,9 +95,15 @@ export const PrivacyPolicyPage: React.FC = () => (
       </p>
     </section>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        2. Categories of Data Gathered by the Company
+    <section
+      id="section-2"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          2
+        </span>
+        <span>2. Categories of Data Gathered by the Company</span>
       </h2>
       <p>
         Personal Information submitted during account setup, platform access, and utilization of
@@ -120,9 +146,15 @@ export const PrivacyPolicyPage: React.FC = () => (
       </p>
     </section>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        3. Handling of Payment-Related Particulars
+    <section
+      id="section-3"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          3
+        </span>
+        <span>3. Handling of Payment-Related Particulars</span>
       </h2>
       <p>
         It is clarified that no financial or payment-related details are accessed, archived, or
@@ -141,9 +173,15 @@ export const PrivacyPolicyPage: React.FC = () => (
       </p>
     </section>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        4. How Collected Data Is Utilized and Disclosed
+    <section
+      id="section-4"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          4
+        </span>
+        <span>4. How Collected Data Is Utilized and Disclosed</span>
       </h2>
       <p>
         Whenever Personal Information is supplied to the Company during Website interaction or
@@ -174,7 +212,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         privacy framework of the acquiring organization.
       </p>
 
-      <h3 className="pt-1 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
         Data Gathered During Usage of Android &amp; iOS Applications
       </h3>
       <p>
@@ -214,7 +252,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         may be turned on or off at any juncture via device configuration settings.
       </p>
 
-      <h3 className="pt-1 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
         How Information Is Utilized for Communication
       </h3>
       <p>
@@ -223,7 +261,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         promotional initiatives. When the usage terms are accepted via the designated consent
         checkbox, the stipulations contained herein are formally agreed to. If promotional outreach
         is not desired, an opt-out request may be submitted at any time via email to{' '}
-        <a href="mailto:cs@pathline.in" className="text-[#1D4ED8] underline">
+        <a href="mailto:cs@pathline.in" className="font-semibold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
           cs@pathline.in
         </a>
         . All data usage is carried out in compliance with THE TELECOM COMMERCIAL COMMUNICATIONS
@@ -243,7 +281,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         Preference (TRAI) Regulations, 2010 or related amended rules.
       </p>
 
-      <h3 className="pt-1 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
         How Data Is Shared With Third Parties
       </h3>
       <p>
@@ -255,7 +293,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         investigation proceedings.
       </p>
 
-      <h3 className="pt-1 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
         How User Authentication and Data Collection Are Handled
       </h3>
       <p>
@@ -322,9 +360,15 @@ export const PrivacyPolicyPage: React.FC = () => (
       </ul>
     </section>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        5. Measures by Which Personal Information Is Safeguarded
+    <section
+      id="section-5"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          5
+        </span>
+        <span>5. Measures by Which Personal Information Is Safeguarded</span>
       </h2>
       <p>
         All reasonable precautions are implemented by the Company to adhere to prevailing
@@ -362,9 +406,15 @@ export const PrivacyPolicyPage: React.FC = () => (
       </p>
     </section>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        6. Manner in Which Personal Information May Be Accessed
+    <section
+      id="section-6"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          6
+        </span>
+        <span>6. Manner in Which Personal Information May Be Accessed</span>
       </h2>
       <p>
         Regarding data gathered via the Website, written correspondence or an email may be directed
@@ -387,9 +437,15 @@ export const PrivacyPolicyPage: React.FC = () => (
       </p>
     </section>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        7. Restrictions Imposed on Platform Usage
+    <section
+      id="section-7"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          7
+        </span>
+        <span>7. Restrictions Imposed on Platform Usage</span>
       </h2>
       <p>
         Pursuant to Regulation 3(2) of the Information Technology (Intermediaries Guidelines) Rules,
@@ -430,9 +486,15 @@ export const PrivacyPolicyPage: React.FC = () => (
       </p>
     </section>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        8. How Amendments to This Policy Are Effected
+    <section
+      id="section-8"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          8
+        </span>
+        <span>8. How Amendments to This Policy Are Effected</span>
       </h2>
       <p>
         The authority is retained by the Company to implement revisions or updates to this Privacy
@@ -443,28 +505,34 @@ export const PrivacyPolicyPage: React.FC = () => (
       </p>
     </section>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        9. Details of the Designated Grievance Officer
+    <section
+      id="section-9"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFCC00] text-xs font-extrabold text-[#101828]">
+          9
+        </span>
+        <span>9. Details of the Designated Grievance Officer</span>
       </h2>
       <p>
         For any inquiries concerning this Privacy Policy, amendments to Personal Information, or
         complaints alleging a privacy breach, contact may be established with the designated
         Company representative:
       </p>
-      <ul className="list-disc space-y-2 pl-6">
+      <ul className="list-disc space-y-2 rounded-xl border border-[#EFE6CC] bg-white py-3.5 pl-9 pr-4">
         <li>
           <strong className="font-bold text-[#101828]">Name:</strong> Dr. Paveen Goswami
         </li>
         <li>
           <strong className="font-bold text-[#101828]">E-mail ID:</strong>{' '}
-          <a href="mailto:cs@pathline.in" className="text-[#1D4ED8] underline">
+          <a href="mailto:cs@pathline.in" className="font-semibold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
             cs@pathline.in
           </a>
         </li>
         <li>
           <strong className="font-bold text-[#101828]">Mobile:</strong>{' '}
-          <a href="tel:+910123456789" className="text-[#1D4ED8] underline">
+          <a href="tel:+910123456789" className="font-semibold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
             +91 0123456789
           </a>
         </li>
@@ -472,7 +540,7 @@ export const PrivacyPolicyPage: React.FC = () => (
       <p>
         Subject to applicable terms and conditions, upon receipt of a written request forwarded by
         the User to{' '}
-        <a href="mailto:cs@pathline.in" className="text-[#1D4ED8] underline">
+        <a href="mailto:cs@pathline.in" className="font-semibold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
           cs@pathline.in
         </a>
         , the User’s Personal Information shall be purged by PATHLINE, except where retention is
@@ -483,9 +551,15 @@ export const PrivacyPolicyPage: React.FC = () => (
       </p>
     </section>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        10. Laws Governing This Policy and Manner of Dispute Resolution
+    <section
+      id="section-10"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          10
+        </span>
+        <span>10. Laws Governing This Policy and Manner of Dispute Resolution</span>
       </h2>
       <p>
         This Privacy Policy alongside the Terms and Conditions of Use shall be regulated by and
@@ -503,7 +577,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         document to the identical extent and under identical conditions governing conventional
         business documentation originally produced and archived in print format.
       </p>
-      <p className="pt-2 font-medium text-[#101828]">
+      <p className="border-t border-[#EFE6CC] pt-3 font-semibold text-[#101828]">
         © 2026 Pathline Diagnostic Lab. All rights reserved.
       </p>
     </section>

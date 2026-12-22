@@ -416,6 +416,10 @@ export function App() {
               <Route path="/refund-policy" element={<RefundPolicyPage />} />
               <Route path="/phlebo-portal-policy" element={<PhleboPortalPolicyPage />} />
               <Route
+                path="/lab-portal-policy"
+                element={<Navigate to="/phlebo-portal-policy" replace />}
+              />
+              <Route
                 path="/cancellation-policy"
                 element={
                   <InfoPage

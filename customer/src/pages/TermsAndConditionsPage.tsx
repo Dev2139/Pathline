@@ -1,5 +1,14 @@
 import React from 'react';
-import { LegalPolicyLayout } from '../components/legal/LegalPolicyLayout';
+import { LegalPolicyLayout, type LegalPolicySectionLink } from '../components/legal/LegalPolicyLayout';
+
+const TERMS_SECTIONS: LegalPolicySectionLink[] = [
+  { id: 'terms-1', label: '1. Core Conditions & Eligibility' },
+  { id: 'terms-2', label: '2. Who May Use the Platform' },
+  { id: 'terms-3', label: '3. Scope of Offerings & Diagnostics' },
+  { id: 'terms-4', label: '4. Specialized Services' },
+  { id: 'terms-5', label: '5. Billing, Cancellations & Refunds' },
+  { id: 'terms-6', label: '6. Disclaimers, Liability & Indemnity' },
+];
 
 export const TermsAndConditionsPage: React.FC = () => (
   <LegalPolicyLayout
@@ -8,8 +17,9 @@ export const TermsAndConditionsPage: React.FC = () => (
     canonicalPath="/terms-and-conditions"
     documentTitle="Platform Access & Service Agreement"
     documentSubtitle="(Terms & Conditions)"
+    sections={TERMS_SECTIONS}
   >
-    <p>
+    <p className="rounded-xl border border-[#F3DC9A] border-l-4 border-l-[#FFC700] bg-[#FFFCF2] px-4 py-3 text-[14px] text-[#101828]">
       This document constitutes an electronic record under the Information Technology Act, 2000, as
       amended, and applicable statutory provisions governing electronic records. It is published in
       compliance with Applicable Laws—including the Consumer Protection (E-Commerce) Rules,
@@ -45,9 +55,15 @@ export const TermsAndConditionsPage: React.FC = () => (
       revised terms; check back periodically to stay informed.
     </p>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        Core Conditions &amp; Eligibility
+    <section
+      id="terms-1"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          1
+        </span>
+        <span>Core Conditions &amp; Eligibility</span>
       </h2>
       <p>
         Your use of the Platform, any transactions completed on it, and remotely hosted or managed
@@ -71,9 +87,15 @@ export const TermsAndConditionsPage: React.FC = () => (
       </p>
     </section>
 
-    <section className="space-y-3 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        Who May Use the Platform
+    <section
+      id="terms-2"
+      className="scroll-mt-28 space-y-3 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          2
+        </span>
+        <span>Who May Use the Platform</span>
       </h2>
       <p>
         By accessing the Platform or requesting Services, you affirm that you have full legal
@@ -93,13 +115,21 @@ export const TermsAndConditionsPage: React.FC = () => (
       </ul>
     </section>
 
-    <section className="space-y-4 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        Scope of Offerings &amp; Diagnostics
+    <section
+      id="terms-3"
+      className="scroll-mt-28 space-y-4 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          3
+        </span>
+        <span>Scope of Offerings &amp; Diagnostics</span>
       </h2>
 
       <div className="space-y-3">
-        <h3 className="font-heading text-base font-bold text-[#101828]">Available Offerings</h3>
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+          Available Offerings
+        </h3>
         <p>
           Using the Platform allows you to request specific offerings depending on context
           (&quot;Services&quot;):
@@ -126,7 +156,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-3">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           Diagnostic &amp; Lab Testing Rules
         </h3>
         <ul className="list-disc space-y-2.5 pl-6">
@@ -161,7 +191,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-3">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           Scheduling, Turnaround &amp; Delays
         </h3>
         <p>
@@ -207,7 +237,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-3">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           Consumables &amp; Transportation Charges (C&amp;T Charges)
         </h3>
         <ol className="list-decimal space-y-2 pl-6">
@@ -240,11 +270,21 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
     </section>
 
-    <section className="space-y-4 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">Specialized Services</h2>
+    <section
+      id="terms-4"
+      className="scroll-mt-28 space-y-4 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          4
+        </span>
+        <span>Specialized Services</span>
+      </h2>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">Radiology Bookings</h3>
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+          Radiology Bookings
+        </h3>
         <ul className="list-disc space-y-2 pl-6">
           <li>
             You can reserve radiology tests via the Website or app through partner radiology
@@ -267,7 +307,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           Nutrition &amp; Diet Consultations
         </h3>
         <ul className="list-disc space-y-2 pl-6">
@@ -292,7 +332,9 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">Herbal Supplements</h3>
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+          Herbal Supplements
+        </h3>
         <ul className="list-disc space-y-2 pl-6">
           <li>
             Herbal supplements may be ordered on the Platform subject to these terms, with order IDs
@@ -317,13 +359,19 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
     </section>
 
-    <section className="space-y-4 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        Billing, Cancellations, Refunds &amp; Retests
+    <section
+      id="terms-5"
+      className="scroll-mt-28 space-y-4 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          5
+        </span>
+        <span>Billing, Cancellations, Refunds &amp; Retests</span>
       </h2>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           Payments &amp; Promo Credits
         </h3>
         <ul className="list-disc space-y-2.5 pl-6">
@@ -367,7 +415,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           Personal Data &amp; Privacy
         </h3>
         <p>
@@ -382,7 +430,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           Rescheduling &amp; Cancellations
         </h3>
         <p>
@@ -400,7 +448,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           Retesting &amp; Quality Review
         </h3>
         <ul className="list-disc space-y-2 pl-6">
@@ -423,7 +471,9 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">Refunds</h3>
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+          Refunds
+        </h3>
         <ul className="list-disc space-y-2 pl-6">
           <li>
             Refunds are granted only when the quality team&apos;s validation confirms a substantiated
@@ -447,13 +497,19 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
     </section>
 
-    <section className="space-y-4 pt-2">
-      <h2 className="font-heading text-lg font-extrabold text-[#101828]">
-        Disclaimers, Liability &amp; Indemnity
+    <section
+      id="terms-6"
+      className="scroll-mt-28 space-y-4 rounded-2xl border border-[#EFE6CC] bg-[#FFFCF2]/45 p-5 sm:p-6"
+    >
+      <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-xs font-extrabold text-[#92400E]">
+          6
+        </span>
+        <span>Disclaimers, Liability &amp; Indemnity</span>
       </h2>
 
       <div className="space-y-3">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           Platform Disclaimers &amp; Limitation of Liability
         </h3>
         <p>
@@ -495,7 +551,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-3">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           No Medical Advice or Doctor-Patient Relationship
         </h3>
         <p>
@@ -519,7 +575,9 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">Indemnity</h3>
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+          Indemnity
+        </h3>
         <ol className="list-decimal space-y-2 pl-6">
           <li>
             You agree to indemnify, defend, and hold harmless PATTHLINE and its directors, officers,
@@ -535,7 +593,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           Limitation of Liability and Indemnification
         </h3>
         <ul className="list-disc space-y-2.5 pl-6">
@@ -591,7 +649,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
           Proprietary Rights and Content Ownership
         </h3>
         <ul className="list-disc space-y-2.5 pl-6">
@@ -642,7 +700,9 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="font-heading text-base font-bold text-[#101828]">General Provisions</h3>
+        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+          General Provisions
+        </h3>
         <ul className="list-disc space-y-2.5 pl-6">
           <li>
             <strong className="font-bold text-[#101828]">Service Modifications:</strong> The Company
