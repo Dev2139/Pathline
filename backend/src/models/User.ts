@@ -4,6 +4,7 @@ import type { AccountStatus, PortalAudience } from '@pathline/shared-types';
 export interface IUser extends Document {
   email?: string;
   phone?: string;
+  collectionReceiptMobile?: string;
   fullName: string;
   passwordHash?: string;
   role: string;
@@ -36,6 +37,7 @@ const userSchema = new Schema<IUser>(
   {
     email: { type: String, sparse: true, unique: true, lowercase: true, trim: true },
     phone: { type: String, sparse: true, unique: true, trim: true },
+    collectionReceiptMobile: { type: String, select: false },
     fullName: { type: String, required: true, trim: true },
     passwordHash: { type: String },
     role: { type: String, required: true },

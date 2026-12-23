@@ -17,6 +17,8 @@ import { bhashSmsProvider } from './BhashSMSProvider.js';
 import { SMSTemplateRegistry } from './SMSTemplateRegistry.js';
 import { SMSTemplateRenderer } from './SMSTemplateRenderer.js';
 import { SmsNotificationRecordModel } from '../../models/SmsNotification.js';
+import { decryptDocumentBuffer } from '../../utils/documentSecurity.js';
+import { collectionRoute } from '../dedicatedCollection.js';
 
 const runtimeFallbackOtpSecret = crypto.randomBytes(32).toString('hex');
 
@@ -109,6 +111,8 @@ export class OTPService {
       status: string;
       collectionMethod?: string;
       assignedAgentId?: mongoose.Types.ObjectId;
+      dedicatedAgentUserId?: mongoose.Types.ObjectId;
+      managingAdminId?: mongoose.Types.ObjectId;
       customerId?: mongoose.Types.ObjectId;
       patientName: string;
       customerPhoneMasked?: string;
@@ -173,6 +177,22 @@ export class OTPService {
       );
     }
 
+    if (b.dedicatedAgentUserId) {
+      if (String(b.customerId) !== collectionRoute.customer ||
+          String(b.dedicatedAgentUserId) !== collectionRoute.agentUser ||
+          String(b.assignedAgentId) !== collectionRoute.agent ||
+          String(b.managingAdminId) !== collectionRoute.admin) {
+        throw new AppError('Receiving team does not match this collection.', 403, 'INVALID_TEAM');
+      }
+      const receiver = await UserModel.findOne({
+        _id: b.managingAdminId, portalScope: 'admin', status: 'ACTIVE',
+      }).select('fullName +collectionReceiptMobile').lean();
+      const phone10 = receiver?.collectionReceiptMobile &&
+        normalizeIndianMobile10(decryptDocumentBuffer(receiver.collectionReceiptMobile).toString());
+      if (!receiver || !phone10) throw new AppError('Receiving mobile is unavailable.', 422, 'RECEIVER_UNAVAILABLE');
+      return { recipientType: 'LAB_RECEIVER', recipientId: receiver._id, recipientName: receiver.fullName, phone10 };
+    }
+
     // Look up authorized receiving staff user at the target laboratory, fallback to laboratory contactPersonMobile / contactPhone
     const lab = b.laboratoryId
       ? await LaboratoryModel.findById(b.laboratoryId)
@@ -224,6 +244,11 @@ export class OTPService {
       throw new AppError('Booking not found.', 404, 'BOOKING_NOT_FOUND');
     }
 
+    if (booking.dedicatedAgentUserId && (input.purpose === 'SAMPLE_PICKUP'
+      ? booking.status !== 'AGENT_ARRIVED' || booking.pickupOtpVerifiedAt
+      : !['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(booking.status) || booking.dropoffOtpVerifiedAt)) {
+      throw new AppError('This verification stage is closed.', 409, 'INVALID_STAGE');
+    }
     const resolved = await this.resolveAuthorizedRecipient({
       purpose: input.purpose,
       booking,
@@ -290,6 +315,7 @@ export class OTPService {
     const idempotencyKey = `otp:${challengeId}`;
 
     // Send SMS synchronously for OTP latency while storing only masked metadata (NEVER store raw OTP body)
+    const otpHash = hashOtpValue(otp, challengeId, input.purpose);
     const providerRes = await bhashSmsProvider.sendSms({
       phone10: resolved.phone10,
       text: rendered.renderedText,
@@ -329,6 +355,9 @@ export class OTPService {
       isTestDispatch: providerRes.simulated || env.SMS_TEST_MODE,
     });
 
+    if (booking.dedicatedAgentUserId && providerRes.simulated) {
+      throw new AppError('SMS delivery is unavailable. Contact operations before continuing.', 503, 'SMS_UNAVAILABLE');
+    }
     if (!providerRes.accepted) {
       throw new AppError(
         providerRes.errorMessage || 'Failed to dispatch OTP SMS via provider.',
@@ -348,7 +377,7 @@ export class OTPService {
       authorizedRecipientName: resolved.recipientName,
       maskedRecipientPhone: maskIndianMobile(resolved.phone10),
       recipientPhoneHash: hashPhoneReference(resolved.phone10),
-      otpHash: hashOtpValue(otp, challengeId, input.purpose),
+      otpHash,
       expiresAt,
       failedAttempts: 0,
       maxAttempts: env.OTP_MAX_ATTEMPTS,
@@ -447,6 +476,16 @@ export class OTPService {
 
     if (String(challenge.authorizedActorId) !== String(input.actorId)) {
       throw new AppError('OTP challenge belongs to a different authorized agent.', 403, 'OTP_ACTOR_MISMATCH');
+    }
+    if (booking.dedicatedAgentUserId) {
+      const recipient = await this.resolveAuthorizedRecipient({ purpose: input.purpose, booking, actorId: input.actorId });
+      if (String(challenge.authorizedRecipientId) !== String(recipient.recipientId) ||
+          challenge.recipientPhoneHash !== hashPhoneReference(recipient.phone10) ||
+          (input.purpose === 'SAMPLE_PICKUP' ? booking.status !== 'AGENT_ARRIVED' || booking.pickupOtpVerifiedAt
+            : !['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(booking.status) || booking.dropoffOtpVerifiedAt)) {
+        throw new AppError('OTP no longer matches this collection.', 409, 'OTP_NO_LONGER_VALID');
+      }
+      booking.$where = { status: booking.status, assignedAgentId: booking.assignedAgentId };
     }
 
     const now = new Date();

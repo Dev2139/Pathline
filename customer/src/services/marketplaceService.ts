@@ -187,6 +187,7 @@ interface BackendLab {
 }
 
 interface BackendBooking {
+  dedicatedAgentUserId?: string;
   collectionMethod?: 'HOME' | 'LAB_VISIT';
   _id: string;
   bookingNumber: string;
@@ -479,6 +480,7 @@ function mapBooking(b: BackendBooking): CustomerBooking {
     items: b.testsSummary.map((name) => ({ name, pricePaise: b.totalPaise })),
     totalPaise: b.totalPaise,
     collectionMethod: b.collectionMethod,
+    requiresCollectionOtp: Boolean(b.dedicatedAgentUserId),
     agentName: b.assignedAgentName,
     pickupOtpVerifiedAt: b.pickupOtpVerifiedAt,
     dropoffOtpVerifiedAt: b.dropoffOtpVerifiedAt,

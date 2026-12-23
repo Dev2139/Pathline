@@ -15,6 +15,8 @@ import { PhleboAreaRequestModel } from '../../models/ControlTower.js';
 import { SupportTicketModel } from '../../models/Finance.js';
 import { EarningTransactionModel } from '../../models/Earnings.js';
 import { NotificationModel } from '../../models/Identity.js';
+import { OTPService } from '../../services/sms/OTPService.js';
+import { WorkflowOtpChallengeModel } from '../../models/SmsNotification.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
@@ -460,7 +462,7 @@ agentRouter.get('/assignments', async (req, res, next) => {
       ],
     })
       .select(
-        'bookingNumber status city pincode appointmentDate appointmentSlot laboratoryName laboratoryId testsSummary addressSummary patientName customerPhoneMasked collectionLocation totalPaise paymentStatus paymentCollectionMode paymentCollectionRef leadSource assignedAgentId createdByAgentId pinVerifiedAt pickupOtpVerifiedAt dropoffOtpVerifiedAt dropoffOtpVerifiedByName handover.receiverName handover.receiverStaffId handover.sealIntact handover.coldChainConfirmed handover.specimenCondition handover.notes handover.handedOverAt',
+        'dedicatedAgentUserId bookingNumber status city pincode appointmentDate appointmentSlot laboratoryName laboratoryId testsSummary addressSummary patientName customerPhoneMasked collectionLocation totalPaise paymentStatus paymentCollectionMode paymentCollectionRef leadSource assignedAgentId createdByAgentId pinVerifiedAt pickupOtpVerifiedAt dropoffOtpVerifiedAt dropoffOtpVerifiedByName handover.receiverName handover.receiverStaffId handover.sealIntact handover.coldChainConfirmed handover.specimenCondition handover.notes handover.handedOverAt',
       )
       .sort({ appointmentDate: -1, createdAt: -1 })
       .limit(120)
@@ -473,6 +475,13 @@ agentRouter.get('/assignments', async (req, res, next) => {
       .select('bookingId barcode containerType condition status')
       .lean();
     const sampleByBooking = new Map(samples.map((s) => [String(s.bookingId), s]));
+    const activeIds = bookings.filter(b => b.dedicatedAgentUserId &&
+      ['AGENT_ARRIVED', 'SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(b.status)).map(b => b._id);
+    const challenges = activeIds.length ? await WorkflowOtpChallengeModel.find({
+      bookingId: { $in: activeIds }, authorizedActorId: principal.agentId,
+      status: 'PENDING', expiresAt: { $gt: new Date() },
+    }).select('bookingId purpose authorizedRecipientName maskedRecipientPhone lastSentAt expiresAt resendCount maxResends failedAttempts maxAttempts')
+      .sort({ createdAt: -1 }).lean() : [];
 
     // Hide full address & patient contact before assignment acceptance or for lead-only orders assigned elsewhere
     const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -484,6 +493,8 @@ agentRouter.get('/assignments', async (req, res, next) => {
       .map((b) => {
         const isAssignedToMe = String(b.assignedAgentId ?? '') === principal.agentId;
         const isPendingOffer = b.status === 'AGENT_ASSIGNMENT_PENDING';
+        const challenge = challenges.find(c => String(c.bookingId) === String(b._id) &&
+          c.purpose === (b.status === 'AGENT_ARRIVED' ? 'SAMPLE_PICKUP' : 'SAMPLE_DROPOFF'));
         const hidePii = isPendingOffer || !isAssignedToMe;
         const sample = sampleByBooking.get(String(b._id));
         const expectedEarningPaise = getBookingExpectedRatePaise(b.leadSource, runtimeConfig);
@@ -509,6 +520,8 @@ agentRouter.get('/assignments', async (req, res, next) => {
           paymentCollectionRef: b.paymentCollectionRef,
           leadSource: b.leadSource ?? 'CUSTOMER_DIRECT',
           isAssignedToMe,
+          requiresCollectionOtp: Boolean(b.dedicatedAgentUserId),
+          activeOtp: challenge ? { ...challenge, resendAvailableAt: new Date(challenge.lastSentAt.getTime() + env.OTP_RESEND_COOLDOWN_SECONDS * 1000) } : null,
           isLeadGeneratedByMe: String(b.createdByAgentId ?? '') === principal.agentId,
           pinVerifiedAt: b.pinVerifiedAt ?? null,
           pickupOtpVerifiedAt: b.pickupOtpVerifiedAt ?? null,
@@ -765,6 +778,9 @@ agentRouter.post('/assignments/:id/verify-pin', async (req, res, next) => {
     if (!isOwner) {
       throw new AppError('This assignment is not assigned to you.', 403, 'NOT_ASSIGNED_TO_AGENT');
     }
+    if (booking.dedicatedAgentUserId) {
+      throw new AppError('Verify the patient SMS code for this collection.', 409, 'PICKUP_OTP_REQUIRED');
+    }
     if (booking.status !== 'AGENT_ARRIVED') {
       throw new AppError('PIN verification is allowed only after arrival.', 409, 'INVALID_STAGE');
     }
@@ -863,6 +879,8 @@ agentRouter.post('/assignments/:id/status', async (req, res, next) => {
     }
 
     if (!['AGENT_EN_ROUTE','AGENT_ARRIVED','SAMPLE_COLLECTED','SAMPLE_IN_TRANSIT','COLLECTION_FAILED'].includes(nextStatus)
+        || (nextStatus === 'SAMPLE_COLLECTED' && booking.dedicatedAgentUserId &&
+          (!booking.pickupOtpVerifiedAt || String(booking.pickupOtpVerifiedByAgentId) !== principal.agentId))
         || (nextStatus === 'SAMPLE_COLLECTED' && (!booking.pinVerifiedAt || String(booking.pinVerifiedByAgentId) !== principal.agentId))
         || !canTransitionBookingState(booking.status, nextStatus as BookingState)) {
       throw new AppError(
@@ -959,6 +977,15 @@ agentRouter.post('/assignments/:id/status', async (req, res, next) => {
     }
     });
 
+    if (nextStatus === 'AGENT_ARRIVED' && booking.dedicatedAgentUserId) {
+      // Only the committed arrival transition sends SMS. A failed send can be retried from the assignment.
+      const sent = await OTPService.sendOrResendChallenge({
+        purpose: 'SAMPLE_PICKUP', bookingId: String(booking._id),
+        actorId: principal.agentId, actorRole: 'COLLECTION_AGENT',
+      }).then(() => true, () => false);
+      emitSyncEvent('booking:updated', { bookingNumber: booking.bookingNumber, status: booking.status }, { agentId: principal.agentId });
+      return sendSuccess(req, res, { ...booking.toObject(), pickupOtpSent: sent });
+    }
     if (['AGENT_EN_ROUTE', 'SAMPLE_COLLECTED', 'COLLECTION_FAILED'].includes(nextStatus)) {
       if (booking.customerId) {
         const custUser = await UserModel.findOne({ customerAccountId: booking.customerId })

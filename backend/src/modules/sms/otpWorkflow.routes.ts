@@ -270,10 +270,14 @@ otpWorkflowRouter.get('/booking/:bookingId/status', authenticateAnyOtpViewer as 
     }
 
     const booking = await BookingModel.findById(bookingId)
-      .select('bookingNumber assignedAgentId laboratoryId laboratoryName status pickupOtpVerifiedAt dropoffOtpVerifiedAt dropoffOtpVerifiedByName')
+      .select('bookingNumber assignedAgentId dedicatedAgentUserId managingAdminId laboratoryId laboratoryName status pickupOtpVerifiedAt dropoffOtpVerifiedAt dropoffOtpVerifiedByName')
       .lean();
     if (!booking) throw new AppError('Booking not found.', 404, 'BOOKING_NOT_FOUND');
 
+    if (booking.dedicatedAgentUserId && viewer.portalScope === 'admin' &&
+        String(booking.managingAdminId) !== viewer.userId) {
+      throw new AppError('Forbidden.', 403, 'FORBIDDEN');
+    }
     if (viewer.portalScope === 'agent') {
       if (!booking.assignedAgentId || String(booking.assignedAgentId) !== String(viewer.agentId)) {
         throw new AppError('Unauthorized to view OTP status for this assignment.', 403, 'FORBIDDEN');

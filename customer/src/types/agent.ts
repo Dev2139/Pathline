@@ -76,11 +76,18 @@ export interface AgentAssignmentDto {
   isLeadGeneratedByMe?: boolean;
   pinVerifiedAt?: string | null;
   pickupOtpVerifiedAt?: string | null;
+  requiresCollectionOtp?: boolean;
+  pickupOtpSent?: boolean;
+  activeOtp?: ActiveWorkflowOtp | null;
   dropoffOtpVerifiedAt?: string | null;
   dropoffOtpVerifiedByName?: string | null;
   handover?: AgentHandoverDto | null;
   sample?: AgentAssignmentSamplePreview | null;
 }
+
+export type ActiveWorkflowOtp = Pick<WorkflowOtpChallengeViewDto,
+  'authorizedRecipientName' | 'maskedRecipientPhone' | 'expiresAt' | 'resendAvailableAt' |
+  'resendCount' | 'maxResends' | 'failedAttempts' | 'maxAttempts'> & { simulated?: boolean };
 
 export interface WorkflowOtpChallengeViewDto {
   challengeId: string;

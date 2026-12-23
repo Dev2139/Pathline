@@ -21,6 +21,8 @@ import { HealthPackageModel, TestModel } from '../src/models/Catalogue.js';
 import { logger } from '../src/config/logger.js';
 import { smartping } from '../src/services/smartping.js';
 import { collectionRoute } from '../src/services/dedicatedCollection.js';
+import { bhashSmsProvider } from '../src/services/sms/BhashSMSProvider.js';
+import { WorkflowOtpChallengeModel } from '../src/models/SmsNotification.js';
 
 describe.runIf(process.env.PATHLINE_TEST_MONGO)(
   'Connected customer and operational workflows',
@@ -29,6 +31,8 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
     const api = request(app);
 
     const phone = '9198765432';
+    const receiverPhone = '9876543201';
+    const messages: Array<{ phone10: string; text: string }> = [];
     const city = 'Dehradun',
       state = 'Uttarakhand',
       pincode = '248001';
@@ -76,6 +80,11 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         throw new Error('Local database required');
       await mongoose.connect(uri);
       logger.level = 'error';
+      vi.spyOn(bhashSmsProvider, 'sendSms').mockImplementation(async (sms) => {
+        if (sms.templateKey === 'SAMPLE_PICK_OTP' || sms.templateKey === 'SAMPLE_DROP_OTP')
+          messages.push(sms);
+        return { accepted: true, simulated: false, provider: 'BHASH' };
+      });
       let code = '';
       vi.spyOn(smartping, 'submit').mockImplementation(async (msg) => {
         code = msg.code;
@@ -247,10 +256,34 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         await post(collector, assignment + '/status', { nextStatus: 'PATIENT_VERIFIED' }).expect(
           400,
         );
-        const reveal = await post(customer, 'customer/collection-pin/reveal').expect(200);
-        await post(collector, assignment + '/verify-pin', { pin: reveal.body.data.pin }).expect(
-          200,
-        );
+        if (dedicated) {
+          const pickup = 'otp/sample-pickup/';
+          expect(messages).toHaveLength(1);
+          expect(messages[0].phone10).toBe(phone);
+          const first = messages[0].text.match(/\b\d{6}\b/)![0];
+          await post(customer, 'customer/collection-pin/reveal').expect(409);
+          await post(collector, assignment + '/verify-pin', { pin: '1234' }).expect(409);
+          const queue = await get(collector, 'agent/assignments').expect(200);
+          expect(queue.body.data.find((b: { _id: string }) => b._id === id).activeOtp.purpose).toBe(
+            'SAMPLE_PICKUP',
+          );
+          await post(collector, pickup + 'resend', { bookingId: id }).expect(429);
+          await WorkflowOtpChallengeModel.updateOne(
+            { bookingId: id },
+            { $set: { lastSentAt: new Date(0) } },
+          );
+          await post(collector, pickup + 'resend', { bookingId: id }).expect(200);
+          const otp = messages[1].text.match(/\b\d{6}\b/)![0];
+          if (first !== otp)
+            await post(collector, pickup + 'verify', { bookingId: id, otp: first }).expect(400);
+          await post(collector, pickup + 'verify', { bookingId: id, otp }).expect(200);
+          await post(collector, pickup + 'verify', { bookingId: id, otp }).expect(409);
+        } else {
+          const reveal = await post(customer, 'customer/collection-pin/reveal').expect(200);
+          await post(collector, assignment + '/verify-pin', { pin: reveal.body.data.pin }).expect(
+            200,
+          );
+        }
         await post(collector, assignment + '/collect', {
           containerType: 'Test tube',
           fastingConfirmed: true,
@@ -265,6 +298,18 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       const custody = 'laboratory/samples/' + sample._id + '/custody';
       await post(laboratory, custody, { action: 'ACCEPT' }).expect(409);
       if (dispatch) {
+        if (dedicated) {
+          await post(collector, assignment + '/handover', {
+            receiverName: 'Test Receiver',
+            sealIntact: true,
+            coldChainConfirmed: true,
+          }).expect(409);
+          await post(laboratory, custody, { action: 'RECEIVE' }).expect(409);
+          await post(collector, 'otp/sample-drop/send', { bookingId: id }).expect(200);
+          expect(messages[2].phone10).toBe(receiverPhone);
+          const otp = messages[2].text.match(/\b\d{6}\b/)![0];
+          await post(collector, 'otp/sample-drop/verify', { bookingId: id, otp }).expect(200);
+        }
         await post(collector, assignment + '/handover', {
           receiverName: 'Test Receiver',
           sealIntact: true,
@@ -376,6 +421,15 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       });
       try {
         const assign = 'admin/bookings/' + prior._id + '/assign';
+        const enroll = (token: string, mobile: string) =>
+          api
+            .put('/api/v1/admin/collection-receipt-mobile')
+            .set('Authorization', 'Bearer ' + token)
+            .send({ mobile });
+        await enroll(sameRegion, receiverPhone).expect(403);
+        await enroll(admin, receiverPhone).expect(200);
+        await enroll(admin, phone).expect(409);
+        messages.length = 0;
         await post(sameRegion, assign, { agentId: agent }).expect(409);
         await post(admin, assign, { agentId: agent }).expect(200);
         await post(admin, assign, { agentId: agent }).expect(409);
@@ -412,12 +466,14 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
           (item: { title: string }) => item.title.includes(booking.bookingNumber),
         );
         expect(note).toBeDefined();
-        expect((await get(otherCollector, 'agent/notifications').expect(200)).body.data)
-          .not.toContainEqual(expect.objectContaining({ id: note.id }));
+        expect(
+          (await get(otherCollector, 'agent/notifications').expect(200)).body.data,
+        ).not.toContainEqual(expect.objectContaining({ id: note.id }));
         await post(otherCollector, 'agent/notifications/' + note.id + '/read').expect(404);
         await post(otherCollector, 'agent/notifications/read-all').expect(200);
-        expect((await get(collector, 'agent/notifications').expect(200)).body.data)
-          .toContainEqual(expect.objectContaining({ id: note.id, isRead: false }));
+        expect((await get(collector, 'agent/notifications').expect(200)).body.data).toContainEqual(
+          expect.objectContaining({ id: note.id, isRead: false }),
+        );
         await post(otherCollector, 'agent/assignments/' + booking._id + '/status', {
           nextStatus: 'AGENT_EN_ROUTE',
         }).expect(403);

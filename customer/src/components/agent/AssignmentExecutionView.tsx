@@ -50,7 +50,7 @@ const STAGES = [
   { key: 'AGENT_ASSIGNED', label: 'Accepted' },
   { key: 'AGENT_EN_ROUTE', label: 'En Route' },
   { key: 'AGENT_ARRIVED', label: 'Arrived' },
-  { key: 'PATIENT_VERIFIED', label: 'PIN Verified' },
+  { key: 'PATIENT_VERIFIED', label: 'Patient Verified' },
   { key: 'SAMPLE_COLLECTED', label: 'Collected' },
   { key: 'SAMPLE_IN_TRANSIT', label: 'In Transit' },
 ] as const;
@@ -217,8 +217,9 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
                 <MapPin className="h-5 w-5 text-[#D97706]" /> Step 2: Confirm Doorstep Arrival
               </h3>
               <p className="mt-1 text-xs text-[#475467]">
-                Mark arrived once you reach the patient&apos;s doorstep. This unlocks the customer&apos;s
-                4-digit collection verification PIN on their tracking page.
+                {assignment.requiresCollectionOtp
+                  ? 'Mark arrival at the doorstep to send a one-time code to the patient’s registered mobile.'
+                  : 'Mark arrival at the doorstep to unlock the patient’s collection PIN.'}
               </p>
               <button
                 type="button"
@@ -234,8 +235,10 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
           {assignment.status === 'AGENT_ARRIVED' ? (
             <div className="space-y-4">
               <WorkflowOtpBox
-                title="Step 3A: 6-Digit Patient Sample Pickup OTP (SMS)"
-                subtitle="Send the BHASH SMS OTP to the patient's mobile. Ask the patient to share it only after collection."
+                key={assignment._id}
+                activeOtp={assignment.activeOtp}
+                title="Step 3: Patient pickup OTP"
+                subtitle="Ask the patient for the six-digit SMS code only after sample collection."
                 sendLabel="Send Pickup OTP"
                 verifyLabel="Verify Pickup OTP"
                 verifiedAt={assignment.pickupOtpVerifiedAt}
@@ -249,7 +252,7 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
                 }}
               />
 
-              <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
+              {!assignment.requiresCollectionOtp && <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
                 <h3 className="flex items-center gap-2 font-heading text-base font-extrabold text-[#101828]">
                   <KeyRound className="h-5 w-5 text-[#B45309]" /> Step 3B: Permanent 4-Digit
                   Collection PIN (Fallback)
@@ -278,7 +281,7 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
                     Verify Patient PIN
                   </button>
                 </div>
-              </div>
+              </div>}
             </div>
           ) : null}
 

@@ -994,6 +994,10 @@ laboratoryWorkspaceRouter.post(['/samples/:id/custody','/samples/:id/action'],
       throw new AppError('Specimen does not match this booking.', 409, 'SAMPLE_MISMATCH');
     }
     const receiving = body.action === 'RECEIVE';
+    if (receiving && booking.dedicatedAgentUserId && (!booking.dropoffOtpVerifiedAt ||
+        String(booking.dropoffOtpVerifiedByUserId) !== String(booking.managingAdminId))) {
+      throw new AppError('The collection agent must verify the receiving OTP.', 409, 'DROPOFF_OTP_REQUIRED');
+    }
     const onSite = booking.collectionMethod === 'LAB_VISIT';
     if ((receiving && (sample.status !== (onSite ? 'COLLECTED' : 'IN_TRANSIT') ||
       booking.status !== (onSite ? 'SAMPLE_COLLECTED' : 'SAMPLE_IN_TRANSIT'))) ||

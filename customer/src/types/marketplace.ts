@@ -462,6 +462,7 @@ export interface SavedAddress {
 }
 
 export interface CustomerBooking {
+  requiresCollectionOtp?: boolean;
   collectionMethod?: 'HOME' | 'LAB_VISIT';
   id: string;
   bookingNumber: string;

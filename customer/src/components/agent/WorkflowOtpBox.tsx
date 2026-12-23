@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, KeyRound, RefreshCw, Send, ShieldCheck } from 'lucide-react';
-import type { WorkflowOtpChallengeViewDto } from '../../types/agent';
+import type { ActiveWorkflowOtp, WorkflowOtpChallengeViewDto } from '../../types/agent';
 
 interface WorkflowOtpBoxProps {
+  activeOtp?: ActiveWorkflowOtp | null;
   title: string;
   subtitle: string;
   sendLabel: string;
@@ -21,6 +22,7 @@ interface WorkflowOtpBoxProps {
 }
 
 export const WorkflowOtpBox: React.FC<WorkflowOtpBoxProps> = ({
+  activeOtp,
   title,
   subtitle,
   sendLabel,
@@ -33,7 +35,8 @@ export const WorkflowOtpBox: React.FC<WorkflowOtpBoxProps> = ({
   onResendOtp,
   onVerifyOtp,
 }) => {
-  const [challenge, setChallenge] = useState<WorkflowOtpChallengeViewDto | null>(null);
+  const [sent, setChallenge] = useState<ActiveWorkflowOtp | null>(null);
+  const challenge = sent ?? activeOtp;
   const [otpInput, setOtpInput] = useState('');
   const [cooldownSec, setCooldownSec] = useState(0);
   const [busySend, setBusySend] = useState(false);
@@ -121,15 +124,17 @@ export const WorkflowOtpBox: React.FC<WorkflowOtpBoxProps> = ({
           </h4>
           <p className="mt-0.5 text-xs text-[#475467]">{subtitle}</p>
         </div>
-        <button
-          type="button"
-          disabled={disabled || busySend}
-          onClick={() => void handleSend(false)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#101828] px-3.5 py-2 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] disabled:opacity-50"
-        >
-          <Send className="h-3.5 w-3.5" />
-          {busySend ? 'Sending...' : sendLabel}
-        </button>
+        {!challenge && (
+          <button
+            type="button"
+            disabled={disabled || busySend}
+            onClick={() => void handleSend(false)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#101828] px-3.5 py-2 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] disabled:opacity-50"
+          >
+            <Send className="h-3.5 w-3.5" />
+            {busySend ? 'Sending...' : sendLabel}
+          </button>
+        )}
       </div>
 
       {disabled && disabledReason ? (

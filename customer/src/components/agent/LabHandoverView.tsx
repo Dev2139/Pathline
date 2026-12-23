@@ -100,7 +100,7 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeBooking || !sealIntact) return;
+    if (!activeBooking || !sealIntact || (activeBooking.requiresCollectionOtp && !activeBooking.dropoffOtpVerifiedAt)) return;
     const signatureDataUrl =
       hasSignature && canvasRef.current
         ? canvasRef.current.toDataURL('image/png')
@@ -196,8 +196,12 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
               </div>
 
               <WorkflowOtpBox
+                key={activeBooking._id}
+                activeOtp={activeBooking.activeOtp}
                 title="Laboratory Sample Drop OTP Verification"
-                subtitle="Send the 6-digit Sample Receiving OTP to the authorized lab receiver. Enter it after physical receipt at the accession desk."
+                subtitle={activeBooking.requiresCollectionOtp
+                  ? 'Send a six-digit code to the designated receiving admin. Enter it after physical handover.'
+                  : 'Send the code to the authorized lab receiver and verify it after physical receipt.'}
                 sendLabel="Send Drop OTP"
                 verifyLabel="Verify Drop OTP"
                 verifiedAt={activeBooking.dropoffOtpVerifiedAt}
@@ -318,7 +322,8 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
 
               <button
                 type="submit"
-                disabled={busy || !sealIntact || receiverName.trim().length < 2}
+                disabled={busy || !sealIntact || receiverName.trim().length < 2 ||
+                  (activeBooking.requiresCollectionOtp && !activeBooking.dropoffOtpVerifiedAt)}
                 className="w-full rounded-xl bg-[#101828] py-3 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] disabled:opacity-50"
               >
                 ✓ Complete Chain-of-Custody Handover

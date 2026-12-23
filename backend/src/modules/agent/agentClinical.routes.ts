@@ -166,6 +166,10 @@ agentClinicalRouter.post('/assignments/:id/collect', async (req, res, next) => {
       );
     }
 
+    if (booking.dedicatedAgentUserId && (!booking.pickupOtpVerifiedAt ||
+        String(booking.pickupOtpVerifiedByAgentId) !== principal.agentId)) {
+      throw new AppError('Verify the pickup OTP first.', 409, 'PICKUP_OTP_REQUIRED');
+    }
     const cleanBarcode =
       body.barcode?.trim().toUpperCase() ||
       `BAR-${booking.bookingNumber.slice(-6)}-${Date.now().toString().slice(-4)}`;
@@ -288,6 +292,10 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
       throw new AppError('Not assigned to this agent', 403, 'FORBIDDEN');
     }
 
+    if (booking.dedicatedAgentUserId && (!booking.dropoffOtpVerifiedAt ||
+        String(booking.dropoffOtpVerifiedByUserId) !== String(booking.managingAdminId))) {
+      throw new AppError('Verify the receiving OTP before handover.', 409, 'DROPOFF_OTP_REQUIRED');
+    }
     if (!['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(booking.status)) {
       throw new AppError(
         'Formal Lab Handover requires specimen status to be Collected or In Transit.',

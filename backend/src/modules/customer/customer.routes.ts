@@ -292,7 +292,7 @@ customerRouter.post('/collection-pin/reveal', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
     const booking = await BookingModel.exists({
-      customerId: customer._id, assignedAgentId: { $ne: null }, status: 'AGENT_ARRIVED',
+      customerId: customer._id, assignedAgentId: { $ne: null }, status: 'AGENT_ARRIVED', dedicatedAgentUserId: null,
       collectionMethod: { $ne: 'LAB_VISIT' },
     });
     if (!booking) throw new AppError('Wait until the collection agent arrives.', 409, 'INVALID_STAGE');

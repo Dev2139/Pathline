@@ -305,7 +305,13 @@ export function CollectionAgentPortal({
               onBack={() => navigateSection('assignments')}
               onUpdateStatus={(payload) =>
                 runAction(
-                  () => agentPortalService.updateStatus(selectedAssignment._id, payload),
+                  async () => {
+                    const result = await agentPortalService.updateStatus(selectedAssignment._id, payload);
+                    if (result.pickupOtpSent === false) {
+                      invalidateCore();
+                      throw new Error('Arrival recorded. SMS could not be sent. Retry with Send Pickup OTP.');
+                    }
+                  },
                   `Status updated to ${payload.nextStatus.replace(/_/g, ' ')}`,
                 )
               }

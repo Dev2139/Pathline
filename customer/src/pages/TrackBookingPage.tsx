@@ -181,7 +181,7 @@ export const TrackBookingPage: React.FC = () => {
                 <Clock className="h-3.5 w-3.5" />
                 {booking.appointmentDate} {booking.appointmentSlot}
               </p>
-              {!visit && booking.status === 'AGENT_ARRIVED' && (
+              {!visit && !booking.requiresCollectionOtp && booking.status === 'AGENT_ARRIVED' && (
                 <button type="button" className="mt-3 rounded-xl bg-[#FFC700] px-4 py-2 font-semibold"
                   onClick={async () => {
                     if (pin) { setPin(''); return; }
@@ -223,7 +223,9 @@ export const TrackBookingPage: React.FC = () => {
                 <ShieldCheck className="h-4 w-4" />
                 {visit
                   ? 'Check in at the laboratory.'
-                  : 'Share your 6-digit Sample Pickup OTP (SMS from PATHLI) or doorstep Collection PIN only after sample collection is completed.'}
+                  : booking.requiresCollectionOtp
+                    ? 'When the agent arrives, check your registered mobile for a six-digit OTP. Share it only after sample collection.'
+                    : 'Share your pickup OTP or collection PIN only after sample collection.'}
               </p>
               {booking.smsLifecycle ? (
                 <div className="mt-3 space-y-1 border-t border-[#FDE68A] pt-3 text-[11px] text-[#475467]">
