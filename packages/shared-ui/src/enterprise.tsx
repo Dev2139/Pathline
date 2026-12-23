@@ -83,6 +83,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
+  const profileDrawerRef = useRef<HTMLDivElement>(null);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (!showThemeToggle || typeof window === 'undefined') return false;
     try {
@@ -141,7 +142,10 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
   useEffect(() => {
     if (!profileOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const inTrigger = Boolean(profileRef.current?.contains(target));
+      const inDrawer = Boolean(profileDrawerRef.current?.contains(target));
+      if (!inTrigger && !inDrawer) {
         setProfileOpen(false);
       }
     };
@@ -512,7 +516,10 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
               className="fixed inset-0 bg-[#101828]/35 backdrop-blur-md transition-opacity"
               onClick={() => setProfileOpen(false)}
             />
-            <div className="relative z-10 flex h-full w-full flex-col bg-white shadow-[-16px_0_48px_rgba(16,24,40,0.18)] md:w-1/2">
+            <div
+              ref={profileDrawerRef}
+              className="relative z-10 flex h-full w-full flex-col bg-white shadow-[-16px_0_48px_rgba(16,24,40,0.18)] md:w-1/2"
+            >
               {renderProfileDrawer({ close: () => setProfileOpen(false) })}
             </div>
           </div>

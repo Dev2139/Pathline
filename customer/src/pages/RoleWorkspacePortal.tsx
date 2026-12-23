@@ -438,6 +438,16 @@ export const RoleWorkspacePortal: React.FC<{
         ? 'Collection Partner'
         : 'Administrator';
 
+  const handleWorkspaceLogout = () => {
+    void marketplaceService
+      .logoutCustomer()
+      .catch(() => undefined)
+      .finally(() => {
+        logout();
+        navigate('/login', { replace: true });
+      });
+  };
+
   const shellContent = (
     <EnterpriseShell
       portalTitle={portalSubtitle}
@@ -460,12 +470,7 @@ export const RoleWorkspacePortal: React.FC<{
                   }
                   navigate(`${basePrefix}/${key}`);
                 }}
-                onLogout={() => {
-                  void marketplaceService.logoutCustomer().finally(() => {
-                    logout();
-                    navigate('/login', { replace: true });
-                  });
-                }}
+                onLogout={handleWorkspaceLogout}
                 onClose={close}
               />
             )
@@ -520,12 +525,7 @@ export const RoleWorkspacePortal: React.FC<{
       }
       breadcrumbs={breadcrumbs}
       storageKey={`pathline_ws_${expectedScope}_collapsed`}
-      onLogout={() => {
-        void marketplaceService.logoutCustomer().finally(() => {
-          logout();
-          navigate('/login', { replace: true });
-        });
-      }}
+      onLogout={handleWorkspaceLogout}
       headerRight={
         <div className="flex flex-wrap items-center gap-2">
           {expectedScope === 'agent' ? (
