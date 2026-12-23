@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, Phone, ShieldCheck, User } from 'lucide-react';
 import { toast } from 'sonner';
@@ -33,13 +33,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   // Pending MFA challenge token
   const [mfaToken, setMfaToken] = useState<string | null>(null);
 
-  // Patient OTP fallback toggle (preserved for existing mobile-OTP convenience)
-  const [useMobileOtp, setUseMobileOtp] = useState(false);
   const [phone, setPhone] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState(Array<string>(6).fill(''));
-  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
-  const [resendSeconds, setResendSeconds] = useState(0);
 
   // Registration & Recovery state
   const [fullName, setFullName] = useState('');
@@ -147,17 +141,6 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
     return undefined;
   }, [accessToken, isAuthenticated, mode, pkceChallenge, pkceNext, pkceRedirectUri, silentPrompt]);
 
-  useEffect(() => {
-    setOtpSent(false);
-    setOtp(Array<string>(6).fill(''));
-  }, [mode, phone]);
-
-  useEffect(() => {
-    if (resendSeconds <= 0) return;
-    const t = setTimeout(() => setResendSeconds((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [resendSeconds]);
-
   // Redirect already authenticated users unless completing a PKCE cross-portal redirect
   if (isAuthenticated && storedUser && mode === 'login' && !pkceRedirectUri) {
     if (!storedUser.portalScope || storedUser.portalScope === 'customer') {
@@ -219,6 +202,10 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
       setError('Enter a valid 10-digit Indian mobile number.');
       return;
     }
+    if (dateOfBirth && new Date(`${dateOfBirth}T00:00:00.000Z`).getTime() > Date.now()) {
+      setError('Date of birth cannot be in the future.');
+      return;
+    }
     if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
       setError('Password must be at least 8 characters and include a letter and number.');
       return;
@@ -230,12 +217,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
 
     setWorking(true);
     try {
-      if (!otpSent) {
-        await handleRequestOtp();
-        return;
-      }
       const result = await marketplaceService.registerPatientAccount({
-        code: otp.join(''),
         fullName: fullName.trim(),
         email: email.trim(),
         phone: phone.trim(),
@@ -306,73 +288,6 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
     }
   };
 
-  const handleRequestOtp = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    setError(null);
-    if (!/^[6-9]\d{9}$/.test(phone.trim())) {
-      setError(
-        'Enter a valid 10-digit Indian mobile number.',
-      );
-      return;
-    }
-    setWorking(true);
-    try {
-      const result = await marketplaceService.requestCustomerOtp(phone.trim(), mode === 'register' ? 'register' : 'login', otpSent);
-      setOtpSent(true);
-      setResendSeconds(result.resendInSeconds);
-      setOtp(Array<string>(6).fill(''));
-      window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Unable to send OTP.');
-    } finally {
-      setWorking(false);
-    }
-  };
-
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const code = otp.join('');
-    if (!/^\d{6}$/.test(code)) {
-      setError('Enter the 6-digit OTP.');
-      return;
-    }
-    setWorking(true);
-    try {
-      const authResult = await marketplaceService.verifyCustomerOtp(phone.trim(), code);
-      setSession(
-        {
-          id: authResult.customer.id,
-          name: authResult.customer.fullName || 'Customer',
-          phone: authResult.customer.phone,
-          email: authResult.customer.email || undefined,
-          portalScope: 'customer',
-          canonicalRole: 'PATIENT',
-        },
-        authResult.accessToken,
-      );
-      toast.success('Signed in securely.');
-      navigate(safeRedirect, { replace: true });
-    } catch (verifyError) {
-      setError(verifyError instanceof Error ? verifyError.message : 'Unable to verify OTP.');
-    } finally {
-      setWorking(false);
-    }
-  };
-
-  const handleOtpInput = (index: number, value: string) => {
-    const digit = value.replace(/\D/g, '').slice(-1);
-    setOtp((current) => current.map((item, position) => (position === index ? digit : item)));
-    if (digit && index < 5) otpRefs.current[index + 1]?.focus();
-  };
-
-  const resendButton = (
-    <button type="button" className="text-sm font-semibold text-[#946200] disabled:text-slate-500"
-      disabled={working || resendSeconds > 0} onClick={() => void handleRequestOtp()}>
-      {resendSeconds > 0 ? 'Resend in ' + resendSeconds + 's' : 'Resend OTP'}
-    </button>
-  );
-
   const destinationLabel =
     safeRedirect.includes('/reports')
       ? 'My Reports'
@@ -396,106 +311,14 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
 
         <div className="mt-3 grid grid-cols-1 items-center gap-5 lg:mt-4 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5">
-            {mode === 'login' && !useMobileOtp ? (
-              <>
-                <UnifiedLoginForm
-                  onLogin={handleUnifiedLogin}
-                  onVerifyMfa={handleVerifyMfa}
-                  onForgotPasswordClick={() => navigate(`/forgot-password${redirectQuery}`)}
-                  onRegisterClick={() => navigate(`/register${redirectQuery}`)}
-                  destinationHint={destinationLabel}
-                />
-                <div className="mt-2.5 border-t border-[#F2F4F7] pt-2 text-center">
-                  <button
-                    type="button"
-                    onClick={() => setUseMobileOtp(true)}
-                    className="text-xs font-semibold text-[#667085] hover:text-[#101828] hover:underline"
-                  >
-                    Patient quick sign-in with Mobile OTP instead
-                  </button>
-                </div>
-              </>
-            ) : null}
-
-            {mode === 'login' && useMobileOtp ? (
-              <div className="space-y-4">
-                <div>
-                  <h1 className="text-2xl font-extrabold text-[#101828]">Patient OTP Sign-In</h1>
-                  <p className="mt-1 text-xs text-[#667085]">
-                    Verify your 10-digit mobile number with a one-time SMS code.
-                  </p>
-                </div>
-                {error ? (
-                  <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#DC2626]">
-                    {error}
-                  </div>
-                ) : null}
-                {!otpSent ? (
-                  <form onSubmit={handleRequestOtp} className="space-y-3.5">
-                    <div>
-                      <label htmlFor="otp-mobile" className="block text-xs font-semibold text-[#344054]">
-                        Mobile Number
-                      </label>
-                      <div className="relative mt-1.5">
-                        <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
-                        <input
-                          id="otp-mobile"
-                          type="tel"
-                          maxLength={10}
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                          placeholder="10-digit Indian mobile number"
-                          className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-10 pr-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={working}
-                      className="h-11 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] hover:bg-[#EAB308] disabled:opacity-60"
-                    >
-                      {working ? 'Sending OTP...' : 'Send OTP'}
-                    </button>
-                  </form>
-                ) : (
-                  <form onSubmit={handleVerifyOtp} className="space-y-4">
-                    <div className="flex justify-between gap-1.5">
-                      {otp.map((digit, index) => (
-                        <input
-                          key={index}
-                          ref={(el) => {
-                            otpRefs.current[index] = el;
-                          }}
-                          value={digit}
-                          onChange={(e) => handleOtpInput(index, e.target.value)}
-                          maxLength={1}
-                          inputMode="numeric"
-                          className="h-11 w-10 rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] text-center text-base font-bold text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
-                        />
-                      ))}
-                    </div>
-                    {resendButton}
-                    <button type="button" className="ml-3 text-sm" onClick={() => setOtpSent(false)}>Change number</button>
-                    <button
-                      type="submit"
-                      disabled={working}
-                      className="h-11 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
-                    >
-                      {working ? 'Verifying...' : 'Verify & Sign In'}
-                    </button>
-                  </form>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUseMobileOtp(false);
-                    setError(null);
-                  }}
-                  className="text-xs font-bold text-[#A16207] hover:underline"
-                >
-                  Back to Password Login
-                </button>
-              </div>
+            {mode === 'login' ? (
+              <UnifiedLoginForm
+                onLogin={handleUnifiedLogin}
+                onVerifyMfa={handleVerifyMfa}
+                onForgotPasswordClick={() => navigate(`/forgot-password${redirectQuery}`)}
+                onRegisterClick={() => navigate(`/register${redirectQuery}`)}
+                destinationHint={destinationLabel}
+              />
             ) : null}
 
             {mode === 'register' ? (
@@ -634,20 +457,12 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                       />
                     </div>
                   </div>
-                  {otpSent && <>
-                    <label className="block text-xs font-semibold text-[#344054]">Verification code
-                      <input autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} inputMode="numeric"
-                        value={otp.join('')} onChange={event => setOtp(event.target.value.replace(/[^0-9]/g, '').split(''))}
-                        className="mt-0.5 block h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-sm" />
-                    </label>
-                    {resendButton}
-                  </>}
                   <button
                     type="submit"
                     disabled={working}
                     className="h-10 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] shadow-sm hover:bg-[#EAB308] disabled:opacity-60"
                   >
-                    {working ? 'Please wait...' : otpSent ? 'Create Patient Account' : 'Send OTP'}
+                    {working ? 'Creating Account...' : 'Create Patient Account'}
                   </button>
                   <p className="text-center text-xs text-[#667085]">
                     Already registered?{' '}

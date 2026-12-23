@@ -182,4 +182,17 @@ describe('Unified IAM, Hierarchy RBAC & Security Controls', () => {
     expect(canTransitionBookingState('DRAFT', 'REPORT_PUBLISHED')).toBe(false);
     expect(canTransitionBookingState('CANCELLED', 'AGENT_ASSIGNED')).toBe(false);
   });
+
+  it('allows patient registration payload validation without SMS OTP code', async () => {
+    const res = await request(app).post('/api/v1/auth/register').send({
+      fullName: 'Asha Patel',
+      email: 'asha.patel@example.com',
+      phone: '9876543210',
+      password: 'Password123',
+      dateOfBirth: '2099-01-01',
+      gender: 'Female',
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_DATE_OF_BIRTH');
+  });
 });

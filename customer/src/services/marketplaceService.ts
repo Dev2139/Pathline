@@ -972,7 +972,7 @@ export const marketplaceService = {
   },
 
   async registerPatientAccount(payload: {
-    code: string;
+    code?: string;
     fullName: string;
     email: string;
     phone: string;

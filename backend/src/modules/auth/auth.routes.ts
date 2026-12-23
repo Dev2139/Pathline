@@ -385,9 +385,19 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
       );
     }
 
-    const body = patientRegisterSchema.extend({ phone: mobile, code: otpCode }).parse(req.body);
-    await limitOtpIp(req.ip, 'verify');
-    await consumeOtp(body.phone, 'register', body.code);
+    const body = patientRegisterSchema
+      .extend({ phone: mobile, code: otpCode.optional() })
+      .parse(req.body);
+    const dob = body.dateOfBirth
+      ? new Date(`${body.dateOfBirth}T00:00:00.000Z`)
+      : undefined;
+    if (dob && dob.getTime() > Date.now()) {
+      throw new AppError('Date of birth cannot be in the future.', 400, 'INVALID_DATE_OF_BIRTH');
+    }
+    if (body.code) {
+      await limitOtpIp(req.ip, 'verify');
+      await consumeOtp(body.phone, 'register', body.code);
+    }
     const normalizedEmail = body.email.toLowerCase();
     const normalizedPhone = normalizePhone(body.phone);
 
@@ -402,13 +412,6 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
       );
     }
 
-    const dob = body.dateOfBirth
-      ? new Date(`${body.dateOfBirth}T00:00:00.000Z`)
-      : undefined;
-    if (dob && dob.getTime() > Date.now()) {
-      throw new AppError('Date of birth cannot be in the future.', 400, 'INVALID_DATE_OF_BIRTH');
-    }
-
     const passwordHash = await argon2.hash(body.password);
 
     const conflict = await CustomerAccountModel.exists({
@@ -416,7 +419,7 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
     });
     if (conflict) throw new AppError('Unable to register. Try signing in.', 409, 'ACCOUNT_ALREADY_EXISTS');
     const customer = await CustomerAccountModel.create({
-        phoneVerifiedAt: new Date(),
+        ...(body.code ? { phoneVerifiedAt: new Date() } : {}),
         phone: normalizedPhone,
         email: normalizedEmail,
         fullName: body.fullName,
