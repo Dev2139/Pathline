@@ -6,7 +6,6 @@ import { CollectionAgentModel } from '../../models/Partner.js';
 import { CollectionPartnerApplicationModel } from '../../models/CollectionOnboarding.js';
 import { BookingModel } from '../../models/Operations.js';
 import { RewardLedgerModel, TroubleshootingArticleModel } from '../../models/ControlTower.js';
-import { CompensationRuleModel } from '../../models/Earnings.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { recordAuditLog } from '../../middleware/auth.js';
 import {
@@ -63,36 +62,6 @@ function maskAccountNumber(raw?: string): string | undefined {
   if (digits.length <= 4) return digits;
   return `•••• ${digits.slice(-4)}`;
 }
-
-const DEFAULT_SOP_MANUALS = [
-  {
-    id: 'sop-collection-manual',
-    title: 'Standard Sample Collection Manual & Operational Guidelines',
-    category: 'SOP Manual',
-    description:
-      'Step-by-step protocol covering doorstep verification PIN, vacutainer tube order of draw, barcode sealing, cold-chain gel packs, and Lab CoC handover.',
-    updatedAt: 'Pathline Clinical QC v2.6',
-    highlights: [
-      'Always verify the 4-digit Customer Collection PIN inside the app before opening sterile supplies.',
-      'Order of draw: Citrate (Light Blue) -> Clot/SST (Red/Yellow) -> Heparin -> EDTA (Lavender) -> Fluoride (Grey).',
-      'Gently invert EDTA and Citrate tubes 8–10 times immediately; never shake.',
-      'Attach unique barcoded label on the tube body prior to sealing in the 2°C–8°C secondary pouch.',
-    ],
-  },
-  {
-    id: 'sop-awards-policy',
-    title: 'Awards, Rewards, Cashback & Benefit Policy',
-    category: 'Awards & Incentives Policy',
-    description:
-      'Official eligibility criteria and benefit breakdown across Gold Champion, Silver Specialist, and Business Catalyst milestones.',
-    updatedAt: 'Pathline Partner Operations',
-    highlights: [
-      'Gold Champion Tier: Complete 100 Lead + Self-Collect deliveries in 180 days to unlock ₹30L Term Insurance & bonus rates.',
-      'Silver Specialist Tier: Achieve 125 doorstep deliveries in 90 days for ₹10L cover, streak recharge & Silver Coin rewards.',
-      'Business Catalyst: Submit 10 verified Lead-Only orders collected by pool partners for instant referral credits.',
-    ],
-  },
-];
 
 const CURATED_FIELD_GUIDES = [
   {

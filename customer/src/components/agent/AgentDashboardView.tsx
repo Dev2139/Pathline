@@ -564,7 +564,12 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                 <CartesianGrid strokeDasharray="3 3" stroke="#E4E7EC" />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
                 <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                <Tooltip formatter={(value: number) => [`₹${value.toLocaleString('en-IN')}`, 'Earnings']} />
+                <Tooltip
+                  formatter={(value) => [
+                    `₹${Number(value ?? 0).toLocaleString('en-IN')}`,
+                    'Earnings',
+                  ]}
+                />
                 <Area
                   type="monotone"
                   dataKey="earningsInr"
