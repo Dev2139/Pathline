@@ -31,7 +31,6 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
     const api = request(app);
 
     const phone = '9198765432';
-    const receiverPhone = '9876543201';
     const messages: Array<{ phone10: string; text: string }> = [];
     const city = 'Dehradun',
       state = 'Uttarakhand',
@@ -85,15 +84,9 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
           messages.push(sms);
         return { accepted: true, simulated: false, provider: 'BHASH' };
       });
-      let code = '';
-      vi.spyOn(smartping, 'submit').mockImplementation(async (msg) => {
-        code = msg.code;
-        return { accepted: true };
-      });
-      await post('', 'auth/send-otp', { phone, purpose: 'register' }).expect(200);
+      const loginSms = vi.spyOn(smartping, 'submit');
       const login = await post('', 'auth/register', {
         phone,
-        code,
         email: 'patient@example.test',
         password: 'TestPatient#42',
         fullName: 'Test Patient',
@@ -101,6 +94,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         gender: 'Other',
       }).expect(201);
       customer = login.body.data.accessToken;
+      expect(loginSms).not.toHaveBeenCalled();
       await get(customer, 'auth/me').expect(200);
       const patients = await get(customer, 'customer/patients').expect(200);
       expect(patients.body.data[0].relationship).toBe('Self');
@@ -299,16 +293,8 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       await post(laboratory, custody, { action: 'ACCEPT' }).expect(409);
       if (dispatch) {
         if (dedicated) {
-          await post(collector, assignment + '/handover', {
-            receiverName: 'Test Receiver',
-            sealIntact: true,
-            coldChainConfirmed: true,
-          }).expect(409);
-          await post(laboratory, custody, { action: 'RECEIVE' }).expect(409);
-          await post(collector, 'otp/sample-drop/send', { bookingId: id }).expect(200);
-          expect(messages[2].phone10).toBe(receiverPhone);
-          const otp = messages[2].text.match(/\b\d{6}\b/)![0];
-          await post(collector, 'otp/sample-drop/verify', { bookingId: id, otp }).expect(200);
+          await post(collector, 'otp/sample-drop/send', { bookingId: id }).expect(410);
+          expect(messages).toHaveLength(2);
         }
         await post(collector, assignment + '/handover', {
           receiverName: 'Test Receiver',
@@ -421,19 +407,13 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       });
       try {
         const assign = 'admin/bookings/' + prior._id + '/assign';
-        const enroll = (token: string, mobile: string) =>
-          api
-            .put('/api/v1/admin/collection-receipt-mobile')
-            .set('Authorization', 'Bearer ' + token)
-            .send({ mobile });
-        await enroll(sameRegion, receiverPhone).expect(403);
-        await enroll(admin, receiverPhone).expect(200);
-        await enroll(admin, phone).expect(409);
         messages.length = 0;
         await post(sameRegion, assign, { agentId: agent }).expect(409);
         await post(admin, assign, { agentId: agent }).expect(200);
         await post(admin, assign, { agentId: agent }).expect(409);
         const order = await checkout('HOME', 'exclusive-collection').expect(201);
+        expect(messages).toHaveLength(0);
+        expect(smartping.submit).not.toHaveBeenCalled();
         const booking = order.body.data.bookings[0];
         await checkout('HOME', 'exclusive-collection').expect(200);
         expect(booking.assignedAgentId).toBe(String(agent));
@@ -635,6 +615,9 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       await update({ status: 'CONTACTED' }).expect(200);
       const booking = await BookingModel.findOne({ collectionMethod: 'HOME' }).orFail();
       const data = { status: 'CONVERTED', bookingNumber: booking.bookingNumber };
+      // Registration alone does not establish phone ownership for callback matching.
+      await update(data).expect(409);
+      await CustomerAccountModel.updateOne({ phone }, { $set: { phoneVerifiedAt: new Date() } });
       await update(data).expect(200);
       await update(data).expect(409);
     });

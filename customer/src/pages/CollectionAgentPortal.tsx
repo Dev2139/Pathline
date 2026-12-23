@@ -383,7 +383,6 @@ export function CollectionAgentPortal({
           <LabHandoverView
             assignments={assignmentsQ.data ?? []}
             busy={busyAction}
-            onDropOtpVerified={invalidateCore}
             onSubmitHandover={(id, payload) =>
               runAction(
                 () => agentPortalService.submitLabHandover(id, payload),

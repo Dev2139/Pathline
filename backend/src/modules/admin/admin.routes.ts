@@ -31,9 +31,6 @@ import { computeRealPackageAnalytics } from '../../utils/packageRankingEngine.js
 import { buildActiveStateRegexList } from '../../utils/franchiseCatalogue.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
 import { collectionRoute, usesDedicatedCollection, routeCollection, notifyCollectionTeam } from '../../services/dedicatedCollection.js';
-import { encryptDocumentBuffer, decryptDocumentBuffer } from '../../utils/documentSecurity.js';
-import { maskIndianMobile, SMSConfigurationValidator } from '../../services/sms/SMSConfigurationValidator.js';
-import { env as smsEnv } from '../../config/env.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { ServiceAreaModel } from '../../models/Location.js';
 import { UserModel } from '../../models/User.js';
@@ -61,32 +58,6 @@ export const adminRouter: RouterType = Router();
 adminRouter.use(authenticatePortal(['admin', 'super-admin']));
 
 const DEFAULT_SLA_MINUTES = 10;
-
-// Set the designated team's receiving phone once, independently of login and recovery.
-adminRouter.put('/collection-receipt-mobile', requirePermission('bookings.manage'), async (req, res, next) => {
-  try {
-    if (req.principal?.userId !== collectionRoute.admin || req.principal.portalScope !== 'admin')
-      throw new AppError('Only the designated receiving manager can enroll this number.', 403, 'FORBIDDEN');
-    const { mobile } = z.object({ mobile: z.string().regex(/^[6-9]\d{9}$/) }).parse(req.body);
-    const filter = { _id: collectionRoute.admin, status: 'ACTIVE', portalScope: 'admin' };
-    const result = await UserModel.updateOne(
-      { ...filter, collectionReceiptMobile: null },
-      { $set: { collectionReceiptMobile: encryptDocumentBuffer(Buffer.from(mobile)) } },
-    );
-    const user = await UserModel.findOne(filter).select('+collectionReceiptMobile').lean();
-    if (!user?.collectionReceiptMobile || decryptDocumentBuffer(user.collectionReceiptMobile).toString() !== mobile)
-      throw new AppError('A receiving mobile is already enrolled.', 409, 'ALREADY_ENROLLED');
-    if (result.modifiedCount) await recordAuditLog(req, {
-      action: 'ENROLL_COLLECTION_RECEIPT_MOBILE', resourceType: 'User',
-      resourceId: collectionRoute.admin, summary: 'Enrolled collection receipt mobile ' + maskIndianMobile(mobile),
-    });
-    sendSuccess(req, res, {
-      mobile: maskIndianMobile(mobile),
-      smsAvailable: SMSConfigurationValidator.assertCanSendLive(mobile).allowed,
-      otpAvailable: Boolean(smsEnv.OTP_HASH_SECRET),
-    });
-  } catch (error) { next(error); }
-});
 
 const collectionSlotSchema = z.object({
   laboratoryId: z.string().regex(/^[0-9a-fA-F]{24}$/),

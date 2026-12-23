@@ -158,7 +158,7 @@ describe('Admin & Super Admin ERP navigation & views', () => {
     const agentsHtml = renderInPortal(<AdminPortalWorkspace routePath="super/agents" />);
     expect(agentsHtml).toContain('Phlebotomist Network &amp; Logistics');
     expect(agentsHtml).toContain('Onboarding Applications &amp; KYC');
-    expect(agentsHtml).toContain('Copy Onboarding Link');
+    expect(agentsHtml).toContain('Onboarding Portal Link');
 
     const sopHtml = renderInPortal(<AdminPortalWorkspace routePath="super/troubleshooting" />);
     expect(sopHtml).toContain('Quick Field Troubleshooting Guides');

@@ -316,7 +316,7 @@ describe('Collection Agent ERP UI Modules', () => {
 
     const arrivedOtpHtml = renderToStaticMarkup(
       <AssignmentExecutionView
-        assignment={{ ...mockAssignments[0]!, status: 'AGENT_ARRIVED', pinVerifiedAt: null }}
+        assignment={{ ...mockAssignments[0]!, status: 'AGENT_ARRIVED', requiresCollectionOtp: true, pinVerifiedAt: null }}
         agentLocation={null}
         onRefreshLocation={vi.fn()}
         onBack={vi.fn()}
@@ -327,7 +327,8 @@ describe('Collection Agent ERP UI Modules', () => {
         onGoToHandover={vi.fn()}
       />,
     );
-    expect(arrivedOtpHtml).toContain('6-Digit Patient Sample Pickup OTP (SMS)');
+    expect(arrivedOtpHtml).toContain('Patient pickup OTP');
+    expect(arrivedOtpHtml).not.toContain('Verify Patient PIN');
     expect(arrivedOtpHtml).toContain('Send Pickup OTP');
 
     const handoverOtpHtml = renderToStaticMarkup(
@@ -336,8 +337,8 @@ describe('Collection Agent ERP UI Modules', () => {
         onSubmitHandover={async () => undefined}
       />,
     );
-    expect(handoverOtpHtml).toContain('Laboratory Sample Drop OTP Verification');
-    expect(handoverOtpHtml).toContain('Send Drop OTP');
+    expect(handoverOtpHtml).not.toContain('Laboratory Sample Drop OTP Verification');
+    expect(handoverOtpHtml).not.toContain('Send Drop OTP');
   });
 
   it('renders Collection Agent modern EnterpriseShell and half-width profile drawer actions', () => {

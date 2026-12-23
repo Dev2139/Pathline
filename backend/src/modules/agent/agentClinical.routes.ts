@@ -292,10 +292,6 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
       throw new AppError('Not assigned to this agent', 403, 'FORBIDDEN');
     }
 
-    if (booking.dedicatedAgentUserId && (!booking.dropoffOtpVerifiedAt ||
-        String(booking.dropoffOtpVerifiedByUserId) !== String(booking.managingAdminId))) {
-      throw new AppError('Verify the receiving OTP before handover.', 409, 'DROPOFF_OTP_REQUIRED');
-    }
     if (!['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(booking.status)) {
       throw new AppError(
         'Formal Lab Handover requires specimen status to be Collected or In Transit.',

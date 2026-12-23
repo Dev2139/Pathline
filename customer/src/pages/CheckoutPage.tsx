@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -8,7 +8,6 @@ import {
   CreditCard,
   Lock,
   MapPin,
-  Phone,
   Plus,
   ShieldCheck,
   User,
@@ -78,15 +77,6 @@ export const CheckoutPage: React.FC = () => {
     bookings: Array<{ _id: string; bookingNumber: string; patientName: string; laboratoryName: string }>;
   } | null>(null);
 
-  // OTP Modal State when unauthenticated
-  const [phone, setPhone] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [otpError, setOtpError] = useState('');
-  const [resendSeconds, setResendSeconds] = useState(0);
-  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
-
   // Family Member & Address Inline Forms
   const [showAddPatient, setShowAddPatient] = useState(false);
   const [newPatient, setNewPatient] = useState({
@@ -112,12 +102,6 @@ export const CheckoutPage: React.FC = () => {
   const [validatedCart, setValidatedCart] = useState<CartEvaluatedResponse | null>(null);
 
 
-
-  useEffect(() => {
-    if (resendSeconds <= 0) return;
-    const t = window.setTimeout(() => setResendSeconds((s) => Math.max(0, s - 1)), 1000);
-    return () => window.clearTimeout(t);
-  }, [resendSeconds]);
 
   const { data: patients = [], refetch: refetchPatients } = useQuery({
     queryKey: ['customer-booking-patients', isAuthenticated],
@@ -209,52 +193,6 @@ export const CheckoutPage: React.FC = () => {
       active = false;
     };
   }, [isAuthenticated, activeAddress?.pincode, selectedDate, slotLab]);
-
-  const handleRequestOtp = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    setOtpError('');
-    setOtpBusy(true);
-    try {
-      const res = await marketplaceService.requestCustomerOtp(phone.trim(), 'login', otpSent);
-      setOtpSent(true);
-      setResendSeconds(res.resendInSeconds);
-      setOtp(['', '', '', '', '', '']);
-      window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
-    } catch (err) {
-      setOtpError(err instanceof Error ? err.message : 'Unable to send OTP.');
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = otp.join('');
-    if (code.length !== 6) {
-      setOtpError('Enter the complete 6-digit verification code.');
-      return;
-    }
-    setOtpBusy(true);
-    setOtpError('');
-    try {
-      await marketplaceService.verifyCustomerOtp(phone.trim(), code);
-      toast.success('Signed in securely! Resuming checkout.');
-      await Promise.all([refetchPatients(), refetchAddresses()]);
-      setOtpSent(false);
-    } catch (err) {
-      setOtpError(err instanceof Error ? err.message : 'Invalid verification code.');
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
-  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-    if (!pasted) return;
-    e.preventDefault();
-    setOtp(Array.from({ length: 6 }, (_, i) => pasted[i] ?? ''));
-    otpRefs.current[Math.min(pasted.length, 5)]?.focus();
-  };
 
   const handleCreatePatient = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -463,112 +401,20 @@ export const CheckoutPage: React.FC = () => {
             Unified Multi-Package Checkout
           </h1>
 
-          {/* Inline OTP Authentication Gate for Guest Customers */}
           {!isAuthenticated ? (
             <div className="mt-6 grid gap-6 lg:grid-cols-12">
               <div className="rounded-2xl border border-[#F0D98A] bg-white p-6 sm:p-8 lg:col-span-7 shadow-xs">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B8860B]">
-                  <Lock className="h-4 w-4" /> Step 1: Verify Mobile Number
+                  <Lock className="h-4 w-4" /> Patient account
                 </div>
-                <h2 className="mt-2 text-xl font-bold text-[#101828]">
-                  Sign in with OTP to Assign Patients &amp; Complete Booking
-                </h2>
-                <p className="mt-1 text-xs text-[#667085]">
-                  Your selected {items.length} cart {items.length === 1 ? 'item' : 'items'} will remain preserved after verification.
+                <h2 className="mt-2 text-xl font-bold text-[#101828]">Continue checkout</h2>
+                <p className="mt-2 text-sm text-[#475467]">
+                  Sign in with your password or create a patient account. Your cart will be saved.
                 </p>
-
-                {otpError ? (
-                  <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
-                    {otpError}
-                  </p>
-                ) : null}
-
-                {!otpSent ? (
-                  <form onSubmit={handleRequestOtp} className="mt-5 space-y-4">
-                    <div>
-                      <label className="text-xs font-bold text-[#344054]">
-                        10-Digit Mobile Number
-                      </label>
-                      <div className="mt-1.5 flex items-center rounded-xl border border-[#D0D5DD] bg-white px-3">
-                        <Phone className="mr-2 h-4 w-4 text-[#667085]" />
-                        <span className="mr-2 text-xs font-bold text-[#667085]">+91</span>
-                        <input
-                          type="tel"
-                          maxLength={10}
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                          placeholder="98XXXXXXXX"
-                          className="h-11 w-full text-sm outline-none"
-                          required
-                        />
-                      </div>
-
-                    </div>
-                    <YellowButton type="submit" disabled={otpBusy} className="w-full sm:w-auto">
-                      {otpBusy ? 'Sending OTP...' : 'Send Verification Code'}
-                    </YellowButton>
-                  </form>
-                ) : (
-                  <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
-                    <div className="flex items-center justify-between text-xs text-[#667085]">
-                      <span>
-                        Enter the 6-digit code sent to{' '}
-                        <strong className="text-[#101828]">+91 ••••••{phone.slice(-4)}</strong>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOtpSent(false);
-                          setOtp(['', '', '', '', '', '']);
-                        }}
-                        className="font-bold text-[#B8860B] underline"
-                      >
-                        Change number
-                      </button>
-                    </div>
-
-                    <div className="flex gap-2">
-                      {otp.map((digit, idx) => (
-                        <input
-                          key={idx}
-                          ref={(el) => {
-                            otpRefs.current[idx] = el;
-                          }}
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={1}
-                          value={digit}
-                          onPaste={idx === 0 ? handleOtpPaste : undefined}
-                          onChange={(e) => {
-                            const val = e.target.value.replace(/\D/g, '').slice(-1);
-                            setOtp((curr) => curr.map((c, pos) => (pos === idx ? val : c)));
-                            if (val && idx < 5) otpRefs.current[idx + 1]?.focus();
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Backspace' && !digit && idx > 0) {
-                              otpRefs.current[idx - 1]?.focus();
-                            }
-                          }}
-                          className="h-12 w-11 rounded-xl border border-[#D0D5DD] text-center text-lg font-extrabold text-[#101828] outline-none focus:border-[#FFC700] focus:ring-2 focus:ring-[#FFC700]/30"
-                        />
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3">
-                      <YellowButton type="submit" disabled={otpBusy}>
-                        {otpBusy ? 'Verifying...' : 'Verify & Continue Checkout'}
-                      </YellowButton>
-                      <button
-                        type="button"
-                        disabled={resendSeconds > 0 || otpBusy}
-                        onClick={() => void handleRequestOtp()}
-                        className="text-xs font-bold text-[#B8860B] disabled:opacity-40"
-                      >
-                        {resendSeconds > 0 ? `Resend in ${resendSeconds}s` : 'Resend OTP'}
-                      </button>
-                    </div>
-                  </form>
-                )}
+                <div className="mt-5 flex flex-wrap items-center gap-4">
+                  <Link className="rounded-xl bg-[#FFC700] px-5 py-3 font-bold" to="/login?redirect=%2Fcheckout">Sign in</Link>
+                  <Link className="font-semibold underline" to="/register?redirect=%2Fcheckout">Create account</Link>
+                </div>
               </div>
 
               <aside className="rounded-2xl border border-[#E7E5DF] bg-white p-6 lg:col-span-5">

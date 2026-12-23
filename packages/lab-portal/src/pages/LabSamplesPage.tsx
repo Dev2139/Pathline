@@ -195,7 +195,7 @@ export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading
                       </p>
                     ) : ['COLLECTED', 'IN_TRANSIT'].includes(s.status) ? (
                       <p className="mt-0.5 text-[10px] font-semibold text-[#B45309]">
-                        Awaiting Sample Drop OTP
+                        Awaiting sample receipt
                       </p>
                     ) : null}
                     {s.storageLocation ? (

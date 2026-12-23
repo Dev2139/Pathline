@@ -17,8 +17,6 @@ import { bhashSmsProvider } from './BhashSMSProvider.js';
 import { SMSTemplateRegistry } from './SMSTemplateRegistry.js';
 import { SMSTemplateRenderer } from './SMSTemplateRenderer.js';
 import { SmsNotificationRecordModel } from '../../models/SmsNotification.js';
-import { decryptDocumentBuffer } from '../../utils/documentSecurity.js';
-import { collectionRoute } from '../dedicatedCollection.js';
 
 const runtimeFallbackOtpSecret = crypto.randomBytes(32).toString('hex');
 
@@ -112,7 +110,6 @@ export class OTPService {
       collectionMethod?: string;
       assignedAgentId?: mongoose.Types.ObjectId;
       dedicatedAgentUserId?: mongoose.Types.ObjectId;
-      managingAdminId?: mongoose.Types.ObjectId;
       customerId?: mongoose.Types.ObjectId;
       patientName: string;
       customerPhoneMasked?: string;
@@ -178,19 +175,7 @@ export class OTPService {
     }
 
     if (b.dedicatedAgentUserId) {
-      if (String(b.customerId) !== collectionRoute.customer ||
-          String(b.dedicatedAgentUserId) !== collectionRoute.agentUser ||
-          String(b.assignedAgentId) !== collectionRoute.agent ||
-          String(b.managingAdminId) !== collectionRoute.admin) {
-        throw new AppError('Receiving team does not match this collection.', 403, 'INVALID_TEAM');
-      }
-      const receiver = await UserModel.findOne({
-        _id: b.managingAdminId, portalScope: 'admin', status: 'ACTIVE',
-      }).select('fullName +collectionReceiptMobile').lean();
-      const phone10 = receiver?.collectionReceiptMobile &&
-        normalizeIndianMobile10(decryptDocumentBuffer(receiver.collectionReceiptMobile).toString());
-      if (!receiver || !phone10) throw new AppError('Receiving mobile is unavailable.', 422, 'RECEIVER_UNAVAILABLE');
-      return { recipientType: 'LAB_RECEIVER', recipientId: receiver._id, recipientName: receiver.fullName, phone10 };
+      throw new AppError('Handover does not require an OTP.', 410, 'DROPOFF_OTP_DISABLED');
     }
 
     // Look up authorized receiving staff user at the target laboratory, fallback to laboratory contactPersonMobile / contactPhone

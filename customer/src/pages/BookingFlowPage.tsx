@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
   CheckCircle2,
@@ -52,6 +52,7 @@ export const BookingFlowPage: React.FC = () => {
   const { draftId: routeDraftId } = useParams<{ draftId: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const setSession = useAuthStore((state) => state.setSession);
   const packageId = searchParams.get('packageId') ?? '';
   const testId = searchParams.get('testId') ?? '';
@@ -64,12 +65,7 @@ export const BookingFlowPage: React.FC = () => {
   const [draftLoadAttempt, setDraftLoadAttempt] = useState(0);
   const [working, setWorking] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [phone, setPhone] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
   const [demoCompleted, setDemoCompleted] = useState(false);
-  const [otp, setOtp] = useState(Array<string>(6).fill(''));
-  const [resendSeconds, setResendSeconds] = useState(0);
-  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
   const initializedFor = useRef('');
   const [step, setStep] = useState(0);
   const [selectedPatientIds, setSelectedPatientIds] = useState<string[]>([]);
@@ -196,15 +192,6 @@ export const BookingFlowPage: React.FC = () => {
   }, [authChecked, customer, draftLoadAttempt, navigate, packageId, testId, requestedMembers, routeDraftId]);
 
   useEffect(() => {
-    if (!otpSent || resendSeconds <= 0) return undefined;
-    const timer = window.setTimeout(
-      () => setResendSeconds((seconds) => Math.max(0, seconds - 1)),
-      1000,
-    );
-    return () => window.clearTimeout(timer);
-  }, [otpSent, resendSeconds]);
-
-  useEffect(() => {
     if (!draft || step !== 2) return;
     let active = true;
     void marketplaceService
@@ -225,65 +212,6 @@ export const BookingFlowPage: React.FC = () => {
       active = false;
     };
   }, [draft, selectedDate, selectedSlotId, step]);
-
-  const handleRequestOtp = async (event?: React.FormEvent) => {
-    event?.preventDefault();
-    setWorking(true);
-    setErrorMessage('');
-    try {
-      const result = await marketplaceService.requestCustomerOtp(phone, 'login', otpSent);
-      setPhone(phone.replace(/\D/g, '').slice(-10));
-      setOtpSent(true);
-      setResendSeconds(result.resendInSeconds);
-      setOtp(Array<string>(6).fill(''));
-      window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Unable to send a verification code.',
-      );
-    } finally {
-      setWorking(false);
-    }
-  };
-
-  const handleVerifyOtp = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const code = otp.join('');
-    if (code.length !== 6) {
-      setErrorMessage('Enter the complete 6-digit verification code.');
-      return;
-    }
-    setWorking(true);
-    setErrorMessage('');
-    try {
-      await marketplaceService.verifyCustomerOtp(phone, code);
-      const profile = await marketplaceService.getCustomerProfile();
-      setCustomerSession(profile);
-      setOtpSent(false);
-      setOtp(Array<string>(6).fill(''));
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'The verification code could not be confirmed.',
-      );
-    } finally {
-      setWorking(false);
-    }
-  };
-
-  const handleOtpInput = (index: number, value: string) => {
-    const digit = value.replace(/\D/g, '').slice(-1);
-    setOtp((current) => current.map((item, position) => (position === index ? digit : item)));
-    if (digit && index < 5) otpRefs.current[index + 1]?.focus();
-  };
-
-  const handleOtpPaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
-    const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-    if (!pasted) return;
-    event.preventDefault();
-    const digits = Array.from({ length: 6 }, (_, index) => pasted[index] ?? '');
-    setOtp(digits);
-    otpRefs.current[Math.min(pasted.length, 5)]?.focus();
-  };
 
   const refreshDraft = async () => {
     if (!draft) return;
@@ -452,138 +380,20 @@ export const BookingFlowPage: React.FC = () => {
   }
 
   if (!customer) {
+    const redirect = encodeURIComponent(location.pathname + location.search);
     return (
       <MainLayout>
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#101828]/50 px-4 py-8">
-          <div className="mx-auto flex min-h-full max-w-lg items-center">
-            <section
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="booking-auth-title"
-              className="w-full rounded-2xl border border-[#EAECF0] bg-white p-6 shadow-xl sm:p-8"
-            >
-            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-[#FFF4C2]">
-              <ShieldCheck className="h-6 w-6 text-[#A16207]" />
-            </div>
-            <h1 id="booking-auth-title" className="text-2xl font-extrabold text-[#101828]">
-              Secure your booking
-            </h1>
-            <p className="mt-2 text-sm text-[#667085]">
-              Verify your mobile number to manage patient details and confirm your package booking.
-            </p>
-            {packageId ? (
-              <p className="mt-3 rounded-lg bg-[#FFF9E5] px-3 py-2 text-sm text-[#475467]">
-                Your selected package
-                {requestedMembers === 2 ? ' and two-member selection' : ''} will be kept while you
-                verify.
-              </p>
-            ) : null}
-            {!otpSent ? (
-              <form className="mt-6 space-y-4" onSubmit={handleRequestOtp}>
-                <label
-                  className="block text-sm font-semibold text-[#344054]"
-                  htmlFor="booking-phone"
-                >
-                  Mobile number
-                </label>
-                <div className="flex">
-                  <span className="flex h-11 items-center rounded-l-lg border border-r-0 border-[#D0D5DD] bg-[#F9FAFB] px-3 text-sm text-[#475467]">
-                    +91
-                  </span>
-                  <input
-                    id="booking-phone"
-                    className={`${inputClass} mt-0 rounded-l-none`}
-                    inputMode="tel"
-                    autoComplete="tel-national"
-                    maxLength={10}
-                    value={phone}
-                    onChange={(event) =>
-                      setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))
-                    }
-                    required
-                    aria-label="10 digit Indian mobile number"
-                  />
-                </div>
-
-                {errorMessage ? (
-                  <p role="alert" className="text-sm text-red-600">
-                    {errorMessage}
-                  </p>
-                ) : null}
-                <button
-                  className={`${primaryButtonClass} w-full`}
-                  disabled={working || phone.length !== 10}
-                >
-                  {working ? 'Sending code…' : 'Send verification code'}
-                </button>
-              </form>
-            ) : (
-              <form className="mt-6 space-y-5" onSubmit={handleVerifyOtp}>
-                <p className="text-sm text-[#475467]">
-                  Enter the 6-digit code sent to +91 {phone}.
-                </p>
-
-                <div
-                  className="flex justify-between gap-2"
-                  aria-label="Six-digit verification code"
-                >
-                  {otp.map((digit, index) => (
-                    <input
-                      key={index}
-                      ref={(element) => {
-                        otpRefs.current[index] = element;
-                      }}
-                      value={digit}
-                      onChange={(event) => handleOtpInput(index, event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Backspace' && !otp[index] && index > 0)
-                          otpRefs.current[index - 1]?.focus();
-                      }}
-                      onPaste={handleOtpPaste}
-                      aria-label={`Verification digit ${index + 1}`}
-                      inputMode="numeric"
-                      autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                      maxLength={1}
-                      className="h-12 w-11 rounded-lg border border-[#D0D5DD] text-center text-lg font-bold focus:border-[#D9A900] focus:outline-none focus:ring-2 focus:ring-[#FFCC00]/30 sm:w-14"
-                    />
-                  ))}
-                </div>
-                {errorMessage ? (
-                  <p role="alert" className="text-sm text-red-600">
-                    {errorMessage}
-                  </p>
-                ) : null}
-                <button
-                  className={`${primaryButtonClass} w-full`}
-                  disabled={working || otp.join('').length !== 6}
-                >
-                  {working ? 'Verifying…' : 'Verify and continue'}
-                </button>
-                <div className="flex justify-between text-sm">
-                  <button
-                    type="button"
-                    className="font-semibold text-[#475467]"
-                    onClick={() => {
-                      setOtpSent(false);
-                      setOtp(Array<string>(6).fill(''));
-                    }}
-                  >
-                    Change number
-                  </button>
-                  <button
-                    type="button"
-                    disabled={working || resendSeconds > 0}
-                    className="font-semibold text-[#9A6B00] disabled:text-[#98A2B3]"
-                    onClick={() => void handleRequestOtp()}
-                  >
-                    {resendSeconds > 0 ? `Resend in ${resendSeconds}s` : 'Resend code'}
-                  </button>
-                </div>
-              </form>
-            )}
-            </section>
+        <section className="mx-auto my-12 max-w-lg rounded-2xl border bg-white p-6 shadow-sm">
+          <h1 className="text-2xl font-bold">Continue your booking</h1>
+          <p className="mt-2 text-sm text-[#475467]">
+            Sign in with your password or create a patient account. Your selection will be saved.
+          </p>
+          {errorMessage && <p role="alert" className="mt-3 text-red-700">{errorMessage}</p>}
+          <div className="mt-5 flex flex-wrap items-center gap-4">
+            <Link className="rounded-xl bg-[#FFC700] px-5 py-3 font-bold" to={'/login?redirect=' + redirect}>Sign in</Link>
+            <Link className="font-semibold underline" to={'/register?redirect=' + redirect}>Create account</Link>
           </div>
-        </div>
+        </section>
       </MainLayout>
     );
   }
