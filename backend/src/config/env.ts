@@ -140,6 +140,14 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((value) => value === 'true'),
+    TEST_UNIVERSAL_AREA_AVAILABILITY: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    DEMO_ONLINE_PAYMENT_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
     CORS_ORIGINS: z
       .string()
       .default(

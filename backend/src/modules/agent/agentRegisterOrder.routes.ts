@@ -242,11 +242,17 @@ agentRegisterOrderRouter.get('/slots', async (req, res, next) => {
       return;
     }
 
-    const labFilter: Record<string, unknown> = {
-      pincodes: pincode,
-      isActive: true,
-      verificationStatus: 'APPROVED',
-    };
+    const labFilter: Record<string, unknown> = env.TEST_UNIVERSAL_AREA_AVAILABILITY
+      ? {
+          isActive: true,
+          verificationStatus: 'APPROVED',
+          businessModel: 'FRANCHISE',
+        }
+      : {
+          pincodes: pincode,
+          isActive: true,
+          verificationStatus: 'APPROVED',
+        };
     let lab =
       typeof req.query.laboratoryId === 'string' && mongoose.isValidObjectId(req.query.laboratoryId)
         ? await LaboratoryModel.findOne({ ...labFilter, _id: req.query.laboratoryId })
@@ -402,24 +408,34 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
       }
     }
 
-    const serviceArea = await ServiceAreaModel.findOne({
-      pincode: body.pincode,
-      isActive: true,
-      homeCollectionAvailable: true,
-    }).lean();
-    if (!serviceArea) {
+    const areaMatch = env.TEST_UNIVERSAL_AREA_AVAILABILITY
+      ? null
+      : await ServiceAreaModel.findOne({
+          pincode: body.pincode,
+          isActive: true,
+          homeCollectionAvailable: true,
+        }).lean();
+    const serviceArea =
+      areaMatch ??
+      (await ServiceAreaModel.findOne({
+        pincode: body.pincode,
+        isActive: true,
+      }).lean());
+    if (!serviceArea && !env.TEST_UNIVERSAL_AREA_AVAILABILITY) {
       throw new AppError(`PIN ${body.pincode} is not currently serviceable.`, 409, 'LOCATION_UNAVAILABLE');
     }
-    const cityDoc = serviceArea.cityId
+    const cityDoc = serviceArea?.cityId
       ? await CityModel.findById(serviceArea.cityId).lean()
-      : await CityModel.findOne({ slug: serviceArea.citySlug }).lean();
-    const resolvedCity = serviceArea.cityName || cityDoc?.name || agent.city;
-    const resolvedState = serviceArea.state || cityDoc?.state || agent.state;
+      : serviceArea?.citySlug
+        ? await CityModel.findOne({ slug: serviceArea.citySlug }).lean()
+        : null;
+    const resolvedCity = serviceArea?.cityName || cityDoc?.name || agent.city;
+    const resolvedState = serviceArea?.state || cityDoc?.state || agent.state;
     if (!(await isStateOperational(resolvedState))) {
       throw new AppError('Service is not currently active in this state.', 409, 'LOCATION_UNAVAILABLE');
     }
 
-    const matchingLabs = await LaboratoryModel.find({
+    let matchingLabs = await LaboratoryModel.find({
       pincodes: body.pincode,
       isActive: true,
       verificationStatus: 'APPROVED',
@@ -427,6 +443,16 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
     })
       .sort({ rating: -1 })
       .lean();
+    if (matchingLabs.length === 0 && env.TEST_UNIVERSAL_AREA_AVAILABILITY) {
+      matchingLabs = await LaboratoryModel.find({
+        isActive: true,
+        verificationStatus: 'APPROVED',
+        businessModel: 'FRANCHISE',
+      })
+        .sort({ rating: -1 })
+        .limit(5)
+        .lean();
+    }
     if (matchingLabs.length === 0) {
       throw new AppError('No active laboratory serves this PIN code.', 409, 'LAB_UNAVAILABLE');
     }
@@ -649,7 +675,7 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
         label: 'Home',
         houseNumber: body.addressSummary.slice(0, 80),
         street: body.addressSummary,
-        area: serviceArea.locality || resolvedCity,
+        area: serviceArea?.locality || resolvedCity,
         pincode: body.pincode,
         city: resolvedCity,
         state: resolvedState,

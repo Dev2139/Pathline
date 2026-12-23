@@ -170,7 +170,7 @@ async function evaluateCartServerSide(
     const effectivePin = location?.pincode || raw.pincode;
     const listing=raw.itemType==='PACKAGE'?pkgMap.get(raw.itemId):testMap.get(raw.itemId)
     const ids=listing?.performingLaboratoryIds?.map(String)
-    const eligible=(lab:{_id:unknown})=>(!ids?.length||ids.includes(String(lab._id)))&&(!effectivePin||!listing?.coveredPincodes?.length||listing.coveredPincodes.includes(effectivePin))
+    const eligible=(lab:{_id:unknown})=>env.TEST_UNIVERSAL_AREA_AVAILABILITY || ((!ids?.length||ids.includes(String(lab._id)))&&(!effectivePin||!listing?.coveredPincodes?.length||listing.coveredPincodes.includes(effectivePin)))
     const assignedIds = Array.from(new Set((raw.assignedPatientIds ?? []).filter((id) => patientMap.has(id))));
     const assignedPatients = assignedIds.map((id) => {
       const p = patientMap.get(id)!;
@@ -180,9 +180,11 @@ async function evaluateCartServerSide(
     if (raw.itemType === 'PACKAGE') {
       const pkg = pkgMap.get(raw.itemId);
       if (!pkg) continue;
-      const labs = (await getLabsForCity(effectiveCity, effectivePin)).filter(eligible);
+      const rawCityLabs = await getLabsForCity(effectiveCity, effectivePin);
+      const filteredLabs = rawCityLabs.filter(eligible);
+      const labs = filteredLabs.length > 0 ? filteredLabs : rawCityLabs;
       const offering = resolvePackageOffering(pkg, {
-        city: effectiveCity,
+        city: env.TEST_UNIVERSAL_AREA_AVAILABILITY && labs.length === 0 ? undefined : effectiveCity,
         matchingLabs: labs as never,
       });
       const chosenLab = labs.find(lab => offering.laboratoryId
@@ -249,8 +251,9 @@ async function evaluateCartServerSide(
       const test = testMap.get(raw.itemId);
       if (!test) continue;
       const memberCount = Math.max(1, Math.min(4, raw.memberCount)) as 1 | 2 | 3 | 4;
-      const matching = (await getLabsForCity(effectiveCity, effectivePin)).filter(eligible);
-      const chosenLab = matching[0];
+      const rawMatching = await getLabsForCity(effectiveCity, effectivePin);
+      const filteredMatching = rawMatching.filter(eligible);
+      const chosenLab = filteredMatching[0] ?? rawMatching[0];
       const lineTotal = test.pricePaise * memberCount;
       const origTotal = Math.max(test.pricePaise, test.mrpPaise ?? test.pricePaise) * memberCount;
 
@@ -753,27 +756,47 @@ cartOrderRouter.get('/collection-slots', async (req, res, next) => {
     }
 
     const activeStates = await buildActiveStateRegexList();
-    const area = await ServiceAreaModel.findOne({
-      pincode,
-      isActive: true,
-      homeCollectionAvailable: true,
-      state: { $in: activeStates },
-    }).lean();
-    if (!area) {
-      sendSuccess(req, res, []);
-      return;
+    let lab = null;
+    if (env.TEST_UNIVERSAL_AREA_AVAILABILITY) {
+      lab = await LaboratoryModel.findOne({
+        ...(typeof req.query.laboratoryId === 'string' && mongoose.isValidObjectId(req.query.laboratoryId)
+          ? { _id: req.query.laboratoryId }
+          : {}),
+        isActive: true,
+        verificationStatus: 'APPROVED',
+        businessModel: 'FRANCHISE',
+      })
+        .sort({ rating: -1 })
+        .lean();
+      if (!lab) {
+        lab = await LaboratoryModel.findOne({ isActive: true, verificationStatus: 'APPROVED' })
+          .sort({ rating: -1 })
+          .lean();
+      }
+    } else {
+      const area = await ServiceAreaModel.findOne({
+        pincode,
+        isActive: true,
+        homeCollectionAvailable: true,
+        state: { $in: activeStates },
+      }).lean();
+      if (!area) {
+        sendSuccess(req, res, []);
+        return;
+      }
+      lab = await LaboratoryModel.findOne({
+        ...(typeof req.query.laboratoryId === 'string' && mongoose.isValidObjectId(req.query.laboratoryId)
+          ? { _id: req.query.laboratoryId }
+          : {}),
+        businessModel: 'FRANCHISE',
+        state: { $in: activeStates },
+        pincodes: pincode,
+        isActive: true,
+        verificationStatus: 'APPROVED',
+      })
+        .sort({ rating: -1 })
+        .lean();
     }
-    const lab = await LaboratoryModel.findOne({
-      ...(typeof req.query.laboratoryId === 'string' && mongoose.isValidObjectId(req.query.laboratoryId)
-        ? {_id: req.query.laboratoryId} : {}),
-      businessModel: 'FRANCHISE',
-      state: { $in: activeStates },
-      pincodes: pincode,
-      isActive: true,
-      verificationStatus: 'APPROVED',
-    })
-      .sort({ rating: -1 })
-      .lean();
     if (!lab) {
       sendSuccess(req, res, []);
       return;
@@ -882,14 +905,14 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       return;
     }
 
-    if (body.paymentMethod === 'ONLINE') {
+    if (body.paymentMethod === 'ONLINE' && !env.DEMO_ONLINE_PAYMENT_ENABLED) {
       throw new AppError(
-        'Online payment gateway is disabled for now. Choose Pay at Sample Collection.',
+        'Online payment gateway is disabled. Choose Pay at Sample Collection.',
         400,
         'PAYMENT_GATEWAY_NOT_CONFIGURED',
       );
     }
-    if (!env.PAY_AT_COLLECTION_ENABLED) {
+    if (body.paymentMethod === 'PAY_AT_COLLECTION' && !env.PAY_AT_COLLECTION_ENABLED) {
       throw new AppError(
         'Pay at collection is currently disabled by administrator policy.',
         503,
@@ -908,12 +931,24 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       name: new RegExp(`^${address.city.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
       isActive: true,
     }).lean();
-    if (!cityDoc || !(await isStateOperational(cityDoc.state)) || !await ServiceAreaModel.exists({
-      pincode: address.pincode, isActive: true,isServiceable:{$ne:false},
-      $or: [{ cityId: cityDoc._id }, { citySlug: cityDoc.slug }],
-      ...(body.items.some(item => item.collectionMethod === 'HOME') ? { homeCollectionAvailable: true } : {}),
-    })) throw new AppError('Address outside service area.', 409, 'LOCATION_UNAVAILABLE');
-    const resolvedState = cityDoc.state;
+    const strictAreaValid =
+      Boolean(cityDoc) &&
+      (await isStateOperational(cityDoc!.state)) &&
+      Boolean(
+        await ServiceAreaModel.exists({
+          pincode: address.pincode,
+          isActive: true,
+          isServiceable: { $ne: false },
+          $or: [{ cityId: cityDoc!._id }, { citySlug: cityDoc!.slug }],
+          ...(body.items.some((item) => item.collectionMethod === 'HOME')
+            ? { homeCollectionAvailable: true }
+            : {}),
+        }),
+      );
+    if (!env.TEST_UNIVERSAL_AREA_AVAILABILITY && !strictAreaValid) {
+      throw new AppError('Address outside service area.', 409, 'LOCATION_UNAVAILABLE');
+    }
+    const resolvedState = cityDoc?.state || address.state || 'Uttarakhand';
 
     const evaluated = await evaluateCartServerSide(
       customer._id,
@@ -993,6 +1028,11 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     const patientDocMap = new Map(ownedPatients.map((p) => [String(p._id), p]));
 
     const orderNumber = `ORD-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+    const isDemoOnlinePaid = body.paymentMethod === 'ONLINE' && env.DEMO_ONLINE_PAYMENT_ENABLED;
+    const demoPaymentRef = isDemoOnlinePaid
+      ? `DEMO-PAY-${orderNumber}`
+      : undefined;
+
     const orderDoc = new CustomerOrderModel({
       orderNumber,
       customerId: customer._id,
@@ -1038,7 +1078,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       totalPaise: evaluated.summary.totalPayablePaise,
       couponCode: evaluated.summary.couponCode,
       paymentMethod: body.paymentMethod,
-      paymentStatus: 'PENDING',
+      paymentStatus: isDemoOnlinePaid ? 'PAID' : 'PENDING',
       status: 'CONFIRMED',
     });
 
@@ -1096,7 +1136,10 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         appointmentDate: slot.date,
         appointmentSlot: `${slot.startTime} – ${slot.endTime}`,
         status: 'CONFIRMED',
-        paymentStatus: 'PENDING',
+        paymentStatus: isDemoOnlinePaid ? 'PAID' : 'PENDING',
+        paymentCollectionMode: isDemoOnlinePaid ? 'UPI' : undefined,
+        paymentCollectionRef: demoPaymentRef,
+        paymentCollectedAt: isDemoOnlinePaid ? new Date() : undefined,
         totalPaise: amount,
         packageId: item.itemType === 'PACKAGE' ? item.itemId : undefined,
         memberCount: item.memberCount,
@@ -1106,6 +1149,9 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
             to: 'CONFIRMED',
             actorId: String(customer._id),
             actorRole: 'PATIENT',
+            reason: isDemoOnlinePaid
+              ? `Demo online payment approved (${demoPaymentRef})`
+              : undefined,
             timestamp: new Date(),
           },
         ],
@@ -1130,7 +1176,10 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         method: body.paymentMethod,
         amountPaise: amount,
         currency: 'INR',
-        status: 'PENDING',
+        status: isDemoOnlinePaid ? 'SUCCEEDED' : 'PENDING',
+        gatewayOrderId: isDemoOnlinePaid ? `DEMO-ORD-${bookingNumber}` : undefined,
+        gatewayPaymentId: isDemoOnlinePaid ? `DEMO-TXN-${bookingNumber}` : undefined,
+        verifiedAt: isDemoOnlinePaid ? new Date() : undefined,
       }).save({ session });
 
       createdBookings.push(bk);

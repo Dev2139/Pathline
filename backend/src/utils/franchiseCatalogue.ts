@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import {PricingRuleModel} from '../models/ControlTower.js';
 import { ServiceAreaModel,StateModel } from '../models/Location.js';
 import { LaboratoryModel } from '../models/Partner.js';
@@ -24,6 +25,7 @@ export async function buildActiveStateRegexList(): Promise<RegExp[]> {
 export async function isStateOperational(stateName?: string | null): Promise<boolean> {
   const trimmed = stateName?.trim();
   if (!trimmed) return false;
+  if (env.TEST_UNIVERSAL_AREA_AVAILABILITY) return true;
   const exists = await StateModel.exists({
     name: new RegExp(`^${escapeRegex(trimmed)}$`, 'i'),
     operationalStatus: 'ACTIVE',
@@ -38,24 +40,65 @@ export async function findEligibleFranchiseLabs(location?: {
   labIds?:readonly unknown[];
 }) {
   const activeStateRegexes = await buildActiveStateRegexList();
-  if (activeStateRegexes.length === 0) return [];
+  const useUniversalFallback = env.TEST_UNIVERSAL_AREA_AVAILABILITY;
+  if (activeStateRegexes.length === 0 && !useUniversalFallback) return [];
 
-  const filter: Record<string, unknown> = {
+  const strictMatchesPin = async () => {
+    if (activeStateRegexes.length === 0) return [];
+    const filter: Record<string, unknown> = {
+      isActive: true,
+      verificationStatus: 'APPROVED',
+      businessModel: 'FRANCHISE',
+      state: { $in: activeStateRegexes },
+    };
+    if (location?.labIds?.length) filter._id = { $in: location.labIds };
+    if (location?.city && location.city.trim().toLowerCase() !== 'all') {
+      filter.city = new RegExp(`^${escapeRegex(location.city.trim())}$`, 'i');
+    }
+    if (location?.pincode?.trim()) {
+      if (
+        !(await ServiceAreaModel.exists({
+          pincode: location.pincode.trim(),
+          state: { $in: activeStateRegexes },
+          isActive: true,
+          isServiceable: { $ne: false },
+        }))
+      ) {
+        return [];
+      }
+      filter.pincodes = location.pincode.trim();
+    }
+    return LaboratoryModel.find(filter)
+      .sort({ rating: -1, createdAt: -1 })
+      .limit(location?.limit ?? 25)
+      .lean();
+  };
+
+  const strictLabs = await strictMatchesPin();
+  if (strictLabs.length > 0 || !useUniversalFallback) {
+    return strictLabs;
+  }
+
+  // Testing fallback: make active approved franchise labs serve every area/city/pincode
+  const fallbackFilter: Record<string, unknown> = {
     isActive: true,
     verificationStatus: 'APPROVED',
     businessModel: 'FRANCHISE',
-    state: { $in: activeStateRegexes },
   };
-  if(location?.labIds?.length)filter._id={$in:location.labIds};
-  if (location?.city && location.city.trim().toLowerCase() !== 'all') {
-    filter.city = new RegExp(`^${escapeRegex(location.city.trim())}$`, 'i');
+  if (location?.labIds?.length) {
+    const scoped = await LaboratoryModel.find({ ...fallbackFilter, _id: { $in: location.labIds } })
+      .sort({ rating: -1, createdAt: -1 })
+      .limit(location?.limit ?? 25)
+      .lean();
+    if (scoped.length > 0) return scoped;
   }
-  if (location?.pincode?.trim()) {
-    if(!await ServiceAreaModel.exists({pincode:location.pincode.trim(),state:{$in:activeStateRegexes},isActive:true,isServiceable:{$ne:false}}))return [];
-    filter.pincodes = location.pincode.trim();
-  }
+  const anyFranchise = await LaboratoryModel.find(fallbackFilter)
+    .sort({ rating: -1, createdAt: -1 })
+    .limit(location?.limit ?? 25)
+    .lean();
+  if (anyFranchise.length > 0) return anyFranchise;
 
-  return LaboratoryModel.find(filter)
+  return LaboratoryModel.find({ isActive: true, verificationStatus: 'APPROVED' })
     .sort({ rating: -1, createdAt: -1 })
     .limit(location?.limit ?? 25)
     .lean();

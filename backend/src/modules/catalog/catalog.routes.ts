@@ -1,3 +1,4 @@
+import { env } from '../../config/env.js';
 import {mappedHomeFee} from '../../utils/franchiseCatalogue.js';
 import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
 import { Router, type Router as RouterType } from 'express';
@@ -99,11 +100,19 @@ async function resolveTestOfferings(
   test: Pick<ITest, 'performingLaboratoryIds'|'coveredPincodes'|'_id' | 'laboratoryId' | 'laboratoryName' | 'businessModel' | 'mrpPaise' | 'pricePaise' | 'sampleType' | 'fastingRequired' | 'fastingHours' | 'preparation' | 'reportTurnaroundHours' | 'homeCollectionAvailable' | 'labVisitAvailable' | 'collectionChargesPaise'>,
   location?: { city?: string; pincode?: string },
 ) {
-  const matchingLabs = location?.pincode&&test.coveredPincodes?.length&&!test.coveredPincodes.includes(location.pincode)?[]:await findEligibleFranchiseLabs({
-    labIds:test.performingLaboratoryIds,city: location?.city,
-    pincode: location?.pincode,
-    limit: 20,
-  });
+  const pinBlocked =
+    !env.TEST_UNIVERSAL_AREA_AVAILABILITY &&
+    location?.pincode &&
+    test.coveredPincodes?.length &&
+    !test.coveredPincodes.includes(location.pincode);
+  const matchingLabs = pinBlocked
+    ? []
+    : await findEligibleFranchiseLabs({
+        labIds: env.TEST_UNIVERSAL_AREA_AVAILABILITY ? undefined : test.performingLaboratoryIds,
+        city: location?.city,
+        pincode: location?.pincode,
+        limit: 20,
+      });
 
   const available =
     matchingLabs.length > 0 && Number.isSafeInteger(test.pricePaise) && test.pricePaise >= 100;
@@ -608,9 +617,17 @@ async function findMatchingLabsForPackage(
   _pkg: Pick<IHealthPackage, 'performingLaboratoryIds'|'coveredPincodes'|'businessModel' | 'laboratoryName'>,
   location?: { city?: string; pincode?: string },
 ) {
-  if(location?.pincode&&_pkg.coveredPincodes?.length&&!_pkg.coveredPincodes.includes(location.pincode))return [];
+  if (
+    !env.TEST_UNIVERSAL_AREA_AVAILABILITY &&
+    location?.pincode &&
+    _pkg.coveredPincodes?.length &&
+    !_pkg.coveredPincodes.includes(location.pincode)
+  ) {
+    return [];
+  }
   return findEligibleFranchiseLabs({
-    labIds:_pkg.performingLaboratoryIds,city: location?.city,
+    labIds: env.TEST_UNIVERSAL_AREA_AVAILABILITY ? undefined : _pkg.performingLaboratoryIds,
+    city: location?.city,
     pincode: location?.pincode,
     limit: 50,
   });
@@ -822,7 +839,7 @@ async function queryFilteredLocationPackages(opts: {
     .sort({ featured: -1, displayOrder: 1, createdAt: -1 })
     .lean();
 
-  if (opts.city || opts.pincode) {
+  if ((opts.city || opts.pincode) && !env.TEST_UNIVERSAL_AREA_AVAILABILITY) {
     const labsInLocation = await findEligibleFranchiseLabs({
       city: opts.city,
       pincode: opts.pincode,

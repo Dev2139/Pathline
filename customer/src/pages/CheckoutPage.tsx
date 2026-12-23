@@ -67,6 +67,8 @@ export const CheckoutPage: React.FC = () => {
   const [slots, setSlots] = useState<Array<BookingSlotOption & { laboratoryName?: string }>>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'PAY_AT_COLLECTION' | 'ONLINE'>('PAY_AT_COLLECTION');
+  const [showDemoGatewayModal, setShowDemoGatewayModal] = useState(false);
+  const [demoPayMode, setDemoPayMode] = useState<'UPI' | 'CARD'>('UPI');
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(makeIdempotencyKey);
@@ -350,10 +352,15 @@ export const CheckoutPage: React.FC = () => {
         totalPaise: res.order.totalPaise,
         bookings: res.bookings,
       });
+      setShowDemoGatewayModal(false);
       clearCart();
       setIdempotencyKey(makeIdempotencyKey());
       void qc.invalidateQueries({ queryKey: ['bookings'] });
-      toast.success(`Order ${res.order.orderNumber} confirmed!`);
+      toast.success(
+        paymentMethod === 'ONLINE'
+          ? `Order ${res.order.orderNumber} confirmed via Demo Online Payment!`
+          : `Order ${res.order.orderNumber} confirmed!`,
+      );
     } catch (err) {
       if (err instanceof ApiClientError && err.code === 'PRICE_CHANGED') {
         toast.warning('Prices updated on the server. Reviewing updated summary...');
@@ -976,7 +983,7 @@ export const CheckoutPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setPaymentMethod('PAY_AT_COLLECTION')}
-                          className={`rounded-xl border p-4 text-left text-xs ${
+                          className={`rounded-xl border p-4 text-left text-xs transition ${
                             paymentMethod === 'PAY_AT_COLLECTION'
                               ? 'border-[#FFC700] bg-[#FFFBEB]'
                               : 'border-[#E7E5DF]'
@@ -984,23 +991,34 @@ export const CheckoutPage: React.FC = () => {
                         >
                           <p className="font-bold text-[#101828]">Pay at Sample Collection</p>
                           <p className="mt-1 text-[#667085]">
-                            No online gateway required — pay via UPI or cash directly after sample
-                            draw at doorstep.
+                            Pay via UPI or cash directly after sample draw at doorstep.
                           </p>
                         </button>
-                        <div
-                          aria-disabled="true"
-                          className="cursor-not-allowed rounded-xl border border-dashed border-[#E7E5DF] bg-[#F8FAFC] p-4 text-left text-xs opacity-70"
+                        <button
+                          type="button"
+                          onClick={() => setPaymentMethod('ONLINE')}
+                          className={`rounded-xl border p-4 text-left text-xs transition ${
+                            paymentMethod === 'ONLINE'
+                              ? 'border-[#FFC700] bg-[#FFFBEB]'
+                              : 'border-[#E7E5DF]'
+                          }`}
                         >
-                          <p className="font-bold text-[#475467]">
-                            Online Payment (Disabled for Testing)
+                          <p className="font-bold text-[#101828]">
+                            Demo Online Payment (UPI / Cards — Test Mode)
                           </p>
                           <p className="mt-1 text-[#667085]">
-                            Payment gateway not required right now. Orders confirm immediately via
-                            Pay at Sample Collection.
+                            Testing only: simulates instant payment approval with no real charge.
                           </p>
-                        </div>
+                        </button>
                       </div>
+
+                      {paymentMethod === 'ONLINE' ? (
+                        <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3.5 py-2.5 text-xs text-[#1E40AF]">
+                          <strong>Demo Gateway Mode:</strong> Clicking{' '}
+                          <em>Confirm &amp; Pay (Demo)</em> opens a simulated payment popup for
+                          testing. No real card/UPI transaction is performed.
+                        </div>
+                      ) : null}
 
                       <label className="flex items-start gap-2.5 rounded-xl border border-[#E7E5DF] bg-[#FFFCF2] p-3.5 text-xs text-[#344054]">
                         <input
@@ -1025,12 +1043,83 @@ export const CheckoutPage: React.FC = () => {
                         </button>
                         <YellowButton
                           disabled={!consentAccepted || submittingOrder}
-                          onClick={handlePlaceOrder}
+                          onClick={() => {
+                            if (paymentMethod === 'ONLINE') {
+                              setShowDemoGatewayModal(true);
+                            } else {
+                              void handlePlaceOrder();
+                            }
+                          }}
                         >
                           <ShieldCheck className="h-4 w-4" />
-                          {submittingOrder ? 'Confirming Order...' : 'Confirm & Place Order'}
+                          {submittingOrder
+                            ? 'Confirming Order...'
+                            : paymentMethod === 'ONLINE'
+                              ? 'Confirm & Pay (Demo)'
+                              : 'Confirm & Place Order'}
                         </YellowButton>
                       </div>
+
+                      {showDemoGatewayModal ? (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+                          <div className="w-full max-w-md rounded-2xl border border-[#E7E5DF] bg-white p-6 shadow-xl">
+                            <p className="inline-flex rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
+                              Demo Payment Simulator (Testing Only)
+                            </p>
+                            <h3 className="mt-2 text-lg font-extrabold text-[#101828]">
+                              Complete Demo Online Payment
+                            </h3>
+                            <p className="mt-1 text-xs text-[#667085]">
+                              Amount:{' '}
+                              <strong className="text-[#101828]">
+                                {formatInr(validatedCart?.summary.totalPayablePaise ?? 0)}
+                              </strong>{' '}
+                              • No real gateway or bank debit occurs.
+                            </p>
+
+                            <div className="mt-4 grid grid-cols-2 gap-2.5">
+                              {(['UPI', 'CARD'] as const).map((m) => (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  onClick={() => setDemoPayMode(m)}
+                                  className={`rounded-xl border px-3 py-2.5 text-xs font-bold ${
+                                    demoPayMode === m
+                                      ? 'border-[#101828] bg-[#FFFBEB] text-[#101828]'
+                                      : 'border-[#E7E5DF] text-[#475467]'
+                                  }`}
+                                >
+                                  {m === 'UPI' ? 'Demo UPI (Instant)' : 'Demo Card (Test)'}
+                                </button>
+                              ))}
+                            </div>
+
+                            <div className="mt-3 rounded-xl border border-[#E7E5DF] bg-[#F8FAFC] p-3 text-xs text-[#344054]">
+                              {demoPayMode === 'UPI'
+                                ? 'Test VPA: pathline.test@upi (Auto-Approved in Test Mode)'
+                                : 'Test Card: 4111 •••• •••• 1111 (Auto-Approved in Test Mode)'}
+                            </div>
+
+                            <div className="mt-5 flex justify-end gap-2">
+                              <button
+                                type="button"
+                                disabled={submittingOrder}
+                                onClick={() => setShowDemoGatewayModal(false)}
+                                className="rounded-xl border border-[#D0D5DD] px-4 py-2 text-xs font-bold text-[#344054]"
+                              >
+                                Cancel
+                              </button>
+                              <YellowButton
+                                disabled={submittingOrder}
+                                onClick={() => void handlePlaceOrder()}
+                              >
+                                <ShieldCheck className="h-4 w-4" />
+                                {submittingOrder ? 'Processing...' : 'Authorize Demo Payment'}
+                              </YellowButton>
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>

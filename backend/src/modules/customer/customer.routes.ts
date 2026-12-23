@@ -122,21 +122,38 @@ async function findServiceableLab(
   city: string;
   state: string;
 } | null> {
-  if(listing?.coveredPincodes?.length&&!listing.coveredPincodes.includes(pincode))return null;
+  if (
+    !env.TEST_UNIVERSAL_AREA_AVAILABILITY &&
+    listing?.coveredPincodes?.length &&
+    !listing.coveredPincodes.includes(pincode)
+  ) {
+    return null;
+  }
   const serviceArea = await ServiceAreaModel.findOne({
-    isServiceable:{$ne:false},pincode,
+    isServiceable: { $ne: false },
+    pincode,
     isActive: true,
     homeCollectionAvailable: true,
   }).lean();
-  if (!serviceArea) return null;
-  const city = await CityModel.findById(serviceArea.cityId).lean();
-  if (!city || !city.isActive) return null;
-  if (!(await isStateOperational(city.state))) return null;
+  const city = serviceArea ? await CityModel.findById(serviceArea.cityId).lean() : null;
 
-  const matchingLabs = await findEligibleFranchiseLabs({ pincode, limit: 1,labIds:listing?.performingLaboratoryIds });
+  if (!env.TEST_UNIVERSAL_AREA_AVAILABILITY) {
+    if (!serviceArea || !city || !city.isActive) return null;
+    if (!(await isStateOperational(city.state))) return null;
+  }
+
+  const matchingLabs = await findEligibleFranchiseLabs({
+    pincode,
+    limit: 1,
+    labIds: env.TEST_UNIVERSAL_AREA_AVAILABILITY ? undefined : listing?.performingLaboratoryIds,
+  });
   const lab = matchingLabs[0];
   if (!lab) return null;
-  return { lab, city: city.name, state: city.state };
+  return {
+    lab,
+    city: city?.name || serviceArea?.cityName || lab.city || 'Haldwani',
+    state: city?.state || serviceArea?.state || lab.state || 'Uttarakhand',
+  };
 }
 
 async function getOwnedDraft(draftId: string, customerId: mongoose.Types.ObjectId) {
@@ -344,19 +361,16 @@ customerRouter.post('/addresses', async (req, res, next) => {
       isActive: true,
       homeCollectionAvailable: true,
     }).lean();
-    if (!area)
-      throw new AppError(
-        'Home collection is not available at this PIN code.',
-        422,
-        'AREA_NOT_SERVICEABLE',
-      );
-    const city = await CityModel.findById(area.cityId).lean();
-    if (!city || !city.isActive || !(await isStateOperational(city.state)))
-      throw new AppError(
-        'Home collection is not available at this PIN code.',
-        422,
-        'AREA_NOT_SERVICEABLE',
-      );
+    const city = area ? await CityModel.findById(area.cityId).lean() : null;
+    if (!env.TEST_UNIVERSAL_AREA_AVAILABILITY) {
+      if (!area || !city || !city.isActive || !(await isStateOperational(city.state))) {
+        throw new AppError(
+          'Home collection is not available at this PIN code.',
+          422,
+          'AREA_NOT_SERVICEABLE',
+        );
+      }
+    }
     const existing = await CustomerAddressModel.exists({
       customerId: customer._id,
       isActive: true,
@@ -367,11 +381,11 @@ customerRouter.post('/addresses', async (req, res, next) => {
         typeof body.lat === 'number' && typeof body.lng === 'number'
           ? { type: 'Point', coordinates: [body.lng, body.lat] }
           : undefined,
-      city: city.name,
-      state: city.state,
+      city: city?.name || area?.cityName || body.area || 'Service Area',
+      state: city?.state || area?.state || 'Uttarakhand',
       customerId: customer._id,
       isDefault: !existing,
-      serviceable: false,
+      serviceable: Boolean(env.TEST_UNIVERSAL_AREA_AVAILABILITY),
       serviceabilityCheckedAt: new Date(),
       isActive: true,
     });
@@ -398,21 +412,23 @@ customerRouter.patch('/addresses/:id', async (req, res, next) => {
       homeCollectionAvailable: true,
     }).lean();
     const city = area ? await CityModel.findById(area.cityId).lean() : null;
-    if (!area || !city || !city.isActive || !(await isStateOperational(city.state))) {
-      throw new AppError(
-        'Home collection is not available at this PIN code.',
-        422,
-        'AREA_NOT_SERVICEABLE',
-      );
+    if (!env.TEST_UNIVERSAL_AREA_AVAILABILITY) {
+      if (!area || !city || !city.isActive || !(await isStateOperational(city.state))) {
+        throw new AppError(
+          'Home collection is not available at this PIN code.',
+          422,
+          'AREA_NOT_SERVICEABLE',
+        );
+      }
     }
     Object.assign(address, body, {
-      city: city.name,
-      state: city.state,
+      city: city?.name || area?.cityName || body.area || address.city,
+      state: city?.state || area?.state || address.state || 'Uttarakhand',
       location:
         typeof body.lat === 'number' && typeof body.lng === 'number'
           ? { type: 'Point', coordinates: [body.lng, body.lat] }
           : address.location,
-      serviceable: false,
+      serviceable: Boolean(env.TEST_UNIVERSAL_AREA_AVAILABILITY),
       serviceabilityCheckedAt: new Date(),
     });
     await address.save();
@@ -510,7 +526,7 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
           totalPaise: draft.quotedTotalPaise,
           paymentOptions: {
             payAtCollection: env.PAY_AT_COLLECTION_ENABLED,
-            online: false,
+            online: env.DEMO_ONLINE_PAYMENT_ENABLED,
           },
           currentStep: draft.currentStep,
         },
@@ -565,7 +581,7 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
         totalPaise: draft.quotedTotalPaise,
         paymentOptions: {
           payAtCollection: env.PAY_AT_COLLECTION_ENABLED,
-          online: false,
+          online: env.DEMO_ONLINE_PAYMENT_ENABLED,
         },
         currentStep: draft.currentStep,
       },
@@ -641,7 +657,10 @@ customerRouter.get('/booking-drafts/:id', async (req, res, next) => {
       currentStep: draft.currentStep,
       paymentMethod: draft.paymentMethod,
       consentAccepted: draft.consentAccepted,
-      paymentOptions: { payAtCollection: env.PAY_AT_COLLECTION_ENABLED, online: false },
+      paymentOptions: {
+        payAtCollection: env.PAY_AT_COLLECTION_ENABLED,
+        online: env.DEMO_ONLINE_PAYMENT_ENABLED,
+      },
     });
   } catch (error) {
     next(error);
@@ -999,7 +1018,7 @@ customerRouter.patch('/booking-drafts/:id/payment-method', async (req, res, next
     const { method } = z
       .object({ method: z.enum(['PAY_AT_COLLECTION', 'ONLINE']) })
       .parse(req.body);
-    if (method === 'ONLINE') {
+    if (method === 'ONLINE' && !env.DEMO_ONLINE_PAYMENT_ENABLED) {
       throw new AppError(
         'Online payment is not available until a payment gateway is configured.',
         503,
@@ -1013,7 +1032,7 @@ customerRouter.patch('/booking-drafts/:id/payment-method', async (req, res, next
         'BOOKING_DETAILS_REQUIRED',
       );
     }
-    if (!customer.isDemoAccount && !env.PAY_AT_COLLECTION_ENABLED) {
+    if (!customer.isDemoAccount && method === 'PAY_AT_COLLECTION' && !env.PAY_AT_COLLECTION_ENABLED) {
       throw new AppError(
         'Pay at collection is not enabled for this service.',
         503,
@@ -1069,11 +1088,10 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
         expiresAt: { $gt: new Date() },
       }).session(activeSession);
       if (!draft) throw new AppError('Booking draft not found or expired.', 404, 'DRAFT_NOT_FOUND');
-      if (
-        !draft.consentAccepted ||
-        draft.paymentMethod !== 'PAY_AT_COLLECTION' ||
-        !env.PAY_AT_COLLECTION_ENABLED
-      ) {
+      const draftMethodValid =
+        (draft.paymentMethod === 'PAY_AT_COLLECTION' && env.PAY_AT_COLLECTION_ENABLED) ||
+        (draft.paymentMethod === 'ONLINE' && env.DEMO_ONLINE_PAYMENT_ENABLED);
+      if (!draft.consentAccepted || !draftMethodValid) {
         throw new AppError(
           'Required consent or payment option is not available.',
           400,
@@ -1194,6 +1212,8 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
         );
       }
       const bookingNumber = `PL-${new Date().getFullYear()}-${randomBytes(5).toString('hex').toUpperCase()}`;
+      const isDraftDemoOnline = draft.paymentMethod === 'ONLINE' && env.DEMO_ONLINE_PAYMENT_ENABLED;
+      const demoRef = isDraftDemoOnline ? `DEMO-PAY-${bookingNumber}` : undefined;
       const created = await BookingModel.create(
         [
           {
@@ -1213,7 +1233,10 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
             appointmentDate: slot.date,
             appointmentSlot: `${slot.startTime}-${slot.endTime}`,
             status: 'CONFIRMED',
-            paymentStatus: 'PENDING',
+            paymentStatus: isDraftDemoOnline ? 'PAID' : 'PENDING',
+            paymentCollectionMode: isDraftDemoOnline ? 'UPI' : undefined,
+            paymentCollectionRef: demoRef,
+            paymentCollectedAt: isDraftDemoOnline ? new Date() : undefined,
             totalPaise: currentTotalPaise,
             packageId: packageInfo ? String(packageInfo._id) : undefined,
             configurationVersion: packageInfo
@@ -1284,10 +1307,13 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
           {
             bookingId: createdBooking._id,
             customerId: customer._id,
-            method: 'PAY_AT_COLLECTION',
+            method: draft.paymentMethod,
             amountPaise: currentTotalPaise,
             currency: 'INR',
-            status: 'PENDING',
+            status: isDraftDemoOnline ? 'SUCCEEDED' : 'PENDING',
+            gatewayOrderId: isDraftDemoOnline ? `DEMO-ORD-${bookingNumber}` : undefined,
+            gatewayPaymentId: isDraftDemoOnline ? `DEMO-TXN-${bookingNumber}` : undefined,
+            verifiedAt: isDraftDemoOnline ? new Date() : undefined,
           },
         ],
         { session: activeSession },
