@@ -2,6 +2,9 @@ import 'dotenv/config';
 import { z } from 'zod';
 
 const isServerlessRuntime = Boolean(process.env.VERCEL);
+// Vercel/production deployments should use the real gateway when its validated
+// credentials are present. Local development and test environments stay mocked.
+const defaultsToLiveSms = isServerlessRuntime || process.env.NODE_ENV === 'production';
 
 const envSchema = z
   .object({
@@ -44,11 +47,11 @@ const envSchema = z
     SMS_PROVIDER: z.enum(['smartping', 'bhash']).default('bhash'),
     SMS_ENABLED: z
       .enum(['true', 'false'])
-      .default('false')
+      .default(defaultsToLiveSms ? 'true' : 'false')
       .transform((value) => value === 'true'),
     SMS_TEST_MODE: z
       .enum(['true', 'false'])
-      .default('true')
+      .default(defaultsToLiveSms ? 'false' : 'true')
       .transform((value) => value === 'true'),
     SMS_TEST_ALLOWED_PHONES: z.string().default(''),
     BHASH_USERNAME: z.string().trim().default('PathlineTran'),
