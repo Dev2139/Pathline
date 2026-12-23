@@ -1530,7 +1530,7 @@ agentRouter.get('/notifications', async (req, res, next) => {
     const docs = await NotificationModel.find({
       $or: [
         { recipientUserId: new mongoose.Types.ObjectId(principal.userId) },
-        { recipientPortalScope: 'agent' },
+        { recipientPortalScope: 'agent', recipientUserId: null },
       ],
     })
       .sort({ createdAt: -1 })
@@ -1561,7 +1561,7 @@ agentRouter.post('/notifications/:id/read', async (req, res, next) => {
         _id: req.params.id,
         $or: [
           { recipientUserId: new mongoose.Types.ObjectId(principal.userId) },
-          { recipientPortalScope: 'agent' },
+          { recipientPortalScope: 'agent', recipientUserId: null },
         ],
       },
       { $set: { isRead: true, readAt: new Date() } },
@@ -1581,7 +1581,7 @@ agentRouter.post('/notifications/read-all', async (req, res, next) => {
       {
         $or: [
           { recipientUserId: new mongoose.Types.ObjectId(principal.userId) },
-          { recipientPortalScope: 'agent' },
+          { recipientPortalScope: 'agent', recipientUserId: null },
         ],
         isRead: false,
       },

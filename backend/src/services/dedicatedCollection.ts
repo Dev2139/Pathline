@@ -72,7 +72,7 @@ export async function routeCollection(booking: IBooking, session: ClientSession)
   booking.managingAdminId = new mongoose.Types.ObjectId(collectionRoute.admin);
   booking.dedicatedAgentUserId = user._id;
   booking.assignedAgentId = agent._id;
-  booking.assignedAgentName = agent.fullName;
+  booking.assignedAgentName = agent.fullName.replace(/\s*\(demo\)$/i, '');
   booking.statusHistory.push({
     from: booking.status,
     to: 'AGENT_ASSIGNED',

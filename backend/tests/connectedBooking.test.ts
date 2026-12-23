@@ -408,6 +408,16 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
           (await get(otherCollector, 'agent/assignments').expect(200)).body.data,
         ).not.toContainEqual(expect.objectContaining({ _id: booking._id }));
         await post(otherCollector, 'agent/assignments/' + booking._id + '/accept').expect(409);
+        const note = (await get(collector, 'agent/notifications').expect(200)).body.data.find(
+          (item: { title: string }) => item.title.includes(booking.bookingNumber),
+        );
+        expect(note).toBeDefined();
+        expect((await get(otherCollector, 'agent/notifications').expect(200)).body.data)
+          .not.toContainEqual(expect.objectContaining({ id: note.id }));
+        await post(otherCollector, 'agent/notifications/' + note.id + '/read').expect(404);
+        await post(otherCollector, 'agent/notifications/read-all').expect(200);
+        expect((await get(collector, 'agent/notifications').expect(200)).body.data)
+          .toContainEqual(expect.objectContaining({ id: note.id, isRead: false }));
         await post(otherCollector, 'agent/assignments/' + booking._id + '/status', {
           nextStatus: 'AGENT_EN_ROUTE',
         }).expect(403);
