@@ -92,7 +92,8 @@ export const RoleWorkspacePortal: React.FC<{
         unreadCount: number;
       }>('/notifications'),
     enabled: Boolean(isAuthenticated && accessToken && activeScope !== 'agent'),
-    refetchInterval: 30_000,
+    staleTime: 25_000,
+    refetchInterval: 45_000,
   });
 
   const agentHeaderDashQ = useQuery({
@@ -157,7 +158,8 @@ export const RoleWorkspacePortal: React.FC<{
       };
     },
     enabled: Boolean(isAuthenticated && activeScope === 'super-admin' && expectedScope === 'super-admin'),
-    refetchInterval: 45_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
   });
 
   const labApi = useMemo(
@@ -175,7 +177,8 @@ export const RoleWorkspacePortal: React.FC<{
     queryKey: ['lab', 'overview-badges', entityId],
     queryFn: () => labApi.getOverview({ preset: 'all' }),
     enabled: Boolean(isAuthenticated && activeScope === 'laboratory' && expectedScope === 'laboratory'),
-    refetchInterval: 45_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
   });
 
   if (!isAuthenticated || !user) {

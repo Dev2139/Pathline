@@ -28,7 +28,7 @@ const sessionSchema = new Schema<ISession>(
     userAgent: { type: String },
     ipAddress: { type: String },
     lastUsedAt: { type: Date, default: () => new Date() },
-    expiresAt: { type: Date, required: true, index: true },
+    expiresAt: { type: Date, required: true },
     revokedAt: { type: Date, default: null },
   },
   { timestamps: true },
@@ -60,7 +60,7 @@ const invitationSchema = new Schema<IAccountInvitation>(
       required: true,
     },
     invitedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    expiresAt: { type: Date, required: true, index: true },
+    expiresAt: { type: Date, required: true },
     acceptedAt: { type: Date },
   },
   { timestamps: true },
@@ -83,7 +83,7 @@ const passwordResetSchema = new Schema<IPasswordResetToken>(
   {
     tokenHash: { type: String, required: true, unique: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    expiresAt: { type: Date, required: true, index: true },
+    expiresAt: { type: Date, required: true },
     usedAt: { type: Date },
   },
   { timestamps: true },
@@ -118,7 +118,7 @@ const pkceCodeSchema = new Schema<IAuthAuthorizationCode>(
       required: true,
     },
     redirectUri: { type: String, required: true },
-    expiresAt: { type: Date, required: true, index: true },
+    expiresAt: { type: Date, required: true },
     consumedAt: { type: Date },
   },
   { timestamps: true },
@@ -212,5 +212,7 @@ const notificationSchema = new Schema<INotification>(
   },
   { timestamps: true },
 );
+notificationSchema.index({ recipientUserId: 1, createdAt: -1 });
+notificationSchema.index({ recipientPortalScope: 1, recipientUserId: 1, createdAt: -1 });
 
 export const NotificationModel = mongoose.model<INotification>('Notification', notificationSchema);

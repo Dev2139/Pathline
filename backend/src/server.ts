@@ -1,10 +1,65 @@
 import { createServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
-import { ensureDatabase } from './config/database.js';
+import { closeDatabase, ensureDatabase } from './config/database.js';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { setSocketServer } from './sockets/realtime.js';
+
+const SHUTDOWN_GUARD_KEY = '__pathlineShutdownHooksRegistered';
+
+function registerGracefulShutdown(
+  httpServer: ReturnType<typeof createServer>,
+  io: SocketIOServer,
+): void {
+  const g = globalThis as unknown as Record<string, boolean | undefined>;
+  if (g[SHUTDOWN_GUARD_KEY]) return;
+  g[SHUTDOWN_GUARD_KEY] = true;
+
+  let shuttingDown = false;
+
+  const shutdown = async (signal: NodeJS.Signals) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info({ signal }, 'Graceful shutdown initiated');
+
+    const forceTimer = setTimeout(() => {
+      logger.error({ signal }, 'Graceful shutdown timed out; forcing process exit');
+      process.exit(1);
+    }, 10_000);
+    forceTimer.unref();
+
+    try {
+      await new Promise<void>((resolve) => {
+        io.close(() => resolve());
+      });
+      await new Promise<void>((resolve) => {
+        if (!httpServer.listening) {
+          resolve();
+          return;
+        }
+        httpServer.close(() => resolve());
+      });
+      await closeDatabase(signal);
+      clearTimeout(forceTimer);
+      process.exit(0);
+    } catch (err) {
+      logger.error(
+        { signal, errorType: err instanceof Error ? err.name : 'Unknown' },
+        'Error during graceful shutdown',
+      );
+      clearTimeout(forceTimer);
+      process.exit(1);
+    }
+  };
+
+  process.once('SIGTERM', () => {
+    void shutdown('SIGTERM');
+  });
+  process.once('SIGINT', () => {
+    void shutdown('SIGINT');
+  });
+}
 
 async function bootstrap(): Promise<void> {
   const app = createApp({ manageDatabase: true });
@@ -32,6 +87,8 @@ async function bootstrap(): Promise<void> {
   io.on('connection', (socket) => {
     logger.debug({ socketId: socket.id }, 'Socket connected');
   });
+
+  registerGracefulShutdown(httpServer, io);
 
   try {
     await ensureDatabase();

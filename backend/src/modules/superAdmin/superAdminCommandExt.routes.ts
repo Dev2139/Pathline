@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { canTransitionBookingState, type BookingState } from '@pathline/shared-types';
 import { recordAuditLog, requirePermission } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
+import { getDatabaseDiagnostics } from '../../config/database.js';
 import { sendSuccess } from '../../utils/response.js';
 import {
   buildSuperAdminCommandOverview,
@@ -85,23 +86,58 @@ superAdminCommandExtRouter.get(
             ],
           },
         })
+          .select('bookingNumber status city state laboratoryName updatedAt')
           .sort({ updatedAt: -1 })
           .limit(20)
+          .maxTimeMS(5000)
           .lean(),
         CollectionAgentModel.find({ approvalStatus: 'APPROVED', availability: { $in: ['ONLINE', 'BUSY'] } })
           .select('fullName city state zone availability activeAssignments')
           .limit(25)
+          .maxTimeMS(5000)
           .lean(),
-        SampleModel.find({ status: 'IN_TRANSIT' }).sort({ updatedAt: -1 }).limit(15).lean(),
-        SampleModel.find({ status: { $in: ['RECEIVED', 'ACCEPTED'] } }).sort({ updatedAt: -1 }).limit(15).lean(),
-        MedicalReportModel.find({ status: { $in: ['DELAYED', 'AWAITING_CLINICAL_REVIEW'] } })
+        SampleModel.find({ status: 'IN_TRANSIT' })
+          .select('sampleCode bookingNumber status updatedAt')
           .sort({ updatedAt: -1 })
           .limit(15)
+          .maxTimeMS(5000)
           .lean(),
-        EscalationModel.find({ status: { $ne: 'RESOLVED' } }).sort({ createdAt: -1 }).limit(20).lean(),
-        SupportTicketModel.find({ status: { $ne: 'RESOLVED' } }).sort({ createdAt: -1 }).limit(15).lean(),
-        TransactionModel.find({ status: { $in: ['FAILED', 'PENDING'] } }).sort({ createdAt: -1 }).limit(15).lean(),
-        AuditLogModel.find().sort({ createdAt: -1 }).limit(20).lean(),
+        SampleModel.find({ status: { $in: ['RECEIVED', 'ACCEPTED'] } })
+          .select('sampleCode bookingNumber status updatedAt')
+          .sort({ updatedAt: -1 })
+          .limit(15)
+          .maxTimeMS(5000)
+          .lean(),
+        MedicalReportModel.find({ status: { $in: ['DELAYED', 'AWAITING_CLINICAL_REVIEW'] } })
+          .select('reportNumber bookingNumber status updatedAt')
+          .sort({ updatedAt: -1 })
+          .limit(15)
+          .maxTimeMS(5000)
+          .lean(),
+        EscalationModel.find({ status: { $ne: 'RESOLVED' } })
+          .select('escalationCode description city state raisedBy priority bookingNumber createdAt')
+          .sort({ createdAt: -1 })
+          .limit(20)
+          .maxTimeMS(5000)
+          .lean(),
+        SupportTicketModel.find({ status: { $ne: 'RESOLVED' } })
+          .select('ticketNumber status priority createdAt')
+          .sort({ createdAt: -1 })
+          .limit(15)
+          .maxTimeMS(5000)
+          .lean(),
+        TransactionModel.find({ status: { $in: ['FAILED', 'PENDING'] } })
+          .select('transactionRef bookingNumber amountPaise status createdAt')
+          .sort({ createdAt: -1 })
+          .limit(15)
+          .maxTimeMS(5000)
+          .lean(),
+        AuditLogModel.find()
+          .select('action summary portal actorEmail result createdAt')
+          .sort({ createdAt: -1 })
+          .limit(20)
+          .maxTimeMS(5000)
+          .lean(),
       ]);
 
       const feed: Array<{
@@ -400,11 +436,13 @@ superAdminCommandExtRouter.get(
       const emailConfigured = Boolean(process.env.SMTP_HOST || process.env.RESEND_API_KEY);
       const storageConfigured = Boolean(process.env.CLOUDINARY_CLOUD_NAME || process.env.S3_BUCKET);
       const mem = process.memoryUsage();
+      const dbDiag = getDatabaseDiagnostics();
 
       sendSuccess(req, res, {
         checkedAt: new Date().toISOString(),
         uptimeSeconds: Math.round(process.uptime()),
         memoryRssMb: Math.round(mem.rss / (1024 * 1024)),
+        databaseDiagnostics: dbDiag,
         components: [
           {
             key: 'api',
@@ -416,7 +454,10 @@ superAdminCommandExtRouter.get(
             key: 'mongodb',
             label: 'MongoDB Primary Cluster',
             status: dbStatus,
-            detail: dbLatencyMs !== null ? `Ping ${dbLatencyMs}ms` : 'Connection unavailable',
+            detail:
+              dbLatencyMs !== null
+                ? `Ping ${dbLatencyMs}ms • Pool max ${dbDiag.poolConfig.maxPoolSize} • Slow queries ${dbDiag.metrics.slowQueryCount}`
+                : 'Connection unavailable',
           },
           {
             key: 'payments',

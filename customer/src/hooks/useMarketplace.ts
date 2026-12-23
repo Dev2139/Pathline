@@ -99,8 +99,7 @@ export function useLabBySlug(slug: string) {
 export function useBookings() {
   return useQuery({
     queryKey: ['bookings'],
-    refetchOnMount: 'always',
-    refetchInterval: 30000,
+    staleTime: 25_000,
     queryFn: () => marketplaceService.getBookings(),
   });
 }

@@ -212,13 +212,23 @@ agentRouter.get('/dashboard', async (req, res, next) => {
           { createdByAgentId: principal.agentId },
           pendingAreaFilter,
         ],
-      }).lean(),
-      SampleModel.find({ collectedByAgentId: principal.agentId }).lean(),
+      })
+        .select(
+          'bookingNumber assignedAgentId createdByAgentId leadSource status appointmentDate appointmentSlot patientName city pincode addressSummary laboratoryName testsSummary paymentStatus acceptanceDeadline updatedAt createdAt',
+        )
+        .maxTimeMS(5000)
+        .lean(),
+      SampleModel.find({ collectedByAgentId: principal.agentId })
+        .select('status')
+        .maxTimeMS(5000)
+        .lean(),
       getAgentWalletSummary(principal.agentId),
       getEarningsOverview(principal.agentId),
       EarningTransactionModel.find({ agentId: principal.agentId })
+        .select('totalPaise status generatedAt')
         .sort({ generatedAt: -1 })
         .limit(365)
+        .maxTimeMS(5000)
         .lean(),
       getAgentPortalRuntimeConfig(),
     ]);
@@ -448,8 +458,12 @@ agentRouter.get('/assignments', async (req, res, next) => {
         pendingAreaFilter,
       ],
     })
+      .select(
+        'bookingNumber status city pincode appointmentDate appointmentSlot laboratoryName laboratoryId testsSummary addressSummary patientName customerPhoneMasked collectionLocation totalPaise paymentStatus paymentCollectionMode paymentCollectionRef leadSource assignedAgentId createdByAgentId pinVerifiedAt handover.receiverName handover.receiverStaffId handover.sealIntact handover.coldChainConfirmed handover.specimenCondition handover.notes handover.handedOverAt',
+      )
       .sort({ appointmentDate: -1, createdAt: -1 })
       .limit(120)
+      .maxTimeMS(5000)
       .lean();
 
     const samples = await SampleModel.find({
@@ -523,8 +537,12 @@ agentRouter.get('/offers', async (req, res, next) => {
       return;
     }
     const offers = await BookingModel.find(pendingOfferScope(agent, principal.agentId))
+      .select(
+        'bookingNumber patientName pincode city appointmentDate appointmentSlot testsSummary laboratoryName paymentStatus totalPaise leadSource collectionLocation acceptanceDeadline',
+      )
       .sort({ appointmentDate: 1, appointmentSlot: 1 })
       .limit(20)
+      .maxTimeMS(5000)
       .lean();
 
     const distanceKm = (booking: { collectionLocation?: { coordinates?: [number, number] } }) => {

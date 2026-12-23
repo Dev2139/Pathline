@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -55,23 +55,36 @@ export function CollectionAgentPortal({
   const activeSection = sectionSlug === 'performance' ? 'awards' : sectionSlug || 'dashboard';
 
   const [historySearch, setHistorySearch] = useState('');
+  const [debouncedHistorySearch, setDebouncedHistorySearch] = useState('');
+  const [socketActive, setSocketActive] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedHistorySearch(historySearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [historySearch]);
 
   const dashboardQ = useQuery({
     queryKey: ['agent-dashboard'],
     queryFn: () => agentPortalService.getDashboard(),
-    refetchInterval: 30_000,
+    staleTime: 15_000,
+    refetchInterval: socketActive ? 60_000 : 30_000,
   });
+
+  const isAgentOnline = dashboardQ.data?.profile.availability === 'ONLINE';
 
   const offersQ = useQuery({
     queryKey: ['agent-offers'],
     queryFn: () => agentPortalService.getOffers(),
-    refetchInterval: 20_000,
+    staleTime: 15_000,
+    enabled: activeSection === 'dashboard' && isAgentOnline,
+    refetchInterval: isAgentOnline ? (socketActive ? 60_000 : 25_000) : false,
   });
 
   const assignmentsQ = useQuery({
     queryKey: ['agent-assignments'],
     queryFn: () => agentPortalService.getAssignments(),
-    refetchInterval: 20_000,
+    staleTime: 15_000,
+    refetchInterval: socketActive ? 60_000 : 30_000,
   });
 
   const samplesQ = useQuery({
@@ -120,6 +133,7 @@ export function CollectionAgentPortal({
   const notificationsQ = useQuery({
     queryKey: ['agent-notifications'],
     queryFn: () => agentPortalService.getNotifications(),
+    staleTime: 15_000,
     enabled: activeSection === 'notifications',
   });
 
@@ -130,8 +144,8 @@ export function CollectionAgentPortal({
   });
 
   const historyQ = useQuery({
-    queryKey: ['agent-history', historySearch],
-    queryFn: () => agentPortalService.getHistory({ q: historySearch || undefined }),
+    queryKey: ['agent-history', debouncedHistorySearch],
+    queryFn: () => agentPortalService.getHistory({ q: debouncedHistorySearch || undefined }),
     enabled: activeSection === 'history',
   });
 
@@ -177,6 +191,10 @@ export function CollectionAgentPortal({
   );
 
   const socket = useAgentSocket(Boolean(agentId));
+
+  useEffect(() => {
+    setSocketActive(socket.connected);
+  }, [socket.connected]);
 
   const invalidateCore = () => {
     void qc.invalidateQueries({ queryKey: ['agent-dashboard'] });

@@ -29,8 +29,14 @@ export const TrackBookingPage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   const { data: booking, isLoading } = useQuery({
     queryKey: ['booking', id],
-    refetchInterval: 30000,
-    refetchOnMount: 'always',
+    staleTime: 15_000,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      if (status && ['COMPLETED', 'CANCELLED', 'REPORT_PUBLISHED'].includes(status)) {
+        return false;
+      }
+      return 30_000;
+    },
     queryFn: () => marketplaceService.getBookingById(id),
   });
   const [pin, setPin] = useState('');

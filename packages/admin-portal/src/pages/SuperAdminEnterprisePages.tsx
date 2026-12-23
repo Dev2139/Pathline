@@ -39,7 +39,8 @@ export const SuperAdminLiveCommandPage: React.FC = () => {
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['super-admin', 'live-feed'],
     queryFn: () => superAdminApi.getLiveFeed(),
-    refetchInterval: autoRefresh ? 15_000 : false,
+    staleTime: 15_000,
+    refetchInterval: autoRefresh ? 30_000 : false,
   });
 
   if (isLoading || !data) {

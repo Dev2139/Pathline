@@ -111,5 +111,7 @@ const ticketSchema = new Schema<ISupportTicket>(
   },
   { timestamps: true },
 );
+ticketSchema.index({ bookingNumber: 1 });
+ticketSchema.index({ status: 1, createdAt: -1 });
 
 export const SupportTicketModel = mongoose.model<ISupportTicket>('SupportTicket', ticketSchema);

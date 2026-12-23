@@ -1,12 +1,43 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+const isServerlessRuntime = Boolean(process.env.VERCEL);
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(5000),
     BRAND_NAME: z.string().min(1).default('[BRAND_NAME]'),
     MONGO_URI: z.string().min(1).default('mongodb://localhost:27017/pathline_dev?replicaSet=rs0'),
+    MONGO_MAX_POOL_SIZE: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(isServerlessRuntime ? 5 : 10),
+    MONGO_MIN_POOL_SIZE: z.coerce.number().int().min(0).max(20).default(0),
+    MONGO_MAX_IDLE_TIME_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .max(600000)
+      .default(isServerlessRuntime ? 30000 : 60000),
+    MONGO_SERVER_SELECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+    MONGO_WAIT_QUEUE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+    MONGO_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+    MONGO_APP_NAME: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .default(isServerlessRuntime ? 'pathline-serverless' : 'pathline-backend'),
+    MONGO_SLOW_QUERY_MS: z.coerce.number().int().min(50).max(30000).default(250),
+    MONGO_MAX_CONNECT_RETRIES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(10)
+      .default(isServerlessRuntime ? 1 : 3),
     REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
     JWT_ACCESS_SECRET: z.string().min(16).default('dev-only-access-secret-key-change-me'),
     JWT_REFRESH_SECRET: z.string().min(16).default('dev-only-refresh-secret-key-change-me'),
@@ -36,6 +67,13 @@ const envSchema = z
       ),
   })
   .superRefine((config, context) => {
+    if (config.MONGO_MIN_POOL_SIZE > config.MONGO_MAX_POOL_SIZE) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['MONGO_MIN_POOL_SIZE'],
+        message: 'MONGO_MIN_POOL_SIZE cannot exceed MONGO_MAX_POOL_SIZE.',
+      });
+    }
     if (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging' || process.env.VERCEL) {
       for (const key of ['MONGO_URI', 'JWT_ACCESS_SECRET'] as const) {
         if (!process.env[key]?.trim() || config[key].startsWith('dev-only-')) {
@@ -88,6 +126,15 @@ export const env: EnvConfig = envSchema.parse({
       'OTP_TEST_CODE',
       'SMS_PROVIDER',
       'REDIS_URL',
+      'MONGO_MAX_POOL_SIZE',
+      'MONGO_MIN_POOL_SIZE',
+      'MONGO_MAX_IDLE_TIME_MS',
+      'MONGO_SERVER_SELECTION_TIMEOUT_MS',
+      'MONGO_WAIT_QUEUE_TIMEOUT_MS',
+      'MONGO_CONNECT_TIMEOUT_MS',
+      'MONGO_APP_NAME',
+      'MONGO_SLOW_QUERY_MS',
+      'MONGO_MAX_CONNECT_RETRIES',
     ]
       .filter((key) => process.env[key]?.trim() === '')
       .map((key) => [key, undefined]),

@@ -362,7 +362,8 @@ export const LabSlaEscalationsPage: React.FC = () => {
   const { data, isLoading } = useQuery({
     queryKey: ['lab', 'sla-escalations'],
     queryFn: () => api.getSlaEscalations(),
-    refetchInterval: 30_000,
+    staleTime: 25_000,
+    refetchInterval: 45_000,
   });
 
   const resolveMut = useMutation({

@@ -46,7 +46,8 @@ export const SLABreachPanel: React.FC = () => {
   const { data: breaches = [], isLoading } = useQuery({
     queryKey: ['admin', 'sla-breaches'],
     queryFn: () => adminApi.getSlaBreaches(),
-    refetchInterval: 30_000,
+    staleTime: 25_000,
+    refetchInterval: 45_000,
   });
 
   const { data: allAgents = [] } = useQuery({

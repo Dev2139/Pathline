@@ -4,7 +4,12 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
 import swaggerUi from 'swagger-ui-express';
-import { ensureDatabase, pingDatabase } from './config/database.js';
+import {
+  ensureDatabase,
+  getDatabaseDiagnostics,
+  isDatabaseShuttingDown,
+  pingDatabase,
+} from './config/database.js';
 import { logger } from './config/logger.js';
 import { env } from './config/env.js';
 import { openApiSpec } from './config/swagger.js';
@@ -124,6 +129,11 @@ export function createApp({ manageDatabase = false } = {}): Express {
 
   if (manageDatabase) {
     apiV1.use(async (req, res, next) => {
+      if (['/ready', '/health/ready', '/health'].includes(req.path)) return next();
+      if (isDatabaseShuttingDown()) {
+        next(new AppError('Server is shutting down.', 503, 'SERVICE_UNAVAILABLE'));
+        return;
+      }
       try {
         await ensureDatabase();
         next();
@@ -136,13 +146,13 @@ export function createApp({ manageDatabase = false } = {}): Express {
           },
           'MongoDB connection failed',
         );
-        if (['/ready', '/health/ready'].includes(req.path)) return next();
         next(new AppError('Database temporarily unavailable.', 503, 'SERVICE_UNAVAILABLE'));
       }
     });
   }
   apiV1.get(['/ready', '/health/ready'], async (req, res) => {
-    const ready = await pingDatabase();
+    const ready = !isDatabaseShuttingDown() && (await pingDatabase());
+    const dbDiag = getDatabaseDiagnostics();
     res.setHeader('Cache-Control', 'no-store');
     sendSuccess(
       req,
@@ -150,6 +160,13 @@ export function createApp({ manageDatabase = false } = {}): Express {
       {
         status: ready ? 'ready' : 'degraded',
         dependencies: { mongodb: ready ? 'connected' : 'disconnected' },
+        database: {
+          instanceId: dbDiag.instanceId,
+          appName: dbDiag.appName,
+          state: dbDiag.state,
+          poolConfig: dbDiag.poolConfig,
+          metrics: dbDiag.metrics,
+        },
       },
       ready ? 200 : 503,
     );
