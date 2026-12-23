@@ -427,6 +427,7 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
         gender: body.gender ?? 'Other',
         isDemoAccount: false,
         status: 'ACTIVE',
+        payAtHomeAuthorized: true,
       });
 
     const user = await UserModel.create({

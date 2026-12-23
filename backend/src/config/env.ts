@@ -138,7 +138,7 @@ const envSchema = z
     COLLECTION_PIN_ENCRYPTION_KEY: z.string().min(32).optional(),
     PAY_AT_COLLECTION_ENABLED: z
       .enum(['true', 'false'])
-      .default('false')
+      .default('true')
       .transform((value) => value === 'true'),
     CORS_ORIGINS: z
       .string()

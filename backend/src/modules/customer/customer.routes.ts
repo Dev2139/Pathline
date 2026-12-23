@@ -509,7 +509,7 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
           memberCount: draft.memberCount,
           totalPaise: draft.quotedTotalPaise,
           paymentOptions: {
-            payAtCollection: env.PAY_AT_COLLECTION_ENABLED && Boolean(customer.payAtHomeAuthorized),
+            payAtCollection: env.PAY_AT_COLLECTION_ENABLED,
             online: false,
           },
           currentStep: draft.currentStep,
@@ -564,7 +564,7 @@ customerRouter.post('/booking-drafts', async (req, res, next) => {
         memberCount: draft.memberCount,
         totalPaise: draft.quotedTotalPaise,
         paymentOptions: {
-          payAtCollection: env.PAY_AT_COLLECTION_ENABLED && Boolean(customer.payAtHomeAuthorized),
+          payAtCollection: env.PAY_AT_COLLECTION_ENABLED,
           online: false,
         },
         currentStep: draft.currentStep,
@@ -641,7 +641,7 @@ customerRouter.get('/booking-drafts/:id', async (req, res, next) => {
       currentStep: draft.currentStep,
       paymentMethod: draft.paymentMethod,
       consentAccepted: draft.consentAccepted,
-      paymentOptions: { payAtCollection: env.PAY_AT_COLLECTION_ENABLED && Boolean(customer.payAtHomeAuthorized), online: false },
+      paymentOptions: { payAtCollection: env.PAY_AT_COLLECTION_ENABLED, online: false },
     });
   } catch (error) {
     next(error);
@@ -1013,7 +1013,7 @@ customerRouter.patch('/booking-drafts/:id/payment-method', async (req, res, next
         'BOOKING_DETAILS_REQUIRED',
       );
     }
-    if (!customer.isDemoAccount && (!env.PAY_AT_COLLECTION_ENABLED || !customer.payAtHomeAuthorized)) {
+    if (!customer.isDemoAccount && !env.PAY_AT_COLLECTION_ENABLED) {
       throw new AppError(
         'Pay at collection is not enabled for this service.',
         503,
@@ -1072,7 +1072,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
       if (
         !draft.consentAccepted ||
         draft.paymentMethod !== 'PAY_AT_COLLECTION' ||
-        (!env.PAY_AT_COLLECTION_ENABLED || !customer.payAtHomeAuthorized)
+        !env.PAY_AT_COLLECTION_ENABLED
       ) {
         throw new AppError(
           'Required consent or payment option is not available.',

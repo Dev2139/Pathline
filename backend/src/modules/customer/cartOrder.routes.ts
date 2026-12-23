@@ -884,12 +884,12 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
 
     if (body.paymentMethod === 'ONLINE') {
       throw new AppError(
-        'Online payment gateway is not configured in this environment. Please choose Pay at Collection.',
-        503,
+        'Online payment gateway is disabled for now. Choose Pay at Sample Collection.',
+        400,
         'PAYMENT_GATEWAY_NOT_CONFIGURED',
       );
     }
-    if ((!env.PAY_AT_COLLECTION_ENABLED || !customer.payAtHomeAuthorized)) {
+    if (!env.PAY_AT_COLLECTION_ENABLED) {
       throw new AppError(
         'Pay at collection is currently disabled by administrator policy.',
         503,

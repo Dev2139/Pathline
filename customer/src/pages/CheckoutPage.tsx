@@ -984,23 +984,22 @@ export const CheckoutPage: React.FC = () => {
                         >
                           <p className="font-bold text-[#101828]">Pay at Sample Collection</p>
                           <p className="mt-1 text-[#667085]">
-                            Pay via UPI or cash directly after sample draw at doorstep.
+                            No online gateway required — pay via UPI or cash directly after sample
+                            draw at doorstep.
                           </p>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setPaymentMethod('ONLINE')}
-                          className={`rounded-xl border p-4 text-left text-xs ${
-                            paymentMethod === 'ONLINE'
-                              ? 'border-[#FFC700] bg-[#FFFBEB]'
-                              : 'border-[#E7E5DF]'
-                          }`}
+                        <div
+                          aria-disabled="true"
+                          className="cursor-not-allowed rounded-xl border border-dashed border-[#E7E5DF] bg-[#F8FAFC] p-4 text-left text-xs opacity-70"
                         >
-                          <p className="font-bold text-[#101828]">Online Payment (UPI / Cards)</p>
-                          <p className="mt-1 text-[#667085]">
-                            Requires active payment gateway configuration on server.
+                          <p className="font-bold text-[#475467]">
+                            Online Payment (Disabled for Testing)
                           </p>
-                        </button>
+                          <p className="mt-1 text-[#667085]">
+                            Payment gateway not required right now. Orders confirm immediately via
+                            Pay at Sample Collection.
+                          </p>
+                        </div>
                       </div>
 
                       <label className="flex items-start gap-2.5 rounded-xl border border-[#E7E5DF] bg-[#FFFCF2] p-3.5 text-xs text-[#344054]">
