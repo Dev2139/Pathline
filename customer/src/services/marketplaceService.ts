@@ -201,6 +201,18 @@ interface BackendBooking {
   testsSummary: string[];
   totalPaise: number;
   assignedAgentName?: string;
+  pickupOtpVerifiedAt?: string;
+  dropoffOtpVerifiedAt?: string;
+  smsLifecycle?: {
+    confirmationSentAt?: string;
+    assignmentSentAt?: string;
+    rescheduledSentAt?: string;
+    cancellationSentAt?: string;
+    reportDeliveredSentAt?: string;
+    reminderSentCount?: number;
+    lastReminderAt?: string;
+    lastSmsStatus?: string;
+  };
 }
 
 interface BackendReport {
@@ -468,6 +480,9 @@ function mapBooking(b: BackendBooking): CustomerBooking {
     totalPaise: b.totalPaise,
     collectionMethod: b.collectionMethod,
     agentName: b.assignedAgentName,
+    pickupOtpVerifiedAt: b.pickupOtpVerifiedAt,
+    dropoffOtpVerifiedAt: b.dropoffOtpVerifiedAt,
+    smsLifecycle: b.smsLifecycle,
   };
 }
 

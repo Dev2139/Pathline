@@ -8,6 +8,7 @@ import {
   RefreshCw,
   ScanBarcode,
   Search,
+  ShieldCheck,
   Trash2,
   XCircle,
 } from 'lucide-react';
@@ -187,6 +188,16 @@ export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading
                   </td>
                   <td className="p-3.5 text-[#334155]">
                     <p>{s.currentCustodyHolder}</p>
+                    {s.dropoffOtpVerifiedAt ? (
+                      <p className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#15803D]">
+                        <ShieldCheck className="h-3 w-3" />
+                        Drop OTP Verified{s.dropoffOtpVerifiedByName ? ` (${s.dropoffOtpVerifiedByName})` : ''}
+                      </p>
+                    ) : ['COLLECTED', 'IN_TRANSIT'].includes(s.status) ? (
+                      <p className="mt-0.5 text-[10px] font-semibold text-[#B45309]">
+                        Awaiting Sample Drop OTP
+                      </p>
+                    ) : null}
                     {s.storageLocation ? (
                       <p className="text-[10px] text-[#0D9488]">{s.storageLocation} ({s.storageTemp})</p>
                     ) : null}

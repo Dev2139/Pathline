@@ -27,6 +27,7 @@ import { recordAuditLog } from '../../middleware/auth.js';
 import { normalizePhoneInput } from '../../services/identityService.js';
 import { dispatchBookingToAgents } from '../../services/dispatchService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
+import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
 import {
   collectionPinVerifier,
   encryptCollectionPin,
@@ -835,6 +836,20 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
     if (body.routingMode === 'LEAD_ONLY_POOL') {
       for (const bk of result.createdBookings) {
         await dispatchBookingToAgents(bk._id).catch(() => undefined);
+      }
+    }
+
+    for (const bk of result.createdBookings) {
+      await NotificationEventHandler.onBookingConfirmed(bk._id).catch(() => undefined);
+      if (
+        (body.routingMode === 'SELF_COLLECT' || body.routingMode === 'SAMPLE_ONLY') &&
+        bk.assignedAgentId
+      ) {
+        await NotificationEventHandler.onPhleboAssigned({
+          bookingId: bk._id,
+          agentId: bk.assignedAgentId,
+          assignmentRevision: 'agent-register',
+        }).catch(() => undefined);
       }
     }
 

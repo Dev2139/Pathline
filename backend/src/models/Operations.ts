@@ -58,6 +58,21 @@ export interface IBooking extends Document {
   clarificationNote?: string;
   pinVerifiedAt?: Date;
   pinVerifiedByAgentId?: mongoose.Types.ObjectId;
+  pickupOtpVerifiedAt?: Date;
+  pickupOtpVerifiedByAgentId?: mongoose.Types.ObjectId;
+  dropoffOtpVerifiedAt?: Date;
+  dropoffOtpVerifiedByUserId?: mongoose.Types.ObjectId;
+  dropoffOtpVerifiedByName?: string;
+  smsLifecycle?: {
+    confirmationSentAt?: Date;
+    assignmentSentAt?: Date;
+    rescheduledSentAt?: Date;
+    cancellationSentAt?: Date;
+    reportDeliveredSentAt?: Date;
+    reminderSentCount?: number;
+    lastReminderAt?: Date;
+    lastSmsStatus?: string;
+  };
   createdByAgentId?: mongoose.Types.ObjectId;
   createdByAgentName?: string;
   leadSource?: LeadSource;
@@ -159,6 +174,24 @@ const bookingSchema = new Schema<IBooking>(
     clarificationNote: { type: String },
     pinVerifiedAt: { type: Date },
     pinVerifiedByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent', index: true },
+    pickupOtpVerifiedAt: { type: Date },
+    pickupOtpVerifiedByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent' },
+    dropoffOtpVerifiedAt: { type: Date },
+    dropoffOtpVerifiedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+    dropoffOtpVerifiedByName: { type: String },
+    smsLifecycle: {
+      type: {
+        confirmationSentAt: { type: Date },
+        assignmentSentAt: { type: Date },
+        rescheduledSentAt: { type: Date },
+        cancellationSentAt: { type: Date },
+        reportDeliveredSentAt: { type: Date },
+        reminderSentCount: { type: Number, default: 0 },
+        lastReminderAt: { type: Date },
+        lastSmsStatus: { type: String },
+      },
+      _id: false,
+    },
     createdByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent', index: true },
     createdByAgentName: { type: String, trim: true },
     leadSource: {
@@ -238,6 +271,9 @@ export interface ISample extends Document {
   storageTemp?: string;
   collectedAt?: Date;
   receivedAt?: Date;
+  dropoffOtpVerifiedAt?: Date;
+  dropoffOtpVerifiedByUserId?: mongoose.Types.ObjectId;
+  dropoffOtpVerifiedByName?: string;
   disposedAt?: Date;
   disposalMethod?: string;
   custodyEvents: Array<{
@@ -281,6 +317,9 @@ const sampleSchema = new Schema<ISample>(
     storageTemp: { type: String },
     collectedAt: { type: Date },
     receivedAt: { type: Date },
+    dropoffOtpVerifiedAt: { type: Date },
+    dropoffOtpVerifiedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+    dropoffOtpVerifiedByName: { type: String },
     disposedAt: { type: Date },
     disposalMethod: { type: String },
     custodyEvents: {

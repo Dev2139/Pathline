@@ -20,6 +20,7 @@ import {
   KeyRound,
   LayoutDashboard,
   MapPin,
+  MessageSquare,
   MessageSquareQuote,
   Newspaper,
   Package,
@@ -245,6 +246,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { key: 'patients', label: 'Registered Patients', icon: Users },
       { key: 'finance', label: 'Transactions & Payments', icon: CreditCard },
       { key: 'settlements', label: 'Lab Settlements', icon: Wallet },
+      { key: 'sms-gateway', label: 'BHASH SMS & DLT', icon: MessageSquare },
     ],
   },
 ];
@@ -329,6 +331,7 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
         },
         { key: 'super/roles', label: 'Roles & Permissions', icon: KeyRound },
         { key: 'super-admin/system-health', label: 'System Health', icon: Server },
+        { key: 'super/sms-gateway', label: 'BHASH SMS & DLT', icon: MessageSquare },
         { key: 'super/settings', label: 'Platform Settings', icon: Settings },
       ],
     },
@@ -361,6 +364,7 @@ export function resolveSuperAdminActiveKey(pathname: string): string {
   if (clean === 'super-admin/agents') return 'super/agents';
   if (clean === 'super-admin/audit-logs') return 'super/audit-logs';
   if (clean === 'super-admin/reports-quality') return 'super/reports-quality';
+  if (clean === 'sms-gateway' || clean === 'super-admin/sms-gateway') return 'super/sms-gateway';
   if (clean.startsWith('super-admin/labs/') || clean.startsWith('labs/')) {
     return 'super-admin/labs';
   }

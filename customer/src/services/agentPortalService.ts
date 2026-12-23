@@ -27,6 +27,8 @@ import type {
   PayoutDto,
   RegisterOrderPayload,
   RegisterOrderResultDto,
+  WorkflowOtpChallengeViewDto,
+  WorkflowOtpVerifyResultDto,
 } from '../types/agent';
 
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
@@ -69,6 +71,36 @@ export const agentPortalService = {
       `/agent/assignments/${id}/verify-pin`,
       { pin },
     ),
+  sendSamplePickupOtp: (bookingId: string, sampleId?: string) =>
+    agentApiClient.post<WorkflowOtpChallengeViewDto>('/otp/sample-pickup/send', {
+      bookingId,
+      sampleId,
+    }),
+  resendSamplePickupOtp: (bookingId: string, sampleId?: string) =>
+    agentApiClient.post<WorkflowOtpChallengeViewDto>('/otp/sample-pickup/resend', {
+      bookingId,
+      sampleId,
+    }),
+  verifySamplePickupOtp: (bookingId: string, otp: string) =>
+    agentApiClient.post<WorkflowOtpVerifyResultDto>('/otp/sample-pickup/verify', {
+      bookingId,
+      otp,
+    }),
+  sendSampleDropOtp: (bookingId: string, sampleId?: string) =>
+    agentApiClient.post<WorkflowOtpChallengeViewDto>('/otp/sample-drop/send', {
+      bookingId,
+      sampleId,
+    }),
+  resendSampleDropOtp: (bookingId: string, sampleId?: string) =>
+    agentApiClient.post<WorkflowOtpChallengeViewDto>('/otp/sample-drop/resend', {
+      bookingId,
+      sampleId,
+    }),
+  verifySampleDropOtp: (bookingId: string, otp: string) =>
+    agentApiClient.post<WorkflowOtpVerifyResultDto>('/otp/sample-drop/verify', {
+      bookingId,
+      otp,
+    }),
   updateStatus: (id: string, payload: { nextStatus: string; barcode?: string; notes?: string }) =>
     agentApiClient.post<AgentAssignmentDto>(`/agent/assignments/${id}/status`, payload),
   collectPayment: (

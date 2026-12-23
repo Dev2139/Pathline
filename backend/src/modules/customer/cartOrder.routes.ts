@@ -23,6 +23,7 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { getAuthenticatedCustomer } from '../../middleware/customerAuth.js';
 import { UserModel } from '../../models/User.js';
 import { dispatchNotification } from '../../services/notificationService.js';
+import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { resolvePackageOffering } from '../../utils/catalogHelpers.js';
@@ -1157,6 +1158,9 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
 
     if (createdBookings.length > 0) {
       const firstBk = createdBookings[0]!;
+      for (const bk of createdBookings) {
+        await NotificationEventHandler.onBookingConfirmed(bk._id).catch(() => undefined);
+      }
       await dispatchNotification({
         recipientUserId: customer.userId,
         recipientPortalScope: 'customer',

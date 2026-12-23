@@ -75,8 +75,39 @@ export interface AgentAssignmentDto {
   isAssignedToMe?: boolean;
   isLeadGeneratedByMe?: boolean;
   pinVerifiedAt?: string | null;
+  pickupOtpVerifiedAt?: string | null;
+  dropoffOtpVerifiedAt?: string | null;
+  dropoffOtpVerifiedByName?: string | null;
   handover?: AgentHandoverDto | null;
   sample?: AgentAssignmentSamplePreview | null;
+}
+
+export interface WorkflowOtpChallengeViewDto {
+  challengeId: string;
+  purpose: 'SAMPLE_PICKUP' | 'SAMPLE_DROPOFF';
+  bookingId: string;
+  bookingNumber: string;
+  maskedRecipientPhone: string;
+  authorizedRecipientName: string;
+  expiresAt: string;
+  resendAvailableAt: string;
+  resendCount: number;
+  maxResends: number;
+  failedAttempts: number;
+  maxAttempts: number;
+  status: string;
+  smsStatus: string;
+  simulated: boolean;
+}
+
+export interface WorkflowOtpVerifyResultDto {
+  verified: boolean;
+  challengeId: string;
+  bookingId: string;
+  bookingNumber: string;
+  purpose: 'SAMPLE_PICKUP' | 'SAMPLE_DROPOFF';
+  verifiedAt: string;
+  authorizedRecipientName: string;
 }
 
 export interface AgentDashboardSeriesPoint {

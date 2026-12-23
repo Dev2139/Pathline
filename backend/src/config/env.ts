@@ -41,11 +41,59 @@ const envSchema = z
     REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
     JWT_ACCESS_SECRET: z.string().min(16).default('dev-only-access-secret-key-change-me'),
     JWT_REFRESH_SECRET: z.string().min(16).default('dev-only-refresh-secret-key-change-me'),
-    SMS_PROVIDER: z.enum(['smartping']).default('smartping'),
+    SMS_PROVIDER: z.enum(['smartping', 'bhash']).default('bhash'),
+    SMS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    SMS_TEST_MODE: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    SMS_TEST_ALLOWED_PHONES: z.string().default(''),
+    BHASH_USERNAME: z.string().trim().default('PathlineTran'),
+    BHASH_PASSWORD: z.string().optional(),
+    BHASH_SENDER_ID: z.string().trim().default('PATHLI'),
+    BHASH_SMS_API_URL: z.string().trim().default(''),
+    BHASH_BALANCE_API_URL: z.string().trim().default(''),
+    BHASH_DELIVERY_REPORT_API_URL: z.string().trim().default(''),
+    BHASH_SENDER_IDS_API_URL: z.string().trim().default(''),
+    BHASH_PRIORITY: z.enum(['ndnd', 'dnd', '']).default('ndnd'),
+    BHASH_SMS_TYPE: z.enum(['normal', 'flash', 'unicode']).default('normal'),
+    DLT_PE_ID: z.string().trim().default(''),
+    DLT_TM_ID: z.string().trim().default('1002323364700339446'),
+    DLT_CHAIN_ID: z.string().trim().default('1715378390245865802'),
+    DLT_TEMPLATE_PHLEBO_ASSIGNMENT: z.string().trim().default(''),
+    DLT_TEMPLATE_BOOKING_CONFIRMATION: z.string().trim().default(''),
+    DLT_TEMPLATE_REPORT_REMINDER: z.string().trim().default(''),
+    DLT_TEMPLATE_SAMPLE_PICK_OTP: z.string().trim().default(''),
+    DLT_TEMPLATE_REPORT_DELIVERY: z.string().trim().default(''),
+    DLT_TEMPLATE_BOOKING_CANCELLATION: z.string().trim().default(''),
+    DLT_TEMPLATE_COLLECTION_RESCHEDULED: z.string().trim().default(''),
+    DLT_TEMPLATE_SAMPLE_DROP_OTP: z.string().trim().default(''),
+    DLT_CONTENT_PHLEBO_ASSIGNMENT: z.string().trim().default(''),
+    DLT_CONTENT_BOOKING_CONFIRMATION: z.string().trim().default(''),
+    DLT_CONTENT_REPORT_REMINDER: z.string().trim().default(''),
+    DLT_CONTENT_SAMPLE_PICK_OTP: z
+      .string()
+      .trim()
+      .default('Dear {#alp#}, Sample Pickup OTP: {#num#}. Share only after collection. Visit us www.pathline.in'),
+    DLT_CONTENT_REPORT_DELIVERY: z.string().trim().default(''),
+    DLT_CONTENT_BOOKING_CANCELLATION: z.string().trim().default(''),
+    DLT_CONTENT_COLLECTION_RESCHEDULED: z.string().trim().default(''),
+    DLT_CONTENT_SAMPLE_DROP_OTP: z
+      .string()
+      .trim()
+      .default(
+        'Dear {#alp#}, your Sample receiving OTP is {#num#} Share it with the assigned phlebo only after sample receipt. Visit www.pathline.in',
+      ),
     OTP_HASH_SECRET: z.string().min(32).optional(),
+    OTP_LENGTH: z.coerce.number().int().min(4).max(8).default(6),
     OTP_EXPIRY_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
     OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(10).max(900).default(60),
     OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
+    OTP_MAX_RESENDS: z.coerce.number().int().min(1).max(10).default(3),
+    REPORT_REMINDER_INTERVAL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
     OTP_TEST_MODE: z
       .enum(['true', 'false'])
       .default('false')
@@ -125,6 +173,9 @@ export const env: EnvConfig = envSchema.parse({
       'COLLECTION_PIN_ENCRYPTION_KEY',
       'OTP_TEST_CODE',
       'SMS_PROVIDER',
+      'BHASH_PASSWORD',
+      'BHASH_PRIORITY',
+      'BHASH_SMS_TYPE',
       'REDIS_URL',
       'MONGO_MAX_POOL_SIZE',
       'MONGO_MIN_POOL_SIZE',

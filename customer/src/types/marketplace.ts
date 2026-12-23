@@ -477,6 +477,18 @@ export interface CustomerBooking {
   totalPaise: number;
   agentName?: string;
   agentEta?: string;
+  pickupOtpVerifiedAt?: string;
+  dropoffOtpVerifiedAt?: string;
+  smsLifecycle?: {
+    confirmationSentAt?: string;
+    assignmentSentAt?: string;
+    rescheduledSentAt?: string;
+    cancellationSentAt?: string;
+    reportDeliveredSentAt?: string;
+    reminderSentCount?: number;
+    lastReminderAt?: string;
+    lastSmsStatus?: string;
+  };
 }
 
 export interface MedicalReportSummary {

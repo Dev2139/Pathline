@@ -221,8 +221,33 @@ export const TrackBookingPage: React.FC = () => {
               <p className="mt-2 text-sm text-[#344054]">{visit ? booking.labName : booking.addressLabel}</p>
               <p className="mt-3 flex items-center gap-1.5 text-xs text-[#15803D]">
                 <ShieldCheck className="h-4 w-4" />
-                {visit ? 'Check in at the laboratory.' : 'Confirm your collection PIN at the doorstep.'}
+                {visit
+                  ? 'Check in at the laboratory.'
+                  : 'Share your 6-digit Sample Pickup OTP (SMS from PATHLI) or doorstep Collection PIN only after sample collection is completed.'}
               </p>
+              {booking.smsLifecycle ? (
+                <div className="mt-3 space-y-1 border-t border-[#FDE68A] pt-3 text-[11px] text-[#475467]">
+                  <p className="font-bold text-[#101828]">SMS Updates (Sender: PATHLI)</p>
+                  <p>
+                    Booking Confirmation:{' '}
+                    {booking.smsLifecycle.confirmationSentAt
+                      ? `Sent ${new Date(booking.smsLifecycle.confirmationSentAt).toLocaleString('en-IN')}`
+                      : 'Pending / In-App'}
+                  </p>
+                  {booking.smsLifecycle.rescheduledSentAt ? (
+                    <p>
+                      Reschedule Alert:{' '}
+                      {new Date(booking.smsLifecycle.rescheduledSentAt).toLocaleString('en-IN')}
+                    </p>
+                  ) : null}
+                  {booking.smsLifecycle.reportDeliveredSentAt ? (
+                    <p className="font-semibold text-[#15803D]">
+                      Report Ready SMS:{' '}
+                      {new Date(booking.smsLifecycle.reportDeliveredSentAt).toLocaleString('en-IN')}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

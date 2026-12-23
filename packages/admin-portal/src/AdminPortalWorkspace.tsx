@@ -1,6 +1,7 @@
 import React from 'react';
 import { useAdminPortal } from './context/AdminPortalContext.js';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.js';
+import { AdminSmsGatewayPage } from './pages/AdminSmsGatewayPage.js';
 import { AdminGenericListView } from './pages/AdminOperationsPages.js';
 import { CollectionApplicationsPage } from './pages/CollectionApplicationsPage.js';
 import { EscalationsAndExtrasView } from './pages/ControlTowerModulesPage.js';
@@ -259,6 +260,9 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
       case 'super/settings':
       case 'super-admin/settings':
         return <SuperAdminPlatformSettingsPage />;
+      case 'super/sms-gateway':
+      case 'super-admin/sms-gateway':
+        return <AdminSmsGatewayPage />;
       case 'super/feature-flags':
       case 'super-admin/feature-flags':
         return <SuperAdminSystemView mode="flags" />;
@@ -337,6 +341,8 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
       return <AdminGenericListView section="finance" />;
     case 'escalations':
       return <EscalationsAndExtrasView mode="escalations" />;
+    case 'sms-gateway':
+      return <AdminSmsGatewayPage />;
     default:
       return <AdminDashboardPage onNavigate={onNavigate} />;
   }

@@ -20,6 +20,7 @@ import { assertCentralCatalogueWriteBlocked } from '../../utils/franchiseCatalog
 import { recordAuditLog } from '../../middleware/auth.js';
 import { createAuthenticatedSession, normalizePhoneInput } from '../../services/identityService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
+import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
 import { decryptDocumentBuffer, encryptDocumentBuffer } from '../../utils/documentSecurity.js';
 import { LaboratoryModel } from '../../models/Partner.js';
 import {
@@ -276,6 +277,13 @@ laboratoryRouter.post('/reports/:id/publish', async (req, res, next) => {
       }).catch(() => undefined);
     }
 
+    if (updatedBooking) {
+      await NotificationEventHandler.onReportDelivered({
+        bookingId: updatedBooking._id,
+        reportId: report._id,
+      }).catch(() => undefined);
+    }
+
     await recordAuditLog(req, {
       action: 'PUBLISH_MEDICAL_REPORT',
       resourceType: 'MedicalReport',
@@ -285,6 +293,40 @@ laboratoryRouter.post('/reports/:id/publish', async (req, res, next) => {
 
     emitSyncEvent('booking:updated', { bookingNumber: report.bookingNumber, status: updatedBooking.status });
     sendSuccess(req, res, { reportNumber: report.reportNumber, status: report.status, version: report.version });
+  } catch (err) {
+    next(err);
+  }
+});
+
+laboratoryRouter.post('/reports/:id/resend-notification', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { labPrincipal: LabTokenPayload }).labPrincipal;
+    const report = await MedicalReportModel.findOne({
+      _id: req.params.id,
+      ...buildLabScopeQuery(principal, { excludeInternalTest: false }),
+    }).lean();
+    if (!report) throw new AppError('Report not found for this laboratory', 404, 'NOT_FOUND');
+    if (report.status !== 'PUBLISHED' || report.resultsIsDraft) {
+      throw new AppError('Only published reports can trigger report delivery notifications.', 409, 'REPORT_NOT_PUBLISHED');
+    }
+    const booking = report.bookingId
+      ? await BookingModel.findById(report.bookingId).select('_id').lean()
+      : await BookingModel.findOne({ bookingNumber: report.bookingNumber }).select('_id').lean();
+    if (!booking) throw new AppError('Associated booking not found.', 404, 'BOOKING_NOT_FOUND');
+
+    await NotificationEventHandler.onReportDelivered({
+      bookingId: booking._id,
+      reportId: report._id,
+      redeliveryKey: `resend-${Date.now()}`,
+    });
+
+    await recordAuditLog(req, {
+      action: 'RESEND_REPORT_DELIVERY_SMS',
+      resourceType: 'MedicalReport',
+      resourceId: String(report._id),
+      summary: `${principal.fullName} triggered authorized report delivery re-notification for ${report.reportNumber}`,
+    });
+    sendSuccess(req, res, { queued: true, reportNumber: report.reportNumber });
   } catch (err) {
     next(err);
   }

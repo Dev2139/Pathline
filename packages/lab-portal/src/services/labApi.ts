@@ -211,6 +211,8 @@ export interface LabSampleDetailed {
   storageTemp?: string;
   rejectionReason?: string;
   receivedAt?: string;
+  dropoffOtpVerifiedAt?: string;
+  dropoffOtpVerifiedByName?: string;
   disposedAt?: string;
   disposalMethod?: string;
   custodyEvents?: Array<{ eventType: string; actorName: string; actorRole: string; notes?: string; timestamp: string }>;
@@ -579,6 +581,10 @@ export function createLabApi(
       client.post<LabReportDetailed>(`/laboratory/reports/${encodeURIComponent(id)}/amend`, payload),
     getReportPrintView: (id: string) =>
       client.get<LabPrintReportResponse>(`/laboratory/reports/${encodeURIComponent(id)}/print-view`),
+    resendReportDeliverySms: (id: string) =>
+      client.post<{ queued: boolean; reportNumber: string }>(
+        `/laboratory/reports/${encodeURIComponent(id)}/resend-notification`,
+      ),
     getQuality: () => client.get<LabQualityResponse>('/laboratory/quality'),
     createQualityIncident: (payload: Record<string, unknown>) =>
       client.post('/laboratory/quality/incidents', payload),

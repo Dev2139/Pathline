@@ -20,6 +20,7 @@ import {
 } from './adminCatalogUpgrade.routes.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { dispatchNotification } from '../../services/notificationService.js';
+import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
 import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/catalogHelpers.js';
 import {
   collectionPinVerifier,
@@ -870,6 +871,11 @@ adminRouter.post(
         resourceId: String(booking._id),
         summary: `Assigned ${agent.fullName} to ${booking.bookingNumber} ${reason??""}`,
       });
+      await NotificationEventHandler.onPhleboAssigned({
+        bookingId: booking._id,
+        agentId: agent._id,
+        assignmentRevision: `${Date.now()}-${String(agent._id)}`,
+      }).catch(() => undefined);
       emitSyncEvent('booking:updated', {
         bookingNumber: booking.bookingNumber,
         status: booking.status,
@@ -887,8 +893,13 @@ adminRouter.post(
   requirePermission('bookings.manage'),
   async (req, res, next) => {
     try {
-      const { nextStatus, reason } = z
-        .object({ nextStatus: z.string().min(1), reason: z.string().trim().min(3).max(300) })
+      const { nextStatus, reason, appointmentDate, appointmentSlot } = z
+        .object({
+          nextStatus: z.string().min(1),
+          reason: z.string().trim().min(3).max(300),
+          appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+          appointmentSlot: z.string().trim().min(3).max(80).optional(),
+        })
         .parse(req.body);
 
       const booking = await BookingModel.findById(req.params.id);
@@ -913,6 +924,10 @@ adminRouter.post(
 
       const prev = booking.status;
       booking.status = nextStatus as BookingState;
+      if (nextStatus === 'RESCHEDULED') {
+        if (appointmentDate) booking.appointmentDate = appointmentDate;
+        if (appointmentSlot) booking.appointmentSlot = appointmentSlot;
+      }
       booking.statusHistory.push({
         from: prev,
         to: nextStatus,
@@ -922,6 +937,15 @@ adminRouter.post(
         timestamp: new Date(),
       });
       await booking.save();
+
+      if (nextStatus === 'CANCELLED') {
+        await NotificationEventHandler.onBookingCancelled(booking._id).catch(() => undefined);
+      } else if (nextStatus === 'RESCHEDULED') {
+        await NotificationEventHandler.onCollectionRescheduled({
+          bookingId: booking._id,
+          revisionKey: `${booking.appointmentDate}_${booking.appointmentSlot}_${Date.now()}`,
+        }).catch(() => undefined);
+      }
 
       await recordAuditLog(req, {
         action: 'BOOKING_TRANSITION',

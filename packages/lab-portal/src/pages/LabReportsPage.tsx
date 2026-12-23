@@ -8,6 +8,7 @@ import {
   Printer,
   RefreshCw,
   RotateCcw,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Upload,
@@ -461,13 +462,29 @@ export const LabReportsPage: React.FC<{
                 ) : null}
 
                 {r.status === 'PUBLISHED' ? (
-                  <button
-                    type="button"
-                    onClick={() => setAmendTarget(r)}
-                    className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 text-xs font-semibold text-[#A16207]"
-                  >
-                    Amend v{(r.version ?? 1) + 1}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await api.resendReportDeliverySms(r._id);
+                          toast.success(`Report delivery SMS queued for ${r.reportNumber}.`);
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : 'Unable to resend notification');
+                        }
+                      }}
+                      className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 text-xs font-semibold text-[#1D4ED8]"
+                    >
+                      <Send className="h-3.5 w-3.5" /> Resend SMS
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAmendTarget(r)}
+                      className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 text-xs font-semibold text-[#A16207]"
+                    >
+                      Amend v{(r.version ?? 1) + 1}
+                    </button>
+                  </>
                 ) : (
                   <button
                     type="button"

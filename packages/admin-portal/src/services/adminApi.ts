@@ -1020,6 +1020,66 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
       `/admin/reviews/${encodeURIComponent(id)}/moderate`,
       { moderationStatus },
     ),
+  getSmsStatus: () => opts.client.get<SmsGatewayStatusResponse>('/admin/sms/status'),
+  getSmsBalance: () => opts.client.get<SmsBalanceResponse>('/admin/sms/balance'),
+  getSmsSenderIds: () => opts.client.get<SmsSenderIdsResponse>('/admin/sms/sender-ids'),
+  updateSmsTemplate: (
+    key: string,
+    payload: { dltTemplateId?: string; approvedContent?: string; enabled?: boolean },
+  ) =>
+    opts.client.patch<SmsTemplateStatusRecord>(
+      `/admin/sms/templates/${encodeURIComponent(key)}`,
+      payload,
+    ),
+  getSmsLogs: (params?: {
+    page?: number;
+    limit?: number;
+    templateKey?: string;
+    status?: string;
+    q?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.templateKey) qs.set('templateKey', params.templateKey);
+    if (params?.status) qs.set('status', params.status);
+    if (params?.q) qs.set('q', params.q);
+    return opts.client.get<{
+      items: SmsNotificationLogRecord[];
+      pagination: { page: number; limit: number; total: number; pages: number };
+    }>(`/admin/sms/logs?${qs.toString()}`);
+  },
+  getSmsDeliveryStatus: (id: string) =>
+    opts.client.get<{
+      found: boolean;
+      status?: string;
+      dlrRawStatus?: string;
+      simulated?: boolean;
+      errorMessage?: string;
+    }>(`/admin/sms/delivery-status/${encodeURIComponent(id)}`),
+  sendTestSms: (payload: {
+    templateKey: string;
+    recipientPhone: string;
+    variables: Record<string, string | number>;
+  }) =>
+    opts.client.post<{
+      notificationId: string;
+      status: string;
+      simulated: boolean;
+      providerMessageId?: string;
+      errorCode?: string;
+      errorMessage?: string;
+    }>('/admin/sms/test', payload),
+  retrySmsNotification: (id: string) =>
+    opts.client.post<SmsNotificationLogRecord>(`/admin/sms/retry/${encodeURIComponent(id)}`),
+  processSmsOutbox: () =>
+    opts.client.post<{ processed: number; completed: number; requeued: number; deadLettered: number }>(
+      '/admin/sms/outbox/process',
+    ),
+  pollSmsDlr: () =>
+    opts.client.post<{ checked: number; updatedToTerminal: number }>('/admin/sms/dlr/poll'),
+  runReportReminders: () =>
+    opts.client.post<{ checked: number; queued: number }>('/admin/sms/reminders/run'),
   };
 }
 
@@ -1327,4 +1387,94 @@ export interface CollectionApplicationDetail extends CollectionApplicationRecord
     note?: string;
     timestamp: string;
   }>;
+}
+
+export interface SmsTemplateStatusRecord {
+  key: string;
+  dltTemplateName: string;
+  dltTemplateId: string;
+  approvedContent: string;
+  senderId: string;
+  recipientRole: string;
+  businessEvent: string;
+  enabled: boolean;
+  hasExactApprovedContent: boolean;
+  providerMappingStatus: string;
+  lastTestedAt?: string;
+  lastTestStatus?: string;
+  variables: Array<{ name: string; type: 'ALP' | 'NUM'; maxLength: number; description: string }>;
+  stats: { submitted: number; accepted: number; delivered: number; failed: number; simulated: number };
+}
+
+export interface SmsGatewayStatusResponse {
+  configuration: {
+    provider: string;
+    operatingMode: string;
+    smsEnabled: boolean;
+    smsTestMode: boolean;
+    nodeEnv: string;
+    senderId: string;
+    senderIdApprovedConfigured: boolean;
+    hasUsername: boolean;
+    usernameMasked: string;
+    hasPassword: boolean;
+    dltPeIdConfigured: boolean;
+    dltTmId: string;
+    dltChainId: string;
+    smsApiHttpsConfigured: boolean;
+    balanceApiConfigured: boolean;
+    dlrApiConfigured: boolean;
+    senderIdsApiConfigured: boolean;
+    allowedTestPhonesCount: number;
+    liveSendingReady: boolean;
+    blockingIssues: string[];
+    warnings: string[];
+  };
+  stats: {
+    totalSubmitted: number;
+    totalAccepted: number;
+    totalDelivered: number;
+    totalFailed: number;
+    totalPending: number;
+    totalSimulated: number;
+    deliverySuccessRatePct: number;
+  };
+  templates: SmsTemplateStatusRecord[];
+}
+
+export interface SmsBalanceResponse {
+  available: boolean;
+  simulated: boolean;
+  credits?: number;
+  checkedAt: string;
+  errorCode?: string;
+  errorMessage?: string;
+}
+
+export interface SmsSenderIdsResponse {
+  available: boolean;
+  simulated: boolean;
+  senderIds: string[];
+  containsApprovedSender: boolean;
+  checkedAt: string;
+  errorCode?: string;
+  errorMessage?: string;
+}
+
+export interface SmsNotificationLogRecord {
+  notificationId: string;
+  bookingNumber?: string;
+  templateKey: string;
+  recipientRole: string;
+  maskedRecipient: string;
+  senderId: string;
+  dltTemplateId?: string;
+  provider: string;
+  providerMessageId?: string;
+  status: string;
+  attemptCount: number;
+  sanitizedErrorCode?: string;
+  sanitizedErrorMessage?: string;
+  dlrRawStatus?: string;
+  createdAt: string;
 }

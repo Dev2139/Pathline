@@ -34,6 +34,7 @@ import { AgentMapRoute } from './AgentMapRoute';
 import { AgentFloatingSupport, WhatsAppIcon, buildAgentSupportLinks } from './AgentSupportActions';
 import { AgentSupportDeskModal } from './AgentSupportAndNotifications';
 import { AssignmentExecutionView } from './AssignmentExecutionView';
+import { LabHandoverView } from './LabHandoverView';
 import { PatientQueueView } from './PatientQueueView';
 import { RegisterBookOrderView } from './RegisterBookOrderView';
 
@@ -312,6 +313,31 @@ describe('Collection Agent ERP UI Modules', () => {
     );
     expect(mapHtml).toContain('Stage 2 • Transit to Laboratory');
     expect(mapHtml).toContain('Kaveri Lab');
+
+    const arrivedOtpHtml = renderToStaticMarkup(
+      <AssignmentExecutionView
+        assignment={{ ...mockAssignments[0]!, status: 'AGENT_ARRIVED', pinVerifiedAt: null }}
+        agentLocation={null}
+        onRefreshLocation={vi.fn()}
+        onBack={vi.fn()}
+        onUpdateStatus={async () => undefined}
+        onVerifyPin={async () => undefined}
+        onCollectPayment={async () => undefined}
+        onCollectSample={async () => undefined}
+        onGoToHandover={vi.fn()}
+      />,
+    );
+    expect(arrivedOtpHtml).toContain('6-Digit Patient Sample Pickup OTP (SMS)');
+    expect(arrivedOtpHtml).toContain('Send Pickup OTP');
+
+    const handoverOtpHtml = renderToStaticMarkup(
+      <LabHandoverView
+        assignments={[{ ...mockAssignments[0]!, status: 'SAMPLE_IN_TRANSIT' }]}
+        onSubmitHandover={async () => undefined}
+      />,
+    );
+    expect(handoverOtpHtml).toContain('Laboratory Sample Drop OTP Verification');
+    expect(handoverOtpHtml).toContain('Send Drop OTP');
   });
 
   it('renders Collection Agent modern EnterpriseShell and half-width profile drawer actions', () => {

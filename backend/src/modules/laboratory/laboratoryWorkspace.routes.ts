@@ -23,6 +23,7 @@ import { recordAuditLog } from '../../middleware/auth.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { dispatchNotification } from '../../services/notificationService.js';
+import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
 import {
   buildLabScopeQuery,
   canAccessLabFinance,
@@ -1322,20 +1323,26 @@ laboratoryWorkspaceRouter.post(
         const updatedBooking = await saveReportStage(report, principal,
           body.decision === 'PUBLISH' ? 'REPORT_PUBLISHED' : 'REPORT_APPROVED');
 
-        if (body.decision === 'PUBLISH' && updatedBooking?.customerId) {
-          const custUser = await UserModel.findOne({ customerAccountId: updatedBooking.customerId })
-            .select('_id')
-            .lean();
-          await dispatchNotification({
-            recipientUserId: custUser?._id,
-            recipientPortalScope: 'customer',
-            type: 'REPORT_PUBLISHED',
-            title: `Diagnostic Report Ready (${report.reportNumber})`,
-            message: `Your verified report for booking ${report.bookingNumber} is now available in My Reports.`,
-            entityType: 'MedicalReport',
-            entityId: String(report._id),
-            channels: ['IN_APP'],
-          }).catch(() => null);
+        if (body.decision === 'PUBLISH' && updatedBooking) {
+          if (updatedBooking.customerId) {
+            const custUser = await UserModel.findOne({ customerAccountId: updatedBooking.customerId })
+              .select('_id')
+              .lean();
+            await dispatchNotification({
+              recipientUserId: custUser?._id,
+              recipientPortalScope: 'customer',
+              type: 'REPORT_PUBLISHED',
+              title: `Diagnostic Report Ready (${report.reportNumber})`,
+              message: `Your verified report for booking ${report.bookingNumber} is now available in My Reports.`,
+              entityType: 'MedicalReport',
+              entityId: String(report._id),
+              channels: ['IN_APP'],
+            }).catch(() => null);
+          }
+          await NotificationEventHandler.onReportDelivered({
+            bookingId: updatedBooking._id,
+            reportId: report._id,
+          }).catch(() => undefined);
         }
       }
 

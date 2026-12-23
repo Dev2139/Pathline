@@ -29,6 +29,8 @@ import { websiteRouter } from './modules/website/website.routes.js';
 import { collectionOnboardingRouter } from './modules/partnerOnboarding/collectionOnboarding.routes.js';
 import { collectionApplicationsAdminRouter } from './modules/partnerOnboarding/collectionApplicationsAdmin.routes.js';
 import { cmsRouter, cmsPublicRouter } from './modules/cms/cms.routes.js';
+import { otpWorkflowRouter } from './modules/sms/otpWorkflow.routes.js';
+import { adminSmsRouter } from './modules/sms/adminSms.routes.js';
 
 function normalizeOrigin(value: string): string {
   return value.trim().replace(/\/+$/, '');
@@ -186,6 +188,9 @@ export function createApp({ manageDatabase = false } = {}): Express {
   apiV1.use('/content', cmsPublicRouter);
   apiV1.use('/super-admin/cms', cmsRouter);
   apiV1.use('/partner-onboarding/collection', collectionOnboardingRouter);
+  apiV1.use('/otp', otpWorkflowRouter);
+  apiV1.use('/admin/sms', adminSmsRouter);
+  apiV1.use('/super-admin/sms', adminSmsRouter);
   apiV1.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
   app.use('/api/v1', apiV1);

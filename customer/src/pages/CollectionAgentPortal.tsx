@@ -315,6 +315,7 @@ export function CollectionAgentPortal({
                   'Customer collection PIN verified!',
                 )
               }
+              onPickupOtpVerified={invalidateCore}
               onCollectPayment={(payload) =>
                 runAction(
                   () => agentPortalService.collectPayment(selectedAssignment._id, payload),
@@ -376,6 +377,7 @@ export function CollectionAgentPortal({
           <LabHandoverView
             assignments={assignmentsQ.data ?? []}
             busy={busyAction}
+            onDropOtpVerified={invalidateCore}
             onSubmitHandover={(id, payload) =>
               runAction(
                 () => agentPortalService.submitLabHandover(id, payload),

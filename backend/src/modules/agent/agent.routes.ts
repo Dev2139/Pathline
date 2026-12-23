@@ -21,6 +21,7 @@ import { emitSyncEvent } from '../../sockets/realtime.js';
 import { extractBearerOrCookieToken, recordAuditLog } from '../../middleware/auth.js';
 import { createAuthenticatedSession, normalizePhoneInput } from '../../services/identityService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
+import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
 import {
   getAgentWalletSummary,
   getDailyEarningsSummary,
@@ -459,7 +460,7 @@ agentRouter.get('/assignments', async (req, res, next) => {
       ],
     })
       .select(
-        'bookingNumber status city pincode appointmentDate appointmentSlot laboratoryName laboratoryId testsSummary addressSummary patientName customerPhoneMasked collectionLocation totalPaise paymentStatus paymentCollectionMode paymentCollectionRef leadSource assignedAgentId createdByAgentId pinVerifiedAt handover.receiverName handover.receiverStaffId handover.sealIntact handover.coldChainConfirmed handover.specimenCondition handover.notes handover.handedOverAt',
+        'bookingNumber status city pincode appointmentDate appointmentSlot laboratoryName laboratoryId testsSummary addressSummary patientName customerPhoneMasked collectionLocation totalPaise paymentStatus paymentCollectionMode paymentCollectionRef leadSource assignedAgentId createdByAgentId pinVerifiedAt pickupOtpVerifiedAt dropoffOtpVerifiedAt dropoffOtpVerifiedByName handover.receiverName handover.receiverStaffId handover.sealIntact handover.coldChainConfirmed handover.specimenCondition handover.notes handover.handedOverAt',
       )
       .sort({ appointmentDate: -1, createdAt: -1 })
       .limit(120)
@@ -510,6 +511,9 @@ agentRouter.get('/assignments', async (req, res, next) => {
           isAssignedToMe,
           isLeadGeneratedByMe: String(b.createdByAgentId ?? '') === principal.agentId,
           pinVerifiedAt: b.pinVerifiedAt ?? null,
+          pickupOtpVerifiedAt: b.pickupOtpVerifiedAt ?? null,
+          dropoffOtpVerifiedAt: b.dropoffOtpVerifiedAt ?? null,
+          dropoffOtpVerifiedByName: b.dropoffOtpVerifiedByName ?? null,
           handover: b.handover ?? null,
           sample: sample
             ? {
@@ -705,6 +709,12 @@ agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
         resourceId: String(pendingBooking._id),
         summary: `${principal.fullName} accepted ${pendingBooking.bookingNumber}`,
       });
+
+      await NotificationEventHandler.onPhleboAssigned({
+        bookingId: pendingBooking._id,
+        agentId: principal.agentId,
+        assignmentRevision: pendingBooking.acceptedAt?.getTime() ?? Date.now(),
+      }).catch(() => undefined);
 
       emitSyncEvent('booking:updated', {
         bookingNumber: pendingBooking.bookingNumber,

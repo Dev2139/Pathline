@@ -2,10 +2,13 @@ import React, { useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Eraser, Printer, ShieldCheck } from 'lucide-react';
 import { SPECIMEN_CONDITIONS, type SpecimenCondition } from '@pathline/shared-types';
 import { EnterpriseBadge } from '@pathline/shared-ui';
+import { agentPortalService } from '../../services/agentPortalService';
 import type { AgentAssignmentDto } from '../../types/agent';
+import { WorkflowOtpBox } from './WorkflowOtpBox';
 
 interface LabHandoverViewProps {
   assignments: AgentAssignmentDto[];
+  onDropOtpVerified?: () => void | Promise<void>;
   onSubmitHandover: (
     bookingId: string,
     payload: {
@@ -23,6 +26,7 @@ interface LabHandoverViewProps {
 
 export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
   assignments,
+  onDropOtpVerified,
   onSubmitHandover,
   busy,
 }) => {
@@ -190,6 +194,23 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
                   {activeBooking.patientName}
                 </p>
               </div>
+
+              <WorkflowOtpBox
+                title="Laboratory Sample Drop OTP Verification"
+                subtitle="Send the 6-digit Sample Receiving OTP to the authorized lab receiver. Enter it after physical receipt at the accession desk."
+                sendLabel="Send Drop OTP"
+                verifyLabel="Verify Drop OTP"
+                verifiedAt={activeBooking.dropoffOtpVerifiedAt}
+                verifiedByName={activeBooking.dropoffOtpVerifiedByName}
+                disabled={busy}
+                onSendOtp={() => agentPortalService.sendSampleDropOtp(activeBooking._id)}
+                onResendOtp={() => agentPortalService.resendSampleDropOtp(activeBooking._id)}
+                onVerifyOtp={async (otp) => {
+                  const res = await agentPortalService.verifySampleDropOtp(activeBooking._id, otp);
+                  await onDropOtpVerified?.();
+                  return res;
+                }}
+              />
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>

@@ -5,12 +5,16 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { setSocketServer } from './sockets/realtime.js';
+import { NotificationOutboxService } from './services/sms/NotificationOutboxService.js';
+import { SMSDeliveryReportService } from './services/sms/SMSDeliveryReportService.js';
+import { NotificationEventHandler } from './services/sms/NotificationEventHandler.js';
 
 const SHUTDOWN_GUARD_KEY = '__pathlineShutdownHooksRegistered';
 
 function registerGracefulShutdown(
   httpServer: ReturnType<typeof createServer>,
   io: SocketIOServer,
+  smsWorkerTimer?: NodeJS.Timeout,
 ): void {
   const g = globalThis as unknown as Record<string, boolean | undefined>;
   if (g[SHUTDOWN_GUARD_KEY]) return;
@@ -22,6 +26,9 @@ function registerGracefulShutdown(
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info({ signal }, 'Graceful shutdown initiated');
+    if (smsWorkerTimer) {
+      clearInterval(smsWorkerTimer);
+    }
 
     const forceTimer = setTimeout(() => {
       logger.error({ signal }, 'Graceful shutdown timed out; forcing process exit');
@@ -88,7 +95,17 @@ async function bootstrap(): Promise<void> {
     logger.debug({ socketId: socket.id }, 'Socket connected');
   });
 
-  registerGracefulShutdown(httpServer, io);
+  let smsWorkerTimer: NodeJS.Timeout | undefined;
+  if (!process.env.VERCEL && env.NODE_ENV !== 'test') {
+    smsWorkerTimer = setInterval(() => {
+      void NotificationOutboxService.processPendingBatch(15, 'server-interval').catch(() => undefined);
+      void SMSDeliveryReportService.pollPendingDeliveryReports(15).catch(() => undefined);
+      void NotificationEventHandler.processDueReportReminders(15).catch(() => undefined);
+    }, 60_000);
+    smsWorkerTimer.unref();
+  }
+
+  registerGracefulShutdown(httpServer, io, smsWorkerTimer);
 
   try {
     await ensureDatabase();

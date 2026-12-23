@@ -14,9 +14,10 @@ import {
 } from 'lucide-react';
 import { SPECIMEN_CONDITIONS, type DoorstepPaymentMode, type SpecimenCondition } from '@pathline/shared-types';
 import { EnterpriseBadge } from '@pathline/shared-ui';
-import { formatInr } from '../../services/agentPortalService';
+import { formatInr, agentPortalService } from '../../services/agentPortalService';
 import type { AgentAssignmentDto, AgentGeoPoint } from '../../types/agent';
 import { AgentMapRoute } from './AgentMapRoute';
+import { WorkflowOtpBox } from './WorkflowOtpBox';
 
 interface AssignmentExecutionViewProps {
   assignment: AgentAssignmentDto;
@@ -25,6 +26,7 @@ interface AssignmentExecutionViewProps {
   onBack: () => void;
   onUpdateStatus: (payload: { nextStatus: string; notes?: string }) => Promise<void>;
   onVerifyPin: (pin: string) => Promise<void>;
+  onPickupOtpVerified?: () => void | Promise<void>;
   onCollectPayment: (payload: {
     mode: DoorstepPaymentMode;
     amountPaise: number;
@@ -76,6 +78,7 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
   onBack,
   onUpdateStatus,
   onVerifyPin,
+  onPickupOtpVerified,
   onCollectPayment,
   onCollectSample,
   onGoToHandover,
@@ -229,33 +232,52 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
           ) : null}
 
           {assignment.status === 'AGENT_ARRIVED' ? (
-            <div className="rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-5 shadow-sm">
-              <h3 className="flex items-center gap-2 font-heading text-base font-extrabold text-[#101828]">
-                <KeyRound className="h-5 w-5 text-[#B45309]" /> Step 3: Verify 4-Digit Collection PIN
-              </h3>
-              <p className="mt-1 text-xs text-[#475467]">
-                Ask <strong>{assignment.patientName}</strong> to open their Pathline booking tracker
-                and read out their 4-digit Collection PIN before opening vacutainers.
-              </p>
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                  placeholder="4-digit PIN"
-                  aria-label="4-digit customer verification PIN"
-                  className="w-40 rounded-xl border border-[#F59E0B] bg-white px-4 py-2.5 text-center font-mono text-lg font-extrabold tracking-[0.3em] text-[#101828]"
-                />
-                <button
-                  type="button"
-                  disabled={busy || pin.length !== 4}
-                  onClick={() => void onVerifyPin(pin)}
-                  className="rounded-xl bg-[#101828] px-5 py-2.5 text-xs font-extrabold text-[#FFCC00] disabled:opacity-50"
-                >
-                  Verify Patient PIN
-                </button>
+            <div className="space-y-4">
+              <WorkflowOtpBox
+                title="Step 3A: 6-Digit Patient Sample Pickup OTP (SMS)"
+                subtitle="Send the BHASH SMS OTP to the patient's mobile. Ask the patient to share it only after collection."
+                sendLabel="Send Pickup OTP"
+                verifyLabel="Verify Pickup OTP"
+                verifiedAt={assignment.pickupOtpVerifiedAt}
+                disabled={busy}
+                onSendOtp={() => agentPortalService.sendSamplePickupOtp(assignment._id)}
+                onResendOtp={() => agentPortalService.resendSamplePickupOtp(assignment._id)}
+                onVerifyOtp={async (otp) => {
+                  const res = await agentPortalService.verifySamplePickupOtp(assignment._id, otp);
+                  await onPickupOtpVerified?.();
+                  return res;
+                }}
+              />
+
+              <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
+                <h3 className="flex items-center gap-2 font-heading text-base font-extrabold text-[#101828]">
+                  <KeyRound className="h-5 w-5 text-[#B45309]" /> Step 3B: Permanent 4-Digit
+                  Collection PIN (Fallback)
+                </h3>
+                <p className="mt-1 text-xs text-[#475467]">
+                  Alternatively, ask <strong>{assignment.patientName}</strong> to read their 4-digit
+                  Collection PIN from the Pathline tracking screen.
+                </p>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder="4-digit PIN"
+                    aria-label="4-digit customer verification PIN"
+                    className="w-40 rounded-xl border border-[#F59E0B] bg-white px-4 py-2.5 text-center font-mono text-lg font-extrabold tracking-[0.3em] text-[#101828]"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || pin.length !== 4}
+                    onClick={() => void onVerifyPin(pin)}
+                    className="rounded-xl bg-[#101828] px-5 py-2.5 text-xs font-extrabold text-[#FFCC00] disabled:opacity-50"
+                  >
+                    Verify Patient PIN
+                  </button>
+                </div>
               </div>
             </div>
           ) : null}
