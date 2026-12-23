@@ -1024,6 +1024,11 @@ laboratoryWorkspaceRouter.post(['/samples/:id/custody','/samples/:id/action'],
       advance('SAMPLE_RECEIVED');
     } else if (body.action === 'ACCEPT') {
       sample.status = 'ACCEPTED';
+      if (booking.dedicatedAgentUserId && booking.acceptanceStatus === 'PENDING') {
+        booking.acceptanceStatus = 'ACCEPTED';
+        booking.acceptedAt = new Date();
+        booking.acceptedByUserId = new mongoose.Types.ObjectId(principal.userId);
+      }
       sample.receivedAt = sample.receivedAt ?? new Date();
       sample.currentCustodyHolder = principal.laboratoryName;
       advance('SAMPLE_ACCEPTED');

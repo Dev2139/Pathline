@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import { randomInt } from 'node:crypto';
@@ -9,8 +10,6 @@ import { UserModel } from '../src/models/User.js';
 import { BookingModel, SampleModel, MedicalReportModel } from '../src/models/Operations.js';
 import {
   CustomerAccountModel,
-  CustomerAddressModel,
-  CustomerPatientModel,
   CollectionSlotModel,
   CustomerPaymentModel,
 } from '../src/models/CustomerBooking.js';
@@ -21,6 +20,7 @@ import { HealthPackageModel, TestModel } from '../src/models/Catalogue.js';
 
 import { logger } from '../src/config/logger.js';
 import { smartping } from '../src/services/smartping.js';
+import { collectionRoute } from '../src/services/dedicatedCollection.js';
 
 describe.runIf(process.env.PATHLINE_TEST_MONGO)(
   'Connected customer and operational workflows',
@@ -36,8 +36,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
     const otherLab = new mongoose.Types.ObjectId();
     const agent = new mongoose.Types.ObjectId();
     const test = new mongoose.Types.ObjectId();
-    const address = new mongoose.Types.ObjectId();
-    const patient = new mongoose.Types.ObjectId();
+    let address: string, patient: string;
     const slot = new mongoose.Types.ObjectId();
     const region = { city, state, pincode };
     let customer: string,
@@ -58,6 +57,12 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
     const staff = async (portalScope: string, role: string, extra: object = {}) => {
       const user = { portalScope, role, fullName: 'Test Staff', status: 'ACTIVE', ...extra };
       const { insertedId } = await UserModel.collection.insertOne(user);
+      if ('agentId' in extra) {
+        await CollectionAgentModel.updateOne(
+          { _id: extra.agentId },
+          { $set: { userId: insertedId } },
+        );
+      }
       return jwt.sign(
         { ...user, userId: String(insertedId), email: 'staff@example.test' },
         env.JWT_ACCESS_SECRET,
@@ -76,15 +81,21 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         code = msg.code;
         return { accepted: true };
       });
-      await post('', 'auth/send-otp', { phone }).expect(200);
-      const login = await post('', 'auth/verify-otp', { phone, code }).expect(200);
+      await post('', 'auth/send-otp', { phone, purpose: 'register' }).expect(200);
+      const login = await post('', 'auth/register', {
+        phone,
+        code,
+        email: 'patient@example.test',
+        password: 'TestPatient#42',
+        fullName: 'Test Patient',
+        dateOfBirth: '1990-01-01',
+        gender: 'Other',
+      }).expect(201);
       customer = login.body.data.accessToken;
       await get(customer, 'auth/me').expect(200);
-      const account = await CustomerAccountModel.findOneAndUpdate(
-        { phone },
-        { $set: { fullName: 'Test Patient' } },
-      ).orFail();
-      const customerId = account._id;
+      const patients = await get(customer, 'customer/patients').expect(200);
+      expect(patients.body.data[0].relationship).toBe('Self');
+      patient = patients.body.data[0]._id;
       const other = await CustomerAccountModel.create({ phone: '9198765433' });
       outsider = jwt.sign({ portalScope: 'customer' }, env.JWT_ACCESS_SECRET, {
         subject: String(other._id),
@@ -99,23 +110,21 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         landmarkIconKey: 'test',
       });
       cityId = String(c._id);
-      await ServiceAreaModel.create({ cityId: c._id, state, cityName: city, pincode, homeCollectionAvailable: true });
-      await CustomerAddressModel.collection.insertOne({
-        _id: address,
-        customerId,
-        ...region,
-        isActive: true,
+      await ServiceAreaModel.create({
+        cityId: c._id,
+        state,
+        cityName: city,
+        pincode,
+        homeCollectionAvailable: true,
+      });
+      const created = await post(customer, 'customer/addresses', {
+        label: 'Home',
+        houseNumber: '12',
         street: 'Test street',
-      });
-      await CustomerPatientModel.collection.insertOne({
-        _id: patient,
-        customerId,
-        fullName: 'Test Patient',
-        relationship: 'Self',
-        dateOfBirth: new Date('1990-01-01'),
-        gender: 'Other',
-        isActive: true,
-      });
+        area: 'Test area',
+        pincode,
+      }).expect(201);
+      address = created.body.data._id;
       for (const id of [lab, otherLab])
         await LaboratoryModel.collection.insertOne({
           _id: id,
@@ -154,7 +163,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         date: '2099-01-01',
         startTime: '10:00',
         endTime: '11:00',
-        capacity: 10,
+        capacity: 20,
       });
       await CollectionAgentModel.collection.insertOne({
         _id: agent,
@@ -202,82 +211,114 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         ],
         ...overrides,
       });
+    async function completeBooking(
+      booking: { _id: string; bookingNumber: string; status: string; totalPaise: number },
+      method: string,
+      dispatch = false,
+      dedicated = false,
+    ) {
+      const id = booking._id;
+      expect(booking.status).toBe(dedicated ? 'AGENT_ASSIGNED' : 'CONFIRMED');
+      expect((await CustomerPaymentModel.findOne({ bookingId: id }).orFail()).amountPaise).toBe(
+        booking.totalPaise,
+      );
+
+      await get(outsider, 'customer/bookings/' + id).expect(404);
+      for (const token of [admin, global]) await get(token, 'admin/bookings/' + id).expect(200);
+      const decision = 'laboratory/bookings/' + id + '/decision';
+      await post(wrongLab, decision, { decision: 'ACCEPT' }).expect(404);
+      if (!dedicated) await post(laboratory, decision, { decision: 'ACCEPT' }).expect(200);
+      const assignment = 'agent/assignments/' + id;
+      if (method === 'LAB_VISIT') {
+        await post(collector, assignment + '/accept').expect(409);
+        await post(laboratory, decision, { decision: 'CHECK_IN' }).expect(200);
+        await post(laboratory, decision, {
+          decision: 'COLLECT',
+          sampleType: 'Test specimen',
+          barcode: 'isolated-visit',
+        }).expect(200);
+      } else {
+        if (dedicated) await post(collector, assignment + '/accept').expect(409);
+        else if (dispatch)
+          await post(admin, 'admin/bookings/' + id + '/assign', { agentId: agent }).expect(200);
+        else await post(collector, assignment + '/accept').expect(200);
+        for (const nextStatus of ['AGENT_EN_ROUTE', 'AGENT_ARRIVED'])
+          await post(collector, assignment + '/status', { nextStatus }).expect(200);
+        await post(collector, assignment + '/status', { nextStatus: 'PATIENT_VERIFIED' }).expect(
+          400,
+        );
+        const reveal = await post(customer, 'customer/collection-pin/reveal').expect(200);
+        await post(collector, assignment + '/verify-pin', { pin: reveal.body.data.pin }).expect(
+          200,
+        );
+        await post(collector, assignment + '/collect', {
+          containerType: 'Test tube',
+          fastingConfirmed: true,
+          quantityMl: 2,
+        }).expect(200);
+        const transit = await post(collector, assignment + '/status', {
+          nextStatus: 'SAMPLE_IN_TRANSIT',
+        });
+        expect(transit.status, transit.body.error?.message).toBe(200);
+      }
+      const sample = await SampleModel.findOne({ bookingId: id }).orFail();
+      const custody = 'laboratory/samples/' + sample._id + '/custody';
+      await post(laboratory, custody, { action: 'ACCEPT' }).expect(409);
+      if (dispatch) {
+        await post(collector, assignment + '/handover', {
+          receiverName: 'Test Receiver',
+          sealIntact: true,
+          coldChainConfirmed: true,
+        }).expect(200);
+      }
+      for (const action of dispatch ? ['ACCEPT'] : ['RECEIVE', 'ACCEPT'])
+        await post(laboratory, custody, { action }).expect(200);
+      if (method === 'HOME')
+        expect((await EarningTransactionModel.findOne({ bookingId: id }).orFail()).totalPaise).toBe(
+          4000,
+        );
+      const report = await MedicalReportModel.findOne({
+        bookingNumber: booking.bookingNumber,
+      }).orFail();
+      const path = 'laboratory/reports/' + report._id;
+      const download = 'customer/reports/' + report._id;
+      await get(customer, download).expect(404);
+      await post(laboratory, path + '/publish').expect(409);
+      const file = readFileSync(new URL('./helpers/report.pdf', import.meta.url));
+      await post(laboratory, path + '/upload', {
+        fileName: 'transport.pdf',
+        contentBase64: file.toString('base64'),
+      }).expect(200);
+      await post(laboratory, path + '/review', { decision: 'APPROVE' }).expect(200);
+      await get(customer, download + '/download').expect(403);
+      await post(laboratory, path + '/review', { decision: 'PUBLISH' }).expect(200);
+      const visible = await get(customer, 'customer/reports').expect(200);
+      expect(visible.body.data).toContainEqual(
+        expect.objectContaining({ _id: String(report._id), status: 'PUBLISHED' }),
+      );
+      await get(customer, download).expect(200);
+      expect((await get(outsider, 'customer/reports').expect(200)).body.data).toEqual([]);
+      await get(outsider, download + '/download').expect(404);
+      const pdf = await get(customer, download + '/download').expect(200);
+      expect(pdf.body).toEqual(file);
+      expect((await get(customer, 'customer/bookings/' + id)).body.data.status).toBe('COMPLETED');
+    }
     it.each(['HOME', 'LAB_VISIT'])(
       'checks out %s and delivers an authorized file only to its owner',
       async (method) => {
         const key = 'isolated-' + method;
         const order = await checkout(method, key).expect(201);
         const booking = order.body.data.bookings[0];
-        const id = booking._id;
-        expect(booking.status).toBe('CONFIRMED');
         expect(booking.totalPaise).toBe(method === 'HOME' ? 11000 : 10000);
-        expect((await CustomerPaymentModel.findOne({ bookingId: id }).orFail()).amountPaise).toBe(
-          booking.totalPaise,
-        );
         await checkout(method, key).expect(200);
-        await get(outsider, 'customer/bookings/' + id).expect(404);
-        for (const token of [admin, global]) await get(token, 'admin/bookings/' + id).expect(200);
-        const decision = 'laboratory/bookings/' + id + '/decision';
-        await post(wrongLab, decision, { decision: 'ACCEPT' }).expect(404);
-        await post(laboratory, decision, { decision: 'ACCEPT' }).expect(200);
-        const assignment = 'agent/assignments/' + id;
-        if (method === 'LAB_VISIT') {
-          await post(collector, assignment + '/accept').expect(409);
-          await post(laboratory, decision, { decision: 'CHECK_IN' }).expect(200);
-          await post(laboratory, decision, {
-            decision: 'COLLECT',
-            sampleType: 'Test specimen',
-            barcode: 'isolated-visit',
-          }).expect(200);
-        } else {
-          await post(collector, assignment + '/accept').expect(200);
-          for (const nextStatus of ['AGENT_EN_ROUTE', 'AGENT_ARRIVED'])
-            await post(collector, assignment + '/status', { nextStatus }).expect(200);
-          await post(collector, assignment + '/status', { nextStatus: 'PATIENT_VERIFIED' }).expect(
-            400,
-          );
-          const reveal = await post(customer, 'customer/collection-pin/reveal').expect(200);
-          await post(collector, assignment + '/verify-pin', { pin: reveal.body.data.pin }).expect(
-            200,
-          );
-          await post(collector, assignment + '/collect', {
-            containerType: 'Test tube',
-            fastingConfirmed: true,
-            quantityMl: 2,
-          }).expect(200);
-          const transit = await post(collector, assignment + '/status', { nextStatus: 'SAMPLE_IN_TRANSIT' });
-          expect(transit.status, transit.body.error?.message).toBe(200);
-        }
-        const sample = await SampleModel.findOne({ bookingId: id }).orFail();
-        const custody = 'laboratory/samples/' + sample._id + '/custody';
-        await post(laboratory, custody, { action: 'ACCEPT' }).expect(409);
-        for (const action of ['RECEIVE', 'ACCEPT'])
-          await post(laboratory, custody, { action }).expect(200);
-        if (method === 'HOME')
-          expect(
-            (await EarningTransactionModel.findOne({ bookingId: id }).orFail()).totalPaise,
-          ).toBe(4000);
-        const report = await MedicalReportModel.findOne({
-          bookingNumber: booking.bookingNumber,
-        }).orFail();
-        const path = 'laboratory/reports/' + report._id;
-        const download = 'customer/reports/' + report._id;
-        await get(customer, download).expect(404);
-        await post(laboratory, path + '/publish').expect(409);
-        const file = Buffer.from('%PDF-1.4\n% isolated non-clinical download test\n%%EOF');
-        await post(laboratory, path + '/upload', {
-          fileName: 'transport.pdf',
-          contentBase64: file.toString('base64'),
-        }).expect(200);
-        await post(laboratory, path + '/review', { decision: 'APPROVE' }).expect(200);
-        await post(laboratory, path + '/review', { decision: 'PUBLISH' }).expect(200);
-        await get(outsider, download + '/download').expect(404);
-        const pdf = await get(customer, download + '/download').expect(200);
-        expect(pdf.body).toEqual(file);
-        expect((await get(customer, 'customer/bookings/' + id)).body.data.status).toBe('COMPLETED');
+        await completeBooking(booking, method, method === 'HOME');
       },
     );
-    it('uses published package pricing and rejects fixtures and unauthorized patients', async () => {
+    it('delivers a self-claimed home collection through lab receipt and publication', async () => {
+      const order = await checkout('HOME', 'self-claim-home').expect(201);
+      await completeBooking(order.body.data.bookings[0], 'HOME');
+    });
+    it('delivers a published package report and rejects fixtures and unauthorized patients', async () => {
       const pkg = new mongoose.Types.ObjectId();
       const item = {
         itemType: 'PACKAGE',
@@ -314,10 +355,93 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       }).expect(400);
       const order = await checkout('HOME', 'package-check', { items: [item] }).expect(201);
       expect(order.body.data.order.totalPaise).toBe(20000);
+      await completeBooking(order.body.data.bookings[0], 'HOME', true);
       await HealthPackageModel.collection.updateOne({ _id: pkg }, { $set: { isFixture: true } });
       await checkout('HOME', 'fixture-check', { items: [item] }).expect(400);
     });
 
+    it('routes new and outstanding home collections exclusively to the designated team', async () => {
+      const prior = (await checkout('HOME', 'prior-collection').expect(201)).body.data.bookings[0];
+      const sameRegion = await staff('admin', 'ADMIN', {
+        permissions: ['bookings.read', 'bookings.assign'],
+        assignedCities: [city],
+      });
+      const original = { ...collectionRoute };
+      const userId = (token: string) => (jwt.decode(token) as { userId: string }).userId;
+      Object.assign(collectionRoute, {
+        customer: prior.customerId,
+        agent: String(agent),
+        agentUser: userId(collector),
+        admin: userId(admin),
+      });
+      try {
+        const assign = 'admin/bookings/' + prior._id + '/assign';
+        await post(sameRegion, assign, { agentId: agent }).expect(409);
+        await post(admin, assign, { agentId: agent }).expect(200);
+        await post(admin, assign, { agentId: agent }).expect(409);
+        const order = await checkout('HOME', 'exclusive-collection').expect(201);
+        const booking = order.body.data.bookings[0];
+        await checkout('HOME', 'exclusive-collection').expect(200);
+        expect(booking.assignedAgentId).toBe(String(agent));
+        expect(booking.managingAdminId).toBe(userId(admin));
+        expect((await get(collector, 'agent/assignments').expect(200)).body.data).toContainEqual(
+          expect.objectContaining({ _id: booking._id, isAssignedToMe: true }),
+        );
+        const otherAgent = new mongoose.Types.ObjectId();
+        await CollectionAgentModel.collection.insertOne({
+          _id: otherAgent,
+          ...region,
+          phone: '9888888877',
+          approvalStatus: 'APPROVED',
+          agentType: 'PHLEBOTOMIST',
+          qualification: 'DMLT',
+          kycVerified: true,
+          pincodes: [pincode],
+          availability: 'ONLINE',
+        });
+        const otherCollector = await staff('agent', 'COLLECTION_AGENT', {
+          agentId: otherAgent,
+          collectionAgentId: otherAgent,
+          city,
+        });
+        expect(
+          (await get(otherCollector, 'agent/assignments').expect(200)).body.data,
+        ).not.toContainEqual(expect.objectContaining({ _id: booking._id }));
+        await post(otherCollector, 'agent/assignments/' + booking._id + '/accept').expect(409);
+        await post(otherCollector, 'agent/assignments/' + booking._id + '/status', {
+          nextStatus: 'AGENT_EN_ROUTE',
+        }).expect(403);
+        await get(sameRegion, 'admin/bookings/' + booking._id).expect(403);
+        expect(
+          (await get(sameRegion, 'admin/bookings?q=' + booking.bookingNumber).expect(200)).body
+            .data,
+        ).toEqual([]);
+        await post(admin, assign, {
+          agentId: agent,
+          allowReassign: true,
+          reason: 'Change agent',
+        }).expect(409);
+        await completeBooking(booking, 'HOME', true, true);
+        const notices = (await get(admin, 'notifications').expect(200)).body.data.items;
+        for (const type of ['COLLECTION_ASSIGNED', 'SAMPLE_DELIVERED_TO_LAB']) {
+          expect(
+            notices.filter(
+              (n: { entityId: string; type: string }) =>
+                n.entityId === booking._id && n.type === type,
+            ),
+          ).toHaveLength(1);
+        }
+        expect(
+          (await get(sameRegion, 'notifications').expect(200)).body.data.items,
+        ).not.toContainEqual(expect.objectContaining({ entityId: booking._id }));
+        const visit = await checkout('LAB_VISIT', 'exclusive-visit').expect(201);
+        expect(visit.body.data.bookings[0].status).toBe('CONFIRMED');
+        collectionRoute.agent = String(new mongoose.Types.ObjectId());
+        await checkout('HOME', 'missing-team').expect(409);
+      } finally {
+        Object.assign(collectionRoute, original);
+      }
+    });
     it('keeps rejected bookings out of dispatch and allows authorized cancellation', async () => {
       const res = await checkout('HOME', 'reject-case').expect(201);
       const id = res.body.data.bookings[0]._id;
@@ -415,7 +539,14 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
 
     it('rejects unavailable payments and price changes before reserving a slot', async () => {
       const key = 'failed-' + randomInt(100000, 999999);
-      await checkout('HOME', key, { paymentMethod: 'ONLINE' }).expect(503);
+      const enabled = env.DEMO_ONLINE_PAYMENT_ENABLED;
+      try {
+        env.DEMO_ONLINE_PAYMENT_ENABLED = false;
+        const denied = await checkout('HOME', key, { paymentMethod: 'ONLINE' }).expect(400);
+        expect(denied.body.error.code).toBe('PAYMENT_GATEWAY_NOT_CONFIGURED');
+      } finally {
+        env.DEMO_ONLINE_PAYMENT_ENABLED = enabled;
+      }
       await checkout('HOME', key, { expectedTotalPaise: 1 }).expect(409);
     });
     it('links a guest enquiry only once through an authorized regional account', async () => {

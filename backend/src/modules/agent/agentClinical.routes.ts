@@ -354,7 +354,8 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
     });
 
     await dispatchNotification({
-      recipientPortalScope: 'laboratory',
+      recipientPortalScope: booking.dedicatedAgentUserId ? 'admin' : 'laboratory',
+      recipientUserId: booking.dedicatedAgentUserId ? booking.managingAdminId : undefined,
       type: 'SAMPLE_DELIVERED_TO_LAB',
       title: `CoC Handover Complete (#${booking.bookingNumber})`,
       message: `${principal.fullName} completed handover to ${body.receiverName.trim()}. Ready for lab QC acceptance.`,

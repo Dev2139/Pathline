@@ -24,6 +24,7 @@ import { getAuthenticatedCustomer } from '../../middleware/customerAuth.js';
 import { UserModel } from '../../models/User.js';
 import { dispatchNotification } from '../../services/notificationService.js';
 import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
+import { routeCollection, notifyCollectionTeam } from '../../services/dedicatedCollection.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { resolvePackageOffering } from '../../utils/catalogHelpers.js';
@@ -1155,7 +1156,9 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
             timestamp: new Date(),
           },
         ],
-      }).save({ session });
+      });
+      await routeCollection(bk, session);
+      await bk.save({ session });
 
       for (const pat of item.assignedPatients) {
         const doc = patientDocMap.get(pat.id);
@@ -1206,8 +1209,9 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     const {orderDoc,createdBookings,slot,orderNumber} = checkout;
 
     if (createdBookings.length > 0) {
-      const firstBk = createdBookings[0]!;
+      const firstBk = createdBookings.find(b => !b.dedicatedAgentUserId);
       for (const bk of createdBookings) {
+        await notifyCollectionTeam(bk);
         await NotificationEventHandler.onBookingConfirmed(bk._id).catch(() => undefined);
       }
       await dispatchNotification({
@@ -1220,7 +1224,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         entityId: String(orderDoc._id),
         channels: ['IN_APP', 'EMAIL'],
       }).catch(() => undefined);
-      await dispatchNotification({
+      if (firstBk) await dispatchNotification({
         recipientUserId: firstBk.managingAdminId,
         recipientPortalScope: 'admin',
         type: 'NEW_BOOKING_DISPATCH',

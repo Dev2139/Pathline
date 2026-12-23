@@ -202,18 +202,23 @@ stateOperationsExtRouter.get(
         throw new AppError('Laboratory is outside your assigned state.', 403, 'FORBIDDEN_REGION');
       }
 
+      const labFilter = { $or: [{ laboratoryId: lab._id }, { laboratoryName: lab.name }] };
+      const hidden = await BookingModel.find({
+        ...labFilter, dedicatedAgentUserId: { $ne: null }, managingAdminId: { $ne: req.principal!.userId },
+      }).distinct('bookingNumber');
+      const visible = { ...labFilter, bookingNumber: { $nin: hidden } };
       const [tests, packages, bookings, samples, reports, agents, settlements] = await Promise.all([
         TestModel.find({ laboratoryName: lab.name }).lean(),
         HealthPackageModel.find({ laboratoryName: lab.name }).lean(),
-        BookingModel.find({ $or: [{ laboratoryId: lab._id }, { laboratoryName: lab.name }] })
+        BookingModel.find(visible)
           .sort({ createdAt: -1 })
           .limit(40)
           .lean(),
-        SampleModel.find({ $or: [{ laboratoryId: lab._id }, { laboratoryName: lab.name }] })
+        SampleModel.find(visible)
           .sort({ createdAt: -1 })
           .limit(40)
           .lean(),
-        MedicalReportModel.find({ $or: [{ laboratoryId: lab._id }, { laboratoryName: lab.name }] })
+        MedicalReportModel.find(visible)
           .sort({ createdAt: -1 })
           .limit(40)
           .lean(),

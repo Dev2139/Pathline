@@ -30,6 +30,7 @@ import {
 import { computeRealPackageAnalytics } from '../../utils/packageRankingEngine.js';
 import { buildActiveStateRegexList } from '../../utils/franchiseCatalogue.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
+import { collectionRoute, usesDedicatedCollection, routeCollection, notifyCollectionTeam } from '../../services/dedicatedCollection.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { ServiceAreaModel } from '../../models/Location.js';
 import { UserModel } from '../../models/User.js';
@@ -809,6 +810,23 @@ adminRouter.post(
         CollectionAgentModel.findById(agentId),
       ]);
       if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
+      if (booking.dedicatedAgentUserId) {
+        throw new AppError('This collection already has a designated team.', 409, 'ALREADY_ASSIGNED');
+      }
+      // Allow the designated manager to route a still-unassigned order placed before activation.
+      if (usesDedicatedCollection(booking) && req.principal!.userId === collectionRoute.admin &&
+          agentId === collectionRoute.agent && booking.status === 'CONFIRMED') {
+        const routed = await mongoose.connection.transaction(async session => {
+          const current = await BookingModel.findById(booking._id).session(session).orFail();
+          if (!usesDedicatedCollection(current)) throw new AppError('Booking unavailable', 409, 'INVALID_STAGE');
+          await routeCollection(current, session);
+          return current.save({ session });
+        });
+        await notifyCollectionTeam(routed);
+        await recordAuditLog(req, { action: 'ASSIGN_AGENT', resourceType: 'Booking', resourceId: String(routed._id),
+          summary: 'Assigned designated collection team to ' + routed.bookingNumber });
+        return sendSuccess(req, res, routed);
+      }
       if (!isResourceInRegion(req.principal, booking)) {
         throw new AppError(
           'Booking is outside your assigned regional scope',
@@ -912,7 +930,8 @@ adminRouter.post(
         );
       }
 
-      if (!['CANCELLED','RESCHEDULED','AGENT_ASSIGNMENT_PENDING','COLLECTION_FAILED','RECOLLECTION_REQUIRED'].includes(nextStatus)
+      if ((booking.dedicatedAgentUserId && nextStatus === 'AGENT_ASSIGNMENT_PENDING')
+        || !['CANCELLED','RESCHEDULED','AGENT_ASSIGNMENT_PENDING','COLLECTION_FAILED','RECOLLECTION_REQUIRED'].includes(nextStatus)
         || (nextStatus === 'AGENT_ASSIGNMENT_PENDING' && (booking.collectionMethod === 'LAB_VISIT' || booking.acceptanceStatus !== 'ACCEPTED'))
         || !canTransitionBookingState(booking.status, nextStatus as BookingState)) {
         throw new AppError(
@@ -2610,7 +2629,7 @@ adminRouter.get('/global-search', requirePermission('bookings.read'), async (req
     const rFilter = buildRegionQuery(req.principal);
     const [bookings, labs, tests] = await Promise.all([
       BookingModel.find({
-        $and: [rFilter, { $or: [{ bookingNumber: regex }, { customerName: regex }] }],
+        $and: [buildRegionQuery(req.principal, undefined, { entityKind: 'BOOKING' }), { $or: [{ bookingNumber: regex }, { customerName: regex }] }],
       })
         .limit(5)
         .select('bookingNumber customerName status city state')

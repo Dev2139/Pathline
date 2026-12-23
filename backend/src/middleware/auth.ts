@@ -167,6 +167,9 @@ export function buildRegionQuery(
   if (requested?.pincode) reqFilters.pincode = requested.pincode;
 
   if (principal.scopeType === 'GLOBAL' || principal.portalScope === 'super-admin') {
+    if (options?.entityKind === 'BOOKING' && principal.portalScope === 'admin') {
+      return { ...reqFilters, $or: [{ dedicatedAgentUserId: null }, { managingAdminId: new mongoose.Types.ObjectId(principal.userId) }] };
+    }
     return reqFilters;
   }
 
@@ -227,6 +230,12 @@ export function buildRegionQuery(
     return { _id: null };
   }
 
+  if (options?.entityKind === 'BOOKING') {
+    return { ...reqFilters, $or: [
+      { dedicatedAgentUserId: null, $or: orClauses },
+      ...(mongoose.Types.ObjectId.isValid(principal.userId) ? [{ managingAdminId: new mongoose.Types.ObjectId(principal.userId) }] : []),
+    ] };
+  }
   if (Object.keys(reqFilters).length === 0) {
     return { $or: orClauses };
   }
@@ -243,10 +252,14 @@ export function isResourceInRegion(
     _id?: unknown;
     laboratoryId?: unknown;
     managingAdminId?: unknown;
+    dedicatedAgentUserId?: unknown;
     authorizedAdminIds?: unknown[];
   },
 ): boolean {
   if (!principal) return false;
+  if (resource.dedicatedAgentUserId && principal.portalScope === 'admin') {
+    return String(resource.managingAdminId) === principal.userId;
+  }
   if (principal.scopeType === 'GLOBAL' || principal.portalScope === 'super-admin') {
     return true;
   }

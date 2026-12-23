@@ -978,6 +978,7 @@ agentRouter.post('/assignments/:id/status', async (req, res, next) => {
       if (nextStatus === 'COLLECTION_FAILED') {
         await dispatchNotification({
           recipientPortalScope: 'admin',
+          recipientUserId: booking.dedicatedAgentUserId ? booking.managingAdminId : undefined,
           type: 'COLLECTION_FAILED',
           title: `Collection Failed (#${booking.bookingNumber})`,
           message: `${principal.fullName}: ${notes || 'Specimen collection could not be completed'}.`,

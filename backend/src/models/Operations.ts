@@ -50,6 +50,7 @@ export interface IBooking extends Document {
   memberCount: 1 | 2 | 3 | 4;
   createdByAdminId?: string;
   managingAdminId?: mongoose.Types.ObjectId;
+  dedicatedAgentUserId?: mongoose.Types.ObjectId;
   acceptanceStatus?: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CLARIFICATION_REQUESTED';
   acceptanceDeadline?: Date;
   acceptedAt?: Date;
@@ -162,6 +163,7 @@ const bookingSchema = new Schema<IBooking>(
     memberCount: { type: Number, enum: [1, 2, 3, 4], default: 1 },
     createdByAdminId: { type: String },
     managingAdminId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    dedicatedAgentUserId: { type: Schema.Types.ObjectId, ref: 'User' },
     acceptanceStatus: {
       type: String,
       enum: ['PENDING', 'ACCEPTED', 'REJECTED', 'CLARIFICATION_REQUESTED'],

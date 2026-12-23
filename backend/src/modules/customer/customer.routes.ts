@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
+import { routeCollection, notifyCollectionTeam } from '../../services/dedicatedCollection.js';
 import { HealthPackageModel, TestModel } from '../../models/Catalogue.js';
 import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
 import { SupportTicketModel } from '../../models/Finance.js';
@@ -1275,6 +1276,8 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
         { session: activeSession },
       );
       const createdBooking = created[0]!;
+      await routeCollection(createdBooking, activeSession);
+      if (createdBooking.dedicatedAgentUserId) await createdBooking.save({ session: activeSession });
       booking = createdBooking._id;
       await BookingPatientModel.create(
         patients.map((patient, index) => ({
@@ -1331,6 +1334,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
         500,
         'BOOKING_CONFIRMATION_FAILED',
       );
+    await notifyCollectionTeam(confirmed);
     emitSyncEvent('booking:updated', {
       bookingId: String(confirmed._id),
       bookingNumber: confirmed.bookingNumber,
