@@ -1,8 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownToLine,
   BadgeIndianRupee,
-  Building2,
+  CalendarClock,
   CheckCircle2,
   Download,
   Search,
@@ -25,23 +25,41 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
   profile,
   onRefresh,
 }) => {
+  const { summary, transactions, payouts } = earnings;
+  const minWithdrawalPaise = summary.minWithdrawalPaise ?? 20000;
+  const minWithdrawalInr = Math.ceil(minWithdrawalPaise / 100);
+  const maxWithdrawableInr = Math.floor(summary.withdrawablePaise / 100);
+  const belowMinThreshold = summary.withdrawablePaise < minWithdrawalPaise;
+
   const [searchQuery, setSearchQuery] = useState('');
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
+  const [withdrawAmountInr, setWithdrawAmountInr] = useState(() =>
+    maxWithdrawableInr > 0 ? String(maxWithdrawableInr) : '',
+  );
   const [withdrawMethod, setWithdrawMethod] = useState<'UPI' | 'BANK_TRANSFER'>(
     profile?.agent?.payoutAccount?.mode === 'BANK' ? 'BANK_TRANSFER' : 'UPI',
   );
   const [upiId, setUpiId] = useState(profile?.agent?.payoutAccount?.upiId ?? '');
   const [accountNumber, setAccountNumber] = useState('');
+  const [accountHolderName, setAccountHolderName] = useState(
+    profile?.agent?.payoutAccount?.accountHolderName ?? profile?.agent?.fullName ?? '',
+  );
   const [ifscCode, setIfscCode] = useState(profile?.agent?.payoutAccount?.ifscCode ?? '');
   const [submitting, setSubmitting] = useState(false);
 
-  const { summary, transactions, payouts } = earnings;
+  useEffect(() => {
+    if (showWithdrawModal) {
+      setWithdrawAmountInr(maxWithdrawableInr > 0 ? String(maxWithdrawableInr) : '');
+    }
+  }, [showWithdrawModal, maxWithdrawableInr]);
 
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return transactions;
     return transactions.filter((tx) =>
-      `${tx.bookingNumber} ${tx.status} ${tx.remarks ?? ''}`.toLowerCase().includes(q),
+      `${tx.bookingNumber} ${tx.status} ${tx.remarks ?? ''} ${tx.payoutId ?? ''}`
+        .toLowerCase()
+        .includes(q),
     );
   }, [transactions, searchQuery]);
 
@@ -61,16 +79,29 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
     }
   };
 
+  const parsedAmountPaise = Math.round((Number(withdrawAmountInr) || 0) * 100);
+  const amountError =
+    belowMinThreshold
+      ? `Minimum withdrawal threshold is ${formatInr(minWithdrawalPaise)}.`
+      : parsedAmountPaise < minWithdrawalPaise
+        ? `Enter at least ${formatInr(minWithdrawalPaise)}.`
+        : parsedAmountPaise > summary.withdrawablePaise
+          ? `Amount exceeds available balance (${formatInr(summary.withdrawablePaise)}).`
+          : null;
+
   const handleRequestWithdrawal = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || amountError) return;
     setSubmitting(true);
     try {
       await agentPortalService.requestWithdrawal({
         method: withdrawMethod,
+        amountPaise: parsedAmountPaise,
         ...(withdrawMethod === 'UPI'
           ? { upiId: upiId.trim() }
           : {
               accountNumber: accountNumber.trim() || undefined,
+              accountHolderName: accountHolderName.trim() || undefined,
               ifscCode: ifscCode.trim().toUpperCase(),
             }),
       });
@@ -92,8 +123,8 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
             Phlebotomist Wallet &amp; Payouts Center
           </h2>
           <p className="text-xs text-[#667085]">
-            Track approved order credits, disbursed payouts, compensation rates, and withdrawal
-            requests.
+            Track approved order credits, reserved withdrawals, disbursed payouts, and payout
+            policies.
           </p>
         </div>
 
@@ -115,12 +146,16 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
         </div>
       </div>
 
-      {/* 4 Wallet Cards */}
+      {/* 4 Financial Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Wallet Balance"
           value={formatInr(summary.withdrawablePaise)}
-          hint={summary.withdrawablePaise > 0 ? '✓ Ready to withdraw' : 'Awaiting approved orders'}
+          hint={
+            belowMinThreshold
+              ? `Min withdrawal: ${formatInr(minWithdrawalPaise)}`
+              : '✓ Ready to withdraw'
+          }
           icon={Wallet}
           tone="yellow"
         />
@@ -134,53 +169,93 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
         <KpiCard
           label="Last Week Received"
           value={formatInr(summary.lastWeekReceivedPaise)}
-          hint="Disbursed to Bank / UPI"
+          hint="Actual payouts disbursed"
           icon={CheckCircle2}
           tone="success"
         />
         <KpiCard
-          label="Pending / Lifetime Paid"
-          value={`${formatInr(summary.pendingPaise)} / ${formatInr(summary.paidPaise)}`}
-          hint={`Week: ${formatInr(summary.weekPaise)} • Month: ${formatInr(summary.monthPaise)}`}
-          icon={Building2}
+          label="Current Week Expected"
+          value={formatInr(summary.currentWeekExpectedPaise ?? summary.weekPaise)}
+          hint={`Week earned: ${formatInr(summary.weekPaise)} • Month: ${formatInr(summary.monthPaise)}`}
+          icon={CalendarClock}
           tone="purple"
         />
       </div>
 
-      {/* Daily Earnings Formula Strip */}
+      {/* Daily Earnings Calculation & Balance Split */}
       <section className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
           <h3 className="font-heading text-sm font-extrabold text-[#101828]">
-            Active Compensation Rule &amp; Calculation Logic
+            Daily Earnings Calculation &amp; Payout Rates
           </h3>
-          <span className="rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-bold text-[#1D4ED8]">
-            Rate: {formatInr(summary.baseFeePaise)} Base + {formatInr(summary.perKmPaise)}/km
-          </span>
+          <div className="flex flex-wrap gap-2 text-xs font-bold">
+            <span className="rounded-full bg-[#EFF6FF] px-3 py-1 text-[#1D4ED8]">
+              Collection: {formatInr(summary.baseFeePaise)} + {formatInr(summary.perKmPaise)}/km
+            </span>
+            {typeof summary.sampleOnlyFeePaise === 'number' &&
+            summary.sampleOnlyFeePaise !== summary.baseFeePaise ? (
+              <span className="rounded-full bg-[#F8FAFC] px-3 py-1 text-[#344054]">
+                Sample Only: {formatInr(summary.sampleOnlyFeePaise)}
+              </span>
+            ) : null}
+            {typeof summary.leadCommissionPaise === 'number' &&
+            summary.leadCommissionPaise !== summary.baseFeePaise ? (
+              <span className="rounded-full bg-[#FFFBEB] px-3 py-1 text-[#B45309]">
+                Lead Rate: {formatInr(summary.leadCommissionPaise)}
+              </span>
+            ) : null}
+          </div>
         </div>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 text-center">
+
+        <div className="mt-4 grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
           <div className="rounded-xl bg-[#ECFDF5] p-3">
-            <p className="text-[11px] font-bold uppercase text-[#065F46]">Withdrawable Now</p>
+            <p className="text-[11px] font-bold uppercase text-[#065F46]">Delivered &amp; Credited</p>
             <p className="mt-1 font-heading text-lg font-extrabold text-[#047857]">
-              {formatInr(summary.withdrawablePaise)}
+              {earnings.today.completedCount} ({formatInr(summary.todayPaise)})
             </p>
           </div>
           <div className="rounded-xl bg-[#FFFBEB] p-3">
-            <p className="text-[11px] font-bold uppercase text-[#92400E]">Pending Lab QC / Approval</p>
+            <p className="text-[11px] font-bold uppercase text-[#92400E]">Pending Assignments</p>
             <p className="mt-1 font-heading text-lg font-extrabold text-[#B45309]">
-              {formatInr(summary.pendingPaise)}
+              {summary.todayPendingCount ?? 0}
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#FEF2F2] p-3">
+            <p className="text-[11px] font-bold uppercase text-[#991B1B]">Cancelled Orders</p>
+            <p className="mt-1 font-heading text-lg font-extrabold text-[#DC2626]">
+              {summary.todayCancelledCount ?? 0}
             </p>
           </div>
           <div className="rounded-xl bg-[#EFF6FF] p-3">
-            <p className="text-[11px] font-bold uppercase text-[#1E40AF]">Total Disbursed All-Time</p>
+            <p className="text-[11px] font-bold uppercase text-[#1E40AF]">Expected Total Today</p>
             <p className="mt-1 font-heading text-lg font-extrabold text-[#1D4ED8]">
-              {formatInr(summary.paidPaise)}
+              {formatInr(summary.expectedTodayTotalPaise ?? summary.todayPaise)}
             </p>
+          </div>
+        </div>
+
+        <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+          <div className="flex items-center justify-between rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2">
+            <span className="font-semibold text-[#475467]">Pending Lab QC Approval:</span>
+            <span className="font-extrabold text-[#B45309]">
+              {formatInr(summary.pendingQcPaise ?? summary.pendingPaise)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2">
+            <span className="font-semibold text-[#475467]">Reserved in Pending Withdrawals:</span>
+            <span className="font-extrabold text-[#1D4ED8]">
+              {formatInr(summary.reservedWithdrawalPaise ?? 0)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2">
+            <span className="font-semibold text-[#475467]">Total Disbursed All-Time:</span>
+            <span className="font-extrabold text-[#15803D]">{formatInr(summary.paidPaise)}</span>
           </div>
         </div>
       </section>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Recent Transactions */}
+        {/* Recent Wallet Transactions */}
         <section className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm lg:col-span-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-heading text-base font-extrabold text-[#101828]">
@@ -192,7 +267,7 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter transactions..."
+                placeholder="Filter by booking, status..."
                 className="w-full rounded-xl border border-[#D0D5DD] py-1.5 pl-8 pr-3 text-xs text-[#101828]"
               />
             </div>
@@ -208,8 +283,9 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-[#E4E7EC] text-[10px] font-bold uppercase tracking-wider text-[#667085]">
                   <tr>
-                    <th className="py-2 pr-3">Date</th>
-                    <th className="py-2 pr-3">Booking</th>
+                    <th className="py-2 pr-3">Date &amp; Time</th>
+                    <th className="py-2 pr-3">Booking &amp; Description</th>
+                    <th className="py-2 pr-3">Type</th>
                     <th className="py-2 pr-3">Status</th>
                     <th className="py-2 text-right">Amount</th>
                   </tr>
@@ -218,9 +294,11 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
                   {filteredTransactions.map((tx) => (
                     <tr key={tx._id}>
                       <td className="py-2.5 pr-3 text-[#475467]">
-                        {new Date(tx.generatedAt).toLocaleDateString('en-IN', {
+                        {new Date(tx.generatedAt).toLocaleString('en-IN', {
                           day: '2-digit',
                           month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
                         })}
                       </td>
                       <td className="py-2.5 pr-3">
@@ -231,6 +309,13 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
                           <span className="block text-[11px] text-[#667085]">{tx.remarks}</span>
                         ) : null}
                       </td>
+                      <td className="py-2.5 pr-3 text-[11px] font-semibold text-[#475467]">
+                        {tx.incentivesPaise > 0 && tx.baseFeePaise === 0
+                          ? 'Bonus'
+                          : tx.adjustmentsPaise !== 0
+                            ? 'Adjustment'
+                            : 'Credit'}
+                      </td>
                       <td className="py-2.5 pr-3">
                         <EnterpriseBadge
                           tone={
@@ -238,7 +323,9 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
                               ? 'success'
                               : tx.status === 'APPROVED'
                                 ? 'info'
-                                : 'warning'
+                                : tx.status === 'CANCELLED'
+                                  ? 'error'
+                                  : 'warning'
                           }
                         >
                           {tx.status}
@@ -286,12 +373,24 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
                   </div>
                   <div className="mt-1 flex items-center justify-between text-[#475467]">
                     <span>
-                      {p.payoutMethod || 'UPI'} {p.destinationMasked ? `• ${p.destinationMasked}` : ''}
+                      {p.payoutMethod || 'UPI'}{' '}
+                      {p.destinationMasked ? `• ${p.destinationMasked}` : ''}
                     </span>
                     <span className="font-extrabold text-[#101828]">{formatInr(p.totalPaise)}</span>
                   </div>
+                  {p.requestedAt || p.createdAt ? (
+                    <p className="mt-1 text-[11px] text-[#667085]">
+                      Requested:{' '}
+                      {new Date(p.requestedAt ?? p.createdAt).toLocaleDateString('en-IN')}
+                    </p>
+                  ) : null}
                   {p.utr ? (
                     <p className="mt-1 font-mono text-[11px] text-[#15803D]">UTR: {p.utr}</p>
+                  ) : null}
+                  {p.rejectionReason ? (
+                    <p className="mt-1 text-[11px] font-semibold text-[#DC2626]">
+                      Reason: {p.rejectionReason}
+                    </p>
                   ) : null}
                 </div>
               ))}
@@ -300,7 +399,7 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
         </section>
       </div>
 
-      {/* Withdrawal Modal */}
+      {/* Request Withdrawal Modal */}
       {showWithdrawModal ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -326,9 +425,44 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
               </button>
             </div>
 
-            <div className="rounded-xl bg-[#ECFDF5] p-3 text-xs text-[#065F46]">
-              Available approved balance:{' '}
-              <strong className="text-sm">{formatInr(summary.withdrawablePaise)}</strong>
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#ECFDF5] p-3 text-xs text-[#065F46]">
+              <div>
+                <span className="block text-[10px] font-bold uppercase">Withdrawable Balance</span>
+                <strong className="text-sm">{formatInr(summary.withdrawablePaise)}</strong>
+              </div>
+              <div>
+                <span className="block text-[10px] font-bold uppercase">Minimum Withdrawal</span>
+                <strong className="text-sm">{formatInr(minWithdrawalPaise)}</strong>
+              </div>
+            </div>
+
+            {belowMinThreshold ? (
+              <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs font-semibold text-[#991B1B]">
+                Your withdrawable balance ({formatInr(summary.withdrawablePaise)}) is currently below
+                the minimum withdrawal threshold of {formatInr(minWithdrawalPaise)}. Complete more
+                approved deliveries before requesting a payout.
+              </div>
+            ) : null}
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#344054]">
+                Withdrawal Amount (₹) *
+              </label>
+              <input
+                type="number"
+                required
+                min={minWithdrawalInr}
+                max={Math.max(minWithdrawalInr, maxWithdrawableInr)}
+                step="1"
+                disabled={belowMinThreshold}
+                value={withdrawAmountInr}
+                onChange={(e) => setWithdrawAmountInr(e.target.value)}
+                placeholder={`Min ₹${minWithdrawalInr}`}
+                className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs font-bold text-[#101828] disabled:bg-[#F8FAFC]"
+              />
+              {!belowMinThreshold && amountError ? (
+                <p className="mt-1 text-[11px] font-semibold text-[#DC2626]">{amountError}</p>
+              ) : null}
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -364,6 +498,18 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
               <div className="space-y-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-[#344054]">
+                    Account Holder Name
+                  </label>
+                  <input
+                    type="text"
+                    value={accountHolderName}
+                    onChange={(e) => setAccountHolderName(e.target.value)}
+                    placeholder="Account holder full name"
+                    className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#344054]">
                     Bank Account Number (optional if saved)
                   </label>
                   <input
@@ -390,13 +536,22 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={submitting || summary.withdrawablePaise <= 0}
-              className="w-full rounded-xl bg-[#0F766E] py-2.5 text-xs font-extrabold text-white disabled:opacity-50"
-            >
-              {submitting ? 'Submitting...' : 'Submit Withdrawal Request'}
-            </button>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowWithdrawModal(false)}
+                className="rounded-xl border border-[#E4E7EC] px-4 py-2.5 text-xs font-bold text-[#344054]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || Boolean(amountError)}
+                className="rounded-xl bg-[#0F766E] px-5 py-2.5 text-xs font-extrabold text-white disabled:opacity-50"
+              >
+                {submitting ? 'Submitting...' : 'Submit Withdrawal Request'}
+              </button>
+            </div>
           </form>
         </div>
       ) : null}

@@ -11,6 +11,7 @@ import { CollectionAgentModel } from '../models/Partner.js';
 import { emitSyncEvent } from '../sockets/realtime.js';
 import { dispatchNotification } from './notificationService.js';
 import { logger } from '../config/logger.js';
+import { getAgentPortalRuntimeConfig } from './agentConfigService.js';
 
 export interface DispatchConfig {
   radiusKm: number;
@@ -23,11 +24,26 @@ const DEFAULT_CONFIG: DispatchConfig = {
   radiusKm: Number(process.env.DISPATCH_RADIUS_KM ?? 8),
   expandRadiusKm: Number(process.env.DISPATCH_EXPAND_RADIUS_KM ?? 20),
   maxAgents: Number(process.env.DISPATCH_MAX_AGENTS ?? 10),
-  offerTtlSec: Number(process.env.DISPATCH_OFFER_TTL_SEC ?? 120),
+  offerTtlSec: Number(process.env.DISPATCH_OFFER_TTL_SEC ?? 600),
 };
 
 export function getDispatchConfig(): DispatchConfig {
   return DEFAULT_CONFIG;
+}
+
+async function resolveLiveDispatchConfig(): Promise<DispatchConfig> {
+  if (process.env.DISPATCH_OFFER_TTL_SEC) {
+    return DEFAULT_CONFIG;
+  }
+  try {
+    const runtime = await getAgentPortalRuntimeConfig();
+    return {
+      ...DEFAULT_CONFIG,
+      offerTtlSec: Math.max(60, runtime.dispatchPoolTimerMinutes * 60),
+    };
+  } catch {
+    return DEFAULT_CONFIG;
+  }
 }
 
 function haversineKm(
@@ -186,7 +202,7 @@ export async function dispatchBookingToAgents(
   if (!booking) return { offeredAgents: 0, agents: [] };
   if (booking.collectionMethod === 'LAB_VISIT' || booking.acceptanceStatus !== 'ACCEPTED' || booking.status !== 'AGENT_ASSIGNMENT_PENDING') return { offeredAgents: 0, agents: [] };
 
-  const config = getDispatchConfig();
+  const config = await resolveLiveDispatchConfig();
   const agents = (await findEligibleAgents(booking)).filter(agent =>
     !booking.declinedAgentIds?.some(id => String(id) === String(agent._id)));
 
@@ -287,7 +303,7 @@ export async function redispatchBooking(
     return { offeredAgents: 0 };
   }
 
-  const config = getDispatchConfig();
+  const config = await resolveLiveDispatchConfig();
   const excluded = new Set([...excludeAgentIds, ...(booking.declinedAgentIds ?? [])].map(String));
   const agents = (await findEligibleAgents(booking)).filter(agent => !excluded.has(String(agent._id)));
 

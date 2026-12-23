@@ -13,15 +13,21 @@ import {
 } from 'lucide-react';
 import { cn } from './index.js';
 
+export interface NavItem {
+  key: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: string | number;
+  href?: string;
+  target?: string;
+  rel?: string;
+  onClick?: () => void;
+}
+
 export interface NavGroup {
   label: string;
   collapsible?: boolean;
-  items: Array<{
-    key: string;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    badge?: string | number;
-  }>;
+  items: NavItem[];
 }
 
 export interface BreadcrumbItem {
@@ -39,6 +45,7 @@ export interface EnterpriseShellProps {
   onSelectNav: (key: string) => void;
   onLogout: () => void;
   onOpenCommandPalette?: () => void;
+  headerLeft?: React.ReactNode;
   headerRight?: React.ReactNode;
   breadcrumbs?: BreadcrumbItem[];
   storageKey?: string;
@@ -61,6 +68,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
   onSelectNav,
   onLogout,
   onOpenCommandPalette,
+  headerLeft,
   headerRight,
   breadcrumbs,
   storageKey = 'pathline_sidebar_collapsed',
@@ -293,26 +301,18 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     const active = item.key === activeKey;
-                    return (
-                      <button
-                        key={item.key}
-                        type="button"
-                        title={effectiveCollapsed && !isMobile ? item.label : undefined}
-                        onClick={() => {
-                          onSelectNav(item.key);
-                          if (isMobile) setMobileOpen(false);
-                        }}
-                        className={cn(
-                          'group flex w-full items-center justify-between px-3 py-2 text-[12.5px] font-medium transition-colors',
-                          isModernAdmin
-                            ? active
-                              ? 'rounded-r-lg border-l-[3px] border-[#EAB308] bg-[#FFF8DF] font-semibold text-[#101828]'
-                              : 'rounded-lg text-[#475467] hover:bg-[#F8FAFC] hover:text-[#101828]'
-                            : active
-                              ? 'rounded-xl bg-[#FFCC00] font-bold text-[#101828]'
-                              : 'rounded-xl text-[#D0D5DD] hover:bg-[#1F2937] hover:text-white',
-                        )}
-                      >
+                    const itemClass = cn(
+                      'group flex w-full items-center justify-between px-3 py-2 text-[12.5px] font-medium transition-colors',
+                      isModernAdmin
+                        ? active
+                          ? 'rounded-r-lg border-l-[3px] border-[#EAB308] bg-[#FFF8DF] font-semibold text-[#101828]'
+                          : 'rounded-lg text-[#475467] hover:bg-[#F8FAFC] hover:text-[#101828]'
+                        : active
+                          ? 'rounded-xl bg-[#FFCC00] font-bold text-[#101828]'
+                          : 'rounded-xl text-[#D0D5DD] hover:bg-[#1F2937] hover:text-white',
+                    );
+                    const inner = (
+                      <>
                         <span className="flex items-center gap-2.5 truncate">
                           <Icon
                             className={cn(
@@ -344,6 +344,43 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                             {item.badge}
                           </span>
                         ) : null}
+                      </>
+                    );
+
+                    if (item.href) {
+                      return (
+                        <a
+                          key={item.key}
+                          href={item.href}
+                          target={item.target}
+                          rel={item.rel}
+                          title={effectiveCollapsed && !isMobile ? item.label : undefined}
+                          onClick={() => {
+                            if (isMobile) setMobileOpen(false);
+                          }}
+                          className={itemClass}
+                        >
+                          {inner}
+                        </a>
+                      );
+                    }
+
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        title={effectiveCollapsed && !isMobile ? item.label : undefined}
+                        onClick={() => {
+                          if (item.onClick) {
+                            item.onClick();
+                          } else {
+                            onSelectNav(item.key);
+                          }
+                          if (isMobile) setMobileOpen(false);
+                        }}
+                        className={itemClass}
+                      >
+                        {inner}
                       </button>
                     );
                   })}
@@ -431,22 +468,24 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
             >
               <Menu className="h-4 w-4" />
             </button>
-            <button
-              type="button"
-              onClick={onOpenCommandPalette}
-              className={cn(
-                'flex items-center gap-2.5 rounded-xl border px-3 py-1.5 text-xs',
-                effectiveDarkMode
-                  ? 'border-[#334155] bg-[#1E293B] text-[#94A3B8]'
-                  : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#667085] hover:border-[#FFCC00]',
-              )}
-            >
-              <Search className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Search bookings, labs, tests...</span>
-              <kbd className="rounded bg-[#E4E7EC]/70 px-1.5 py-0.5 text-[10px] font-semibold text-[#101828]">
-                Ctrl K
-              </kbd>
-            </button>
+            {headerLeft ?? (
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                className={cn(
+                  'flex items-center gap-2.5 rounded-xl border px-3 py-1.5 text-xs',
+                  effectiveDarkMode
+                    ? 'border-[#334155] bg-[#1E293B] text-[#94A3B8]'
+                    : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#667085] hover:border-[#FFCC00]',
+                )}
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Search bookings, labs, tests...</span>
+                <kbd className="rounded bg-[#E4E7EC]/70 px-1.5 py-0.5 text-[10px] font-semibold text-[#101828]">
+                  Ctrl K
+                </kbd>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2.5">

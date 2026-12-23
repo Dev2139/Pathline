@@ -23,15 +23,27 @@ import { AgentProfileView } from '../components/agent/AgentProfileView';
 import { AgentRoutePlannerView } from '../components/agent/AgentRoutePlannerView';
 import {
   AgentNotificationsView,
+  AgentSupportDeskModal,
   AgentSupportDeskView,
 } from '../components/agent/AgentSupportAndNotifications';
+import { AgentFloatingSupport } from '../components/agent/AgentSupportActions';
 import { AssignmentExecutionView } from '../components/agent/AssignmentExecutionView';
 import { LabHandoverView } from '../components/agent/LabHandoverView';
 import { PatientQueueView } from '../components/agent/PatientQueueView';
 import { RegisterBookOrderView } from '../components/agent/RegisterBookOrderView';
 import { SampleCustodyView } from '../components/agent/SampleCustodyView';
 
-export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
+export function CollectionAgentPortal({
+  basePrefix,
+  supportModalOpen = false,
+  onOpenSupportModal,
+  onCloseSupportModal,
+}: {
+  basePrefix: string;
+  supportModalOpen?: boolean;
+  onOpenSupportModal?: () => void;
+  onCloseSupportModal?: () => void;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   const qc = useQueryClient();
@@ -95,7 +107,8 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
   const profileQ = useQuery({
     queryKey: ['agent-profile'],
     queryFn: () => agentPortalService.getProfile(),
-    enabled: ['profile', 'earnings', 'support'].includes(activeSection),
+    enabled:
+      ['profile', 'earnings', 'support'].includes(activeSection) || Boolean(supportModalOpen),
   });
 
   const serviceAreaQ = useQuery({
@@ -113,7 +126,7 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
   const ticketsQ = useQuery({
     queryKey: ['agent-support-tickets'],
     queryFn: () => agentPortalService.getSupportTickets(),
-    enabled: activeSection === 'support',
+    enabled: activeSection === 'support' || Boolean(supportModalOpen),
   });
 
   const historyQ = useQuery({
@@ -308,6 +321,7 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
             assignments={assignmentsQ.data ?? []}
             onOpenAssignment={(id) => navigate(`${basePrefix}/assignments/${id}`)}
             onNavigateRegisterOrder={() => navigateSection('register-order')}
+            onNavigateSection={navigateSection}
           />
         );
 
@@ -381,7 +395,10 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
 
       case 'documents':
         return docsQ.data ? (
-          <SopDocumentsView documents={docsQ.data} />
+          <SopDocumentsView
+            documents={docsQ.data}
+            autoOpenPrimarySop={new URLSearchParams(location.search).get('quickSop') === '1'}
+          />
         ) : (
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-8 text-center text-xs text-[#667085]">
             Loading clinical SOP manuals...
@@ -390,7 +407,11 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
 
       case 'faq':
         return faqQ.data ? (
-          <AgentFaqView faqData={faqQ.data} onNavigateSection={navigateSection} />
+          <AgentFaqView
+            faqData={faqQ.data}
+            onNavigateSection={navigateSection}
+            onOpenSupportModal={onOpenSupportModal}
+          />
         ) : (
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-8 text-center text-xs text-[#667085]">
             Loading field FAQs...
@@ -437,6 +458,7 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
         return (
           <AgentSupportDeskView
             profile={profileQ.data}
+            support={dashboardQ.data?.support}
             tickets={ticketsQ.data ?? []}
             onTicketCreated={() =>
               void qc.invalidateQueries({ queryKey: ['agent-support-tickets'] })
@@ -538,6 +560,19 @@ export function CollectionAgentPortal({ basePrefix }: { basePrefix: string }) {
   return (
     <div className="pb-20 lg:pb-0">
       {renderSection()}
+
+      <AgentSupportDeskModal
+        open={Boolean(supportModalOpen)}
+        onClose={() => onCloseSupportModal?.()}
+        profile={profileQ.data}
+        support={dashboardQ.data?.support}
+        tickets={ticketsQ.data ?? []}
+        onTicketCreated={() =>
+          void qc.invalidateQueries({ queryKey: ['agent-support-tickets'] })
+        }
+      />
+
+      <AgentFloatingSupport support={dashboardQ.data?.support} />
 
       {/* Mobile Bottom Navigation */}
       <nav

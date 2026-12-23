@@ -13,9 +13,15 @@ export interface ICompensationRule extends Document {
     condition: 'ON_TIME' | 'RUSH_HOUR' | 'NIGHT' | 'WEEKEND' | 'BULK';
   }>;
   cancellationCompensationPaise: number;
+  sampleOnlyFeePaise?: number;
+  leadCommissionPaise?: number;
+  minWithdrawalPaise?: number;
+  dailyCollectionTarget?: number;
+  dispatchPoolTimerMinutes?: number;
   tierPolicies?: {
     goldTarget180d?: number;
     goldReward?: string;
+    goldCountsSampleOnly?: boolean;
     silverTarget90d?: number;
     silverReward?: string;
     leadTarget?: number;
@@ -50,10 +56,16 @@ const compensationRuleSchema = new Schema<ICompensationRule>(
       default: [],
     },
     cancellationCompensationPaise: { type: Number, default: 0, min: 0 },
+    sampleOnlyFeePaise: { type: Number, min: 0 },
+    leadCommissionPaise: { type: Number, min: 0 },
+    minWithdrawalPaise: { type: Number, min: 0 },
+    dailyCollectionTarget: { type: Number, min: 1 },
+    dispatchPoolTimerMinutes: { type: Number, min: 1 },
     tierPolicies: {
       type: {
         goldTarget180d: { type: Number, min: 1 },
         goldReward: { type: String },
+        goldCountsSampleOnly: { type: Boolean },
         silverTarget90d: { type: Number, min: 1 },
         silverReward: { type: String },
         leadTarget: { type: Number, min: 1 },
@@ -140,6 +152,8 @@ export interface IPayout extends Document {
   initiatedAt?: Date;
   completedAt?: Date;
   utr?: string;
+  rejectionReason?: string;
+  carryForwardTransactionId?: mongoose.Types.ObjectId;
   earningIds: mongoose.Types.ObjectId[];
   createdBy: mongoose.Types.ObjectId;
   updatedBy?: mongoose.Types.ObjectId;
@@ -165,6 +179,8 @@ const payoutSchema = new Schema<IPayout>(
     initiatedAt: { type: Date },
     completedAt: { type: Date },
     utr: { type: String, trim: true },
+    rejectionReason: { type: String, trim: true },
+    carryForwardTransactionId: { type: Schema.Types.ObjectId, ref: 'EarningTransaction' },
     earningIds: { type: [{ type: Schema.Types.ObjectId, ref: 'EarningTransaction' }], default: [] },
     createdBy: { type: Schema.Types.ObjectId, ref: 'Admin', required: true },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'Admin' },

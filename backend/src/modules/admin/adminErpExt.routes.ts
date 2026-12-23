@@ -914,9 +914,14 @@ adminErpExtRouter.get(
       for (const row of bookingCounts) {
         const key = String(row._id.agentId);
         const cur = milestoneStats.get(key) ?? { goldCount: 0, silverCount: 0, leadCount: 0 };
-        if (row._id.leadSource === 'AGENT_SELF_COLLECT') cur.goldCount += row.count;
-        else if (row._id.leadSource === 'AGENT_LEAD_ONLY') cur.leadCount += row.count;
-        else cur.silverCount += row.count;
+        if (row._id.leadSource === 'AGENT_SELF_COLLECT') {
+          cur.goldCount += row.count;
+          cur.silverCount += row.count;
+        } else if (row._id.leadSource === 'AGENT_LEAD_ONLY') {
+          cur.leadCount += row.count;
+        } else {
+          cur.silverCount += row.count;
+        }
         milestoneStats.set(key, cur);
       }
 

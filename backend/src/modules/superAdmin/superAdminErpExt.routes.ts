@@ -141,7 +141,7 @@ superAdminErpExtRouter.post(
         {
           $set: {
             status: 'FAILED',
-            periodLabel: `${reason.slice(0, 48)} (Rejected)`,
+            rejectionReason: reason,
             updatedBy: toActorObjectId(req.principal?.userId),
           },
         },
@@ -153,10 +153,42 @@ superAdminErpExtRouter.post(
       }
 
       // Atomically release claimed earnings back into the agent's withdrawable balance
-      await EarningTransactionModel.updateMany(
-        { payoutId: existing._id, status: 'APPROVED' },
-        { $unset: { payoutId: 1 } },
-      );
+      if (existing.carryForwardTransactionId) {
+        const deletedCarry = await EarningTransactionModel.findOneAndDelete({
+          _id: existing.carryForwardTransactionId,
+          status: 'APPROVED',
+          $or: [{ payoutId: null }, { payoutId: { $exists: false } }],
+        }).lean();
+
+        if (deletedCarry) {
+          await EarningTransactionModel.updateMany(
+            { payoutId: existing._id, status: 'APPROVED' },
+            { $unset: { payoutId: 1 } },
+          );
+        } else {
+          // Carry-forward credit was already claimed in a subsequent withdrawal; refund exact rejected amount cleanly
+          await EarningTransactionModel.create({
+            agentId: existing.agentId,
+            bookingId: new mongoose.Types.ObjectId(),
+            bookingNumber: `REVERSAL-${String(existing._id).slice(-6).toUpperCase()}`,
+            baseFeePaise: existing.totalPaise,
+            distanceFeePaise: 0,
+            distanceKm: 0,
+            incentivesPaise: 0,
+            adjustmentsPaise: 0,
+            totalPaise: existing.totalPaise,
+            status: 'APPROVED',
+            generatedAt: new Date(),
+            approvedAt: new Date(),
+            remarks: `Returned funds from rejected withdrawal (${reason})`,
+          });
+        }
+      } else {
+        await EarningTransactionModel.updateMany(
+          { payoutId: existing._id, status: 'APPROVED' },
+          { $unset: { payoutId: 1 } },
+        );
+      }
 
       const agent = await CollectionAgentModel.findById(existing.agentId).select('userId fullName').lean();
       await dispatchNotification({
@@ -256,10 +288,16 @@ superAdminErpExtRouter.patch(
           perKmPaise: z.coerce.number().int().min(0),
           minDistanceKm: z.coerce.number().min(0).default(0),
           cancellationCompensationPaise: z.coerce.number().int().min(0).default(5000),
+          sampleOnlyFeePaise: z.coerce.number().int().min(0).optional(),
+          leadCommissionPaise: z.coerce.number().int().min(0).optional(),
+          minWithdrawalPaise: z.coerce.number().int().min(0).optional(),
+          dailyCollectionTarget: z.coerce.number().int().min(1).optional(),
+          dispatchPoolTimerMinutes: z.coerce.number().int().min(1).optional(),
           tierPolicies: z
             .object({
               goldTarget180d: z.coerce.number().int().min(1).default(100),
               goldReward: z.string().trim().default('₹30L Term Insurance + ₹1,000 Recharge + Silver Coins + ₹100 Bonus'),
+              goldCountsSampleOnly: z.boolean().optional(),
               silverTarget90d: z.coerce.number().int().min(1).default(125),
               silverReward: z.string().trim().default('₹10L Insurance Cover + ₹1,000 Recharge + Silver Coins'),
               leadTarget: z.coerce.number().int().min(1).default(10),

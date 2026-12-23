@@ -59,7 +59,7 @@ function maskPhone(phone: string): string {
 }
 
 const registerOrderSchema = z.object({
-  routingMode: z.enum(['SELF_COLLECT', 'LEAD_ONLY_POOL']),
+  routingMode: z.enum(['SELF_COLLECT', 'SAMPLE_ONLY', 'LEAD_ONLY_POOL']),
   items: z
     .array(
       z.object({
@@ -80,6 +80,8 @@ const registerOrderSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   slotId: z.string().min(1),
   paymentMethod: z.enum(['PAY_AT_COLLECTION', 'ONLINE']).default('ONLINE'),
+  collectionInstructions: z.string().trim().max(400).optional(),
+  patientConsentConfirmed: z.boolean().optional(),
   idempotencyKey: z.string().trim().min(8).max(120).optional(),
 });
 
@@ -158,6 +160,7 @@ agentRegisterOrderRouter.get('/catalog', async (req, res, next) => {
           slug: pkg.slug,
           code: pkg.packageCode ?? pkg.slug.toUpperCase(),
           name: pkg.name,
+          category: pkg.categorySlug?.replace(/-/g, ' ') || 'Health Package',
           laboratoryId: offering.laboratoryId ? String(offering.laboratoryId) : undefined,
           laboratoryName: offering.laboratoryName,
           includedTestNames: pkg.includedTestNames ?? [],
@@ -186,6 +189,7 @@ agentRegisterOrderRouter.get('/catalog', async (req, res, next) => {
           slug: t.slug,
           code: t.code,
           name: t.name,
+          category: t.categorySlug?.replace(/-/g, ' ') || 'Diagnostic Test',
           laboratoryId: lab ? String(lab._id) : t.laboratoryId ? String(t.laboratoryId) : undefined,
           laboratoryName: lab?.name ?? t.laboratoryName,
           includedTestNames: [t.name],
@@ -372,18 +376,25 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
       throw new AppError('Pay at collection is currently disabled.', 409, 'PAY_AT_COLLECTION_DISABLED');
     }
 
+    const today = todayIst();
+    if (body.date < today) {
+      throw new AppError('Collection date cannot be in the past.', 400, 'PAST_DATE_UNSUPPORTED');
+    }
+
     const agent = await CollectionAgentModel.findById(principal.agentId).lean();
     if (!agent || agent.approvalStatus !== 'APPROVED') {
       throw new AppError('Only approved agents can register orders.', 403, 'FORBIDDEN');
     }
 
-    if (body.routingMode === 'SELF_COLLECT') {
+    const isSelfAssignedMode =
+      body.routingMode === 'SELF_COLLECT' || body.routingMode === 'SAMPLE_ONLY';
+    if (isSelfAssignedMode) {
       if (!agent.kycVerified || agent.agentType !== 'PHLEBOTOMIST') {
         throw new AppError('KYC verification required for self-collection.', 403, 'KYC_REQUIRED');
       }
       if (agent.pincodes.length > 0 && !agent.pincodes.includes(body.pincode)) {
         throw new AppError(
-          `PIN ${body.pincode} is outside your assigned coverage PINs. Use Lead Generation Only or request territory access.`,
+          `PIN ${body.pincode} is outside your assigned coverage PINs. Use Business Generation Only or request territory access.`,
           403,
           'OUTSIDE_SERVICE_AREA',
         );
@@ -691,7 +702,14 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
         const item = lineItems[i]!;
         const bookingAmount =
           item.lineTotalPaise + (i === 0 ? collectionChargePaise : 0);
-        const isSelfCollect = body.routingMode === 'SELF_COLLECT';
+        const isSelfAssigned =
+          body.routingMode === 'SELF_COLLECT' || body.routingMode === 'SAMPLE_ONLY';
+        const resolvedLeadSource =
+          body.routingMode === 'SELF_COLLECT'
+            ? 'AGENT_SELF_COLLECT'
+            : body.routingMode === 'SAMPLE_ONLY'
+              ? 'AGENT_SAMPLE_ONLY'
+              : 'AGENT_LEAD_ONLY';
         const bookingNumber = `PL-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
 
         const bk = new BookingModel({
@@ -708,15 +726,15 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
           addressSummary: body.addressSummary,
           laboratoryId: item.laboratoryId,
           laboratoryName: item.laboratoryName,
-          assignedAgentId: isSelfCollect ? agent._id : undefined,
-          assignedAgentName: isSelfCollect ? agent.fullName : undefined,
+          assignedAgentId: isSelfAssigned ? agent._id : undefined,
+          assignedAgentName: isSelfAssigned ? agent.fullName : undefined,
           createdByAgentId: agent._id,
           createdByAgentName: agent.fullName,
-          leadSource: isSelfCollect ? 'AGENT_SELF_COLLECT' : 'AGENT_LEAD_ONLY',
+          leadSource: resolvedLeadSource,
           testsSummary: item.includedTestNames,
           appointmentDate: slot.date,
           appointmentSlot: `${slot.startTime} – ${slot.endTime}`,
-          status: isSelfCollect ? 'AGENT_ASSIGNED' : 'AGENT_ASSIGNMENT_PENDING',
+          status: isSelfAssigned ? 'AGENT_ASSIGNED' : 'AGENT_ASSIGNMENT_PENDING',
           acceptanceStatus: 'ACCEPTED',
           acceptedAt: new Date(),
           paymentStatus: 'PENDING',
@@ -726,13 +744,17 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
           statusHistory: [
             {
               from: 'CONFIRMED',
-              to: isSelfCollect ? 'AGENT_ASSIGNED' : 'AGENT_ASSIGNMENT_PENDING',
+              to: isSelfAssigned ? 'AGENT_ASSIGNED' : 'AGENT_ASSIGNMENT_PENDING',
               actorId: principal.userId,
               actorName: principal.fullName,
               actorRole: 'COLLECTION_AGENT',
-              reason: isSelfCollect
-                ? `Agent-registered self-collection order (${agent.fullName})`
-                : `Agent-registered lead submitted to PIN ${body.pincode} pool`,
+              reason: `${
+                body.routingMode === 'SELF_COLLECT'
+                  ? `Agent-registered Business & Sample Collection (${agent.fullName})`
+                  : body.routingMode === 'SAMPLE_ONLY'
+                    ? `Agent-registered Sample Collection Only (${agent.fullName})`
+                    : `Agent-registered Business Generation lead submitted to PIN ${body.pincode} pool`
+              }${body.collectionInstructions ? ` • Notes: ${body.collectionInstructions}` : ''}`,
               timestamp: new Date(),
             },
           ],
@@ -763,7 +785,7 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
       orderDoc.bookingIds = createdBookings.map((b) => b._id as mongoose.Types.ObjectId);
       await orderDoc.save({ session });
 
-      if (body.routingMode === 'SELF_COLLECT') {
+      if (body.routingMode === 'SELF_COLLECT' || body.routingMode === 'SAMPLE_ONLY') {
         await CollectionAgentModel.findByIdAndUpdate(
           agent._id,
           { $inc: { activeAssignments: createdBookings.length } },

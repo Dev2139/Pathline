@@ -99,9 +99,14 @@ export async function generateEarningForBooking(
     distanceKm = Math.round(haversineKm(agentPoint, pickup) * 10) / 10;
   }
 
-  const baseFeePaise = input.cancellation
-    ? (rule.cancellationCompensationPaise ?? 0)
-    : (rule.baseFeePaise ?? 0);
+  let baseFeePaise = rule.baseFeePaise ?? 0;
+  if (input.cancellation) {
+    baseFeePaise = rule.cancellationCompensationPaise ?? 0;
+  } else if (booking.leadSource === 'AGENT_SAMPLE_ONLY' && typeof rule.sampleOnlyFeePaise === 'number') {
+    baseFeePaise = rule.sampleOnlyFeePaise;
+  } else if (booking.leadSource === 'AGENT_LEAD_ONLY' && typeof rule.leadCommissionPaise === 'number') {
+    baseFeePaise = rule.leadCommissionPaise;
+  }
   const billableKm = Math.max(0, distanceKm - (rule.minDistanceKm ?? 0));
   const distanceFeePaise = Math.round(billableKm * (rule.perKmPaise ?? 0));
   const incentivesPaise = 0;
@@ -384,15 +389,21 @@ export async function getPayoutHistory(
   options: { limit?: number; offset?: number; status?: string } = {},
 ): Promise<{
   payouts: Array<{
+    _id: mongoose.Types.ObjectId;
     payoutId: mongoose.Types.ObjectId;
     periodStart: Date;
     periodEnd: Date;
     periodLabel: string;
     totalPaise: number;
     status: string;
+    payoutMethod?: 'BANK_TRANSFER' | 'UPI';
+    destinationMasked?: string;
+    requestedAt?: Date;
     initiatedAt?: Date;
     completedAt?: Date;
     utr?: string;
+    rejectionReason?: string;
+    createdAt?: Date;
   }>;
   total: number;
 }> {
@@ -414,15 +425,21 @@ export async function getPayoutHistory(
 
   return {
     payouts: payouts.map((p) => ({
+      _id: p._id,
       payoutId: p._id,
       periodStart: p.periodStart,
       periodEnd: p.periodEnd,
       periodLabel: p.periodLabel,
       totalPaise: p.totalPaise,
       status: p.status,
+      payoutMethod: p.payoutMethod,
+      destinationMasked: p.destinationMasked,
+      requestedAt: p.requestedAt,
       initiatedAt: p.initiatedAt,
       completedAt: p.completedAt,
       utr: p.utr,
+      rejectionReason: p.rejectionReason,
+      createdAt: (p as { createdAt?: Date }).createdAt,
     })),
     total,
   };
@@ -501,10 +518,15 @@ export async function getAgentWalletSummary(
   walletBalancePaise: number;
   withdrawablePaise: number;
   pendingApprovalPaise: number;
+  pendingQcPaise: number;
+  reservedWithdrawalPaise: number;
   paidPaise: number;
   lastWeekReceivedPaise: number;
   baseFeePaise: number;
+  sampleOnlyFeePaise: number;
+  leadCommissionPaise: number;
   perKmPaise: number;
+  minWithdrawalPaise: number;
 }> {
   const agentObjId =
     typeof agentId === 'string' ? new mongoose.Types.ObjectId(agentId) : agentId;
@@ -551,18 +573,25 @@ export async function getAgentWalletSummary(
 
   const bucketMap = new Map(txBuckets.map((b) => [b._id, b.total]));
   const withdrawablePaise = bucketMap.get('APPROVED') ?? 0;
-  const pendingApprovalPaise =
-    (bucketMap.get('PENDING') ?? 0) + (bucketMap.get('WITHDRAWAL_PENDING') ?? 0);
+  const pendingQcPaise = bucketMap.get('PENDING') ?? 0;
+  const reservedWithdrawalPaise = bucketMap.get('WITHDRAWAL_PENDING') ?? 0;
+  const pendingApprovalPaise = pendingQcPaise + reservedWithdrawalPaise;
   const paidPaise = bucketMap.get('PAID') ?? 0;
+  const baseFeePaise = rule?.baseFeePaise ?? 15000;
 
   return {
     walletBalancePaise: withdrawablePaise,
     withdrawablePaise,
     pendingApprovalPaise,
+    pendingQcPaise,
+    reservedWithdrawalPaise,
     paidPaise,
     lastWeekReceivedPaise: lastWeekPayouts[0]?.total ?? 0,
-    baseFeePaise: rule?.baseFeePaise ?? 15000,
+    baseFeePaise,
+    sampleOnlyFeePaise: rule?.sampleOnlyFeePaise ?? baseFeePaise,
+    leadCommissionPaise: rule?.leadCommissionPaise ?? baseFeePaise,
     perKmPaise: rule?.perKmPaise ?? 1000,
+    minWithdrawalPaise: rule?.minWithdrawalPaise ?? 20000,
   };
 }
 
@@ -574,6 +603,7 @@ export async function requestAgentWithdrawal(input: {
   requestedByUserId: string | mongoose.Types.ObjectId;
   method: 'BANK_TRANSFER' | 'UPI';
   destinationMasked: string;
+  amountPaise?: number;
 }): Promise<IPayout | null> {
   const agentObjId =
     typeof input.agentId === 'string' ? new mongoose.Types.ObjectId(input.agentId) : input.agentId;
@@ -592,13 +622,34 @@ export async function requestAgentWithdrawal(input: {
 
   if (eligible.length === 0) return null;
 
+  const totalEligiblePaise = eligible.reduce((sum, tx) => sum + tx.totalPaise, 0);
+  const requestedPaise =
+    typeof input.amountPaise === 'number' && input.amountPaise > 0
+      ? Math.round(input.amountPaise)
+      : totalEligiblePaise;
+
+  if (requestedPaise > totalEligiblePaise) {
+    return null;
+  }
+
+  let selectedRows = eligible;
+  if (requestedPaise < totalEligiblePaise) {
+    selectedRows = [];
+    let running = 0;
+    for (const row of eligible) {
+      selectedRows.push(row);
+      running += row.totalPaise;
+      if (running >= requestedPaise) break;
+    }
+  }
+
   const now = new Date();
   const payoutId = new mongoose.Types.ObjectId();
 
   // Claim rows atomically BEFORE creating the Payout record to avoid orphaned payouts
   const claimed = await EarningTransactionModel.updateMany(
     {
-      _id: { $in: eligible.map((e) => e._id) },
+      _id: { $in: selectedRows.map((e) => e._id) },
       status: 'APPROVED',
       $or: [{ payoutId: null }, { payoutId: { $exists: false } }],
     },
@@ -612,19 +663,42 @@ export async function requestAgentWithdrawal(input: {
   const claimedDocs = await EarningTransactionModel.find({ payoutId })
     .select('_id totalPaise generatedAt')
     .lean();
-  const claimedList = claimedDocs.length > 0 ? claimedDocs : eligible;
-  const finalTotalPaise = claimedList.reduce((sum, tx) => sum + tx.totalPaise, 0);
-  if (finalTotalPaise <= 0) {
+  const claimedList = claimedDocs.length > 0 ? claimedDocs : selectedRows;
+  const claimedTotalPaise = claimedList.reduce((sum, tx) => sum + tx.totalPaise, 0);
+  if (claimedTotalPaise <= 0 || (requestedPaise < totalEligiblePaise && claimedTotalPaise < requestedPaise)) {
     await EarningTransactionModel.updateMany({ payoutId }, { $unset: { payoutId: 1 } });
     return null;
   }
 
+  const finalTotalPaise = Math.min(claimedTotalPaise, requestedPaise);
+  const carryForwardPaise = claimedTotalPaise - finalTotalPaise;
+  let carryForwardTxId: mongoose.Types.ObjectId | undefined;
+
   try {
+    if (carryForwardPaise > 0) {
+      const carryTx = await EarningTransactionModel.create({
+        agentId: agentObjId,
+        bookingId: new mongoose.Types.ObjectId(),
+        bookingNumber: `BAL-CARRY-${payoutId.toString().slice(-6).toUpperCase()}`,
+        baseFeePaise: carryForwardPaise,
+        distanceFeePaise: 0,
+        distanceKm: 0,
+        incentivesPaise: 0,
+        adjustmentsPaise: 0,
+        totalPaise: carryForwardPaise,
+        status: 'APPROVED',
+        generatedAt: now,
+        approvedAt: now,
+        remarks: `Remaining wallet balance after ₹${(finalTotalPaise / 100).toFixed(2)} withdrawal request`,
+      });
+      carryForwardTxId = carryTx._id as mongoose.Types.ObjectId;
+    }
+
     const payout = await PayoutModel.create({
       _id: payoutId,
       agentId: agentObjId,
       periodLabel: `Withdrawal ${now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`,
-      periodStart: claimedList[0]!.generatedAt ?? eligible[0]!.generatedAt,
+      periodStart: claimedList[0]!.generatedAt ?? selectedRows[0]!.generatedAt,
       periodEnd: now,
       totalPaise: finalTotalPaise,
       status: 'PENDING',
@@ -632,11 +706,15 @@ export async function requestAgentWithdrawal(input: {
       destinationMasked: input.destinationMasked,
       requestedByAgentId: agentObjId,
       requestedAt: now,
+      carryForwardTransactionId: carryForwardTxId,
       earningIds: claimedList.map((e) => e._id),
       createdBy: userObjId,
     });
     return payout;
   } catch (err) {
+    if (carryForwardTxId) {
+      await EarningTransactionModel.deleteOne({ _id: carryForwardTxId }).catch(() => undefined);
+    }
     await EarningTransactionModel.updateMany({ payoutId }, { $unset: { payoutId: 1 } }).catch(
       () => undefined,
     );

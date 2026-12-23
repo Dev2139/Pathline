@@ -17,6 +17,8 @@ export interface AgentGeoPoint {
 export interface AgentOfferDto {
   _id: string;
   bookingNumber: string;
+  patientDisplayName?: string;
+  servicePincode?: string;
   collectionType: string;
   locality: string;
   appointmentDate: string;
@@ -62,6 +64,7 @@ export interface AgentAssignmentDto {
   testsSummary: string[];
   addressSummary: string;
   patientName: string;
+  customerPhoneMasked?: string;
   collectionLocation?: { type: 'Point'; coordinates: [number, number] } | null;
   payoutPaise: number;
   totalPaise: number;
@@ -69,6 +72,8 @@ export interface AgentAssignmentDto {
   paymentCollectionMode?: DoorstepPaymentMode;
   paymentCollectionRef?: string;
   leadSource: LeadSource;
+  isAssignedToMe?: boolean;
+  isLeadGeneratedByMe?: boolean;
   pinVerifiedAt?: string | null;
   handover?: AgentHandoverDto | null;
   sample?: AgentAssignmentSamplePreview | null;
@@ -90,6 +95,9 @@ export interface AgentDashboardDto {
     state: string;
     zone: string;
     availability: AgentAvailability;
+    dispatchEligible?: boolean;
+    kycVerified?: boolean;
+    approvalStatus?: string;
     agentType: 'PHLEBOTOMIST' | 'COURIER';
     qualification: string;
     walletBalancePaise: number;
@@ -100,12 +108,17 @@ export interface AgentDashboardDto {
     todayCompleted: number;
     pending: number;
     todayEarningPaise: number;
+    todayCreditedPaise?: number;
     expectedTodayPaise: number;
     lifetimeDeliveries: number;
     totalAssignedLifetime: number;
     lastWeekReceivedPaise: number;
     currentWeekExpectedPaise: number;
     baseFeePaise: number;
+    sampleOnlyFeePaise?: number;
+    leadCommissionPaise?: number;
+    dispatchPoolTimerMinutes?: number;
+    minWithdrawalPaise?: number;
     awaitingHandover: number;
     delayed: number;
   };
@@ -113,12 +126,22 @@ export interface AgentDashboardDto {
     tierName: string;
     current: number;
     target: number;
+    remaining?: number;
     progressPercent: number;
+    unlocked?: boolean;
+    rewardSummary?: string;
     unlockCopy: string;
   };
   charts: {
     dailySeries7d: AgentDashboardSeriesPoint[];
     dailySeries30d: AgentDashboardSeriesPoint[];
+    dailySeriesLifetime?: AgentDashboardSeriesPoint[];
+  };
+  support?: {
+    phone: string;
+    whatsapp: string;
+    availability: string;
+    primarySopPdfUrl?: string;
   };
   nextAssignment: {
     _id: string;
@@ -206,6 +229,7 @@ export interface PayoutDto {
   utr?: string;
   requestedAt?: string;
   completedAt?: string;
+  rejectionReason?: string;
   createdAt: string;
 }
 
@@ -216,12 +240,21 @@ export interface AgentEarningsDto {
     weekPaise: number;
     monthPaise: number;
     pendingPaise: number;
+    pendingQcPaise?: number;
+    reservedWithdrawalPaise?: number;
     paidPaise: number;
     walletBalancePaise: number;
     withdrawablePaise: number;
     lastWeekReceivedPaise: number;
+    currentWeekExpectedPaise?: number;
+    expectedTodayTotalPaise?: number;
+    todayPendingCount?: number;
+    todayCancelledCount?: number;
     baseFeePaise: number;
+    sampleOnlyFeePaise?: number;
+    leadCommissionPaise?: number;
     perKmPaise: number;
+    minWithdrawalPaise?: number;
   };
   today: { totalPaise: number; completedCount: number };
   week: { totalPaise: number; completedCount: number };
@@ -238,8 +271,11 @@ export interface MilestoneTierDto {
   windowLabel: string;
   current: number;
   target: number;
+  remaining?: number;
   unitLabel: string;
   progressPercent: number;
+  unlocked?: boolean;
+  eligibilitySummary?: string;
   perks: string[];
   ctaHint: string;
 }
@@ -255,6 +291,7 @@ export interface AgentAwardsDto {
     amountPaise: number;
     points: number;
     reason: string;
+    status?: string;
     createdAt: string;
   }>;
 }
@@ -264,7 +301,11 @@ export interface SopManualDto {
   title: string;
   category: string;
   description: string;
+  version?: string;
   updatedAt: string;
+  pdfUrl?: string;
+  downloadAllowed?: boolean;
+  isPrimary?: boolean;
   highlights: string[];
 }
 
@@ -275,9 +316,12 @@ export interface TroubleshootingGuideDto {
   season: 'ALL' | 'SUMMER' | 'WINTER';
   summary: string;
   steps: string[];
+  approvalStatus?: 'APPROVED';
+  updatedAt?: string;
 }
 
 export interface AgentDocumentsDto {
+  primarySopPdfUrl?: string;
   manuals: SopManualDto[];
   guides: TroubleshootingGuideDto[];
 }
@@ -291,6 +335,7 @@ export interface AgentFaqItemDto {
 
 export interface AgentFaqDto {
   helplinePhone: string;
+  whatsappNumber?: string;
   helplineLabel: string;
   faqs: AgentFaqItemDto[];
 }
@@ -347,7 +392,16 @@ export interface AgentServiceAreaDto {
   city: string;
   zone: string;
   pincodes: string[];
+  territories?: Array<{
+    pincode: string;
+    locality: string;
+    city: string;
+    state: string;
+    approvalStatus: string;
+    dispatchEligible: boolean;
+  }>;
   approvalStatus: string;
+  dispatchEligible?: boolean;
   requests: Array<{
     _id: string;
     requestCode: string;
@@ -355,6 +409,7 @@ export interface AgentServiceAreaDto {
     requestedPincodes: string[];
     reason: string;
     status: string;
+    reviewNote?: string;
     createdAt: string;
   }>;
 }
@@ -365,6 +420,7 @@ export interface AgentCatalogItemDto {
   slug: string;
   code: string;
   name: string;
+  category?: string;
   laboratoryId?: string;
   laboratoryName: string;
   includedTestNames: string[];
@@ -414,7 +470,7 @@ export interface LeadCheckDto {
 }
 
 export interface RegisterOrderPayload {
-  routingMode: 'SELF_COLLECT' | 'LEAD_ONLY_POOL';
+  routingMode: 'SELF_COLLECT' | 'SAMPLE_ONLY' | 'LEAD_ONLY_POOL';
   items: Array<{ itemType: 'PACKAGE' | 'TEST'; itemId: string; memberCount: number }>;
   patientName: string;
   phone: string;
@@ -426,12 +482,14 @@ export interface RegisterOrderPayload {
   date: string;
   slotId: string;
   paymentMethod: 'PAY_AT_COLLECTION' | 'ONLINE';
+  collectionInstructions?: string;
+  patientConsentConfirmed?: boolean;
   idempotencyKey?: string;
 }
 
 export interface RegisterOrderResultDto {
   orderNumber: string;
-  routingMode: 'SELF_COLLECT' | 'LEAD_ONLY_POOL';
+  routingMode: 'SELF_COLLECT' | 'SAMPLE_ONLY' | 'LEAD_ONLY_POOL';
   totalPaise: number;
   bookings: Array<{
     id: string;

@@ -163,7 +163,7 @@ const bookingSchema = new Schema<IBooking>(
     createdByAgentName: { type: String, trim: true },
     leadSource: {
       type: String,
-      enum: ['CUSTOMER_DIRECT', 'AGENT_SELF_COLLECT', 'AGENT_LEAD_ONLY'],
+      enum: ['CUSTOMER_DIRECT', 'AGENT_SELF_COLLECT', 'AGENT_SAMPLE_ONLY', 'AGENT_LEAD_ONLY'],
       default: 'CUSTOMER_DIRECT',
       index: true,
     },

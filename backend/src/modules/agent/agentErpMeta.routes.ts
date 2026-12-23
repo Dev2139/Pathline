@@ -10,6 +10,11 @@ import { CompensationRuleModel } from '../../models/Earnings.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { recordAuditLog } from '../../middleware/auth.js';
 import {
+  computeAgentMilestoneTiers,
+  getAgentPortalRuntimeConfig,
+  getConfiguredSopDocuments,
+} from '../../services/agentConfigService.js';
+import {
   getAgentWalletSummary,
   requestAgentWithdrawal,
 } from '../../services/earningsService.js';
@@ -25,6 +30,7 @@ export const agentErpMetaRouter: RouterType = Router();
 
 const withdrawalRequestSchema = z.object({
   method: z.enum(['UPI', 'BANK_TRANSFER']),
+  amountPaise: z.number().int().positive().optional(),
   upiId: z.string().trim().max(120).optional(),
   accountNumber: z.string().trim().min(6).max(24).optional(),
   ifscCode: z.string().trim().max(20).optional(),
@@ -170,49 +176,84 @@ const CURATED_FAQS = [
     category: 'Sample Collection & Vials',
     question: 'Which vacuum tube (vial) color code is used for which test?',
     answer:
-      'Lavender/Purple (EDTA): CBC, ESR, HbA1c, Blood Group (invert gently 8–10 times). Red/Yellow SST (Clot Activator): LFT, KFT, Lipid, Thyroid, Vitamin D/B12 (keep upright 20 mins). Grey (Sodium Fluoride): Fasting/PP Glucose. Light Blue (Sodium Citrate): PT-INR, D-Dimer (exact 9:1 fill mark mandatory). Sterile Container: Urine/Stool.',
+      'Lavender/Purple (EDTA): CBC, ESR, HbA1c, Blood Group (invert gently 8-10 times). Red/Yellow SST (Clot Activator): LFT, KFT, Lipid, Thyroid, Vitamin D/B12 (keep upright 20 mins). Grey (Sodium Fluoride): Fasting/PP Glucose. Light Blue (Sodium Citrate): PT-INR, D-Dimer (exact 9:1 fill mark mandatory). Sterile Container: Urine/Stool.',
   },
   {
     id: 'faq-payouts',
     category: 'Wallet & Payouts',
     question: 'When and how do I receive my delivery payouts and withdraw wallet credits?',
     answer:
-      'Once the receiving Laboratory confirms QC acceptance on a delivered specimen, earnings credit to your ledger automatically. Approved credits move into your Withdrawable Wallet Balance and can be requested to your verified Bank Account or UPI ID under Earnings & Payouts.',
+      'Once the receiving Laboratory confirms QC acceptance on a delivered specimen, earnings credit to your ledger automatically. Approved credits move into your Withdrawable Wallet Balance and can be requested to your verified Bank Account or UPI ID under Earnings & Payouts once your balance meets the minimum withdrawal threshold.',
   },
   {
-    id: 'faq-patient-unavailable',
-    category: 'Patient Interaction',
-    question: 'What if the patient is not at home or does not answer calls?',
+    id: 'faq-withdrawal-processing',
+    category: 'Wallet & Payouts',
+    question: 'How are withdrawal requests processed and what happens if a request is rejected?',
     answer:
-      'Attempt 2 calls within 10 minutes via your Dispatch helpline, document arrival timestamp, and mark Collection Failed with reason "Patient Unavailable" so Admin Operations can reschedule cleanly without SLA penalty.',
-  },
-  {
-    id: 'faq-fasting-violated',
-    category: 'Patient Interaction',
-    question: 'What should I do if the patient did not fast for a Fasting Test?',
-    answer:
-      'Do not draw fasting-sensitive biochemistry (Fasting Blood Sugar, Lipid Profile) if the patient ate within the mandatory 8–12 hour window unless non-fasting panel approval is confirmed. Record reason via Collection Failed or note Fasting Violated.',
+      'When you submit a withdrawal request, the requested amount is atomically reserved from your withdrawable balance until Operations settles it via UPI or Bank Transfer with a UTR reference. If a request is rejected, reserved funds are automatically restored to your withdrawable balance.',
   },
   {
     id: 'faq-milestones',
     category: 'Wallet & Payouts',
     question: 'How do the 3-Tier Milestone Bonuses & Awards work?',
     answer:
-      'Every completed order automatically increments your relevant milestone tier: Lead + Self-Collect counts toward Gold Champion, standard doorstep pool collections count toward Silver Specialist, and Lead-Only orders assigned to pool partners count toward Business Catalyst.',
+      'Qualifying lab-delivered orders automatically increment your relevant tier: Business & Sample Collection orders count toward Gold Champion, doorstep collections count toward Silver Specialist, and Lead-Only orders completed by pool partners count toward Business Catalyst.',
+  },
+  {
+    id: 'faq-patient-unavailable',
+    category: 'Patient Interaction',
+    question: 'What if the patient is not at home or does not answer calls?',
+    answer:
+      'Attempt 2 calls within 10 minutes via your Dispatch helpline, document arrival timestamp, and mark Collection Failed with reason "Patient Unavailable" so Admin Operations can reschedule cleanly.',
+  },
+  {
+    id: 'faq-fasting-violated',
+    category: 'Patient Interaction',
+    question: 'What should I do if the patient did not fast for a Fasting Test?',
+    answer:
+      'Do not draw fasting-sensitive biochemistry (Fasting Blood Sugar, Lipid Profile) if the patient ate within the mandatory 8-12 hour window unless non-fasting panel approval is confirmed. Record reason via Collection Failed or note Fasting Violated.',
+  },
+  {
+    id: 'faq-otp-verification',
+    category: 'Patient Interaction',
+    question: 'What if the patient has not received or cannot find their 4-digit Collection PIN?',
+    answer:
+      'Tap "Mark Arrived" at the patient doorstep so their Pathline booking tracker unlocks the permanent 4-digit PIN reveal. If the patient still cannot access it, raise a priority ticket under Live Support Desk or call Operations Helpline.',
+  },
+  {
+    id: 'faq-barcode-issues',
+    category: 'Sample Collection & Vials',
+    question: 'What should I do if a vacutainer barcode fails to scan or gets damaged?',
+    answer:
+      'Use a fresh barcoded tube before sealing, enter the printed unique barcode ID manually in Step 4 of the Assignment Execution workflow, and ensure no duplicate barcode is reused across bookings.',
   },
   {
     id: 'faq-cold-chain',
     category: 'Sample Collection & Vials',
-    question: 'How should blood samples be stored inside the cold-chain bag?',
+    question: 'How should blood samples be stored and transported inside the cold-chain bag?',
     answer:
-      'Store sealed barcoded vacutainers upright in the insulated rack between 2°C and 8°C using conditioned gel packs wrapped in foam separators—never allow direct ice contact.',
+      'Store sealed barcoded vacutainers upright in the insulated rack between 2°C and 8°C using conditioned gel packs wrapped in foam separators—never allow direct ice contact. Start Lab Transit immediately after collection.',
+  },
+  {
+    id: 'faq-lab-handover',
+    category: 'Sample Collection & Vials',
+    question: 'How do I complete the Laboratory Handover (Chain of Custody)?',
+    answer:
+      'At the partner laboratory, open Lab Handover (CoC) from Patient Queue or Assignment Execution, confirm seal intactness and 2°C-8°C cold-chain condition, record the receiver name and optional staff ID, capture the digital receiver signature, and submit.',
   },
   {
     id: 'faq-on-spot-booking',
     category: 'Bookings & App',
     question: 'How do I register on-spot or referral bookings for a patient?',
     answer:
-      'Open Register & Book Order from Field Operations, search & pick tests/packages, choose "Business and sample collection (Assigned to Me)" to collect immediately or "Lead Generation Only" to broadcast the request to your PIN pool, then select an available time slot.',
+      'Open Register & Book Order from Field Operations, search & pick tests/packages, choose "Business & Sample Collection (Assigned to Me)", "Sample Collection Only", or "Business Generation Only (Pool)", then select an available 1-hour time slot.',
+  },
+  {
+    id: 'faq-cancel-reschedule',
+    category: 'Bookings & App',
+    question: 'How do booking cancellations, rescheduling, and connectivity issues work?',
+    answer:
+      'If a patient requests cancellation or rescheduling at the doorstep, record Collection Failed with the structured reason so Operations can reschedule. If GPS or network connectivity drops briefly, verify connectivity, tap Sync GPS Now in Route Planner, or contact Operations Support Desk.',
   },
 ];
 
@@ -221,8 +262,37 @@ agentErpMetaRouter.post('/earnings/withdraw', async (req, res, next) => {
     const principal = getAgentPrincipal(req);
     const body = withdrawalRequestSchema.parse(req.body);
 
-    const agent = await CollectionAgentModel.findById(principal.agentId).lean();
+    const [agent, wallet, runtimeConfig] = await Promise.all([
+      CollectionAgentModel.findById(principal.agentId).lean(),
+      getAgentWalletSummary(principal.agentId),
+      getAgentPortalRuntimeConfig(),
+    ]);
     if (!agent) throw new AppError('Agent profile not found', 404, 'NOT_FOUND');
+
+    const minWithdrawalPaise = runtimeConfig.minWithdrawalPaise;
+    if (wallet.withdrawablePaise < minWithdrawalPaise) {
+      throw new AppError(
+        `Available balance (₹${(wallet.withdrawablePaise / 100).toFixed(2)}) is below the minimum withdrawal threshold of ₹${(minWithdrawalPaise / 100).toFixed(2)}.`,
+        400,
+        'BELOW_MIN_WITHDRAWAL',
+      );
+    }
+
+    const requestedPaise = body.amountPaise ?? wallet.withdrawablePaise;
+    if (requestedPaise < minWithdrawalPaise) {
+      throw new AppError(
+        `Minimum withdrawal amount is ₹${(minWithdrawalPaise / 100).toFixed(2)}.`,
+        400,
+        'BELOW_MIN_WITHDRAWAL',
+      );
+    }
+    if (requestedPaise > wallet.withdrawablePaise) {
+      throw new AppError(
+        'Requested withdrawal amount exceeds your available withdrawable balance.',
+        409,
+        'INSUFFICIENT_BALANCE',
+      );
+    }
 
     let destinationMasked = '';
     if (body.method === 'UPI') {
@@ -250,6 +320,7 @@ agentErpMetaRouter.post('/earnings/withdraw', async (req, res, next) => {
       requestedByUserId: principal.userId,
       method: body.method,
       destinationMasked,
+      amountPaise: requestedPaise,
     });
 
     if (!payout) {
@@ -291,11 +362,8 @@ agentErpMetaRouter.get('/awards', async (req, res, next) => {
   try {
     const principal = getAgentPrincipal(req);
     const agentObjId = new mongoose.Types.ObjectId(principal.agentId);
-    const now = new Date();
-    const days180Ago = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
-    const days90Ago = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
 
-    const [bookings, personalRewards, wallet, activeRule] = await Promise.all([
+    const [bookings, personalRewards, wallet, runtimeConfig] = await Promise.all([
       BookingModel.find({
         $or: [{ assignedAgentId: agentObjId }, { createdByAgentId: agentObjId }],
       })
@@ -306,114 +374,24 @@ agentErpMetaRouter.get('/awards', async (req, res, next) => {
         .limit(20)
         .lean(),
       getAgentWalletSummary(principal.agentId),
-      CompensationRuleModel.findOne({ isActive: true }).sort({ effectiveFrom: -1 }).lean(),
+      getAgentPortalRuntimeConfig(),
     ]);
 
-    const tierPolicies = activeRule?.tierPolicies;
-    const goldTarget = tierPolicies?.goldTarget180d ?? 100;
-    const silverTarget = tierPolicies?.silverTarget90d ?? 125;
-    const leadTarget = tierPolicies?.leadTarget ?? 10;
-
-    const deliveredCheck = (b: { status: string }) => DELIVERED_TO_LAB_STATUSES.has(b.status);
-
-    const goldCount = bookings.filter((b) => {
-      const refDate = (b as { updatedAt?: Date }).updatedAt ?? new Date();
-      return (
-        deliveredCheck(b) &&
-        String(b.assignedAgentId ?? '') === principal.agentId &&
-        b.leadSource === 'AGENT_SELF_COLLECT' &&
-        refDate >= days180Ago
-      );
-    }).length;
-
-    const silverCount = bookings.filter((b) => {
-      const refDate = (b as { updatedAt?: Date }).updatedAt ?? new Date();
-      return (
-        deliveredCheck(b) &&
-        String(b.assignedAgentId ?? '') === principal.agentId &&
-        refDate >= days90Ago
-      );
-    }).length;
-
-    const catalystCount = bookings.filter(
-      (b) =>
-        deliveredCheck(b) &&
-        String(b.createdByAgentId ?? '') === principal.agentId &&
-        b.leadSource === 'AGENT_LEAD_ONLY',
-    ).length;
-
-    const tiers = [
-      {
-        key: 'GOLD_CHAMPION' as const,
-        badge: 'Gold Champion Tier',
-        title: 'Business & Sample Collection',
-        subtitle: 'Lead Generation + Doorstep Collection Completed',
-        windowLabel: 'Target (180 Days)',
-        current: goldCount,
-        target: goldTarget,
-        unitLabel: 'Orders',
-        progressPercent: Math.min(100, Math.round((goldCount / Math.max(1, goldTarget)) * 100)),
-        perks: [
-          tierPolicies?.goldReward ||
-            '₹30,00,000 (30 Lakhs) Term Insurance on reaching target orders',
-          'Up to ₹1,000 Mobile Recharge Voucher (3 months active streak)',
-          'Physical Silver Coins Reward on reaching milestone',
-          'Top-tier per-order commission & priority payout rate',
-        ],
-        ctaHint:
-          goldCount >= goldTarget
-            ? 'Gold Champion milestone unlocked!'
-            : `${Math.max(0, goldTarget - goldCount)} more orders to achieve Gold`,
-      },
-      {
-        key: 'SILVER_SPECIALIST' as const,
-        badge: 'Silver Specialist Tier',
-        title: 'Sample Collection Specialist',
-        subtitle: 'Doorstep Phlebotomy & Lab Delivery',
-        windowLabel: 'Target (90 Days)',
-        current: silverCount,
-        target: silverTarget,
-        unitLabel: 'Collections',
-        progressPercent: Math.min(100, Math.round((silverCount / Math.max(1, silverTarget)) * 100)),
-        perks: [
-          tierPolicies?.silverReward || '₹10,00,000 (10 Lakhs) Accidental & Term Cover',
-          'Up to ₹1,000 Mobile Recharge Voucher for active service streak',
-          'Silver Coins Incentive awarded at target deliveries',
-          `Active Base Rate: ₹${Math.round(wallet.baseFeePaise / 100)} per doorstep collection`,
-        ],
-        ctaHint:
-          silverCount >= silverTarget
-            ? 'Silver Specialist milestone unlocked!'
-            : `${Math.max(0, silverTarget - silverCount)} more collections to unlock`,
-      },
-      {
-        key: 'BUSINESS_CATALYST' as const,
-        badge: 'Business Catalyst',
-        title: 'Business Generation (Leads)',
-        subtitle: 'Patient Package Booking (Collected by Pool)',
-        windowLabel: 'Target (Active Leads)',
-        current: catalystCount,
-        target: leadTarget,
-        unitLabel: 'Leads',
-        progressPercent: Math.min(100, Math.round((catalystCount / Math.max(1, leadTarget)) * 100)),
-        perks: [
-          tierPolicies?.leadReward ||
-            '25% Direct Lead Credit / ₹500 Bonus on qualified full-body panels',
-          'Instant Wallet Credit once pool specimen reaches laboratory',
-          'Zero driving required — doorstep pool handles physical pickup',
-        ],
-        ctaHint:
-          catalystCount >= leadTarget
-            ? 'Business Catalyst target achieved!'
-            : `${catalystCount} qualified leads delivered so far`,
-      },
-    ];
+    const { tiers, activeBannerTier } = computeAgentMilestoneTiers({
+      agentId: principal.agentId,
+      bookings,
+      deliveredStatuses: DELIVERED_TO_LAB_STATUSES,
+      runtimeConfig,
+    });
 
     sendSuccess(req, res, {
       walletBalancePaise: wallet.walletBalancePaise,
       tiers,
-      activeBannerTier: tiers[0],
-      personalRewards,
+      activeBannerTier,
+      personalRewards: personalRewards.map((rw) => ({
+        ...rw,
+        status: 'ISSUED',
+      })),
     });
   } catch (err) {
     next(err);
@@ -422,9 +400,12 @@ agentErpMetaRouter.get('/awards', async (req, res, next) => {
 
 agentErpMetaRouter.get('/documents', async (req, res, next) => {
   try {
-    const dbArticles = await TroubleshootingArticleModel.find({ published: true })
-      .sort({ displayOrder: 1, createdAt: -1 })
-      .lean();
+    const [dbArticles, sopData] = await Promise.all([
+      TroubleshootingArticleModel.find({ published: true })
+        .sort({ displayOrder: 1, createdAt: -1 })
+        .lean(),
+      getConfiguredSopDocuments(),
+    ]);
 
     const mappedDb = dbArticles.map((art) => {
       const lower = `${art.title} ${art.category} ${art.summary}`.toLowerCase();
@@ -442,17 +423,26 @@ agentErpMetaRouter.get('/documents', async (req, res, next) => {
         season,
         summary: art.summary,
         steps: art.steps ?? [],
+        approvalStatus: 'APPROVED' as const,
+        updatedAt: (art as { updatedAt?: Date }).updatedAt
+          ? new Date((art as { updatedAt?: Date }).updatedAt!).toISOString()
+          : undefined,
       };
     });
 
     const seenTitles = new Set(mappedDb.map((a) => a.title.toLowerCase()));
     const guides = [
       ...mappedDb,
-      ...CURATED_FIELD_GUIDES.filter((g) => !seenTitles.has(g.title.toLowerCase())),
+      ...CURATED_FIELD_GUIDES.filter((g) => !seenTitles.has(g.title.toLowerCase())).map((g) => ({
+        ...g,
+        approvalStatus: 'APPROVED' as const,
+        updatedAt: undefined,
+      })),
     ];
 
     sendSuccess(req, res, {
-      manuals: DEFAULT_SOP_MANUALS,
+      primarySopPdfUrl: sopData.primarySopPdfUrl,
+      manuals: sopData.manuals,
       guides,
     });
   } catch (err) {
@@ -462,9 +452,11 @@ agentErpMetaRouter.get('/documents', async (req, res, next) => {
 
 agentErpMetaRouter.get('/faqs', async (_req, res, next) => {
   try {
+    const runtimeConfig = await getAgentPortalRuntimeConfig();
     sendSuccess(res.req, res, {
-      helplinePhone: '+91 9990819010',
-      helplineLabel: '24/7 Pathline Operations Control Room',
+      helplinePhone: runtimeConfig.supportPhone,
+      whatsappNumber: runtimeConfig.supportWhatsapp,
+      helplineLabel: runtimeConfig.supportAvailability,
       faqs: CURATED_FAQS,
     });
   } catch (err) {

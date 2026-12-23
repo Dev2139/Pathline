@@ -1,8 +1,9 @@
 import React from 'react';
-import { Award, CheckCircle2, Gift, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
+import { Award, CheckCircle2, Gift, Sparkles, TrendingUp } from 'lucide-react';
 import { EnterpriseBadge } from '@pathline/shared-ui';
 import { formatInr } from '../../services/agentPortalService';
 import type { AgentAwardsDto, TroubleshootingGuideDto } from '../../types/agent';
+import { AgentTroubleshootingGuide } from './AgentTroubleshootingGuide';
 
 interface AgentAwardsViewProps {
   awards: AgentAwardsDto;
@@ -10,7 +11,7 @@ interface AgentAwardsViewProps {
   onNavigateSection: (section: string) => void;
 }
 
-const TIER_STYLES = {
+export const TIER_STYLES = {
   GOLD_CHAMPION: {
     card: 'border-[#FDE68A] bg-gradient-to-b from-[#FFFBEB] to-white',
     badgeBg: 'bg-[#FFCC00] text-[#101828]',
@@ -38,12 +39,12 @@ export const AgentAwardsView: React.FC<AgentAwardsViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-heading text-xl font-extrabold text-[#101828]">
-            <Award className="h-5 w-5 text-[#D97706]" /> Phlebotomist Awards &amp; 3-Tier
-            Milestones
+            <Award className="h-5 w-5 text-[#D97706]" /> Phlebotomist Awards, Insurance &amp;
+            Seasonal SOPs
           </h2>
           <p className="text-xs text-[#667085]">
-            Track your progress across Business &amp; Collection, Sample Collection, and Business
-            Lead Generation tiers.
+            Track your administrator-configured milestone progress, earned recognition awards, and
+            approved seasonal protocols.
           </p>
         </div>
         <button
@@ -59,6 +60,8 @@ export const AgentAwardsView: React.FC<AgentAwardsViewProps> = ({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {awards.tiers.map((tier) => {
           const style = TIER_STYLES[tier.key];
+          const remaining = tier.remaining ?? Math.max(0, tier.target - tier.current);
+          const unlocked = tier.unlocked ?? tier.current >= tier.target;
           return (
             <section
               key={tier.key}
@@ -71,9 +74,9 @@ export const AgentAwardsView: React.FC<AgentAwardsViewProps> = ({
                   >
                     <Sparkles className="h-3 w-3" /> {tier.badge}
                   </span>
-                  <span className="text-xs font-extrabold tabular-nums text-[#101828]">
-                    {tier.progressPercent}%
-                  </span>
+                  <EnterpriseBadge tone={unlocked ? 'success' : 'neutral'}>
+                    {unlocked ? 'UNLOCKED' : `${tier.progressPercent}%`}
+                  </EnterpriseBadge>
                 </div>
 
                 <h3 className="mt-3 font-heading text-lg font-extrabold text-[#101828]">
@@ -94,9 +97,19 @@ export const AgentAwardsView: React.FC<AgentAwardsViewProps> = ({
                       style={{ width: `${Math.max(2, tier.progressPercent)}%` }}
                     />
                   </div>
+                  <div className="mt-2 flex items-center justify-between text-[11px] font-semibold text-[#667085]">
+                    <span>{tier.progressPercent}% complete</span>
+                    <span>{remaining === 0 ? 'Target met' : `${remaining} remaining`}</span>
+                  </div>
                 </div>
 
-                <ul className="mt-4 space-y-2 text-xs text-[#344054]">
+                {tier.eligibilitySummary ? (
+                  <p className="mt-3 rounded-lg bg-[#F8FAFC] px-2.5 py-2 text-[11px] font-medium text-[#475467]">
+                    {tier.eligibilitySummary}
+                  </p>
+                ) : null}
+
+                <ul className="mt-3 space-y-2 text-xs text-[#344054]">
                   {tier.perks.map((perk) => (
                     <li key={perk} className="flex items-start gap-2">
                       <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
@@ -121,7 +134,7 @@ export const AgentAwardsView: React.FC<AgentAwardsViewProps> = ({
         </h3>
         {awards.personalRewards.length === 0 ? (
           <p className="py-6 text-center text-xs text-[#667085]">
-            No personal awards issued yet. Keep completing milestone deliveries to unlock bonus
+            No personal awards issued yet. Keep completing qualifying deliveries to unlock bonus
             recognition credits!
           </p>
         ) : (
@@ -134,9 +147,13 @@ export const AgentAwardsView: React.FC<AgentAwardsViewProps> = ({
                 <div>
                   <span className="font-mono font-bold text-[#101828]">{rw.entryCode}</span> •{' '}
                   <span className="font-semibold">{rw.reason}</span>
+                  <span className="ml-2 text-[11px] text-[#667085]">
+                    {new Date(rw.createdAt).toLocaleDateString('en-IN')}
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <EnterpriseBadge tone="yellow">{rw.type}</EnterpriseBadge>
+                  <EnterpriseBadge tone="success">{rw.status ?? 'ISSUED'}</EnterpriseBadge>
                   <span className="font-extrabold text-[#15803D]">
                     +{formatInr(rw.amountPaise)}
                   </span>
@@ -147,32 +164,19 @@ export const AgentAwardsView: React.FC<AgentAwardsViewProps> = ({
         )}
       </section>
 
-      {/* Embedded Seasonal SOP Highlight */}
-      <section className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 font-heading text-base font-extrabold text-[#101828]">
-            <ShieldCheck className="h-4 w-4 text-[#0F766E]" /> Quick Field Troubleshooting Preview
-          </h3>
+      {/* Shared Seasonal Troubleshooting Guide */}
+      <AgentTroubleshootingGuide
+        guides={guides}
+        headerAction={
           <button
             type="button"
             onClick={() => onNavigateSection('documents')}
-            className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F766E] hover:underline"
+            className="inline-flex items-center gap-1 rounded-xl border border-[#E4E7EC] px-3 py-1.5 text-xs font-extrabold text-[#0F766E] hover:border-[#FFCC00]"
           >
-            <TrendingUp className="h-3.5 w-3.5" /> Open Full SOP &amp; Manuals →
+            <TrendingUp className="h-3.5 w-3.5" /> SOP Manuals →
           </button>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {guides.slice(0, 3).map((g) => (
-            <div key={g.id} className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-extrabold text-[#101828]">{g.title}</p>
-                <EnterpriseBadge tone="info">{g.season}</EnterpriseBadge>
-              </div>
-              <p className="mt-1.5 text-[#475467]">{g.summary}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+        }
+      />
     </div>
   );
 };

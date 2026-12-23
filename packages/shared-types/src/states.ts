@@ -123,6 +123,7 @@ export type PartnerApplicationState = (typeof PARTNER_APPLICATION_STATES)[number
 export const LEAD_SOURCES = [
   'CUSTOMER_DIRECT',
   'AGENT_SELF_COLLECT',
+  'AGENT_SAMPLE_ONLY',
   'AGENT_LEAD_ONLY',
 ] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];

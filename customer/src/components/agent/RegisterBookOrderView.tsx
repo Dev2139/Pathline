@@ -28,7 +28,14 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
   >({});
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
 
-  const [routingMode, setRoutingMode] = useState<'SELF_COLLECT' | 'LEAD_ONLY_POOL'>('SELF_COLLECT');
+  const todayIstDate = useMemo(
+    () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10),
+    [],
+  );
+
+  const [routingMode, setRoutingMode] = useState<'SELF_COLLECT' | 'SAMPLE_ONLY' | 'LEAD_ONLY_POOL'>(
+    'SELF_COLLECT',
+  );
   const [patientName, setPatientName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -40,8 +47,13 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
     new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10),
   );
   const [slotId, setSlotId] = useState('');
+  const [collectionInstructions, setCollectionInstructions] = useState('');
+  const [patientConsentConfirmed, setPatientConsentConfirmed] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState<'ONLINE' | 'PAY_AT_COLLECTION'>('ONLINE');
   const [submitting, setSubmitting] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState(
+    () => `AGT-WEB-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  );
   const [createdResult, setCreatedResult] = useState<RegisterOrderResultDto | null>(null);
 
   const catalogQuery = useQuery({
@@ -156,12 +168,25 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (selectedList.length === 0) {
       toast.error('Select at least one package or individual test.');
       return;
     }
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      toast.error('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (date < todayIstDate) {
+      toast.error('Collection date cannot be in the past.');
+      return;
+    }
     if (!slotId) {
       toast.error('Select an available time slot for collection.');
+      return;
+    }
+    if (!patientConsentConfirmed) {
+      toast.error('Confirm patient consent and collection instructions before submitting.');
       return;
     }
     setSubmitting(true);
@@ -183,9 +208,14 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
         date,
         slotId,
         paymentMethod,
+        collectionInstructions: collectionInstructions.trim() || undefined,
+        patientConsentConfirmed,
+        idempotencyKey,
       });
       setCreatedResult(res);
       setSelectedMap({});
+      setCollectionInstructions('');
+      setIdempotencyKey(`AGT-WEB-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       onOrderCreated();
       toast.success(`Order ${res.orderNumber} submitted successfully!`);
     } catch (err) {
@@ -204,8 +234,10 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
         </h2>
         <p className="mt-2 text-sm text-[#475467]">
           {createdResult.routingMode === 'SELF_COLLECT'
-            ? 'Assigned directly to your active Patient Queue with full lead + collection attribution.'
-            : 'Dispatched to eligible collectors in the PIN territory pool with your lead credit.'}
+            ? 'Assigned directly to your active Patient Queue with full business + collection attribution.'
+            : createdResult.routingMode === 'SAMPLE_ONLY'
+              ? 'Assigned directly to your active Patient Queue as a Sample Collection Only task.'
+              : 'Dispatched to eligible collectors in the PIN territory pool with your lead credit.'}
         </p>
         <div className="mt-5 space-y-2 rounded-xl bg-[#F8FAFC] p-4 text-left text-xs">
           {createdResult.bookings.map((b) => (
@@ -343,6 +375,11 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
                               >
                                 {item.itemType}
                               </span>
+                              {item.category ? (
+                                <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold capitalize text-[#475467]">
+                                  {item.category}
+                                </span>
+                              ) : null}
                               <span className="text-sm font-extrabold text-[#101828]">
                                 {item.name}
                               </span>
@@ -364,9 +401,14 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
                               </button>
                             ) : null}
                             {expanded ? (
-                              <p className="mt-1.5 rounded-lg bg-white p-2 text-[11px] text-[#344054]">
-                                {item.includedTestNames.join(', ')}
-                              </p>
+                              <div className="mt-1.5 space-y-1 rounded-lg bg-white p-2 text-[11px] text-[#344054]">
+                                <p>{item.includedTestNames.join(', ')}</p>
+                                {item.preparation ? (
+                                  <p className="font-medium text-[#0F766E]">
+                                    Prep: {item.preparation}
+                                  </p>
+                                ) : null}
+                              </div>
                             ) : null}
                           </div>
                         </label>
@@ -441,14 +483,19 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
               <option value="SELF_COLLECT">
                 1. Business &amp; sample collection (Assigned to Me)
               </option>
+              <option value="SAMPLE_ONLY">
+                2. Sample Collection Only (Assigned to Me, no lead credit)
+              </option>
               <option value="LEAD_ONLY_POOL">
-                2. Lead Generation Only (Assign to Pool / Other Collector)
+                3. Business Generation Only (Assign to Pool / Other Collector)
               </option>
             </select>
             <p className="mt-1 text-[11px] font-medium text-[#15803D]">
               {routingMode === 'SELF_COLLECT'
-                ? '✓ Order will be allotted immediately to your Patient Queue.'
-                : '↳ Order enters PIN pool so nearby approved collectors can pick up.'}
+                ? '✓ Allotted to your Patient Queue with business + collection credit.'
+                : routingMode === 'SAMPLE_ONLY'
+                  ? '✓ Allotted to your Patient Queue as a collection-only assignment.'
+                  : '↳ Dispatched to eligible collectors in the PIN pool with your lead credit.'}
             </p>
           </div>
 
@@ -519,6 +566,17 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
             </div>
           </div>
 
+          {leadCheckQuery.data?.existingCustomerName && !patientName.trim() ? (
+            <button
+              type="button"
+              onClick={() => setPatientName(leadCheckQuery.data?.existingCustomerName ?? '')}
+              className="w-full rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-left text-xs font-bold text-[#1D4ED8] hover:bg-[#DBEAFE]"
+            >
+              Existing patient found: {leadCheckQuery.data.existingCustomerName} — Tap to auto-fill
+              name
+            </button>
+          ) : null}
+
           {leadCheckQuery.data?.hasRecentBookings ? (
             <div className="flex items-start gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
@@ -577,6 +635,7 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
               <input
                 type="date"
                 required
+                min={todayIstDate}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
@@ -607,6 +666,31 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
               </select>
             </div>
           </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-[#344054]">
+              Additional Collection Instructions (Optional)
+            </label>
+            <input
+              type="text"
+              value={collectionInstructions}
+              onChange={(e) => setCollectionInstructions(e.target.value)}
+              placeholder="e.g. Gate landmark, senior citizen butterfly needle requested"
+              className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
+            />
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs text-[#344054]">
+            <input
+              type="checkbox"
+              checked={patientConsentConfirmed}
+              onChange={(e) => setPatientConsentConfirmed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#0F766E]"
+            />
+            <span>
+              Patient consent and pre-collection fasting/preparation requirements verified.
+            </span>
+          </label>
 
           <div>
             <label className="mb-1 block text-xs font-bold text-[#344054]">Payment Mode</label>

@@ -48,9 +48,26 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
 
   const [showAreaModal, setShowAreaModal] = useState(false);
   const [requestedArea, setRequestedArea] = useState('');
+  const [requestedCity, setRequestedCity] = useState(serviceArea.city || '');
   const [requestedPincodes, setRequestedPincodes] = useState('');
   const [areaReason, setAreaReason] = useState('');
   const [submittingArea, setSubmittingArea] = useState(false);
+
+  const joinedDate = agent?.createdAt ?? user?.createdAt;
+  const territories =
+    serviceArea.territories && serviceArea.territories.length > 0
+      ? serviceArea.territories
+      : serviceArea.pincodes.map((pin) => ({
+          pincode: pin,
+          locality: serviceArea.zone || serviceArea.city,
+          city: serviceArea.city,
+          state: serviceArea.state,
+          approvalStatus: serviceArea.approvalStatus,
+          dispatchEligible:
+            serviceArea.approvalStatus === 'APPROVED' &&
+            Boolean(agent?.kycVerified) &&
+            agent?.availability === 'ONLINE',
+        }));
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,7 +117,7 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
     try {
       await agentPortalService.createAreaRequest({
         state: serviceArea.state,
-        city: serviceArea.city,
+        city: requestedCity.trim() || serviceArea.city,
         currentArea: serviceArea.zone || serviceArea.city,
         requestedArea: requestedArea.trim(),
         requestedPincodes: pins,
@@ -119,6 +136,13 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
     }
   };
 
+  const isBackendEligible = Boolean(
+    agent?.approvalStatus === 'APPROVED' &&
+      agent?.kycVerified &&
+      agent?.agentType === 'PHLEBOTOMIST' &&
+      agent?.qualification?.trim(),
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -128,7 +152,8 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
             Territories
           </h2>
           <p className="text-xs text-[#667085]">
-            Manage personal details, payout accounts, KYC verification, and service PIN access.
+            Manage personal details, qualifications, payout accounts, KYC verification, and service
+            PIN access.
           </p>
         </div>
 
@@ -158,12 +183,20 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
                 </h3>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                   <EnterpriseBadge tone="info">{agent?.agentType || 'PHLEBOTOMIST'}</EnterpriseBadge>
+                  <EnterpriseBadge tone={agent?.approvalStatus === 'APPROVED' ? 'success' : 'warning'}>
+                    {agent?.approvalStatus ?? 'PENDING'}
+                  </EnterpriseBadge>
                   <EnterpriseBadge tone={agent?.kycVerified ? 'success' : 'warning'}>
                     {agent?.kycVerified ? 'KYC Verified' : 'KYC Pending'}
                   </EnterpriseBadge>
                   <span className="text-[#667085]">
                     ID: {agent?.employeeCode || `#${(agent?._id ?? '').slice(-4).toUpperCase()}`}
                   </span>
+                  {joinedDate ? (
+                    <span className="text-[#667085]">
+                      • Joined {new Date(joinedDate).toLocaleDateString('en-IN')}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -183,7 +216,7 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
 
             <div>
               <label className="mb-1 block text-xs font-bold text-[#344054]">
-                Mobile Phone (Registered)
+                Mobile Phone (Verified)
               </label>
               <input
                 type="text"
@@ -352,40 +385,58 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
                 <MapPin className="h-4 w-4 text-[#0F766E]" /> Service PIN Territory Status
               </h3>
               <EnterpriseBadge tone="info">
-                {serviceArea.pincodes.length} Territories
+                {territories.length} Territor{territories.length === 1 ? 'y' : 'ies'}
               </EnterpriseBadge>
             </div>
 
-            <div className="space-y-2.5">
-              {serviceArea.pincodes.map((pin) => (
-                <div
-                  key={pin}
-                  className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-[#101828]">PIN {pin}</span>
-                    <EnterpriseBadge tone="success">Approved Active</EnterpriseBadge>
+            {territories.length === 0 ? (
+              <p className="text-xs text-[#667085]">No PIN territories assigned yet.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {territories.map((t) => (
+                  <div
+                    key={t.pincode}
+                    className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-[#101828]">PIN {t.pincode}</span>
+                      <div className="flex items-center gap-1.5">
+                        <EnterpriseBadge
+                          tone={
+                            t.approvalStatus === 'APPROVED'
+                              ? 'success'
+                              : t.approvalStatus === 'REJECTED' || t.approvalStatus === 'INACTIVE'
+                                ? 'error'
+                                : 'warning'
+                          }
+                        >
+                          {t.approvalStatus}
+                        </EnterpriseBadge>
+                        <EnterpriseBadge tone={t.dispatchEligible ? 'info' : 'neutral'}>
+                          {t.dispatchEligible ? 'Dispatch Active' : 'Paused'}
+                        </EnterpriseBadge>
+                      </div>
+                    </div>
+                    <p className="mt-1 text-[#475467]">
+                      {t.locality} • {t.city}, {t.state}
+                    </p>
                   </div>
-                  <p className="mt-1 text-[#475467]">
-                    {serviceArea.zone} • {serviceArea.city}, {serviceArea.state}
-                  </p>
-                  <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
-                    Live order flashcards from this PIN auto-route to your pool.
-                  </p>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
 
           <section className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">
                   Live Dispatch Status
                 </p>
                 <p className="mt-1 text-sm font-extrabold text-[#101828]">
                   {agent?.availability === 'ONLINE'
-                    ? 'Online & Ready for Pickups'
+                    ? isBackendEligible
+                      ? 'Online & Dispatch Eligible'
+                      : 'Online (Pending Eligibility / KYC)'
                     : agent?.availability || 'OFFLINE'}
                 </p>
               </div>
@@ -405,30 +456,44 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm text-xs">
+          <section className="rounded-2xl border border-[#E4E7EC] bg-white p-5 text-xs shadow-sm">
             <h4 className="flex items-center gap-1.5 font-heading text-sm font-extrabold text-[#101828]">
               <ShieldCheck className="h-4 w-4 text-[#0F766E]" /> Qualifications &amp; Territory
               Requests
             </h4>
             <p className="mt-2 text-[#475467]">
-              Qualification: <strong>{agent?.qualification}</strong>
+              Qualification: <strong>{agent?.qualification || 'On file'}</strong>
               {profile.onboardingApp?.applicationReference
                 ? ` • Onboarding Ref: ${profile.onboardingApp.applicationReference}`
                 : ''}
+              {profile.onboardingApp?.kycStatus ? ` • KYC: ${profile.onboardingApp.kycStatus}` : ''}
             </p>
             {serviceArea.requests.length > 0 ? (
               <div className="mt-3 space-y-2 border-t border-[#E4E7EC] pt-3">
                 {serviceArea.requests.slice(0, 5).map((r) => (
                   <div
                     key={r._id}
-                    className="flex items-center justify-between rounded-lg bg-[#F8FAFC] p-2"
+                    className="rounded-lg bg-[#F8FAFC] p-2"
                   >
-                    <span>
-                      <strong>{r.requestedArea}</strong> ({r.requestedPincodes.join(', ')})
-                    </span>
-                    <EnterpriseBadge tone={r.status === 'APPROVED' ? 'success' : 'warning'}>
-                      {r.status}
-                    </EnterpriseBadge>
+                    <div className="flex items-center justify-between gap-2">
+                      <span>
+                        <strong>{r.requestedArea}</strong> ({r.requestedPincodes.join(', ')})
+                      </span>
+                      <EnterpriseBadge
+                        tone={
+                          r.status === 'APPROVED'
+                            ? 'success'
+                            : r.status === 'REJECTED'
+                              ? 'error'
+                              : 'warning'
+                        }
+                      >
+                        {r.status}
+                      </EnterpriseBadge>
+                    </div>
+                    {r.reviewNote ? (
+                      <p className="mt-1 text-[11px] text-[#667085]">Admin Note: {r.reviewNote}</p>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -476,6 +541,17 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
                 value={requestedArea}
                 onChange={(e) => setRequestedArea(e.target.value)}
                 placeholder="e.g. Navrangpura / Prahlad Nagar"
+                className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#344054]">City *</label>
+              <input
+                type="text"
+                required
+                value={requestedCity}
+                onChange={(e) => setRequestedCity(e.target.value)}
+                placeholder="e.g. Ahmedabad"
                 className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
               />
             </div>

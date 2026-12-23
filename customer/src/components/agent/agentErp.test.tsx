@@ -2,20 +2,37 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { EnterpriseShell } from '@pathline/shared-ui';
-import { LayoutDashboard } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarDays,
+  CircleHelp,
+  CircleUserRound,
+  FileText,
+  Headset,
+  LayoutDashboard,
+  PhoneCall,
+  Trophy,
+  UserRoundPlus,
+  Wallet,
+} from 'lucide-react';
 import { AdminProfileDrawer } from '../admin/AdminProfileDrawer';
 import { formatInr } from '../../services/agentPortalService';
 import type {
   AgentAssignmentDto,
   AgentAwardsDto,
   AgentDashboardDto,
+  AgentDocumentsDto,
   AgentEarningsDto,
+  AgentFaqDto,
   AgentOfferDto,
 } from '../../types/agent';
 import { AgentAwardsView } from './AgentAwardsView';
 import { AgentDashboardView } from './AgentDashboardView';
+import { AgentFaqView, SopDocumentsView } from './AgentDocumentsFaqView';
 import { AgentEarningsView } from './AgentEarningsView';
 import { AgentMapRoute } from './AgentMapRoute';
+import { AgentFloatingSupport, WhatsAppIcon, buildAgentSupportLinks } from './AgentSupportActions';
+import { AgentSupportDeskModal } from './AgentSupportAndNotifications';
 import { AssignmentExecutionView } from './AssignmentExecutionView';
 import { PatientQueueView } from './PatientQueueView';
 import { RegisterBookOrderView } from './RegisterBookOrderView';
@@ -110,11 +127,25 @@ describe('Collection Agent ERP UI Modules', () => {
     expect(formatInr(15050)).toBe('₹150.50');
   });
 
+  const futureOfferExpiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  const futureOfferDate = new Date(Date.now() + 5.5 * 3600 * 1000 + 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const offersWithValidWindow: AgentOfferDto[] = [
+    {
+      ...mockOffers[0]!,
+      patientDisplayName: 'Sunita M.',
+      servicePincode: '380015',
+      appointmentDate: futureOfferDate,
+      expiresAt: futureOfferExpiresAt,
+    },
+  ];
+
   it('renders Dashboard 8 KPI cards, live dispatch offers, and Gold milestone banner', () => {
     const html = renderToStaticMarkup(
       <AgentDashboardView
         dashboard={mockDashboard}
-        offers={mockOffers}
+        offers={offersWithValidWindow}
         assignments={mockAssignments}
         socketConnected={true}
         onAcceptOffer={vi.fn()}
@@ -126,11 +157,18 @@ describe('Collection Agent ERP UI Modules', () => {
     );
 
     expect(html).toContain("Today&#x27;s Target");
+    expect(html).toContain('Current Week Expected');
     expect(html).toContain('Lifetime Deliveries');
     expect(html).toContain('14/16');
     expect(html).toContain('PL-2026-9910');
+    expect(html).toContain('Sunita M.');
+    expect(html).toContain('PIN 380015');
     expect(html).toContain('Accept Pickup Request');
     expect(html).toContain('Gold Champion Goal');
+    expect(html).toContain('96 orders remaining');
+    expect(html).toContain('7 Days');
+    expect(html).toContain('30 Days');
+    expect(html).toContain('Lifetime');
   });
 
   it('renders Patient Queue filters and Execution doorstep payment + sample checklist for verified patients', () => {
@@ -139,10 +177,17 @@ describe('Collection Agent ERP UI Modules', () => {
         assignments={mockAssignments}
         onOpenAssignment={vi.fn()}
         onNavigateRegisterOrder={vi.fn()}
+        onNavigateSection={vi.fn()}
       />,
     );
     expect(queueHtml).toContain('Ramesh Shah');
-    expect(queueHtml).toContain('Self-Booked');
+    expect(queueHtml).toContain('Business + Sample');
+    expect(queueHtml).toContain('Apply Filters');
+    expect(queueHtml).toContain('Reset Filters');
+    expect(queueHtml).toContain('Custom Date Range');
+    expect(queueHtml).toContain('Route Planner');
+    expect(queueHtml).toContain('Sample Custody');
+    expect(queueHtml).toContain('Lab Handover');
 
     const execHtml = renderToStaticMarkup(
       <AssignmentExecutionView
@@ -236,7 +281,8 @@ describe('Collection Agent ERP UI Modules', () => {
     );
     expect(registerHtml).toContain('Collection Category Routing');
     expect(registerHtml).toContain('Business &amp; sample collection (Assigned to Me)');
-    expect(registerHtml).toContain('Lead Generation Only');
+    expect(registerHtml).toContain('Sample Collection Only');
+    expect(registerHtml).toContain('Business Generation Only');
 
     const transitPayHtml = renderToStaticMarkup(
       <AssignmentExecutionView
@@ -330,5 +376,155 @@ describe('Collection Agent ERP UI Modules', () => {
     expect(agentDrawerHtml).toContain('Save Name');
     expect(agentDrawerHtml).toContain('Update Password');
     expect(agentDrawerHtml).toContain('Logout');
+  });
+
+  it('renders exact reorganized Collection Agent sidebar without Trending Videos, plus SOP, FAQ, Support Modal & Floating Helplines', () => {
+    const supportLinks = buildAgentSupportLinks({
+      phone: '+91-8755245919',
+      whatsapp: '918755245919',
+      availability: '24/7 Operations Desk',
+    });
+
+    const sidebarHtml = renderToStaticMarkup(
+      <EnterpriseShell
+        portalTitle="COLLECTION PARTNER"
+        variant="admin-modern"
+        collapsibleSidebar={false}
+        showThemeToggle={false}
+        profilePlacement="header"
+        profileLabel="Collection Partner"
+        userName="Vikram Rawat"
+        userRole="COLLECTION_AGENT"
+        navGroups={[
+          {
+            label: 'FIELD OPERATIONS',
+            items: [
+              { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+              { key: 'assignments', label: 'Patient Queue', icon: CalendarDays },
+              { key: 'register-order', label: 'Register & Book Order', icon: UserRoundPlus },
+            ],
+          },
+          {
+            label: 'REWARDS & WALLET',
+            items: [
+              { key: 'earnings', label: 'Earnings & Payouts', icon: Wallet },
+              { key: 'awards', label: 'Awards & 3-Tier Milestones', icon: Trophy },
+            ],
+          },
+          {
+            label: 'GUIDELINES & ACCOUNT',
+            items: [
+              { key: 'documents', label: 'SOP Documents', icon: BookOpen },
+              { key: 'profile', label: 'Profile & Coverage PINs', icon: CircleUserRound },
+            ],
+          },
+          {
+            label: 'QUICK RESOURCES',
+            items: [
+              { key: 'quick-sop', label: 'Quick SOP (PDF)', icon: FileText, onClick: vi.fn() },
+              { key: 'faq', label: 'FAQ Guide', icon: CircleHelp },
+              { key: 'support', label: 'Live Support Desk', icon: Headset, onClick: vi.fn() },
+            ],
+          },
+          {
+            label: '24/7 HELPLINES',
+            items: [
+              { key: 'call-helpline', label: 'Call Helpline', icon: PhoneCall, href: supportLinks.telHref },
+              {
+                key: 'whatsapp-support',
+                label: 'WhatsApp Support',
+                icon: WhatsAppIcon,
+                href: supportLinks.whatsappHref,
+              },
+            ],
+          },
+        ]}
+        activeKey="dashboard"
+        onSelectNav={vi.fn()}
+        onLogout={vi.fn()}
+      >
+        <div>Body</div>
+      </EnterpriseShell>,
+    );
+
+    expect(sidebarHtml).toContain('FIELD OPERATIONS');
+    expect(sidebarHtml).toContain('REWARDS &amp; WALLET');
+    expect(sidebarHtml).toContain('GUIDELINES &amp; ACCOUNT');
+    expect(sidebarHtml).toContain('QUICK RESOURCES');
+    expect(sidebarHtml).toContain('24/7 HELPLINES');
+    expect(sidebarHtml).toContain('Quick SOP (PDF)');
+    expect(sidebarHtml).toContain('Live Support Desk');
+    expect(sidebarHtml).toContain('Call Helpline');
+    expect(sidebarHtml).toContain('WhatsApp Support');
+    expect(sidebarHtml).toContain('tel:+918755245919');
+    expect(sidebarHtml).toContain('https://wa.me/918755245919');
+    expect(sidebarHtml).not.toContain('Trending Videos');
+    expect(sidebarHtml).not.toContain('youtube.com');
+
+    const docs: AgentDocumentsDto = {
+      manuals: [
+        {
+          id: 'sop-1',
+          title: 'Standard Sample Collection Manual',
+          category: 'Clinical Phlebotomy',
+          description: 'SOP description',
+          version: 'v2.6',
+          updatedAt: 'Pathline Clinical QC',
+          downloadAllowed: true,
+          highlights: ['Verify PIN first'],
+        },
+      ],
+      guides: [
+        {
+          id: 'g-1',
+          title: 'Summer Cold Chain Protocol',
+          category: 'Cold Chain',
+          season: 'SUMMER',
+          summary: 'Keep samples between 2C and 8C',
+          steps: ['Use gel packs'],
+          approvalStatus: 'APPROVED',
+        },
+      ],
+    };
+    const docsHtml = renderToStaticMarkup(<SopDocumentsView documents={docs} />);
+    expect(docsHtml).toContain('Standard Sample Collection Manual');
+    expect(docsHtml).toContain('Summer Cold Chain Protocol');
+    expect(docsHtml).toContain('Summer SOPs');
+
+    const faqData: AgentFaqDto = {
+      helplinePhone: '+91-8755245919',
+      whatsappNumber: '918755245919',
+      helplineLabel: '24/7 Pathline Operations Control Room',
+      faqs: [
+        {
+          id: 'faq-1',
+          category: 'Sample Collection & Vials',
+          question: 'Which vacuum tube is used for CBC?',
+          answer: 'Lavender/Purple EDTA tube.',
+        },
+      ],
+    };
+    const faqHtml = renderToStaticMarkup(
+      <AgentFaqView faqData={faqData} onNavigateSection={vi.fn()} onOpenSupportModal={vi.fn()} />,
+    );
+    expect(faqHtml).toContain('Phlebotomist Field Guide &amp; FAQs');
+    expect(faqHtml).toContain('WhatsApp Dispatch Desk');
+
+    const modalHtml = renderToStaticMarkup(
+      <AgentSupportDeskModal
+        open={true}
+        onClose={vi.fn()}
+        tickets={[]}
+        onTicketCreated={vi.fn()}
+      />,
+    );
+    expect(modalHtml).toContain('Field Operations &amp; Admin Support Desk');
+    expect(modalHtml).toContain('Send to Admin Team');
+
+    const floatingHtml = renderToStaticMarkup(
+      <AgentFloatingSupport support={{ phone: '+91-8755245919', whatsapp: '918755245919' }} />,
+    );
+    expect(floatingHtml).toContain('tel:+918755245919');
+    expect(floatingHtml).toContain('https://wa.me/918755245919');
   });
 });

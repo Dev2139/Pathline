@@ -44,13 +44,20 @@ interface AgentDashboardViewProps {
   onOpenAssignment: (bookingId: string) => void;
 }
 
-function formatCountdown(expiresAt: string | null, nowMs: number): string {
-  if (!expiresAt) return '10:00 Window';
+function formatCountdown(expiresAt: string | null, nowMs: number, fallbackMinutes: number): string {
+  if (!expiresAt) return `${fallbackMinutes}:00 Window`;
   const diffSec = Math.max(0, Math.floor((new Date(expiresAt).getTime() - nowMs) / 1000));
-  if (diffSec <= 0) return 'Expiring';
+  if (diffSec <= 0) return 'Expired';
   const m = Math.floor(diffSec / 60);
   const s = diffSec % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} left`;
+}
+
+function leadSourceLabel(source: AgentAssignmentDto['leadSource']): string {
+  if (source === 'AGENT_SELF_COLLECT') return 'Business + Sample';
+  if (source === 'AGENT_SAMPLE_ONLY') return 'Sample Only';
+  if (source === 'AGENT_LEAD_ONLY') return 'Lead Only';
+  return 'Pool Assigned';
 }
 
 export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
@@ -65,9 +72,11 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
   onNavigateSection,
   onOpenAssignment,
 }) => {
+  const todayDate = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [chartWindow, setChartWindow] = useState<'7D' | '30D'>('7D');
-  const [queueFilter, setQueueFilter] = useState<'SCHEDULED' | 'ALL'>('SCHEDULED');
+  const [chartWindow, setChartWindow] = useState<'7D' | '30D' | 'LIFETIME'>('7D');
+  const [queueDate, setQueueDate] = useState<string>(todayDate);
+  const [queueFilter, setQueueFilter] = useState<'SCHEDULED' | 'COMPLETED' | 'ALL'>('SCHEDULED');
   const [decliningId, setDecliningId] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState('Outside immediate slot capacity');
 
@@ -79,13 +88,37 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
   const chartData =
     chartWindow === '7D'
       ? dashboard.charts.dailySeries7d
-      : dashboard.charts.dailySeries30d;
+      : chartWindow === '30D'
+        ? dashboard.charts.dailySeries30d
+        : (dashboard.charts.dailySeriesLifetime ?? dashboard.charts.dailySeries30d);
 
-  const todayDate = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-  const todayQueue = useMemo(() => {
-    const todayRows = assignments.filter((a) => a.appointmentDate === todayDate);
-    if (queueFilter === 'ALL') return todayRows;
-    return todayRows.filter((a) =>
+  const activeOffers = useMemo(
+    () =>
+      offers.filter((offer) => {
+        if (offer.appointmentDate < todayDate) return false;
+        if (!offer.expiresAt) return true;
+        return new Date(offer.expiresAt).getTime() > nowMs;
+      }),
+    [offers, nowMs, todayDate],
+  );
+
+  const filteredQueue = useMemo(() => {
+    const dateRows = assignments.filter(
+      (a) => a.isAssignedToMe !== false && (!queueDate || a.appointmentDate === queueDate),
+    );
+    if (queueFilter === 'ALL') return dateRows;
+    if (queueFilter === 'COMPLETED') {
+      return dateRows.filter((a) =>
+        [
+          'SAMPLE_COLLECTED',
+          'SAMPLE_IN_TRANSIT',
+          'SAMPLE_RECEIVED',
+          'SAMPLE_ACCEPTED',
+          'COMPLETED',
+        ].includes(a.status),
+      );
+    }
+    return dateRows.filter((a) =>
       [
         'AGENT_ASSIGNED',
         'AGENT_EN_ROUTE',
@@ -95,18 +128,21 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
         'SAMPLE_IN_TRANSIT',
       ].includes(a.status),
     );
-  }, [assignments, queueFilter, todayDate]);
+  }, [assignments, queueFilter, queueDate]);
 
   const { summary, profile, activeMilestone } = dashboard;
+  const poolMinutes = summary.dispatchPoolTimerMinutes ?? 10;
+  const remainingMilestoneOrders =
+    activeMilestone.remaining ?? Math.max(0, activeMilestone.target - activeMilestone.current);
 
   return (
     <div className="space-y-6">
-      {/* 8 KPI Grid */}
+      {/* 8 Operational KPI Cards (4x2 Desktop Layout) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Today's Target"
           value={summary.todayTarget}
-          hint="View today's queue →"
+          hint="Open today's patient queue →"
           icon={Target}
           tone="info"
           onClick={() => onNavigateSection('assignments')}
@@ -114,22 +150,22 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
         <KpiCard
           label="Today's Done"
           value={summary.todayCompleted}
-          hint="Collected / Delivered today"
+          hint="Qualifying collections completed today"
           icon={CheckCircle2}
           tone="success"
         />
         <KpiCard
           label="Today's Pending"
           value={summary.pending}
-          hint="Remaining doorstep visits →"
+          hint="Accepted visits awaiting completion →"
           icon={Clock}
           tone="warning"
           onClick={() => onNavigateSection('assignments')}
         />
         <KpiCard
           label="Today's Earning"
-          value={formatInr(summary.todayEarningPaise)}
-          hint={`${summary.todayCompleted} done • ${summary.todayAssigned} assigned`}
+          value={formatInr(summary.todayCreditedPaise ?? summary.todayEarningPaise)}
+          hint={`${summary.todayCompleted} done • ${summary.todayAssigned} total • ${summary.pending} pending`}
           icon={BadgeIndianRupee}
           tone="yellow"
           onClick={() => onNavigateSection('earnings')}
@@ -137,14 +173,14 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
         <KpiCard
           label="Expected Today"
           value={formatInr(summary.expectedTodayPaise)}
-          hint={`${summary.pending} orders @ ${formatInr(summary.baseFeePaise)} base`}
+          hint={`${summary.pending} pending • ${formatInr(summary.baseFeePaise)}/order base`}
           icon={TrendingUp}
           tone="success"
         />
         <KpiCard
           label="Lifetime Deliveries"
           value={`${summary.lifetimeDeliveries}/${summary.totalAssignedLifetime}`}
-          hint="View collection history →"
+          hint="View completed history →"
           icon={PackageCheck}
           tone="info"
           onClick={() => onNavigateSection('history')}
@@ -152,15 +188,15 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
         <KpiCard
           label="Last Week Received"
           value={formatInr(summary.lastWeekReceivedPaise)}
-          hint="Payout disbursed to UPI/Bank"
+          hint="Disbursed payouts last week"
           icon={Activity}
           tone="success"
           onClick={() => onNavigateSection('earnings')}
         />
         <KpiCard
-          label="Current Week Exp."
+          label="Current Week Expected"
           value={formatInr(summary.currentWeekExpectedPaise)}
-          hint="Weekly forecast & fee credits"
+          hint="Eligible current-week forecast"
           icon={CalendarClock}
           tone="purple"
           onClick={() => onNavigateSection('earnings')}
@@ -191,7 +227,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
           </div>
 
           <span className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1.5 text-xs font-bold text-[#1D4ED8]">
-            10-Minute Pool Timer • PIN First-Come
+            {poolMinutes}-Minute Pool Timer • PIN Territory Dispatch
           </span>
         </div>
 
@@ -206,14 +242,14 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
               </p>
             </div>
           </div>
-        ) : offers.length === 0 ? (
+        ) : activeOffers.length === 0 ? (
           <div className="mt-4 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6 text-center text-sm text-[#667085]">
             No pending dispatch requests right now in your active territory PINs. New orders stream
             here automatically.
           </div>
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {offers.map((offer) => (
+            {activeOffers.map((offer) => (
               <div
                 key={offer._id}
                 className="flex flex-col justify-between rounded-2xl border border-[#BFDBFE] bg-gradient-to-br from-[#F8FAFC] to-white p-4 shadow-sm"
@@ -230,16 +266,20 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                           : `Collect: ${formatInr(offer.totalPaise)}`}
                       </EnterpriseBadge>
                       <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-[#B45309]">
-                        {formatCountdown(offer.expiresAt, nowMs)}
+                        {formatCountdown(offer.expiresAt, nowMs, poolMinutes)}
                       </span>
                     </div>
                   </div>
 
                   <p className="mt-3 font-heading text-base font-bold text-[#101828]">
-                    {offer.laboratoryName}
+                    {offer.patientDisplayName || 'Verified Patient'}{' '}
+                    <span className="text-xs font-semibold text-[#667085]">
+                      • {offer.laboratoryName}
+                    </span>
                   </p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-[#475467]">
                     <MapPin className="h-3.5 w-3.5 text-[#0D9488]" />
+                    {offer.servicePincode ? `PIN ${offer.servicePincode} • ` : ''}
                     {offer.locality} • {offer.appointmentDate} ({offer.appointmentSlot})
                     {offer.distanceKm !== null ? ` • ~${offer.distanceKm} km` : ''}
                   </p>
@@ -333,38 +373,50 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
               <Truck className="h-5 w-5 text-[#0D9488]" /> Today&apos;s Patient Schedule Queue
             </h2>
             <p className="text-xs text-[#667085]">
-              Default shows today&apos;s active pickups. Tap any row to open clinical workflow.
+              Filter by date and assignment status, or jump directly to clinical execution.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              aria-label="Filter queue by date"
+              value={queueDate}
+              onChange={(e) => setQueueDate(e.target.value)}
+              className="rounded-xl border border-[#D0D5DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#101828]"
+            />
+            {(
+              [
+                ['SCHEDULED', 'Scheduled / Active'],
+                ['COMPLETED', 'Completed'],
+                ['ALL', `All (${assignments.filter((a) => a.isAssignedToMe !== false && (!queueDate || a.appointmentDate === queueDate)).length})`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setQueueFilter(key)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
+                  queueFilter === key
+                    ? 'bg-[#101828] text-[#FFCC00]'
+                    : 'border border-[#E4E7EC] bg-white text-[#475467]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
             <button
               type="button"
-              onClick={() => setQueueFilter('SCHEDULED')}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
-                queueFilter === 'SCHEDULED'
-                  ? 'bg-[#101828] text-[#FFCC00]'
-                  : 'border border-[#E4E7EC] bg-white text-[#475467]'
-              }`}
+              onClick={() => onNavigateSection('assignments')}
+              className="rounded-xl border border-[#0F766E]/30 bg-[#F0FDFA] px-3 py-1.5 text-xs font-extrabold text-[#0F766E] hover:bg-[#CCFBF1]"
             >
-              Scheduled / Active
-            </button>
-            <button
-              type="button"
-              onClick={() => setQueueFilter('ALL')}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
-                queueFilter === 'ALL'
-                  ? 'bg-[#101828] text-[#FFCC00]'
-                  : 'border border-[#E4E7EC] bg-white text-[#475467]'
-              }`}
-            >
-              All Today ({assignments.filter((a) => a.appointmentDate === todayDate).length})
+              View Full Queue →
             </button>
           </div>
         </div>
 
-        {todayQueue.length === 0 ? (
+        {filteredQueue.length === 0 ? (
           <div className="py-8 text-center text-sm text-[#667085]">
-            No patient visits matching the current filter for today ({todayDate}).{' '}
+            No patient visits matching the selected filters ({queueDate || 'All dates'}).{' '}
             <button
               type="button"
               onClick={() => onNavigateSection('assignments')}
@@ -375,13 +427,13 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
           </div>
         ) : (
           <div className="mt-4 divide-y divide-[#E4E7EC]">
-            {todayQueue.slice(0, 6).map((item) => (
+            {filteredQueue.slice(0, 6).map((item) => (
               <div
                 key={item._id}
                 className="flex flex-wrap items-center justify-between gap-3 py-3"
               >
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-bold text-[#101828]">
                       {item.bookingNumber}
                     </span>
@@ -389,10 +441,11 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                     <EnterpriseBadge tone={item.paymentStatus === 'PAID' ? 'success' : 'warning'}>
                       {item.paymentStatus === 'PAID' ? 'Paid' : `Collect ${formatInr(item.totalPaise)}`}
                     </EnterpriseBadge>
+                    <EnterpriseBadge tone="neutral">{leadSourceLabel(item.leadSource)}</EnterpriseBadge>
                   </div>
                   <p className="mt-1 text-sm font-bold text-[#101828]">{item.patientName}</p>
                   <p className="text-xs text-[#667085]">
-                    {item.appointmentSlot} • {item.addressSummary}
+                    {item.appointmentDate} ({item.appointmentSlot}) • {item.addressSummary}
                   </p>
                 </div>
                 <button
@@ -408,7 +461,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
         )}
       </section>
 
-      {/* Active Milestone Banner */}
+      {/* Gold Champion Milestone Banner */}
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#FDE68A] bg-gradient-to-r from-[#FFFBEB] via-[#FEF3C7]/60 to-white p-5 shadow-sm">
         <div className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FFCC00] text-[#101828]">
@@ -416,15 +469,21 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
           </span>
           <div>
             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#B45309]">
-              <Sparkles className="h-3 w-3" /> Active Milestone Target
+              <Sparkles className="h-3 w-3" /> Gold Champion Milestone Progress
             </span>
             <h3 className="text-base font-extrabold text-[#101828]">{activeMilestone.tierName}</h3>
-            <p className="text-xs text-[#475467]">{activeMilestone.unlockCopy}</p>
+            <p className="text-xs text-[#475467]">
+              {activeMilestone.rewardSummary || activeMilestone.unlockCopy}
+            </p>
           </div>
         </div>
         <div className="w-full max-w-xs">
           <div className="flex items-center justify-between text-xs font-bold text-[#101828]">
-            <span>Progress</span>
+            <span>
+              {remainingMilestoneOrders === 0
+                ? 'Target Unlocked'
+                : `${remainingMilestoneOrders} orders remaining`}
+            </span>
             <span className="tabular-nums">
               {activeMilestone.current} / {activeMilestone.target} ({activeMilestone.progressPercent}%)
             </span>
@@ -448,15 +507,21 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
       {/* Dual Analytics Charts */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-heading text-base font-extrabold text-[#101828]">
                 Doorstep Sample Collections
               </h3>
-              <p className="text-xs text-[#667085]">Completed &amp; in-transit tubes logged</p>
+              <p className="text-xs text-[#667085]">Completed &amp; delivered collections trend</p>
             </div>
             <div className="flex rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-0.5 text-xs font-bold">
-              {(['7D', '30D'] as const).map((w) => (
+              {(
+                [
+                  ['7D', '7 Days'],
+                  ['30D', '30 Days'],
+                  ['LIFETIME', 'Lifetime'],
+                ] as const
+              ).map(([w, label]) => (
                 <button
                   key={w}
                   type="button"
@@ -465,7 +530,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                     chartWindow === w ? 'bg-[#101828] text-[#FFCC00]' : 'text-[#667085]'
                   }`}
                 >
-                  {w}
+                  {label}
                 </button>
               ))}
             </div>
@@ -487,9 +552,9 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
               <h3 className="font-heading text-base font-extrabold text-[#101828]">
-                Phlebotomist Earnings (₹)
+                Technician Earnings (₹)
               </h3>
-              <p className="text-xs text-[#667085]">Fee credits across recent activity</p>
+              <p className="text-xs text-[#667085]">Credited fee activity over selected period</p>
             </div>
             <EnterpriseBadge tone="info">INR Credits</EnterpriseBadge>
           </div>
@@ -499,7 +564,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                 <CartesianGrid strokeDasharray="3 3" stroke="#E4E7EC" />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
                 <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                <Tooltip />
+                <Tooltip formatter={(value: number) => [`₹${value.toLocaleString('en-IN')}`, 'Earnings']} />
                 <Area
                   type="monotone"
                   dataKey="earningsInr"

@@ -150,6 +150,7 @@ export const agentPortalService = {
   getEarnings: () => agentApiClient.get<AgentEarningsDto>('/agent/earnings'),
   requestWithdrawal: (payload: {
     method: 'UPI' | 'BANK_TRANSFER';
+    amountPaise?: number;
     upiId?: string;
     accountNumber?: string;
     ifscCode?: string;

@@ -3,21 +3,17 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
-  Award,
-  BadgeIndianRupee,
-  Bell,
   BookOpen,
+  CalendarDays,
+  CircleHelp,
+  CircleUserRound,
   FileText,
   Headset,
-  HelpCircle,
-  History,
   LayoutDashboard,
-  PackageCheck,
+  PhoneCall,
   PlusCircle,
-  Route,
-  ShieldCheck,
-  Truck,
-  UserRound,
+  Trophy,
+  UserRoundPlus,
   Wallet,
 } from 'lucide-react';
 import {
@@ -57,6 +53,10 @@ import { agentPortalService, formatInr } from '../services/agentPortalService';
 import { getPortalOrigin } from '../config/portals';
 import { PATHLINE_LOGO_URL } from '../components/common/BrandMark';
 import { AdminProfileDrawer } from '../components/admin/AdminProfileDrawer';
+import {
+  WhatsAppIcon,
+  buildAgentSupportLinks,
+} from '../components/agent/AgentSupportActions';
 import { CollectionAgentPortal } from './CollectionAgentPortal';
 
 export const RoleWorkspacePortal: React.FC<{
@@ -69,6 +69,7 @@ export const RoleWorkspacePortal: React.FC<{
   const { isAuthenticated, user, accessToken, setSession, logout } = useAuthStore();
 
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [agentSupportModalOpen, setAgentSupportModalOpen] = useState(false);
   const [selectedStateFilter, setSelectedStateFilter] = useState('ALL');
   const [selectedCityFilter, setSelectedCityFilter] = useState('ALL');
   const regionFilterRef = useRef({ state: 'ALL', city: 'ALL' });
@@ -246,6 +247,17 @@ export const RoleWorkspacePortal: React.FC<{
       }
     : undefined;
 
+  const agentSupportLinks = buildAgentSupportLinks(agentHeaderDashQ.data?.support);
+
+  const openQuickSop = () => {
+    const pdfUrl = agentHeaderDashQ.data?.support?.primarySopPdfUrl?.trim();
+    if (pdfUrl && /^https?:\/\//i.test(pdfUrl)) {
+      window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    navigate(`${basePrefix}/documents?quickSop=1`);
+  };
+
   const navGroups: NavGroup[] =
     expectedScope === 'super-admin'
       ? buildSuperAdminNavGroups(saSummaryBadgesQ.data)
@@ -260,52 +272,65 @@ export const RoleWorkspacePortal: React.FC<{
                   {
                     key: 'assignments',
                     label: 'Patient Queue',
-                    icon: Truck,
+                    icon: CalendarDays,
                     badge: agentHeaderDashQ.data?.summary.pending || undefined,
                   },
-                  { key: 'routes', label: 'Live Route & Map', icon: Route },
-                  { key: 'register-order', label: 'Register & Book Order', icon: PlusCircle },
-                ],
-              },
-              {
-                label: 'SAMPLES & LAB',
-                items: [
-                  { key: 'samples', label: 'Sample Custody', icon: PackageCheck },
                   {
-                    key: 'handover',
-                    label: 'Lab Handover (CoC)',
-                    icon: ShieldCheck,
-                    badge: agentHeaderDashQ.data?.summary.awaitingHandover || undefined,
+                    key: 'register-order',
+                    label: 'Register & Book Order',
+                    icon: UserRoundPlus,
                   },
-                  { key: 'history', label: 'Collection History', icon: History },
                 ],
               },
               {
                 label: 'REWARDS & WALLET',
                 items: [
-                  { key: 'earnings', label: 'Earnings & Payouts', icon: BadgeIndianRupee },
-                  { key: 'awards', label: 'Awards & 3-Tier Milestones', icon: Award },
+                  { key: 'earnings', label: 'Earnings & Payouts', icon: Wallet },
+                  { key: 'awards', label: 'Awards & 3-Tier Milestones', icon: Trophy },
                 ],
               },
               {
                 label: 'GUIDELINES & ACCOUNT',
                 items: [
-                  { key: 'documents', label: 'SOP Documents', icon: FileText },
-                  { key: 'profile', label: 'Profile & Coverage PINs', icon: UserRound },
+                  { key: 'documents', label: 'SOP Documents', icon: BookOpen },
+                  { key: 'profile', label: 'Profile & Coverage PINs', icon: CircleUserRound },
                 ],
               },
               {
                 label: 'QUICK RESOURCES',
                 items: [
-                  { key: 'faq', label: 'FAQ Guide', icon: HelpCircle },
                   {
-                    key: 'notifications',
-                    label: 'Notifications',
-                    icon: Bell,
-                    badge:
-                      (agentHeaderNotifQ.data ?? []).filter((n) => !n.isRead).length || undefined,
+                    key: 'quick-sop',
+                    label: 'Quick SOP (PDF)',
+                    icon: FileText,
+                    onClick: openQuickSop,
                   },
-                  { key: 'support', label: 'Live Support Desk', icon: Headset },
+                  { key: 'faq', label: 'FAQ Guide', icon: CircleHelp },
+                  {
+                    key: 'support',
+                    label: 'Live Support Desk',
+                    icon: Headset,
+                    onClick: () => setAgentSupportModalOpen(true),
+                  },
+                ],
+              },
+              {
+                label: '24/7 HELPLINES',
+                items: [
+                  {
+                    key: 'call-helpline',
+                    label: 'Call Helpline',
+                    icon: PhoneCall,
+                    href: agentSupportLinks.telHref || undefined,
+                  },
+                  {
+                    key: 'whatsapp-support',
+                    label: 'WhatsApp Support',
+                    icon: WhatsAppIcon,
+                    href: agentSupportLinks.whatsappHref || undefined,
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                  },
                 ],
               },
             ]
@@ -504,7 +529,8 @@ export const RoleWorkspacePortal: React.FC<{
           : expectedScope === 'super-admin'
             ? saActiveKey
             : expectedScope === 'agent'
-              ? normalizedSection.startsWith('assignments/')
+              ? normalizedSection.startsWith('assignments/') ||
+                ['routes', 'samples', 'handover', 'history'].includes(normalizedSection)
                 ? 'assignments'
                 : normalizedSection === 'performance'
                   ? 'awards'
@@ -523,6 +549,21 @@ export const RoleWorkspacePortal: React.FC<{
       onOpenCommandPalette={
         expectedScope === 'laboratory' || isAdminScope ? () => setCmdOpen(true) : undefined
       }
+      headerLeft={
+        expectedScope === 'agent' ? (
+          <div className="min-w-0">
+            <p className="truncate text-xs font-extrabold text-[#101828]">
+              Welcome, {agentHeaderDashQ.data?.profile.name ?? user.name}
+            </p>
+            <p className="truncate text-[10px] font-semibold text-[#667085]">
+              {agentHeaderDashQ.data?.profile.employeeCode ?? 'AGENT'} •{' '}
+              {agentHeaderDashQ.data?.profile.agentType === 'COURIER'
+                ? 'Specimen Courier'
+                : 'Phlebotomist / Collection Partner'}
+            </p>
+          </div>
+        ) : undefined
+      }
       breadcrumbs={breadcrumbs}
       storageKey={`pathline_ws_${expectedScope}_collapsed`}
       onLogout={handleWorkspaceLogout}
@@ -535,8 +576,28 @@ export const RoleWorkspacePortal: React.FC<{
                 onClick={() => navigate(`${basePrefix}/register-order`)}
                 className="hidden items-center gap-1.5 rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] sm:inline-flex"
               >
-                <PlusCircle className="h-3.5 w-3.5" /> Book Test / Order
+                <PlusCircle className="h-3.5 w-3.5" /> Book Test / Package
               </button>
+              {agentSupportLinks.telHref ? (
+                <a
+                  href={agentSupportLinks.telHref}
+                  title={`Call Support (${agentSupportLinks.displayPhone})`}
+                  className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FFCC00] lg:inline-flex"
+                >
+                  <PhoneCall className="h-3.5 w-3.5 text-[#0F766E]" /> Call
+                </a>
+              ) : null}
+              {agentSupportLinks.whatsappHref ? (
+                <a
+                  href={agentSupportLinks.whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="WhatsApp Support"
+                  className="hidden items-center gap-1 rounded-xl border border-[#BBF7D0] bg-[#ECFDF5] px-2.5 py-1.5 text-xs font-bold text-[#15803D] hover:bg-[#DCFCE7] lg:inline-flex"
+                >
+                  <WhatsAppIcon className="h-3.5 w-3.5" /> WhatsApp
+                </a>
+              ) : null}
               <button
                 type="button"
                 onClick={() => {
@@ -558,21 +619,33 @@ export const RoleWorkspacePortal: React.FC<{
                       toast.error(err instanceof Error ? err.message : 'Unable to update status'),
                     );
                 }}
+                title={
+                  agentHeaderDashQ.data?.profile.dispatchEligible === false &&
+                  agentHeaderDashQ.data?.profile.availability === 'ONLINE'
+                    ? 'Dispatch requires approved KYC and qualification'
+                    : undefined
+                }
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold ${
                   agentHeaderDashQ.data?.profile.availability === 'ONLINE'
-                    ? 'bg-[#DCFCE7] text-[#15803D]'
+                    ? agentHeaderDashQ.data?.profile.dispatchEligible === false
+                      ? 'bg-[#FEF3C7] text-[#B45309]'
+                      : 'bg-[#DCFCE7] text-[#15803D]'
                     : 'border border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]'
                 }`}
               >
                 <span
                   className={`h-2 w-2 rounded-full ${
                     agentHeaderDashQ.data?.profile.availability === 'ONLINE'
-                      ? 'bg-[#16A34A]'
+                      ? agentHeaderDashQ.data?.profile.dispatchEligible === false
+                        ? 'bg-[#D97706]'
+                        : 'bg-[#16A34A]'
                       : 'bg-[#94A3B8]'
                   }`}
                 />
                 {agentHeaderDashQ.data?.profile.availability === 'ONLINE'
-                  ? 'Ready for Pickups'
+                  ? agentHeaderDashQ.data?.profile.dispatchEligible === false
+                    ? 'Online (Ineligible)'
+                    : 'Ready for Pickups'
                   : 'Go Online'}
               </button>
               <button
@@ -724,7 +797,12 @@ export const RoleWorkspacePortal: React.FC<{
       ) : null}
 
       {expectedScope === 'agent' ? (
-        <CollectionAgentPortal basePrefix={basePrefix} />
+        <CollectionAgentPortal
+          basePrefix={basePrefix}
+          supportModalOpen={agentSupportModalOpen}
+          onOpenSupportModal={() => setAgentSupportModalOpen(true)}
+          onCloseSupportModal={() => setAgentSupportModalOpen(false)}
+        />
       ) : null}
 
       {expectedScope === 'laboratory' ? (

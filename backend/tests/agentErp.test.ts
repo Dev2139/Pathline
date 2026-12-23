@@ -12,6 +12,7 @@ import {
   requestAgentWithdrawal,
 } from '../src/services/earningsService.js';
 import { pendingOfferScope } from '../src/modules/agent/agentAuthContext.js';
+import { computeAgentMilestoneTiers } from '../src/services/agentConfigService.js';
 
 describe('Collection Agent ERP Backend Safeguards & Contracts', () => {
   const app = createApp();
@@ -196,5 +197,66 @@ describe('Collection Agent ERP Backend Safeguards & Contracts', () => {
     const wallet = await getAgentWalletSummary(new mongoose.Types.ObjectId());
     expect(wallet.withdrawablePaise).toBe(45000);
     expect(JSON.stringify(aggSpy.mock.calls[0]?.[0])).toContain('$ifNull');
+  });
+
+  it('computes 3-tier milestone progress consistently and respects goldCountsSampleOnly policy', () => {
+    const agentId = 'agent-100';
+    const bookings = [
+      { assignedAgentId: agentId, leadSource: 'AGENT_SELF_COLLECT', status: 'SAMPLE_RECEIVED' },
+      { assignedAgentId: agentId, leadSource: 'AGENT_SAMPLE_ONLY', status: 'COMPLETED' },
+      { assignedAgentId: agentId, leadSource: 'CUSTOMER_DIRECT', status: 'SAMPLE_ACCEPTED' },
+      {
+        assignedAgentId: 'other-agent',
+        createdByAgentId: agentId,
+        leadSource: 'AGENT_LEAD_ONLY',
+        status: 'SAMPLE_RECEIVED',
+      },
+      { assignedAgentId: agentId, leadSource: 'AGENT_SELF_COLLECT', status: 'AGENT_ASSIGNED' },
+    ];
+    const delivered = new Set(['SAMPLE_RECEIVED', 'SAMPLE_ACCEPTED', 'COMPLETED']);
+    const baseConfig = {
+      dailyCollectionTarget: 10,
+      dispatchPoolTimerMinutes: 10,
+      minWithdrawalPaise: 20000,
+      supportPhone: '+91-8755245919',
+      supportWhatsapp: '918755245919',
+      supportAvailability: '24/7',
+      primarySopPdfUrl: '',
+      baseFeePaise: 15000,
+      sampleOnlyFeePaise: 15000,
+      leadCommissionPaise: 20000,
+      perKmPaise: 1000,
+      tierPolicies: {
+        goldTarget180d: 100,
+        goldReward: 'Gold',
+        goldCountsSampleOnly: false,
+        silverTarget90d: 125,
+        silverReward: 'Silver',
+        leadTarget: 10,
+        leadReward: 'Lead',
+      },
+    };
+
+    const strictResult = computeAgentMilestoneTiers({
+      agentId,
+      bookings,
+      deliveredStatuses: delivered,
+      runtimeConfig: baseConfig,
+    });
+    expect(strictResult.tiers.find((t) => t.key === 'GOLD_CHAMPION')?.current).toBe(1);
+    expect(strictResult.tiers.find((t) => t.key === 'SILVER_SPECIALIST')?.current).toBe(3);
+    expect(strictResult.tiers.find((t) => t.key === 'BUSINESS_CATALYST')?.current).toBe(1);
+    expect(strictResult.activeBannerTier.current).toBe(1);
+
+    const permissiveResult = computeAgentMilestoneTiers({
+      agentId,
+      bookings,
+      deliveredStatuses: delivered,
+      runtimeConfig: {
+        ...baseConfig,
+        tierPolicies: { ...baseConfig.tierPolicies, goldCountsSampleOnly: true },
+      },
+    });
+    expect(permissiveResult.tiers.find((t) => t.key === 'GOLD_CHAMPION')?.current).toBe(2);
   });
 });
