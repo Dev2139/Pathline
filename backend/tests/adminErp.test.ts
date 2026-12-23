@@ -185,7 +185,7 @@ describe('Admin & Super Admin ERP Backend Safeguards & Contracts', () => {
     const res = await request(app)
       .patch(`/api/v1/admin/patients/${String(customerId)}/pay-at-home`)
       .set('Authorization', `Bearer ${saToken}`)
-      .send({ authorized: true });
+      .send({ authorized: true,reason:'Account review' });
 
     expect(res.status).toBe(200);
     expect(res.body.data.payAtHomeAuthorized).toBe(true);
@@ -303,6 +303,7 @@ describe('Admin & Super Admin ERP Backend Safeguards & Contracts', () => {
       .post('/api/v1/admin/bookings/manual')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
+        submissionKey:'b73bf603-60b5-4cae-a4a8-28ea6aecbfc1',
         customerName: 'Mohit Rathore',
         customerPhone: '9898011223',
         customerPhoneMasked: '98XXXX1223',

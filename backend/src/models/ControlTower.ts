@@ -58,6 +58,7 @@ export const PricingRuleModel = mongoose.model<IPricingRule>('PricingRule', pric
 
 export interface IPhleboAreaRequest extends Document {
   requestCode: string;
+  agentId?: string;
   phlebotomistName: string;
   state: string;
   city: string;
@@ -73,6 +74,7 @@ export interface IPhleboAreaRequest extends Document {
 const areaReqSchema = new Schema<IPhleboAreaRequest>(
   {
     requestCode: { type: String, required: true, unique: true },
+    agentId:String,
     phlebotomistName: { type: String, required: true },
     state: { type: String, required: true, index: true },
     city: { type: String, required: true, index: true },
@@ -91,6 +93,7 @@ const areaReqSchema = new Schema<IPhleboAreaRequest>(
   { timestamps: true },
 );
 
+areaReqSchema.index({agentId:1,requestedPincodes:1},{unique:true,partialFilterExpression:{agentId:{$exists:true},status:'PENDING'}});
 export const PhleboAreaRequestModel = mongoose.model<IPhleboAreaRequest>(
   'PhleboAreaRequest',
   areaReqSchema,

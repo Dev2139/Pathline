@@ -60,7 +60,7 @@ export const PatientsDirectoryErpPage: React.FC = () => {
 
   const payAtHomeMut = useMutation({
     mutationFn: ({ id, authorized }: { id: string; authorized: boolean }) =>
-      adminApi.togglePayAtHome(id, authorized),
+      adminApi.togglePayAtHome(id, authorized,window.prompt(authorized?"Confirm authorization by entering a reason":"Confirm revocation by entering a reason")?.trim()??""),
     onSuccess: (updated) => {
       toast.success(
         `${updated.fullName || updated.phone}: ${
@@ -418,7 +418,7 @@ export const InquiriesAndComplaintsErpPage: React.FC<{
         <div>
           <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#101828]">
             <HelpCircle className="h-6 w-6 text-[#DC2626]" />
-            Patient Complaints &amp; Support Tickets
+            Patient Grievance &amp; Query Resolution Desk
           </h1>
           <p className="text-xs text-[#667085]">
             Triage report delays, doorstep sample quality concerns, and refund requests within SLA.
@@ -520,7 +520,7 @@ export const InquiriesAndComplaintsErpPage: React.FC<{
         <div>
           <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#101828]">
             <Headphones className="h-6 w-6 text-[#0284C7]" />
-            Unified Support Desk &amp; Contact Inquiries
+            Support &amp; Contact Messages
           </h1>
           <p className="text-xs text-[#667085]">
             Combined queue of patient website queries and technician Live Support Desk escalations.

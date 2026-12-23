@@ -1,3 +1,4 @@
+import {downloadRows} from '../../utils/operations.js';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -36,7 +37,7 @@ import type {
   TroubleshootingItemRecord,
 } from '../../services/adminApi.js';
 import { CollectionApplicationsPage } from '../CollectionApplicationsPage.js';
-import { escapeCsvCell, formatInr, formatIstDateTime } from '../../utils/formatters.js';
+import { formatInr, formatIstDateTime } from '../../utils/formatters.js';
 
 /* -------------------------------------------------------------------------- */
 /* 1. Technicians (Phlebotomists) Hub — 3 Tabs + 7 Row Actions                */
@@ -174,10 +175,12 @@ export const TechniciansErpPage: React.FC = () => {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Invite failed'),
   });
 
+  const [region,setRegion]=useState("");
   const visibleAgents = useMemo(() => {
     const q = search.trim().toLowerCase();
     const pFilter = pinFilter.trim();
     return agents.filter((a) => {
+      if(region&&![a.city,a.state,...a.pincodes].includes(region))return false;
       if (mainTab === 'ACTIVE' && a.approvalStatus === 'REJECTED') return false;
       if (mainTab === 'REJECTED' && a.approvalStatus !== 'REJECTED') return false;
       if (pFilter && !(a.pincodes ?? []).some((p) => p.includes(pFilter))) return false;
@@ -189,7 +192,7 @@ export const TechniciansErpPage: React.FC = () => {
         a.zone.toLowerCase().includes(q)
       );
     });
-  }, [agents, mainTab, search, pinFilter]);
+  }, [agents, mainTab, search, pinFilter,region]);
 
   const openEditDrawer = (a: AgentRecord) => {
     setEditAgent(a);
@@ -211,41 +214,8 @@ export const TechniciansErpPage: React.FC = () => {
     setSelectedLabIds([]);
   };
 
-  const copyOnboardingUrl = () => {
-    const url = `${window.location.origin}/agent/onboarding`;
-    void navigator.clipboard?.writeText(url);
-    toast.success(`Copied Phlebotomist Onboarding Link: ${url}`);
-  };
-
-  const exportAgentsCsv = () => {
-    const rows = [
-      ['Name', 'Phone', 'Type', 'Qualification', 'City', 'State', 'PINs', 'Status', 'Completed']
-        .map(escapeCsvCell)
-        .join(','),
-      ...visibleAgents.map((a) =>
-        [
-          a.fullName,
-          a.phone,
-          a.agentType,
-          a.qualification,
-          a.city,
-          a.state,
-          (a.pincodes ?? []).join(' '),
-          a.approvalStatus,
-          a.completedCollections,
-        ]
-          .map(escapeCsvCell)
-          .join(','),
-      ),
-    ].join('\n');
-    const blob = new Blob([rows], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'pathline-phlebotomists.csv';
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const copyOnboardingUrl=()=>window.location.assign('https://pathline.in/partner/collection');
+  const exportAgentsCsv=()=>downloadRows('technicians',[['Name','City','State','PINs','Status','Collections'],...visibleAgents.map(a=>[a.fullName,a.city,a.state,a.pincodes.join(', '),a.approvalStatus,a.completedCollections])],true);
 
   return (
     <div className="space-y-5">
@@ -253,7 +223,7 @@ export const TechniciansErpPage: React.FC = () => {
         <div>
           <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#101828]">
             <Users className="h-6 w-6 text-[#6D28D9]" />
-            Field Technicians &amp; Onboarding Hub
+            Phlebotomist Network &amp; Logistics
           </h1>
           <p className="text-xs text-[#667085]">
             Manage active phlebotomists, review KYC onboarding applications, assign covered PIN zones, and reset credentials.
@@ -261,10 +231,10 @@ export const TechniciansErpPage: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={copyOnboardingUrl}>
-            <Copy className="mr-1.5 h-3.5 w-3.5" /> Copy Onboarding Link
+            <Copy className="mr-1.5 h-3.5 w-3.5" /> Onboarding Portal Link
           </Button>
           <Button variant="outline" size="sm" onClick={exportAgentsCsv}>
-            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export to Excel
           </Button>
           <Button
             size="sm"
@@ -278,7 +248,13 @@ export const TechniciansErpPage: React.FC = () => {
 
       {/* Top Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-3">
-        <div className="flex flex-wrap gap-1.5 text-xs font-bold">
+        <section className="grid gap-4 rounded-2xl bg-white p-4 text-xs md:grid-cols-3">
+      {['By State','By City','Top PIN Territories'].map((title,i)=>{
+        const counts=new Map<string,number>();
+        for(const a of agents.filter(a=>a.approvalStatus==='APPROVED'))for(const key of i===2?a.pincodes:[i?a.city:a.state])counts.set(key,(counts.get(key)??0)+1);
+        return <div key={title}><h3 className="mb-2 font-bold">{title}</h3>{[...counts].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,n])=><button key={k} className="m-1 rounded-lg bg-slate-100 p-2" onClick={()=>setRegion(k)}>{k} ? {n}</button>)}</div>
+      })}{region&&<button onClick={()=>setRegion('')}>Clear {region} ?</button>}</section>
+      <div className="flex flex-wrap gap-1.5 text-xs font-bold">
           <button
             type="button"
             onClick={() => setMainTab('ACTIVE')}
@@ -763,7 +739,7 @@ export const TechniciansErpPage: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* 2. Phlebo Area Expansion Requests                                          */
+/* 2. Phlebotomist Area PIN Requests                                          */
 /* -------------------------------------------------------------------------- */
 
 export const PhleboAreaRequestsErpPage: React.FC = () => {
@@ -783,7 +759,7 @@ export const PhleboAreaRequestsErpPage: React.FC = () => {
     }: {
       id: string;
       decision: 'APPROVED' | 'REJECTED' | 'ESCALATED';
-    }) => adminApi.reviewAreaRequest(id, decision),
+    }) => adminApi.reviewAreaRequest(id, decision,decision==='REJECTED'?window.prompt('Reason for rejection')??'':undefined),
     onSuccess: (_res, vars) => {
       toast.success(
         vars.decision === 'APPROVED'
@@ -813,7 +789,7 @@ export const PhleboAreaRequestsErpPage: React.FC = () => {
       <div>
         <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#101828]">
           <MapPin className="h-6 w-6 text-[#A16207]" />
-          Phlebo Area Expansion Requests
+          Phlebotomist Area PIN Requests
         </h1>
         <p className="text-xs text-[#667085]">
           Approving a request automatically syncs the requested PIN codes onto the technician&apos;s live dispatch profile.
@@ -1888,6 +1864,8 @@ export const FieldTroubleshootingErpPage: React.FC = () => {
     setDrawerMode('EDIT');
   };
 
+  const [keyword,setKeyword]=useState('');
+  const [visibility,setVisibility]=useState('');
   const publishedGuides = guides.filter((g) => g.published);
 
   return (
@@ -1911,7 +1889,7 @@ export const FieldTroubleshootingErpPage: React.FC = () => {
         </Button>
       </div>
 
-      {/* Live Phlebotomist View Preview */}
+      <input placeholder="Search guide or category" className="rounded-xl border p-2" value={keyword} onChange={e=>setKeyword(e.target.value)}/><select aria-label="Visibility" value={visibility} onChange={e=>setVisibility(e.target.value)}><option value="">All guides</option><option value="true">Active</option><option value="false">Inactive</option></select>
       <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <p className="text-xs font-extrabold text-[#101828]">
@@ -1922,7 +1900,7 @@ export const FieldTroubleshootingErpPage: React.FC = () => {
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 text-xs">
           {publishedGuides.map((g) => (
             <div
               key={g._id}
@@ -1971,7 +1949,7 @@ export const FieldTroubleshootingErpPage: React.FC = () => {
                 </td>
               </tr>
             ) : (
-              guides.map((g, idx) => (
+              guides.filter(g=>(!visibility||String(g.published)===visibility)&&(g.title+' '+g.category).toLowerCase().includes(keyword.toLowerCase())).map((g, idx) => (
                 <tr key={g._id} className="hover:bg-[#FFF9E5]/40">
                   <td className="p-3.5 font-mono font-bold text-[#667085]">
                     {g.displayOrder ?? idx + 1}

@@ -101,3 +101,29 @@
     box-shadow: 0 8px 26px rgba(250, 204, 21, 0.36), 0 0 0 1px rgba(250, 204, 21, 0.42);
   }
 }
+
+main[data-admin] {
+  background: #f2f6f9;
+  color: #172b3a;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+main[data-admin] :is(h1,h2,h3) { color:#172b3a; letter-spacing:-.02em }
+main[data-admin] :is(button,a,input,textarea,select):focus-visible {
+  outline: 3px solid #299b99;
+  outline-offset: 2px;
+}
+main[data-admin] button[class*="bg-[#FFCC00]"] {
+  background:linear-gradient(110deg,#164e78,#157875);
+  color:white;
+}
+main[data-admin] :is(input,select,textarea) { max-width:100% }
+main[data-admin] div:has(> table) { overflow-x:auto; max-width:100% }
+main[data-admin] table { font-variant-numeric:tabular-nums }
+main[data-admin] th { color:#164e78; background:#edf5fa; white-space:nowrap }
+main[data-admin] tbody tr:hover { background:#f2fafb }
+main[data-admin] :is(.grid,.flex) > div { min-width:0 }
+@media(max-width:640px){
+  main[data-admin] .inline-flex { flex-wrap:wrap }
+  main[data-admin] table { min-width:42rem }
+}

@@ -7,6 +7,10 @@ import type {
 } from '@pathline/shared-types';
 
 export interface IBooking extends Document {
+  submissionKey?: string;
+  sourceCallbackId?: string;
+  manualPayment?: 'CASH_PAID' | 'MANUAL_UPI' | 'PAY_AT_COLLECTION';
+  manualSlotId?: mongoose.Types.ObjectId;
   bookingNumber: string;
   customerId?: mongoose.Types.ObjectId;
   customerName: string;
@@ -86,6 +90,10 @@ export interface IBooking extends Document {
 
 const bookingSchema = new Schema<IBooking>(
   {
+    submissionKey: {type:String, unique:true, sparse:true},
+    sourceCallbackId: {type:String, unique:true, sparse:true},
+    manualPayment: String,
+    manualSlotId: Schema.Types.ObjectId,
     bookingNumber: { type: String, required: true, unique: true },
     customerId: { type: Schema.Types.ObjectId, ref: 'CustomerAccount', index: true },
     customerName: { type: String, required: true },
@@ -199,6 +207,8 @@ const bookingSchema = new Schema<IBooking>(
   },
   { timestamps: true, optimisticConcurrency: true },
 );
+bookingSchema.index({assignedAgentId:1,appointmentDate:1,appointmentSlot:1,status:1});
+bookingSchema.index({createdAt:-1,_id:-1});
 bookingSchema.index({ collectionLocation: '2dsphere' });
 
 export const BookingModel = mongoose.model<IBooking>('Booking', bookingSchema);

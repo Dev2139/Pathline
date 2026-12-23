@@ -156,7 +156,7 @@ describe('Admin & Super Admin ERP navigation & views', () => {
     expect(rewardsHtml).toContain('Payout Rates &amp; 3-Tier Policy');
 
     const agentsHtml = renderInPortal(<AdminPortalWorkspace routePath="super/agents" />);
-    expect(agentsHtml).toContain('Field Technicians &amp; Onboarding Hub');
+    expect(agentsHtml).toContain('Phlebotomist Network &amp; Logistics');
     expect(agentsHtml).toContain('Onboarding Applications &amp; KYC');
     expect(agentsHtml).toContain('Copy Onboarding Link');
 
@@ -171,7 +171,7 @@ describe('Admin & Super Admin ERP navigation & views', () => {
       'All Activity &amp; Audit Logs',
     );
     expect(renderInPortal(<AdminPortalWorkspace routePath="super-admin/reports" />)).toContain(
-      'Diagnostic Report Vault',
+      'Upload Reports (PDF)',
     );
 
     expect(renderInPortal(<AdminPortalWorkspace routePath="super-admin/website-sliders" />)).toContain(
@@ -184,10 +184,10 @@ describe('Admin & Super Admin ERP navigation & views', () => {
       'Registered Patients Directory',
     );
     expect(renderInPortal(<AdminPortalWorkspace routePath="book-order" />, stateUser)).toContain(
-      'Book Patient Diagnostic Order',
+      'Internal Diagnostic Package &amp; Test Booking',
     );
     expect(renderInPortal(<AdminPortalWorkspace routePath="prescriptions" />, stateUser)).toContain(
-      'Prescriptions &amp; Health Advisor Callbacks',
+      'Prescriptions',
     );
     expect(renderInPortal(<AdminPortalWorkspace routePath="pricing-slabs" />, stateUser)).toContain(
       'Live Diagnostic Net Profit Calculator',

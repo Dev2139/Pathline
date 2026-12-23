@@ -1,3 +1,4 @@
+import {ServiceAreaModel} from '../../models/Location.js';
 import { Router, type NextFunction, type Request, type Response, type Router as RouterType } from 'express';
 import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
@@ -885,13 +886,18 @@ agentRouter.post('/area-requests', async (req, res, next) => {
         city: z.string().default(principal.city),
         currentArea: z.string().min(2),
         requestedArea: z.string().min(2),
-        requestedPincodes: z.array(z.string()).min(1),
+        requestedPincodes: z.array(z.string().regex(/^[1-9]\d{5}$/)).min(1).max(20),
         reason: z.string().min(3),
       })
       .parse(req.body);
 
+    const agent=await CollectionAgentModel.findById(principal.agentId);
+    if(!agent)throw new AppError('Unknown technician',404,'NOT_FOUND');
+    const pins=await ServiceAreaModel.distinct('pincode',{state:agent.state,isActive:true,pincode:{$in:body.requestedPincodes}});
+    if(pins.length!==body.requestedPincodes.length||pins.some(pin=>agent.pincodes.includes(pin)))throw new AppError('Invalid or duplicate coverage',400,'INVALID_PIN');
+    if(await PhleboAreaRequestModel.exists({agentId:principal.agentId,status:'PENDING',requestedPincodes:{$in:pins}}))throw new AppError('Already requested',409,'DUPLICATE');
     const created = await PhleboAreaRequestModel.create({
-      ...body,
+      ...body,agentId:principal.agentId,state:agent.state,city:agent.city,
       requestCode: `PAR-${Date.now().toString().slice(-6)}`,
       phlebotomistName: principal.fullName,
       status: 'PENDING',
@@ -1216,7 +1222,7 @@ agentRouter.get('/service-area', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
     const agent = await CollectionAgentModel.findById(principal.agentId).lean();
-    const requests = await PhleboAreaRequestModel.find({ phlebotomistName: principal.fullName })
+    const requests = await PhleboAreaRequestModel.find({ agentId: principal.agentId })
       .sort({ createdAt: -1 })
       .limit(20)
       .lean();

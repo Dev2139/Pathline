@@ -518,7 +518,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
           </div>
         ) : null}
 
-        <main className="flex-1 p-4 sm:p-6">
+        <main data-admin={isModernAdmin || undefined} className="min-w-0 flex-1 p-4 sm:p-6">
           {breadcrumbs && breadcrumbs.length > 0 ? (
             <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-[#667085]">
               {breadcrumbs.map((crumb, idx) => (

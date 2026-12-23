@@ -888,7 +888,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         'PAYMENT_GATEWAY_NOT_CONFIGURED',
       );
     }
-    if (!env.PAY_AT_COLLECTION_ENABLED) {
+    if ((!env.PAY_AT_COLLECTION_ENABLED || !customer.payAtHomeAuthorized)) {
       throw new AppError(
         'Pay at collection is currently disabled by administrator policy.',
         503,

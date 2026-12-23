@@ -40,7 +40,7 @@ import {
   standaloneTestFilter,
 } from '../../models/Catalogue.js';
 import { SupportTicketModel, TransactionModel } from '../../models/Finance.js';
-import { CustomerAccountModel, CollectionSlotModel } from '../../models/CustomerBooking.js';
+import { BookingPatientModel, CustomerAccountModel, CollectionSlotModel } from '../../models/CustomerBooking.js';
 import {
   CallbackRequestModel,
   CustomerReviewModel,
@@ -528,11 +528,20 @@ adminRouter.get('/bookings', requirePermission('bookings.read'), async (req, res
         $or: [{ bookingNumber: regex }, { customerName: regex }, { laboratoryName: regex }],
       });
     }
+    const page = z.coerce.number().int().min(1).max(100000).default(1).parse(req.query.page);
     const bookings = await BookingModel.find({ $and: clauses })
-      .sort({ createdAt: -1 })
-      .limit(100)
-      .lean();
-    sendSuccess(req, res, bookings);
+      .select('-handover -paymentCollectionRef -submissionKey')
+      .sort({ createdAt: -1, _id:-1 }).skip((page-1)*100).limit(100).lean();
+    if(req.query.directory !== '1') return sendSuccess(req,res,bookings);
+    const [patients,accounts] = await Promise.all([
+      BookingPatientModel.find({bookingId:{$in:bookings.map(row=>row._id)}}).select('bookingId patientId fullName').lean(),
+      CustomerAccountModel.find({_id:{$in:bookings.map(row=>row.customerId).filter(Boolean)}}).select('phone email').lean()
+    ]);
+    sendSuccess(req,res,bookings.map(row=>{
+      const account=accounts.find(item=>item._id.equals(row.customerId));
+      return {...row, phone:account?.phone,email:account?.email,
+        patients:patients.filter(item=>item.bookingId.equals(row._id)).map(({patientId,fullName})=>({patientId,fullName}))};
+    }));
   } catch (err) {
     next(err);
   }
@@ -556,9 +565,21 @@ adminRouter.get('/bookings/:id', requirePermission('bookings.read'), async (req,
   }
 });
 
+async function reserveAgent(id:mongoose.Types.ObjectId,date:string,slot:string,session:mongoose.ClientSession,exclude?:unknown){
+  const agent=await CollectionAgentModel.findOneAndUpdate({_id:id,availability:'ONLINE',approvalStatus:'APPROVED',kycVerified:true},{$inc:{activeAssignments:1}},{session});
+  if(!agent?.userId || !await UserModel.exists({_id:agent.userId,status:'ACTIVE'}).session(session) ||
+    await BookingModel.exists({_id:{$ne:exclude??null},assignedAgentId:id,appointmentDate:date,appointmentSlot:{$in:[slot,slot.replaceAll(' ',''),slot.replace(/\s*-\s*/,' - ')]},status:{$nin:['CANCELLED','COMPLETED','COLLECTION_FAILED']}}).session(session))
+    throw new AppError('Technician unavailable for this slot',409,'AGENT_UNAVAILABLE');
+}
+
 const manualBookingSchema = z.object({
+  submissionKey:z.string().uuid(),
+  sourceCallbackId:z.string().regex(/^[a-f0-9]{24}$/).optional(),
+  receipt:z.string().trim().min(4).max(80).optional(),
+  confirmed:z.boolean().optional(),
+  email:z.string().email().optional(),
   customerName: z.string().min(2),
-  customerPhone: z.string().trim().regex(/^[6-9]\d{9}$/).optional(),
+  customerPhone: z.string().trim().regex(/^[6-9]\d{9}$/),
   customerPhoneMasked: z.string().min(4),
   patientName: z.string().min(2),
   state: z.string().min(2),
@@ -572,7 +593,7 @@ const manualBookingSchema = z.object({
   appointmentDate: z.string().min(4),
   appointmentSlot: z.string().min(3),
   totalPaise: z.coerce.number().int().min(100).optional(),
-  paymentMode: z.enum(['PREPAID', 'PAY_AT_COLLECTION']).default('PREPAID'),
+  paymentMode: z.enum(['CASH_PAID','MANUAL_UPI','PAY_AT_COLLECTION']),
   assignedAgentId: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
 });
 
@@ -590,6 +611,15 @@ adminRouter.post(
         );
       }
 
+      const rawPhone=body.customerPhone;
+      let customerAccount=await CustomerAccountModel.findOne({phone:rawPhone});
+      if(body.paymentMode==='PAY_AT_COLLECTION'&&!customerAccount?.payAtHomeAuthorized)
+        throw new AppError('Pay at Home is not authorized',403,'PAY_AT_HOME_NOT_AUTHORIZED');
+      const submissionKey=req.principal!.userId+'-'+body.submissionKey;
+      const prior=await BookingModel.findOne({submissionKey}).select('-paymentCollectionRef').lean();
+      if(prior && isResourceInRegion(req.principal,prior)) return sendSuccess(req,res,prior);
+      if(body.paymentMode!=='PAY_AT_COLLECTION' && (!body.receipt || !body.confirmed))
+        throw new AppError('Receipt or UTR and confirmation required',400,'PAYMENT_REFERENCE');
       const [selectedTests, selectedPackages, lab] = await Promise.all([
         body.testIds.length > 0
           ? TestModel.find({ _id: { $in: body.testIds }, isActive: true }).lean()
@@ -597,7 +627,7 @@ adminRouter.post(
         body.packageIds.length > 0
           ? HealthPackageModel.find({ _id: { $in: body.packageIds }, isActive: true }).lean()
           : [],
-        LaboratoryModel.findOne({ name: body.laboratoryName }).lean(),
+        LaboratoryModel.findOne({ name: body.laboratoryName,isActive:true,verificationStatus:'APPROVED' }).lean(),
       ]);
 
       if (lab && !isResourceInRegion(req.principal, lab)) {
@@ -612,26 +642,23 @@ adminRouter.post(
         ...selectedPackages.map((p) => p.name),
         ...selectedTests.map((t) => t.name),
       ];
-      const testsSummary =
-        body.testsSummary.length > 0 ? body.testsSummary : derivedNames;
+      if (!lab || selectedTests.length!==body.testIds.length || selectedPackages.length!==body.packageIds.length ||
+        !await ServiceAreaModel.exists({pincode:body.pincode,isActive:true,state:body.state,cityName:body.city}))
+        throw new AppError('Check service area, laboratory and catalog selection',400,'INVALID_ORDER');
+      const testsSummary = derivedNames;
+      const [startTime,endTime]=body.appointmentSlot.split(' - ');
+      const start = Date.parse(body.appointmentDate+'T'+startTime+':00+05:30');
+      if(!(start>Date.now()) || Date.parse(body.appointmentDate+'T'+endTime+':00+05:30')-start!==3600000)
+        throw new AppError('Select a future one-hour slot',400,'INVALID_SLOT');
       if (testsSummary.length === 0) {
         throw new AppError('Select at least one test or package', 400, 'EMPTY_ORDER');
       }
 
-      const rawPhone =
-        body.customerPhone ??
-        (/^[6-9]\d{9}$/.test(body.customerPhoneMasked.trim())
-          ? body.customerPhoneMasked.trim()
-          : undefined);
-
-      let customerAccount = rawPhone
-        ? await CustomerAccountModel.findOne({ phone: rawPhone })
-        : null;
-
-      if (!customerAccount && rawPhone) {
+      if(customerAccount && customerAccount.status!=='ACTIVE') throw new AppError('Inactive account',409,'INACTIVE');
+      if (!customerAccount && rawPhone && body.paymentMode!=='PAY_AT_COLLECTION') {
         const freshPin = generateCollectionPin();
         customerAccount = await CustomerAccountModel.create({
-          phone: rawPhone,
+          phone: rawPhone, email: body.email,
           fullName: body.customerName.trim(),
           status: 'ACTIVE',
           payAtHomeAuthorized: false,
@@ -641,20 +668,11 @@ adminRouter.post(
         });
       }
 
-      if (body.paymentMode === 'PAY_AT_COLLECTION' && !customerAccount?.payAtHomeAuthorized) {
-        throw new AppError(
-          'Pay at Home is not authorized for this patient account. Authorize in Registered Patients first or select Prepaid.',
-          403,
-          'PAY_AT_HOME_NOT_AUTHORIZED',
-        );
-      }
-
       const catalogTotal =
         selectedTests.reduce((sum, t) => sum + t.pricePaise, 0) +
         selectedPackages.reduce((sum, p) => sum + p.pricePaise, 0);
-      const finalTotalPaise =
-        catalogTotal > 0 ? catalogTotal : (body.totalPaise ?? 49900);
-
+      const finalTotalPaise = catalogTotal;
+      if(catalogTotal<100 || body.totalPaise!==catalogTotal) throw new AppError('Catalog price changed. Refresh and review.',409,'PRICE_CHANGED');
       let assignedAgent: {
         _id: mongoose.Types.ObjectId;
         fullName: string;
@@ -668,7 +686,8 @@ adminRouter.post(
           _id: body.assignedAgentId,
           approvalStatus: 'APPROVED',
           agentType: 'PHLEBOTOMIST',
-          kycVerified: true,
+          kycVerified: true, availability:'ONLINE',pincodes:body.pincode,qualification:/\S/,
+          $or:[{'authorizedLaboratoryIds.0':{$exists:false}},{authorizedLaboratoryIds:lab._id}]
         })
           .select('_id fullName userId state city pincodes')
           .lean();
@@ -689,13 +708,25 @@ adminRouter.post(
         }
       }
 
-      const bookingNumber = `PL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const bookingNumber = `PL-${new Date().getFullYear()}-${new mongoose.Types.ObjectId()}`;
       const initialStatus = assignedAgent ? 'AGENT_ASSIGNED' : 'AGENT_ASSIGNMENT_PENDING';
       const maskedDisplay = rawPhone
         ? `${rawPhone.slice(0, 2)}XXXX${rawPhone.slice(-4)}`
         : body.customerPhoneMasked;
 
-      const created = await BookingModel.create({
+      const created = await mongoose.connection.transaction(async session=>{
+        const slot=await CollectionSlotModel.findOneAndUpdate({laboratoryId:lab._id,pincode:body.pincode,date:body.appointmentDate,startTime,endTime,isActive:true,
+          $expr:{$lt:[{$add:['$reservedCount','$bookedCount']},'$capacity']}},{$inc:{bookedCount:1}},{session});
+        if(!slot) throw new AppError('Collection slot unavailable',409,'SLOT_UNAVAILABLE');
+        if(assignedAgent) await reserveAgent(assignedAgent._id,body.appointmentDate,body.appointmentSlot,session);
+        if(body.sourceCallbackId){
+          const lead=await CallbackRequestModel.findOne({_id:body.sourceCallbackId,phone:rawPhone,status:{$ne:'CONVERTED'}}).session(session);
+          if(!lead || !isResourceInRegion(req.principal,lead)) throw new AppError('Invalid or converted lead',409,'INVALID_LEAD');
+          lead.status='CONVERTED'; lead.bookingNumber=bookingNumber; await lead.save({session});
+        }
+        return new BookingModel({
+        submissionKey,sourceCallbackId:body.sourceCallbackId,manualSlotId:slot._id,manualPayment:body.paymentMode,
+        paymentCollectionRef:body.receipt,paymentCollectedAt:body.paymentMode==='CASH_PAID'?new Date():undefined,
         customerId: customerAccount?._id,
         customerName: body.customerName,
         customerPhoneMasked: maskedDisplay,
@@ -714,8 +745,8 @@ adminRouter.post(
         bookingNumber,
         acceptanceStatus: 'ACCEPTED',
         status: initialStatus,
-        paymentStatus: body.paymentMode === 'PREPAID' ? 'PAID' : 'PENDING',
-        paymentCollectionMode: body.paymentMode === 'PREPAID' ? undefined : 'CASH',
+        paymentStatus: body.paymentMode === 'CASH_PAID' ? 'PAID' : 'PENDING',
+        paymentCollectionMode: body.paymentMode === 'CASH_PAID' ? 'CASH' : undefined,
         assignedAgentId: assignedAgent?._id,
         assignedAgentName: assignedAgent?.fullName,
         dispatchEligibleAt: new Date(),
@@ -732,12 +763,10 @@ adminRouter.post(
             timestamp: new Date(),
           },
         ],
+      }).save({session});
       });
 
       if (assignedAgent) {
-        await CollectionAgentModel.findByIdAndUpdate(assignedAgent._id, {
-          $inc: { activeAssignments: 1 },
-        });
         await dispatchNotification({
           recipientUserId: assignedAgent.userId ?? undefined,
           recipientPortalScope: 'agent',
@@ -771,8 +800,8 @@ adminRouter.post(
   requirePermission('bookings.assign'),
   async (req, res, next) => {
     try {
-      const { agentId, allowReassign } = z
-        .object({ agentId: z.string().min(1), allowReassign: z.boolean().optional() })
+      const { agentId, allowReassign, reason } = z
+        .object({ agentId: z.string().min(1), allowReassign: z.boolean().optional(),reason:z.string().trim().min(3).max(300).optional() })
         .parse(req.body);
       const [booking, agent] = await Promise.all([
         BookingModel.findById(req.params.id),
@@ -815,6 +844,8 @@ adminRouter.post(
         throw new AppError('Booking already has an assigned phlebotomist', 409, 'ALREADY_ASSIGNED');
       }
 
+      const previousAgent=booking.assignedAgentId;
+      if(!agent.pincodes.includes(booking.pincode) || (previousAgent && (!reason || previousAgent.equals(agent._id)))) throw new AppError('Check territory, replacement and reason',400,'INVALID_DISPATCH');
       const prevStatus = booking.status;
       booking.assignedAgentId = agent._id as typeof booking.assignedAgentId;
       booking.assignedAgentName = agent.fullName;
@@ -824,16 +855,20 @@ adminRouter.post(
         to: 'AGENT_ASSIGNED',
         actorId: req.principal!.userId,
         actorRole: req.principal!.role,
-        reason: `Assigned to ${agent.fullName}`,
+        reason: reason ?? `Assigned to ${agent.fullName}`,
         timestamp: new Date(),
       });
-      await booking.save();
+      await mongoose.connection.transaction(async session=>{
+        await reserveAgent(agent._id,booking.appointmentDate,booking.appointmentSlot,session,booking._id);
+        if(previousAgent) await CollectionAgentModel.updateOne({_id:previousAgent,activeAssignments:{$gt:0}},{$inc:{activeAssignments:-1}},{session});
+        await booking.save({session});
+      });
 
       await recordAuditLog(req, {
-        action: 'ASSIGN_AGENT',
+        action: previousAgent?'REASSIGN_AGENT':'ASSIGN_AGENT',
         resourceType: 'Booking',
         resourceId: String(booking._id),
-        summary: `Assigned ${agent.fullName} to ${booking.bookingNumber}`,
+        summary: `Assigned ${agent.fullName} to ${booking.bookingNumber} ${reason??""}`,
       });
       emitSyncEvent('booking:updated', {
         bookingNumber: booking.bookingNumber,
@@ -853,7 +888,7 @@ adminRouter.post(
   async (req, res, next) => {
     try {
       const { nextStatus, reason } = z
-        .object({ nextStatus: z.string().min(1), reason: z.string().optional() })
+        .object({ nextStatus: z.string().min(1), reason: z.string().trim().min(3).max(300) })
         .parse(req.body);
 
       const booking = await BookingModel.findById(req.params.id);
@@ -892,7 +927,7 @@ adminRouter.post(
         action: 'BOOKING_TRANSITION',
         resourceType: 'Booking',
         resourceId: String(booking._id),
-        summary: `${booking.bookingNumber}: ${prev} -> ${nextStatus}`,
+        summary: `${booking.bookingNumber}: ${prev} -> ${nextStatus} ${reason}`,
       });
 
       sendSuccess(req, res, booking);
@@ -1214,26 +1249,41 @@ adminRouter.post(
           'FORBIDDEN_REGION',
         );
       }
+      if(!['PENDING','ESCALATED'].includes(areaReq.status))throw new AppError('Already reviewed',409,'REVIEWED');
+      if(decision==='REJECTED'&&(!note||note.trim().length<3))throw new AppError('Reason required',400,'INVALID_REASON');
+      if(decision==='APPROVED'){
+        const pins=await ServiceAreaModel.distinct('pincode',{isActive:true,state:areaReq.state,pincode:{$in:areaReq.requestedPincodes}});
+        if(!areaReq.agentId||!pins.length||pins.length!==areaReq.requestedPincodes.length)throw new AppError('Verify service area and technician ID before approval',409,'INVALID_REQUEST');
+      }
+      areaReq.$where={status:areaReq.status};
       areaReq.status = decision;
       areaReq.reviewedBy = req.principal!.email;
       areaReq.reviewNote = note;
-      await areaReq.save();
+      const recipient=await mongoose.connection.transaction(async session=>{
+      await areaReq.save({session});
 
       if (decision === 'APPROVED' && areaReq.requestedPincodes.length > 0) {
         const matchedAgent = await CollectionAgentModel.findOneAndUpdate(
           {
-            fullName: areaReq.phlebotomistName,
+            _id: areaReq.agentId,
             state: areaReq.state,
           },
           { $addToSet: { pincodes: { $each: areaReq.requestedPincodes } } },
-          { new: true },
+          { new: true,session },
         ).lean();
-        if (matchedAgent?.userId) {
+        if(!matchedAgent)throw new AppError('Technician unavailable',409,'INVALID_AGENT');
+        if (matchedAgent.userId) {
           await UserModel.findByIdAndUpdate(matchedAgent.userId, {
             $addToSet: { assignedPincodes: { $each: areaReq.requestedPincodes } },
-          });
+          },{session});
+          return matchedAgent.userId;
+        }
+      }
+      return null;
+      });
+      if(recipient){
           await dispatchNotification({
-            recipientUserId: matchedAgent.userId,
+            recipientUserId: recipient,
             recipientPortalScope: 'agent',
             type: 'AREA_REQUEST_APPROVED',
             title: `Area PIN Request Approved (${areaReq.requestCode})`,
@@ -1241,7 +1291,6 @@ adminRouter.post(
             entityType: 'PhleboAreaRequest',
             entityId: String(areaReq._id),
           });
-        }
       }
 
       await recordAuditLog(req, {

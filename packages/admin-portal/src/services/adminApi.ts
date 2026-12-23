@@ -15,6 +15,10 @@ export interface CreateAdminApiOptions {
 }
 
 export interface BookingRecord {
+  createdAt?:string; customerId?:string; phone?:string; email?:string; assignedAgentId?:string;
+  manualPayment?:string; paymentCollectionMode?:string; paymentCollectedAt?:string;
+  patients?:Array<{patientId:string;fullName:string}>;
+  statusHistory?:Array<{timestamp:string;actorRole:string;from:string;to:string;reason?:string}>;
   _id: string;
   bookingNumber: string;
   customerName: string;
@@ -462,16 +466,19 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     ),
   getLabPerformance: () =>
     opts.client.get<LabPerformanceRow[]>(`/admin/lab-performance${regionQueryString()}`),
-  getBookings: (params?: { status?: string; q?: string }) => {
+  getBookings: (params?: { status?: string; q?: string; page?:number }) => {
     const { state: selectedStateFilter, city: selectedCityFilter } = opts.getRegionFilter();
     const qs = new URLSearchParams();
     if (params?.status) qs.set('status', params.status);
     if (params?.q) qs.set('q', params.q);
     if (selectedStateFilter !== 'ALL') qs.set('state', selectedStateFilter);
     if (selectedCityFilter !== 'ALL') qs.set('city', selectedCityFilter);
+    if(params?.page){qs.set('page',String(params.page));qs.set('directory','1')}
     return opts.client.get<BookingRecord[]>(`/admin/bookings?${qs.toString()}`);
   },
+  availableSlots:(laboratoryId:string,date:string,pincode:string)=>opts.client.get<Array<{startTime:string;endTime:string;isActive:boolean;capacity:number;bookedCount:number;reservedCount:number}>>('/admin/collection-slots?'+new URLSearchParams({laboratoryId,date,pincode})),
   createManualBooking: (payload: {
+    submissionKey:string;sourceCallbackId?:string;receipt?:string;confirmed?:boolean;email?:string;
     customerName: string;
     customerPhone?: string;
     customerPhoneMasked: string;
@@ -487,13 +494,13 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     appointmentDate: string;
     appointmentSlot: string;
     totalPaise?: number;
-    paymentMode?: 'PREPAID' | 'PAY_AT_COLLECTION';
+    paymentMode: 'CASH_PAID' | 'MANUAL_UPI' | 'PAY_AT_COLLECTION';
     assignedAgentId?: string;
   }) => opts.client.post<BookingRecord>('/admin/bookings/manual', payload),
-  assignAgent: (bookingId: string, agentId: string, allowReassign = false) =>
+  assignAgent: (bookingId: string, agentId: string, allowReassign = false,reason?:string) =>
     opts.client.post<BookingRecord>(`/admin/bookings/${bookingId}/assign`, {
       agentId,
-      allowReassign,
+      allowReassign,reason,
     }),
   transitionBooking: (bookingId: string, nextStatus: string, reason?: string) =>
     opts.client.post<BookingRecord>(`/admin/bookings/${bookingId}/transition`, {
@@ -891,14 +898,14 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
       fullName?: string;
       email?: string;
       gender?: 'Male' | 'Female' | 'Other';
-      payAtHomeAuthorized?: boolean;
+
       status?: 'ACTIVE' | 'SUSPENDED';
     },
   ) => opts.client.patch<AdminPatientRecord>(`/admin/patients/${encodeURIComponent(id)}`, payload),
-  togglePayAtHome: (id: string, authorized: boolean) =>
+  togglePayAtHome: (id: string, authorized: boolean,reason:string) =>
     opts.client.patch<AdminPatientRecord>(
       `/admin/patients/${encodeURIComponent(id)}/pay-at-home`,
-      { authorized },
+      { authorized,reason },
     ),
   getOrderBuilderOptions: () =>
     opts.client.get<OrderBuilderOptionsResponse>('/admin/catalogue/order-options'),
@@ -1118,6 +1125,7 @@ export interface TroubleshootingItemRecord {
 }
 
 export interface CallbackRecord {
+  email?:string;address?:string;prescriptionId?:string;
   _id: string;
   requestCode: string;
   fullName: string;

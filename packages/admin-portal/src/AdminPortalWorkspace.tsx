@@ -187,6 +187,9 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
       case 'super-admin/book-order':
       case 'super/book-order':
         return <BookPatientOrderErpPage />;
+      case 'super/appointments':
+      case 'super-admin/appointments':
+      case 'appointments': return <PrescriptionsAppointmentsPage appointments />;
       case 'prescriptions':
       case 'super-admin/prescriptions':
       case 'super/prescriptions':
@@ -303,6 +306,7 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
       return <PaginatedBookingsDirectoryView />;
     case 'book-order':
       return <BookPatientOrderErpPage />;
+    case 'appointments': return <PrescriptionsAppointmentsPage appointments />;
     case 'prescriptions':
       return <PrescriptionsAppointmentsPage />;
     case 'agents':

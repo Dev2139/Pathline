@@ -268,7 +268,7 @@ adminErpExtRouter.patch(
           fullName: z.string().trim().min(2).max(120).optional(),
           email: z.string().trim().email().optional().or(z.literal('')),
           gender: z.enum(['Male', 'Female', 'Other']).optional(),
-          payAtHomeAuthorized: z.boolean().optional(),
+
           status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
         })
         .parse(req.body);
@@ -285,9 +285,6 @@ adminErpExtRouter.patch(
       if (body.fullName !== undefined) account.fullName = body.fullName;
       if (body.email !== undefined) account.email = body.email || undefined;
       if (body.gender !== undefined) account.gender = body.gender;
-      if (body.payAtHomeAuthorized !== undefined) {
-        account.payAtHomeAuthorized = body.payAtHomeAuthorized;
-      }
       if (body.status !== undefined) account.status = body.status;
       await account.save();
 
@@ -310,7 +307,7 @@ adminErpExtRouter.patch(
   async (req, res, next) => {
     try {
       const patientId = assertValidObjectId(req.params.id, 'patient');
-      const { authorized } = z.object({ authorized: z.boolean() }).parse(req.body);
+      const { authorized,reason } = z.object({ authorized: z.boolean(),reason:z.string().trim().min(3).max(300) }).parse(req.body);
       const scopedIds = await resolveScopedCustomerIds(req);
       if (scopedIds !== null && !scopedIds.some((id) => String(id) === patientId)) {
         throw new AppError('Patient is outside your regional scope', 403, 'FORBIDDEN_REGION');
@@ -326,16 +323,13 @@ adminErpExtRouter.patch(
         action: 'TOGGLE_PAY_AT_HOME',
         resourceType: 'CustomerAccount',
         resourceId: String(updated._id),
-        summary: `${authorized ? 'Authorized' : 'Revoked'} Pay at Home for ${updated.fullName || updated.phone}`,
+        summary: `${authorized ? 'Authorized' : 'Revoked'} Pay at Home ? ${reason}`,
       });
-      sendSuccess(req, res, updated);
-    } catch (err) {
-      next(err);
-    }
+      sendSuccess(req,res,{_id:updated._id,payAtHomeAuthorized:authorized});
+    } catch(err){next(err)}
   },
 );
 
-/* -------------------------------------------------------------------------- */
 /* 2. Catalog Extensions (Recommended Toggle, Safe Delete, Order Builder)     */
 /* -------------------------------------------------------------------------- */
 
@@ -370,7 +364,7 @@ adminErpExtRouter.get(
           .sort({ pincode: 1 })
           .limit(300)
           .lean(),
-        CollectionAgentModel.find({ ...agentFilter, approvalStatus: 'APPROVED', agentType: 'PHLEBOTOMIST' })
+        CollectionAgentModel.find({ ...agentFilter, approvalStatus: 'APPROVED', agentType: 'PHLEBOTOMIST',kycVerified:true,availability:'ONLINE',qualification:/\S/ })
           .select('fullName city state zone pincodes availability')
           .sort({ availability: 1, fullName: 1 })
           .lean(),
@@ -1110,8 +1104,8 @@ adminErpExtRouter.patch(
       if (!isResourceInRegion(req.principal, doc)) {
         throw new AppError('Lead is outside your assigned region', 403, 'FORBIDDEN_REGION');
       }
-      doc.status = status;
-      if (bookingNumber) doc.bookingNumber = bookingNumber;
+      if(status==='CONVERTED'||doc.status==='CONVERTED'||bookingNumber)throw new AppError('Conversion requires booking creation',409,'INVALID_LEAD');
+      doc.status=status;
       await doc.save();
 
       await recordAuditLog(req, {

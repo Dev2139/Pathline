@@ -1,3 +1,4 @@
+import {downloadRows,groupOrders,istDay} from '../../utils/operations.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -46,7 +47,7 @@ function toEnterpriseTone(
 
 function getTodayIso(): string {
   const now = new Date();
-  return now.toISOString().slice(0, 10);
+  return istDay(now);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -86,7 +87,7 @@ export const PatientBookingsErpPage: React.FC = () => {
   const { adminApi, onNavigate } = useAdminPortal();
   const qc = useQueryClient();
 
-  const [viewMode, setViewMode] = useState<'ALL_ORDERS' | 'PATIENT_WISE'>('ALL_ORDERS');
+  const [viewMode, setViewMode] = useState<'ALL_ORDERS' | 'PATIENT_WISE'>('PATIENT_WISE');
   const [timeframe, setTimeframe] = useState<'ALL' | 'TODAY' | 'WEEK' | 'MONTH'>('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -95,10 +96,23 @@ export const PatientBookingsErpPage: React.FC = () => {
   const [nextStage, setNextStage] = useState('');
   const [stageNote, setStageNote] = useState('');
 
-  const { data: bookings = [], isLoading } = useQuery({
-    queryKey: ['admin', 'bookings', statusFilter],
-    queryFn: () =>
-      adminApi.getBookings(statusFilter !== 'ALL' ? { status: statusFilter } : undefined),
+  const [pin,setPin]=useState('');
+  const [agent,setAgent]=useState('');
+  const [page,setPage]=useState(0);
+  const [ascending,setAscending]=useState(false);
+  useEffect(()=>setPage(0),[pin,agent,timeframe,search,statusFilter,ascending]);
+  const { data: bookings = [], isLoading,isError,refetch } = useQuery({
+    queryKey: ['admin', 'bookings','directory',statusFilter],
+    queryFn: async ({signal})=>{
+      const rows:BookingRecord[]=[];
+      for(let page=1;!signal.aborted;page++){
+        const batch=await adminApi.getBookings({status:statusFilter,page});
+        if(page>1 && batch[0]?._id===rows[0]?._id)break;
+        rows.push(...batch);
+        if(batch.length<100)break;
+      }
+      return Array.from(new Map(rows.map(row=>[row._id,row])).values());
+    }
   });
 
   const { data: agents = [] } = useQuery({
@@ -115,7 +129,7 @@ export const PatientBookingsErpPage: React.FC = () => {
       bookingId: string;
       agentId: string;
       allowReassign: boolean;
-    }) => adminApi.assignAgent(bookingId, agentId, allowReassign),
+    }) => adminApi.assignAgent(bookingId, agentId, allowReassign,allowReassign?window.prompt('Reason for reassignment')?.trim()??'':undefined),
     onSuccess: (updated) => {
       toast.success(`Assigned phlebotomist to ${updated.bookingNumber}`);
       setSelectedOrder(updated);
@@ -148,57 +162,19 @@ export const PatientBookingsErpPage: React.FC = () => {
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
     const todayIso = getTodayIso();
-    const weekAgo = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
-    const monthPrefix = todayIso.slice(0, 7);
-
-    return bookings.filter((b) => {
-      if (timeframe === 'TODAY' && b.appointmentDate !== todayIso) return false;
-      if (timeframe === 'WEEK' && b.appointmentDate < weekAgo) return false;
-      if (timeframe === 'MONTH' && !b.appointmentDate.startsWith(monthPrefix)) return false;
-      if (!q) return true;
-      return (
-        b.bookingNumber.toLowerCase().includes(q) ||
-        b.customerName.toLowerCase().includes(q) ||
-        b.patientName.toLowerCase().includes(q) ||
-        b.customerPhoneMasked.toLowerCase().includes(q) ||
-        b.pincode.includes(q) ||
-        b.laboratoryName.toLowerCase().includes(q)
-      );
+    const monday=new Date(todayIso);
+    monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
+    return bookings.filter(b=>{
+      const day=b.createdAt?istDay(new Date(b.createdAt)):b.appointmentDate;
+      if(timeframe==='TODAY' && day!==todayIso)return false;
+      if(timeframe==='WEEK' && day<istDay(monday))return false;
+      if(timeframe==='MONTH' && day.slice(0,7)!==todayIso.slice(0,7))return false;
+      if(!b.pincode.startsWith(pin)||agent && b.assignedAgentId!==agent)return false;
+      return !q || [b.bookingNumber,b.customerName,b.patientName,b.customerId,b.phone,b.email,b.customerPhoneMasked,b.pincode,b.laboratoryName,...(b.patients??[]).flatMap(p=>[p.fullName,p.patientId])].some(value=>value?.toLowerCase().includes(q));
     });
-  }, [bookings, search, timeframe]);
-
-  const patientGroups = useMemo(() => {
-    const grouped = new Map<
-      string,
-      {
-        key: string;
-        patientName: string;
-        customerName: string;
-        phoneMasked: string;
-        city: string;
-        pincode: string;
-        orders: BookingRecord[];
-        totalSpentPaise: number;
-      }
-    >();
-    for (const o of filteredOrders) {
-      const k = `${o.customerPhoneMasked}-${o.patientName || o.customerName}`;
-      const cur = grouped.get(k) ?? {
-        key: k,
-        patientName: o.patientName || o.customerName,
-        customerName: o.customerName,
-        phoneMasked: o.customerPhoneMasked,
-        city: o.city,
-        pincode: o.pincode,
-        orders: [],
-        totalSpentPaise: 0,
-      };
-      cur.orders.push(o);
-      cur.totalSpentPaise += o.totalPaise || 0;
-      grouped.set(k, cur);
-    }
-    return Array.from(grouped.values());
-  }, [filteredOrders]);
+  },[bookings,search,timeframe,pin,agent]);
+  const patientGroups=useMemo(()=>groupOrders(filteredOrders),[filteredOrders]);
+  const exportOrders=(excel:boolean)=>downloadRows('pathline-bookings',[['Booking','Date','Patient','PIN','Lab','Technician','Status','Payment','INR'],...filteredOrders.map(row=>[row.bookingNumber,row.createdAt,row.patientName,row.pincode,row.laboratoryName,row.assignedAgentName,row.status,row.paymentStatus,row.totalPaise/100])],excel);
 
   const approvedPhlebos = useMemo(
     () =>
@@ -224,22 +200,25 @@ export const PatientBookingsErpPage: React.FC = () => {
         <div>
           <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#101828]">
             <ClipboardList className="h-6 w-6 text-[#1D4ED8]" />
-            Patient Bookings &amp; Order Management
+            Patient-wise Test Bookings &amp; Logistics
           </h1>
           <p className="text-xs text-[#667085]">
-            Inspect orders in Patient-wise or Order-wise layout, assign PIN-matched phlebotomists, and drive status transitions.
+            Browse orders organized by patient for easy search and single-click access to all history.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void adminApi.exportStateCsv('bookings')}
+            onClick={() => exportOrders(false)}
           >
             <Download className="mr-1.5 h-3.5 w-3.5" /> Export Bookings CSV
           </Button>
-          <Button
-            size="sm"
+          <Button variant="outline" size="sm" onClick={()=>exportOrders(true)}>Excel</Button>
+          <Button variant="outline" size="sm" onClick={()=>onNavigate('reports')}>Reports Vault</Button>
+          <Button variant="outline" size="sm" onClick={()=>onNavigate('activity-logs')}>Activity &amp; Audit Logs</Button>
+          <Button size="sm"
+
             className="bg-[#FFCC00] font-bold text-[#101828] hover:bg-[#F5B800]"
             onClick={() => onNavigate('book-order')}
           >
@@ -317,10 +296,14 @@ export const PatientBookingsErpPage: React.FC = () => {
               </option>
             ))}
           </select>
+          <input className="h-9 rounded-xl border px-3 text-xs" placeholder="PIN territory" value={pin} maxLength={6} onChange={e=>setPin(e.target.value.replace(/\D/g,''))}/>
+          <select className="h-9 rounded-xl border px-3 text-xs" aria-label="Technician" value={agent} onChange={e=>setAgent(e.target.value)}><option value="">All technicians</option>{agents.map(a=><option key={a._id} value={a._id}>{a.fullName}</option>)}</select>
+          <Button variant="outline" size="sm" onClick={()=>{setPin('');setAgent('');setTimeframe('ALL');setSearch('');setStatusFilter('ALL')}}>Reset filters</Button>
         </div>
       </div>
+      {isError?<Button onClick={()=>void refetch()}>Loading failed. Retry</Button>:isLoading?<div className="h-32 animate-pulse rounded-xl bg-white" role="status">Loading bookings?</div>:!filteredOrders.length?<p>No matching bookings</p>:null}
+      {viewMode==='ALL_ORDERS' && <div className="flex gap-3 items-center text-xs"><Button variant="outline" size="sm" onClick={()=>setAscending(!ascending)}>{ascending?'Oldest first':'Newest first'}</Button><Button size="sm" disabled={!page} onClick={()=>setPage(page-1)}>Previous</Button>Page {page+1}<Button size="sm" disabled={(page+1)*25>=filteredOrders.length} onClick={()=>setPage(page+1)}>Next</Button></div>}
 
-      {/* Patient-wise View */}
       {viewMode === 'PATIENT_WISE' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {patientGroups.map((pg) => (
@@ -328,7 +311,8 @@ export const PatientBookingsErpPage: React.FC = () => {
               <div className="flex items-start justify-between gap-2 border-b border-[#E4E7EC] pb-3">
                 <div>
                   <p className="font-heading text-sm font-extrabold text-[#101828]">
-                    {pg.patientName}
+                    <span className="mr-2 inline-grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-teal-800">{pg.patientName.split(' ').slice(0,2).map(x=>x[0]).join('')}</span>{pg.patientName}
+                    <small className="block font-mono">{pg.key.startsWith('unlinked-')?'Patient ID unavailable':pg.key}</small>{pg.orders[0]?.email}
                   </p>
                   <p className="text-xs text-[#667085]">
                     {pg.phoneMasked} • {pg.city} (PIN {pg.pincode})
@@ -343,7 +327,8 @@ export const PatientBookingsErpPage: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <div className="mt-3 space-y-2">
+              <p className="mt-3 text-xs">Latest {pg.orders[0]?.createdAt?.slice(0,10)} ? {pg.orders.filter(x=>x.status==='COMPLETED').length} completed ? {pg.orders.filter(x=>!['CANCELLED','COMPLETED'].includes(x.status)).length} pending</p>
+              <details className="mt-3 space-y-2"><summary className="cursor-pointer text-sm font-bold text-teal-700">View Orders</summary>
                 {pg.orders.map((ord) => {
                   const st = formatLifecycleStatus(ord.status);
                   return (
@@ -368,7 +353,7 @@ export const PatientBookingsErpPage: React.FC = () => {
                     </div>
                   );
                 })}
-              </div>
+              </details>
             </div>
           ))}
         </div>
@@ -402,7 +387,7 @@ export const PatientBookingsErpPage: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredOrders.map((b) => {
+                (ascending?[...filteredOrders].reverse():filteredOrders).slice(page*25,page*25+25).map((b) => {
                   const st = formatLifecycleStatus(b.status);
                   return (
                     <tr key={b._id} className="hover:bg-[#FFF9E5]/40">
@@ -485,7 +470,10 @@ export const PatientBookingsErpPage: React.FC = () => {
               </p>
               <p className="font-semibold text-[#101828]">
                 Items: {selectedOrder.testsSummary.join(', ')} • Total{' '}
-                {formatInr(selectedOrder.totalPaise)} ({selectedOrder.paymentStatus})
+                {formatInr(selectedOrder.totalPaise)} ({selectedOrder.paymentStatus} ? {selectedOrder.manualPayment||selectedOrder.paymentCollectionMode||'?'})
+              </p>
+              {selectedOrder.statusHistory?.map((h,i)=><div key={i}>{formatIstDateTime(h.timestamp)} ? {h.to} {h.reason}</div>)}
+              <p>{selectedOrder.assignedAgentName}
               </p>
             </div>
 
@@ -583,7 +571,7 @@ export const PatientBookingsErpPage: React.FC = () => {
                       size="sm"
                       variant="outline"
                       disabled={
-                        !nextStage ||
+                        !nextStage || stageNote.trim().length<3 ||
                         nextStage === selectedOrder.status ||
                         transitionMutation.isPending
                       }
@@ -612,16 +600,7 @@ export const PatientBookingsErpPage: React.FC = () => {
 /* 2. 2-Step Order Builder (Book Patient Order)                               */
 /* -------------------------------------------------------------------------- */
 
-const SLOT_OPTIONS = [
-  '06:30 - 07:30',
-  '07:30 - 08:30',
-  '08:30 - 09:30',
-  '09:30 - 10:30',
-  '11:00 - 12:00',
-  '14:00 - 15:00',
-  '17:00 - 18:00',
-];
-
+type ManualMode='CASH_PAID'|'MANUAL_UPI'|'PAY_AT_COLLECTION';
 export const BookPatientOrderErpPage: React.FC = () => {
   const { adminApi, user, onNavigate } = useAdminPortal();
   const qc = useQueryClient();
@@ -633,18 +612,24 @@ export const BookPatientOrderErpPage: React.FC = () => {
   const [selectedTestIds, setSelectedTestIds] = useState<string[]>([]);
   const [createdOrder, setCreatedOrder] = useState<BookingRecord | null>(null);
 
+  const [submissionKey,setKey]=useState(()=>crypto.randomUUID());
+  const [source,setSource]=useState<string>();
+  const [receipt,setReceipt]=useState('');
+  const [email,setEmail]=useState('');
+  const [lookup,setLookup]=useState('');
+  const {data:matches=[]}=useQuery({queryKey:['admin','patients','lookup',lookup],enabled:lookup.trim().length>=3,queryFn:()=>adminApi.getPatients(lookup)});
   const [patientForm, setPatientForm] = useState({
     customerName: '',
     patientName: '',
     phone: '',
-    state: user.assignedStates[0] ?? 'Delhi',
-    city: 'New Delhi',
-    pincode: '110059',
+    state: user.assignedStates[0] ?? '',
+    city: '',
+    pincode: '',
     addressSummary: '',
     laboratoryName: '',
     appointmentDate: getTodayIso(),
-    appointmentSlot: '07:30 - 08:30',
-    paymentMode: 'PAY_AT_COLLECTION' as 'PREPAID' | 'PAY_AT_COLLECTION',
+    appointmentSlot: '',
+    paymentMode: 'PAY_AT_COLLECTION' as ManualMode,
     assignedAgentId: '',
   });
 
@@ -653,6 +638,7 @@ export const BookPatientOrderErpPage: React.FC = () => {
       const raw = window.sessionStorage.getItem('pathline_prefill_order');
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<CallbackRecord>;
+        setSource(parsed._id);setEmail(parsed.email??'');
         window.sessionStorage.removeItem('pathline_prefill_order');
         setPatientForm((f) => ({
           ...f,
@@ -662,7 +648,7 @@ export const BookPatientOrderErpPage: React.FC = () => {
           state: parsed.state || f.state,
           city: parsed.city || f.city,
           pincode: parsed.pincode || f.pincode,
-          addressSummary: parsed.otherRequirements || f.addressSummary,
+          addressSummary: parsed.address || f.addressSummary,
           appointmentDate: parsed.preferredDate || f.appointmentDate,
         }));
       }
@@ -715,7 +701,9 @@ export const BookPatientOrderErpPage: React.FC = () => {
       const maskedPhone =
         digits.length >= 6 ? `${digits.slice(0, 2)}XXXX${digits.slice(-4)}` : patientForm.phone;
 
+      if(patientForm.paymentMode!=='PAY_AT_COLLECTION'&&!window.confirm(patientForm.paymentMode==='CASH_PAID'?'Confirm cash received and receipt issued?':'Record UTR for verification? Payment will remain pending.'))throw new Error('Cancelled');
       return adminApi.createManualBooking({
+        submissionKey,sourceCallbackId:source,email:email||undefined,confirmed:true,receipt:patientForm.paymentMode==='PAY_AT_COLLECTION'?undefined:receipt,
         customerName: patientForm.customerName.trim(),
         customerPhone: /^[6-9]\d{9}$/.test(digits) ? digits : undefined,
         customerPhoneMasked: maskedPhone,
@@ -737,7 +725,7 @@ export const BookPatientOrderErpPage: React.FC = () => {
     },
     onSuccess: (booking) => {
       toast.success(`Order ${booking.bookingNumber} booked and routed!`);
-      setCreatedOrder(booking);
+      setCreatedOrder(booking);void qc.invalidateQueries({queryKey:['admin','callbacks']});
       void qc.invalidateQueries({ queryKey: ['admin', 'bookings'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
     },
@@ -761,15 +749,15 @@ export const BookPatientOrderErpPage: React.FC = () => {
   const toggleTest = (id: string) =>
     setSelectedTestIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const prioritizedAgents = useMemo(() => {
-    const cleanPin = patientForm.pincode.trim();
-    return [...agents].sort((a, b) => {
-      const aMatch = (a.pincodes ?? []).includes(cleanPin) ? 0 : 1;
-      const bMatch = (b.pincodes ?? []).includes(cleanPin) ? 0 : 1;
-      return aMatch - bMatch;
-    });
-  }, [agents, patientForm.pincode]);
-
+  const labId=labs.find(l=>l.name===patientForm.laboratoryName)?._id??'';
+  const {data:slots=[]}=useQuery({queryKey:['admin','slots',labId,patientForm.appointmentDate,patientForm.pincode],enabled:!!labId&&patientForm.pincode.length===6,queryFn:()=>adminApi.availableSlots(labId,patientForm.appointmentDate,patientForm.pincode)});
+  const slotOptions=slots.filter(s=>{
+    const instant=(v:string)=>Date.parse(patientForm.appointmentDate+'T'+v+':00+05:30');
+    return s.isActive&&s.bookedCount+s.reservedCount<s.capacity&&instant(s.startTime)>Date.now()&&instant(s.endTime)-instant(s.startTime)===3600000;
+  }).map(s=>s.startTime+' - '+s.endTime);
+  const prioritizedAgents=agents.filter(a=>a.pincodes.includes(patientForm.pincode)&&a.availability==='ONLINE');
+  const names=[...selectedPackages.flatMap(p=>p.includedTestNames??[]),...selectedTests.map(t=>t.name)].map(n=>n.trim().toLowerCase());
+  const overlaps=names.filter((n,i)=>names.indexOf(n)!==i);
   if (createdOrder) {
     return (
       <div className="mx-auto max-w-2xl rounded-2xl border border-[#A7F3D0] bg-white p-8 text-center shadow-sm">
@@ -788,7 +776,7 @@ export const BookPatientOrderErpPage: React.FC = () => {
           <Button
             variant="outline"
             onClick={() => {
-              setCreatedOrder(null);
+              setCreatedOrder(null);setKey(crypto.randomUUID());setSource(undefined);setReceipt('');setEmail('');
               setSelectedPkgIds([]);
               setSelectedTestIds([]);
               setStep(1);
@@ -813,10 +801,11 @@ export const BookPatientOrderErpPage: React.FC = () => {
         <div>
           <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#101828]">
             <ShoppingCart className="h-6 w-6 text-[#A16207]" />
-            Book Patient Diagnostic Order
+            Internal Diagnostic Package &amp; Test Booking
           </h1>
           <p className="text-xs text-[#667085]">
-            Create doorstep phlebotomy orders for callbacks or walk-in patients with real-time pricing and PIN agent dispatch.
+            Book health packages and individual tests on behalf of patients with technician allotment and payment confirmation.
+            <button className="block py-2 font-bold text-teal-700" onClick={()=>onNavigate('bookings')}>Back to Patient Bookings</button>
           </p>
         </div>
 
@@ -967,6 +956,8 @@ export const BookPatientOrderErpPage: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-white p-5 text-xs shadow-sm">
+              {!source && <><input placeholder="Find registered account (3+ characters)" className="w-full rounded-xl border p-3" value={lookup} onChange={e=>setLookup(e.target.value)}/>{matches.slice(0,6).map(p=><button key={p._id} className="block text-teal-700" onClick={()=>{setLookup('');setEmail(p.email??'');setPatientForm(f=>({...f,phone:p.phone,customerName:p.fullName??'',patientName:p.fullName??'',city:p.city??'',state:p.state??'',addressSummary:p.addressSummary??'',pincode:p.primaryPincode??''}))}}>{p.fullName} ? {p.phone}</button>)}</>}
+              <input type="email" placeholder="Email (optional for new account)" className="w-full rounded-xl border p-3" value={email} onChange={e=>setEmail(e.target.value)}/>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <label className="block font-semibold text-[#344054]">Customer Account Name</label>
@@ -975,7 +966,7 @@ export const BookPatientOrderErpPage: React.FC = () => {
                     onChange={(e) =>
                       setPatientForm((f) => ({ ...f, customerName: e.target.value }))
                     }
-                    placeholder="Mohit Rathore"
+                    placeholder="Account holder"
                     className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
                   />
                 </div>
@@ -995,7 +986,7 @@ export const BookPatientOrderErpPage: React.FC = () => {
                   <input
                     value={patientForm.phone}
                     onChange={(e) => setPatientForm((f) => ({ ...f, phone: e.target.value }))}
-                    placeholder="8178607034"
+                    placeholder="10-digit mobile"
                     className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 font-mono"
                   />
                 </div>
@@ -1072,7 +1063,7 @@ export const BookPatientOrderErpPage: React.FC = () => {
                   <label className="block font-semibold text-[#344054]">Collection Date</label>
                   <input
                     type="date"
-                    value={patientForm.appointmentDate}
+                    min={getTodayIso()} value={patientForm.appointmentDate}
                     onChange={(e) =>
                       setPatientForm((f) => ({ ...f, appointmentDate: e.target.value }))
                     }
@@ -1088,7 +1079,7 @@ export const BookPatientOrderErpPage: React.FC = () => {
                     }
                     className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
                   >
-                    {SLOT_OPTIONS.map((sl) => (
+                    <option value="">Select available slot</option>{slotOptions.map((sl) => (
                       <option key={sl} value={sl}>
                         {sl}
                       </option>
@@ -1100,19 +1091,9 @@ export const BookPatientOrderErpPage: React.FC = () => {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block font-semibold text-[#344054]">Payment Mode</label>
-                  <select
-                    value={patientForm.paymentMode}
-                    onChange={(e) =>
-                      setPatientForm((f) => ({
-                        ...f,
-                        paymentMode: e.target.value as 'PREPAID' | 'PAY_AT_COLLECTION',
-                      }))
-                    }
-                    className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
-                  >
-                    <option value="PAY_AT_COLLECTION">Pay at Home Collection (Cash / UPI)</option>
-                    <option value="PREPAID">Prepaid (Authorized)</option>
-                  </select>
+                  {(['PAY_AT_COLLECTION','CASH_PAID','MANUAL_UPI'] as const).map((mode,i)=><label key={mode} className="mt-2 block rounded-xl border p-3"><input type="radio" name="mode" checked={patientForm.paymentMode===mode} onChange={()=>{setReceipt('');setPatientForm(f=>({...f,paymentMode:mode}))}}/> {['Cash / UPI at Home','Cash (Paid)','Manual UPI / UTR ? pending verification'][i]}</label>)}
+                  <label className="mt-2 block rounded-xl border p-3 text-slate-500"><input type="radio" disabled/> Online payment unavailable</label>
+                  {patientForm.paymentMode!=='PAY_AT_COLLECTION'&&<input className="mt-2 rounded-xl border p-3" placeholder="Receipt number / UTR" value={receipt} onChange={e=>setReceipt(e.target.value)}/>}
                 </div>
                 <div>
                   <label className="block font-semibold text-[#344054]">
@@ -1146,8 +1127,9 @@ export const BookPatientOrderErpPage: React.FC = () => {
         <div className="lg:col-span-4">
           <div className="rounded-2xl border border-[#FDE68A] bg-[#FFFCF2] p-5 text-xs shadow-sm">
             <h2 className="font-heading text-base font-extrabold text-[#101828]">
-              Order Summary ({selectedPackages.length + selectedTests.length} Items)
+              Order Pricing Summary ({selectedPackages.length + selectedTests.length} Items)
             </h2>
+            {!!overlaps.length&&<p role="alert" className="text-amber-800">Overlapping tests ? {overlaps.join(", ")}</p>}
             <div className="mt-3 max-h-56 space-y-2 overflow-y-auto">
               {selectedPackages.length === 0 && selectedTests.length === 0 ? (
                 <p className="text-[#667085]">Select health packages or pathology tests on the left.</p>
@@ -1207,13 +1189,14 @@ export const BookPatientOrderErpPage: React.FC = () => {
                     className="w-full bg-[#FFCC00] font-bold text-[#101828]"
                     disabled={
                       !patientForm.customerName.trim() ||
-                      !patientForm.phone.trim() ||
+                      !/^[6-9]\d{9}$/.test(patientForm.phone) || !slotOptions.includes(patientForm.appointmentSlot) || !names.length&&!selectedPackages.length || (patientForm.paymentMode!=='PAY_AT_COLLECTION'&&receipt.trim().length<4) ||
+
                       !patientForm.addressSummary.trim() ||
                       createOrderMutation.isPending
                     }
                     onClick={() => createOrderMutation.mutate()}
                   >
-                    {createOrderMutation.isPending ? 'Creating Order...' : 'Confirm & Create Order'}
+                    {createOrderMutation.isPending ? 'Creating Order...' : 'Confirm / Create Patient Booking'}
                   </Button>
                   <Button
                     size="sm"
@@ -1237,17 +1220,18 @@ export const BookPatientOrderErpPage: React.FC = () => {
 /* 3. Prescriptions & Callback Appointments Queue                             */
 /* -------------------------------------------------------------------------- */
 
-export const PrescriptionsAppointmentsPage: React.FC = () => {
+export const PrescriptionsAppointmentsPage: React.FC<{appointments?:boolean}> = ({appointments=false}) => {
   const { adminApi, onNavigate } = useAdminPortal();
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
-  const { data: callbacks = [], isLoading } = useQuery({
+  const { data: leads = [], isLoading } = useQuery({
     queryKey: ['admin', 'callbacks'],
     queryFn: adminApi.getCallbacks,
   });
 
+  const callbacks=leads.filter(c=>appointments?!c.prescriptionId:!!c.prescriptionId);
   const statusMutation = useMutation({
     mutationFn: ({
       id,
@@ -1271,7 +1255,7 @@ export const PrescriptionsAppointmentsPage: React.FC = () => {
       return (
         c.requestCode.toLowerCase().includes(q) ||
         c.fullName.toLowerCase().includes(q) ||
-        c.phone.includes(q) ||
+        c.phone.includes(q) || [c.city,c.pincode,c.email].some(v=>v?.toLowerCase().includes(q)) ||
         (c.testOrPackage ?? '').toLowerCase().includes(q)
       );
     });
@@ -1291,7 +1275,7 @@ export const PrescriptionsAppointmentsPage: React.FC = () => {
       <div>
         <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#101828]">
           <CalendarClock className="h-6 w-6 text-[#A16207]" />
-          Prescriptions &amp; Health Advisor Callbacks
+          {appointments?'Appointments':'Prescriptions'}
         </h1>
         <p className="text-xs text-[#667085]">
           Follow up on callback leads and prescription uploads, contact via WhatsApp, and convert directly into bookings.
@@ -1402,7 +1386,7 @@ export const PrescriptionsAppointmentsPage: React.FC = () => {
                     >
                       <option value="PENDING">PENDING</option>
                       <option value="CONTACTED">CONTACTED</option>
-                      <option value="CONVERTED">CONVERTED</option>
+                      {c.status==="CONVERTED"&&<option value="CONVERTED">CONVERTED</option>}
                       <option value="CLOSED">CLOSED</option>
                     </select>
                   </td>
@@ -1436,7 +1420,7 @@ export const PrescriptionsAppointmentsPage: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* 4. PHI-Safe Diagnostic Report Vault                                        */
+/* 4. PHI-Safe Upload Reports (PDF)                                        */
 /* -------------------------------------------------------------------------- */
 
 export const ReportVaultErpPage: React.FC = () => {
@@ -1476,7 +1460,7 @@ export const ReportVaultErpPage: React.FC = () => {
         <div>
           <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#101828]">
             <FileText className="h-6 w-6 text-[#047857]" />
-            Diagnostic Report Vault
+            Upload Reports (PDF)
           </h1>
           <p className="text-xs text-[#667085]">
             Monitor lab report publication versions and trigger patient SMS/App delivery notifications (PHI payload protected).
