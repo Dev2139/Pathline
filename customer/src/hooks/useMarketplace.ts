@@ -1,3 +1,4 @@
+import { useAuthStore } from '../stores/authStore';
 import { useQuery } from '@tanstack/react-query';
 import { marketplaceService } from '../services/marketplaceService';
 import type { CategoryType, PackageSortOption } from '../types/marketplace';
@@ -97,16 +98,21 @@ export function useLabBySlug(slug: string) {
 }
 
 export function useBookings() {
+  const account = useAuthStore((s) => s.user?.id);
   return useQuery({
-    queryKey: ['bookings'],
+    queryKey: ['bookings', account],
+    gcTime: 0,
     staleTime: 25_000,
     queryFn: () => marketplaceService.getBookings(),
   });
 }
 
 export function useReports() {
+  const account = useAuthStore((s) => s.user?.id);
   return useQuery({
-    queryKey: ['reports'],
+    queryKey: ['reports', account],
+    refetchInterval: 30000,
+    gcTime: 0,
     refetchOnMount: 'always',
     queryFn: () => marketplaceService.getReports(),
   });

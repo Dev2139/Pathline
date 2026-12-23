@@ -217,6 +217,7 @@ interface BackendBooking {
 }
 
 interface BackendReport {
+  signatoryName?: string;
   _id: string;
   reportNumber: string;
   bookingNumber: string;
@@ -1155,9 +1156,9 @@ export const marketplaceService = {
       patientName: r.patientReference,
       labName: r.laboratoryName,
       publishedAt: r.publishedAt ?? r.createdAt,
-      status: r.status === 'PUBLISHED' ? 'AVAILABLE' : 'PROCESSING',
+      status: ['PUBLISHED', 'CORRECTED'].includes(r.status) ? 'AVAILABLE' : 'PROCESSING',
       version: r.version,
-      signatoryName: 'Authorized Clinical Signatory',
+      signatoryName: r.signatoryName || 'Authorized Clinical Signatory',
     }));
   },
 
@@ -1172,9 +1173,9 @@ export const marketplaceService = {
       patientName: r.patientReference,
       labName: r.laboratoryName,
       publishedAt: r.publishedAt ?? r.createdAt,
-      status: r.status === 'PUBLISHED' ? 'AVAILABLE' : 'PROCESSING',
+      status: ['PUBLISHED', 'CORRECTED'].includes(r.status) ? 'AVAILABLE' : 'PROCESSING',
       version: r.version,
-      signatoryName: 'Authorized Clinical Signatory',
+      signatoryName: r.signatoryName || 'Authorized Clinical Signatory',
     };
   },
 

@@ -8,7 +8,6 @@ import {
   FileText,
   Lock,
   MapPin,
-  ShieldCheck,
   UserPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -227,6 +226,41 @@ export const AccountBookingDetailsPage: React.FC = () => {
   );
 };
 
+async function saveReport(id: string) {
+  try {
+    const blob = await marketplaceService.downloadAuthorizedReport(id);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'report-' + id + (blob.type.startsWith('text/plain') ? '.txt' : '.pdf');
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : 'Unable to download report.');
+  }
+}
+
+function ReportPreview({ id }: { id: string }) {
+  const [url, setUrl] = useState('');
+  const [failed, setFailed] = useState(false);
+  React.useEffect(() => {
+    let active = true;
+    let objectUrl = '';
+    marketplaceService.downloadAuthorizedReport(id).then((blob) => {
+      if (!active) return;
+      objectUrl = URL.createObjectURL(blob);
+      setUrl(objectUrl);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [id]);
+  if (failed) return <p role="alert">Preview unavailable. Try downloading the report.</p>;
+  if (!url) return <p role="status">Loading report...</p>;
+  return <iframe title="Laboratory report" src={url} className="h-[70vh] w-full rounded-xl border" />;
+}
+
 export const AccountReportsPage: React.FC = () => {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
@@ -290,19 +324,9 @@ export const AccountReportsPage: React.FC = () => {
                 </YellowButton>
                 <YellowButton
                   size="sm"
-                  onClick={() => {
-                    void marketplaceService
-                      .downloadAuthorizedReport(rep.id)
-                      .then((blob) => {
-                        const url = URL.createObjectURL(blob);
-                        window.open(url, '_blank', 'noopener,noreferrer');
-                      })
-                      .catch((err) =>
-                        toast.error(err instanceof Error ? err.message : 'PDF copy not uploaded yet.'),
-                      );
-                  }}
+                  onClick={() => void saveReport(rep.id)}
                 >
-                  <Download className="h-4 w-4" /> PDF
+                  <Download className="h-4 w-4" /> Download
                 </YellowButton>
               </div>
             </div>
@@ -315,14 +339,16 @@ export const AccountReportsPage: React.FC = () => {
 
 export const AccountReportViewerPage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
-  const { data: report } = useQuery({
-    queryKey: ['report', id],
+  const account = useAuthStore((s) => s.user?.id);
+  const { data: report, isPending } = useQuery({
+    queryKey: ['report', account, id],
+    gcTime: 0,
     queryFn: () => marketplaceService.getReportById(id),
   });
 
   return (
     <AccountLayout title="Secure Report Viewer">
-      {!report ? (
+      {isPending ? <p role="status">Loading report...</p> : !report ? (
         <EmptyState title="Report not found" description="Check your authorized report list." />
       ) : (
         <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 space-y-4">
@@ -335,32 +361,10 @@ export const AccountReportViewerPage: React.FC = () => {
             </div>
             <StatusBadge tone="success">Signed by {report.signatoryName}</StatusBadge>
           </div>
-          <div className="rounded-xl border border-dashed border-[#E4E7EC] bg-[#F8FAFC] p-8 text-center text-sm text-[#344054]">
-            <ShieldCheck className="mx-auto h-8 w-8 text-[#15803D]" />
-            <p className="mt-2 font-semibold text-[#101828]">
-              Authenticated Private PDF Access
-            </p>
-            <p className="mt-1 text-xs text-[#667085]">
-              Reports are encrypted at rest and accessible strictly to your authorized patient account.
-            </p>
-            <YellowButton
-              size="sm"
-              className="mt-4"
-              onClick={() => {
-                void marketplaceService
-                  .downloadAuthorizedReport(report.id)
-                  .then((blob) => {
-                    const url = URL.createObjectURL(blob);
-                    window.open(url, '_blank', 'noopener,noreferrer');
-                  })
-                  .catch((err) =>
-                    toast.error(err instanceof Error ? err.message : 'Digital PDF is not attached yet.'),
-                  );
-              }}
-            >
-              <Download className="h-4 w-4" /> Download Verified Report PDF
-            </YellowButton>
-          </div>
+          <ReportPreview key={account + ':' + report.id + ':' + report.version} id={report.id} />
+          <YellowButton size="sm" onClick={() => void saveReport(report.id)}>
+            <Download className="h-4 w-4" /> Download report
+          </YellowButton>
         </div>
       )}
     </AccountLayout>
