@@ -12,6 +12,8 @@ export interface SmsTemplateDefinition {
   dltTemplateName: string;
   dltTemplateId: string;
   approvedContent: string;
+  bhashApproved: boolean;
+  discrepancyNotes: string[];
   senderId: string;
   category: 'Health';
   templateType: 'Service Implicit';

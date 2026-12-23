@@ -216,12 +216,15 @@ export class BhashSMSProvider implements SMSProvider {
       };
     }
 
+    // Avoid double URL-encoding if approved DLT content stores %27 for apostrophe (e.g. "We%27ll")
+    const normalizedTextForQuery = input.text.replace(/%27/gi, "'");
+
     const params = new URLSearchParams({
       user: env.BHASH_USERNAME.trim(),
       pass: env.BHASH_PASSWORD ?? '',
       sender: input.senderId || env.BHASH_SENDER_ID || 'PATHLI',
       phone: phone10,
-      text: input.text,
+      text: normalizedTextForQuery,
       priority: env.BHASH_PRIORITY || 'ndnd',
       stype: env.BHASH_SMS_TYPE || 'normal',
     });

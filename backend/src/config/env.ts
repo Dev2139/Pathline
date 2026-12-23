@@ -63,29 +63,61 @@ const envSchema = z
     DLT_PE_ID: z.string().trim().default(''),
     DLT_TM_ID: z.string().trim().default('1002323364700339446'),
     DLT_CHAIN_ID: z.string().trim().default('1715378390245865802'),
-    DLT_TEMPLATE_PHLEBO_ASSIGNMENT: z.string().trim().default(''),
-    DLT_TEMPLATE_BOOKING_CONFIRMATION: z.string().trim().default(''),
-    DLT_TEMPLATE_REPORT_REMINDER: z.string().trim().default(''),
-    DLT_TEMPLATE_SAMPLE_PICK_OTP: z.string().trim().default(''),
-    DLT_TEMPLATE_REPORT_DELIVERY: z.string().trim().default(''),
-    DLT_TEMPLATE_BOOKING_CANCELLATION: z.string().trim().default(''),
-    DLT_TEMPLATE_COLLECTION_RESCHEDULED: z.string().trim().default(''),
-    DLT_TEMPLATE_SAMPLE_DROP_OTP: z.string().trim().default(''),
-    DLT_CONTENT_PHLEBO_ASSIGNMENT: z.string().trim().default(''),
-    DLT_CONTENT_BOOKING_CONFIRMATION: z.string().trim().default(''),
-    DLT_CONTENT_REPORT_REMINDER: z.string().trim().default(''),
+    DLT_TEMPLATE_PHLEBO_ASSIGNMENT: z.string().trim().default('1777179757761302504'),
+    DLT_TEMPLATE_BOOKING_CONFIRMATION: z.string().trim().default('1777179757720002951'),
+    DLT_TEMPLATE_REPORT_REMINDER: z.string().trim().default('1777179757674843182'),
+    DLT_TEMPLATE_SAMPLE_PICK_OTP: z.string().trim().default('1777179751617492491'),
+    DLT_TEMPLATE_REPORT_DELIVERY: z.string().trim().default('1777179751625148888'),
+    DLT_TEMPLATE_BOOKING_CANCELLATION: z.string().trim().default('1777179751631838603'),
+    DLT_TEMPLATE_COLLECTION_RESCHEDULED: z.string().trim().default('1777179751641225286'),
+    DLT_TEMPLATE_SAMPLE_DROP_OTP: z.string().trim().default('1777179748968523192'),
+    DLT_CONTENT_PHLEBO_ASSIGNMENT: z
+      .string()
+      .trim()
+      .default(
+        'Dear {{#alp#}, new sample collection assigned. Booking ID: {#alp#} Patient: {#alp#} Mobile: {#cbn#} Pickup Address: {#alp#} Pickup Time: {#alp#} Drop Location: {#alp#} Lab Address: {#alp#} Lab Contact: {#cbn#} Visit us on www.pathline.in',
+      ),
+    DLT_CONTENT_BOOKING_CONFIRMATION: z
+      .string()
+      .trim()
+      .default(
+        'Dear {#alp#}, your booking {#alp#} for {#alp#} is confirmed. Amount: Rs. {{1}}. Thanks for choosing us. Visit us www.pathline.in',
+      ),
+    DLT_CONTENT_REPORT_REMINDER: z
+      .string()
+      .trim()
+      .default(
+        'Dear {#alp#}, your reports for booking {#alp#} are under processing. We%27ll notify you when ready. Visit www.pathline.in',
+      ),
     DLT_CONTENT_SAMPLE_PICK_OTP: z
       .string()
       .trim()
-      .default('Dear {#alp#}, Sample Pickup OTP: {#num#}. Share only after collection. Visit us www.pathline.in'),
-    DLT_CONTENT_REPORT_DELIVERY: z.string().trim().default(''),
-    DLT_CONTENT_BOOKING_CANCELLATION: z.string().trim().default(''),
-    DLT_CONTENT_COLLECTION_RESCHEDULED: z.string().trim().default(''),
+      .default(
+        'Dear {#alp#}, Sample Pickup OTP: {{1}}. Share only after collection. Visit us www.pathline.in',
+      ),
+    DLT_CONTENT_REPORT_DELIVERY: z
+      .string()
+      .trim()
+      .default(
+        'Dear {#alp#}, reports for {#alp#} are ready. View/download: {#urg#} | Visit us www.pathline.in',
+      ),
+    DLT_CONTENT_BOOKING_CANCELLATION: z
+      .string()
+      .trim()
+      .default(
+        'Dear {#alp#}, your booking is cancelled. Refund, if applicable, will be processed within 24 hrs as per policy. Visit us www.pathline.in',
+      ),
+    DLT_CONTENT_COLLECTION_RESCHEDULED: z
+      .string()
+      .trim()
+      .default(
+        'Dear {#alp#}, booking {#alp#} rescheduled to {#alp#} at {#alp#}. Visit www.pathline.in',
+      ),
     DLT_CONTENT_SAMPLE_DROP_OTP: z
       .string()
       .trim()
       .default(
-        'Dear {#alp#}, your Sample receiving OTP is {#num#} Share it with the assigned phlebo only after sample receipt. Visit www.pathline.in',
+        'Dear {#alp#}, your Sample receiving OTP is {{1}} Share it with the assigned phlebo only after sample receipt. Visit www.pathline.in',
       ),
     OTP_HASH_SECRET: z.string().min(32).optional(),
     OTP_LENGTH: z.coerce.number().int().min(4).max(8).default(6),

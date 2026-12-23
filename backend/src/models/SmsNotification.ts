@@ -19,9 +19,10 @@ export type DltMappingStatus =
 
 export interface ISmsTemplateVariableDef {
   name: string;
-  type: 'ALP' | 'NUM';
+  type: 'ALP' | 'NUM' | 'CBN' | 'URG';
   maxLength: number;
   required: boolean;
+  allowDecimal?: boolean;
   description: string;
 }
 
@@ -30,6 +31,8 @@ export interface ISmsTemplate extends Document {
   dltTemplateName: string;
   dltTemplateId?: string;
   approvedContent?: string;
+  bhashApproved: boolean;
+  discrepancyNotes: string[];
   senderId: string;
   category: string;
   templateType: string;
@@ -64,6 +67,8 @@ const smsTemplateSchema = new Schema<ISmsTemplate>(
     dltTemplateName: { type: String, required: true, trim: true },
     dltTemplateId: { type: String, trim: true },
     approvedContent: { type: String, trim: true },
+    bhashApproved: { type: Boolean, default: true },
+    discrepancyNotes: { type: [String], default: [] },
     senderId: { type: String, default: 'PATHLI', trim: true },
     category: { type: String, default: 'Health' },
     templateType: { type: String, default: 'Service Implicit' },
@@ -71,9 +76,10 @@ const smsTemplateSchema = new Schema<ISmsTemplate>(
       type: [
         {
           name: { type: String, required: true },
-          type: { type: String, enum: ['ALP', 'NUM'], required: true },
+          type: { type: String, enum: ['ALP', 'NUM', 'CBN', 'URG'], required: true },
           maxLength: { type: Number, required: true, default: 30 },
           required: { type: Boolean, default: true },
+          allowDecimal: { type: Boolean, default: false },
           description: { type: String, default: '' },
         },
       ],

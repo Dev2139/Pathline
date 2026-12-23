@@ -4,7 +4,7 @@ import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { CustomerAccountModel } from '../../models/CustomerBooking.js';
 import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
-import { CollectionAgentModel } from '../../models/Partner.js';
+import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { normalizeIndianMobile10 } from './SMSConfigurationValidator.js';
 import { NotificationOutboxService } from './NotificationOutboxService.js';
 import { OTPService } from './OTPService.js';
@@ -44,6 +44,15 @@ export class NotificationEventHandler {
       const phone10 = await resolvePatientPhone(booking);
       if (!phone10) return;
 
+      const descriptionSource =
+        booking.packageSnapshot?.name ||
+        (booking.testsSummary?.length ? booking.testsSummary.join(', ') : 'Diagnostic Order');
+      const totalPaise = Number(booking.totalPaise ?? 0);
+      const amountInr =
+        totalPaise % 100 === 0
+          ? String(Math.round(totalPaise / 100))
+          : (totalPaise / 100).toFixed(2);
+
       const res = await NotificationOutboxService.enqueue({
         eventType: 'BOOKING_CONFIRMATION',
         templateKey: 'BOOKING_CONFIRMATION',
@@ -57,7 +66,8 @@ export class NotificationEventHandler {
         variables: {
           patientName: booking.patientName,
           bookingNumber: booking.bookingNumber,
-          appointmentWindow: `${booking.appointmentDate} ${booking.appointmentSlot}`,
+          bookingDescription: descriptionSource,
+          amountInr,
         },
       });
 
@@ -90,8 +100,38 @@ export class NotificationEventHandler {
       if (!booking || !agent || booking.status === 'CANCELLED') return;
       if (String(booking.assignedAgentId) !== String(agent._id)) return;
 
-      const phone10 = normalizeIndianMobile10(agent.phone);
-      if (!phone10) return;
+      const agentPhone10 = normalizeIndianMobile10(agent.phone);
+      if (!agentPhone10) return;
+
+      const [patientPhone10, lab] = await Promise.all([
+        resolvePatientPhone(booking),
+        booking.laboratoryId
+          ? LaboratoryModel.findById(booking.laboratoryId)
+              .select('name branchArea address city pincode contactPhone contactPersonMobile')
+              .lean()
+          : Promise.resolve(null),
+      ]);
+
+      const labContact10 = normalizeIndianMobile10(
+        lab?.contactPersonMobile ?? lab?.contactPhone ?? '',
+      );
+
+      if (!patientPhone10 || !labContact10) {
+        logger.warn(
+          {
+            bookingNumber: booking.bookingNumber,
+            hasPatientMobile: Boolean(patientPhone10),
+            hasLabContact: Boolean(labContact10),
+          },
+          'Skipping PHLEBO_ASSIGNMENT SMS: authoritative patient mobile or lab contact missing/invalid',
+        );
+        return;
+      }
+
+      const pickupAddress = `${booking.addressSummary}, ${booking.city} ${booking.pincode}`;
+      const labAddress =
+        lab?.address?.trim() ||
+        [lab?.branchArea, lab?.city ?? booking.city].filter(Boolean).join(', ');
 
       const rev = String(input.assignmentRevision ?? booking.acceptedAt?.getTime() ?? Date.now());
       const res = await NotificationOutboxService.enqueue({
@@ -102,13 +142,18 @@ export class NotificationEventHandler {
         bookingId: booking._id,
         bookingNumber: booking.bookingNumber,
         recipientRole: 'PHLEBOTOMIST',
-        recipientPhone: phone10,
+        recipientPhone: agentPhone10,
         idempotencyKey: `phlebo-assign:${String(booking._id)}:${String(agent._id)}:${rev}`,
         variables: {
           phleboName: agent.fullName,
           bookingNumber: booking.bookingNumber,
-          schedule: `${booking.appointmentDate} ${booking.appointmentSlot}`,
-          cityPin: `${booking.city} ${booking.pincode}`,
+          patientName: booking.patientName,
+          patientMobile: patientPhone10,
+          pickupAddress,
+          pickupTime: `${booking.appointmentDate} ${booking.appointmentSlot}`,
+          dropLocation: lab?.name || booking.laboratoryName,
+          labAddress,
+          labContact: labContact10,
         },
       });
 
@@ -133,7 +178,6 @@ export class NotificationEventHandler {
 
   static async onBookingCancelled(bookingId: mongoose.Types.ObjectId | string): Promise<void> {
     try {
-      // Invalidate all pending OTP challenges and cancel queued reminders first
       await OTPService.invalidateBookingOtps(bookingId, 'BOOKING_CANCELLED');
       await NotificationOutboxService.cancelPendingForBooking(bookingId, [
         'REPORT_REMINDER',
@@ -158,7 +202,6 @@ export class NotificationEventHandler {
         idempotencyKey: `booking-cancel:${String(booking._id)}`,
         variables: {
           patientName: booking.patientName,
-          bookingNumber: booking.bookingNumber,
         },
       });
 
@@ -208,7 +251,8 @@ export class NotificationEventHandler {
         variables: {
           patientName: booking.patientName,
           bookingNumber: booking.bookingNumber,
-          newSchedule: `${booking.appointmentDate} ${booking.appointmentSlot}`,
+          appointmentDate: booking.appointmentDate,
+          appointmentSlot: booking.appointmentSlot,
         },
       });
 
@@ -239,7 +283,6 @@ export class NotificationEventHandler {
         MedicalReportModel.findById(input.reportId).lean(),
       ]);
       if (!booking || !report) return;
-      // Strict clinical safety: never send report delivery notification for draft or unpublished reports
       if (report.status !== 'PUBLISHED' || report.resultsIsDraft) {
         return;
       }
@@ -251,6 +294,10 @@ export class NotificationEventHandler {
       const deliveryKey = input.redeliveryKey
         ? `report-delivery:${String(report._id)}:v${report.version ?? 1}:${input.redeliveryKey}`
         : `report-delivery:${String(report._id)}:v${report.version ?? 1}`;
+
+      const reportReference = report.testName
+        ? `${report.reportNumber} (${report.testName})`
+        : report.bookingNumber;
 
       const res = await NotificationOutboxService.enqueue({
         eventType: 'REPORT_DELIVERY',
@@ -264,7 +311,7 @@ export class NotificationEventHandler {
         idempotencyKey: deliveryKey,
         variables: {
           patientName: booking.patientName,
-          bookingNumber: booking.bookingNumber,
+          reportReference,
           reportUrl: createScopedReportLoginUrl(booking.bookingNumber, String(report._id)),
         },
       });
@@ -289,6 +336,7 @@ export class NotificationEventHandler {
     const intervalMs = env.REPORT_REMINDER_INTERVAL_HOURS * 3600 * 1000;
     const cutoff = new Date(Date.now() - intervalMs);
 
+    // Strictly target bookings genuinely under lab processing (not published or cancelled)
     const pendingBookings = await BookingModel.find({
       status: { $in: ['SAMPLE_RECEIVED', 'SAMPLE_ACCEPTED', 'PROCESSING', 'REPORT_UNDER_REVIEW'] },
       updatedAt: { $lte: cutoff },
@@ -303,12 +351,13 @@ export class NotificationEventHandler {
 
     let queued = 0;
     for (const b of pendingBookings) {
-      // Double check report isn't already published or cancelled
-      const publishedReport = await MedicalReportModel.exists({
-        bookingNumber: b.bookingNumber,
-        status: 'PUBLISHED',
-      });
-      if (publishedReport) continue;
+      const report = await MedicalReportModel.findOne({ bookingNumber: b.bookingNumber })
+        .select('status')
+        .lean();
+
+      if (report && ['PUBLISHED', 'WITHDRAWN', 'APPROVED'].includes(report.status)) {
+        continue;
+      }
 
       const phone10 = await resolvePatientPhone(b);
       if (!phone10) continue;

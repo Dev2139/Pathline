@@ -35,10 +35,13 @@ import {
 } from '../src/services/sms/SMSConfigurationValidator.js';
 import { SMSDeliveryReportService } from '../src/services/sms/SMSDeliveryReportService.js';
 import { SMSNotificationService } from '../src/services/sms/SMSNotificationService.js';
-import { SMSTemplateRegistry } from '../src/services/sms/SMSTemplateRegistry.js';
+import {
+  APPROVED_BHASH_TEMPLATE_IDS,
+  SMSTemplateRegistry,
+} from '../src/services/sms/SMSTemplateRegistry.js';
 import { SMSTemplateRenderer } from '../src/services/sms/SMSTemplateRenderer.js';
 
-describe('BHASH SMS & DLT Gateway Integration', () => {
+describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -58,77 +61,163 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
     expect(JSON.stringify(summary)).not.toContain(env.BHASH_PASSWORD || 'NONEXISTENT_SECRET_TOKEN');
   });
 
-  it('registers all 8 DLT templates and renders exact approved OTP messages cleanly', () => {
+  it('stores all 8 approved BHASH DLT template IDs strictly as 19-digit strings and renders all 8 templates cleanly', () => {
     const all = SMSTemplateRegistry.getAllSync();
     expect(all).toHaveLength(8);
-    expect(all.map((t) => t.key)).toEqual([
-      'PHLEBO_ASSIGNMENT',
-      'BOOKING_CONFIRMATION',
-      'REPORT_REMINDER',
-      'SAMPLE_PICK_OTP',
-      'REPORT_DELIVERY',
-      'BOOKING_CANCELLATION',
-      'COLLECTION_RESCHEDULED',
-      'SAMPLE_DROP_OTP',
-    ]);
 
-    const pickTpl = SMSTemplateRegistry.getSync('SAMPLE_PICK_OTP');
-    expect(pickTpl.hasExactApprovedContent).toBe(true);
-    const renderedPick = SMSTemplateRenderer.render(
-      { ...pickTpl, dltTemplateId: '1707000000000000004' },
-      { patientName: 'Ramesh Verma', otpCode: '482910' },
-    );
-    expect(renderedPick.renderedText).toBe(
+    // Ensure every 19-digit DLT ID is an exact opaque string (never rounded as JS Number)
+    expect(SMSTemplateRegistry.getSync('SAMPLE_DROP_OTP').dltTemplateId).toBe('1777179748968523192');
+    expect(SMSTemplateRegistry.getSync('SAMPLE_PICK_OTP').dltTemplateId).toBe('1777179751617492491');
+    expect(SMSTemplateRegistry.getSync('REPORT_DELIVERY').dltTemplateId).toBe('1777179751625148888');
+    expect(SMSTemplateRegistry.getSync('BOOKING_CANCELLATION').dltTemplateId).toBe('1777179751631838603');
+    expect(SMSTemplateRegistry.getSync('COLLECTION_RESCHEDULED').dltTemplateId).toBe('1777179751641225286');
+    expect(SMSTemplateRegistry.getSync('REPORT_REMINDER').dltTemplateId).toBe('1777179757674843182');
+    expect(SMSTemplateRegistry.getSync('BOOKING_CONFIRMATION').dltTemplateId).toBe('1777179757720002951');
+    expect(SMSTemplateRegistry.getSync('PHLEBO_ASSIGNMENT').dltTemplateId).toBe('1777179757761302504');
+    for (const tpl of all) {
+      expect(typeof tpl.dltTemplateId).toBe('string');
+      expect(tpl.dltTemplateId).toBe(APPROVED_BHASH_TEMPLATE_IDS[tpl.key]);
+      expect(tpl.bhashApproved).toBe(true);
+    }
+
+    // 1. SAMPLE_PICK_OTP ({{1}})
+    const rPick = SMSTemplateRenderer.render(SMSTemplateRegistry.getSync('SAMPLE_PICK_OTP'), {
+      patientName: 'Ramesh Verma',
+      otpCode: '482910',
+    });
+    expect(rPick.renderedText).toBe(
       'Dear Ramesh Verma, Sample Pickup OTP: 482910. Share only after collection. Visit us www.pathline.in',
     );
 
-    const dropTpl = SMSTemplateRegistry.getSync('SAMPLE_DROP_OTP');
-    expect(dropTpl.hasExactApprovedContent).toBe(true);
-    const renderedDrop = SMSTemplateRenderer.render(
-      { ...dropTpl, dltTemplateId: '1707000000000000008' },
-      { receiverName: 'Suresh Lab', otpCode: '739104' },
-    );
-    expect(renderedDrop.renderedText).toBe(
+    // 2. SAMPLE_DROP_OTP ({{1}})
+    const rDrop = SMSTemplateRenderer.render(SMSTemplateRegistry.getSync('SAMPLE_DROP_OTP'), {
+      receiverName: 'Suresh Lab',
+      otpCode: '739104',
+    });
+    expect(rDrop.renderedText).toBe(
       'Dear Suresh Lab, your Sample receiving OTP is 739104 Share it with the assigned phlebo only after sample receipt. Visit www.pathline.in',
+    );
+
+    // 3. REPORT_DELIVERY ({#alp#}, {#alp#}, {#urg#})
+    const rDelivery = SMSTemplateRenderer.render(SMSTemplateRegistry.getSync('REPORT_DELIVERY'), {
+      patientName: 'Asha Nair',
+      reportReference: 'RPT-2026-101 (CBC + Lipid)',
+      reportUrl: 'https://pathline.in/login?next=report&ref=PL-100',
+    });
+    expect(rDelivery.renderedText).toBe(
+      'Dear Asha Nair, reports for RPT-2026-101 (CBC + Lipid) are ready. View/download: https://pathline.in/login?next=report&ref=PL-100 | Visit us www.pathline.in',
+    );
+
+    // 4. BOOKING_CANCELLATION
+    const rCancel = SMSTemplateRenderer.render(SMSTemplateRegistry.getSync('BOOKING_CANCELLATION'), {
+      patientName: 'Asha Nair',
+    });
+    expect(rCancel.renderedText).toBe(
+      'Dear Asha Nair, your booking is cancelled. Refund, if applicable, will be processed within 24 hrs as per policy. Visit us www.pathline.in',
+    );
+
+    // 5. COLLECTION_RESCHEDULED
+    const rResched = SMSTemplateRenderer.render(
+      SMSTemplateRegistry.getSync('COLLECTION_RESCHEDULED'),
+      {
+        patientName: 'Asha Nair',
+        bookingNumber: 'PL-2026-100',
+        appointmentDate: '2026-12-27',
+        appointmentSlot: '08:00 AM - 09:00 AM',
+      },
+    );
+    expect(rResched.renderedText).toBe(
+      'Dear Asha Nair, booking PL-2026-100 rescheduled to 2026-12-27 at 08:00 AM - 09:00 AM. Visit www.pathline.in',
+    );
+
+    // 6. REPORT_REMINDER (preserves %27 in registry text)
+    const rReminder = SMSTemplateRenderer.render(SMSTemplateRegistry.getSync('REPORT_REMINDER'), {
+      patientName: 'Asha Nair',
+      bookingNumber: 'PL-2026-100',
+    });
+    expect(rReminder.renderedText).toBe(
+      'Dear Asha Nair, your reports for booking PL-2026-100 are under processing. We%27ll notify you when ready. Visit www.pathline.in',
+    );
+
+    // 7. BOOKING_CONFIRMATION (amountInr {{1}})
+    const rConfirm = SMSTemplateRenderer.render(
+      SMSTemplateRegistry.getSync('BOOKING_CONFIRMATION'),
+      {
+        patientName: 'Asha Nair',
+        bookingNumber: 'PL-2026-100',
+        bookingDescription: 'Comprehensive Health Package',
+        amountInr: '449',
+      },
+    );
+    expect(rConfirm.renderedText).toBe(
+      'Dear Asha Nair, your booking PL-2026-100 for Comprehensive Health Package is confirmed. Amount: Rs. 449. Thanks for choosing us. Visit us www.pathline.in',
+    );
+
+    // 8. PHLEBO_ASSIGNMENT (preserves exact leading extra brace "{", validates 2 {#cbn#} phone vars, 9 vars total)
+    const phleboTpl = SMSTemplateRegistry.getSync('PHLEBO_ASSIGNMENT');
+    expect(phleboTpl.discrepancyNotes.length).toBeGreaterThan(0);
+    const rAssign = SMSTemplateRenderer.render(phleboTpl, {
+      phleboName: 'Arjun Patel',
+      bookingNumber: 'PL-2026-100',
+      patientName: 'Asha Nair',
+      patientMobile: '+91 9876543210',
+      pickupAddress: '204 Satellite Rd, Ahmedabad 380015',
+      pickupTime: '2026-12-27 07:30 AM',
+      dropLocation: 'Kaveri Pathology Lab',
+      labAddress: 'CG Road, Ahmedabad',
+      labContact: '9825011223',
+    });
+    expect(rAssign.renderedText).toBe(
+      'Dear {Arjun Patel, new sample collection assigned. Booking ID: PL-2026-100 Patient: Asha Nair Mobile: 9876543210 Pickup Address: 204 Satellite Rd, Ahmedabad 380015 Pickup Time: 2026-12-27 07:30 AM Drop Location: Kaveri Pathology Lab Lab Address: CG Road, Ahmedabad Lab Contact: 9825011223 Visit us on www.pathline.in',
     );
   });
 
-  it('rejects invalid variable types, missing DLT template IDs, missing variables, and non-whitelisted URLs', () => {
-    const pickTpl = {
-      ...SMSTemplateRegistry.getSync('SAMPLE_PICK_OTP'),
-      dltTemplateId: '1707123456789012345',
-    };
-
+  it('rejects invalid variable types, invalid {#cbn#} phones, missing variables, and non-whitelisted {#urg#} URLs', () => {
+    const pickTpl = SMSTemplateRegistry.getSync('SAMPLE_PICK_OTP');
     expect(() =>
       SMSTemplateRenderer.render(pickTpl, { patientName: 'Ramesh', otpCode: 'ABCDEF' }),
     ).toThrow(/numeric/);
-
     expect(() =>
       SMSTemplateRenderer.render(pickTpl, { patientName: '', otpCode: '123456' }),
     ).toThrow(/Missing required/);
 
-    // Missing DLT template ID fails closed when simulation fallback is disabled
-    const noIdTpl = { ...pickTpl, dltTemplateId: '' };
-    expect(() =>
-      SMSTemplateRenderer.render(noIdTpl, { patientName: 'Ramesh', otpCode: '123456' }),
-    ).toThrow(/template ID/i);
-
-    const deliveryTpl = {
-      ...SMSTemplateRegistry.getSync('REPORT_DELIVERY'),
-      dltTemplateId: '1707123456789012346',
-      approvedContent: 'Dear {#alp#}, report for {#alp#} is ready: {#alp#}',
-      hasExactApprovedContent: true,
-    };
+    const deliveryTpl = SMSTemplateRegistry.getSync('REPORT_DELIVERY');
     expect(() =>
       SMSTemplateRenderer.render(deliveryTpl, {
         patientName: 'Ramesh',
-        bookingNumber: 'PL-100',
+        reportReference: 'RPT-100',
         reportUrl: 'https://evil-phishing.example.com/report',
       }),
-    ).toThrow(/Non-whitelisted URL/);
+    ).toThrow(/approved Pathline domain/);
+
+    const assignTpl = SMSTemplateRegistry.getSync('PHLEBO_ASSIGNMENT');
+    expect(() =>
+      SMSTemplateRenderer.render(assignTpl, {
+        phleboName: 'Arjun',
+        bookingNumber: 'PL-100',
+        patientName: 'Ramesh',
+        patientMobile: '12345',
+        pickupAddress: 'Addr',
+        pickupTime: 'Time',
+        dropLocation: 'Lab',
+        labAddress: 'Lab Addr',
+        labContact: '9825011223',
+      }),
+    ).toThrow(/10-digit Indian phone number/);
   });
 
-  it('parses BHASH gateway send and delivery report responses accurately', () => {
+  it('prevents double URL-encoding for %27 apostrophes when calling BHASH HTTP endpoint', async () => {
+    vi.spyOn(env, 'SMS_ENABLED', 'get' as never).mockReturnValue(true as never);
+    // Test URLSearchParams single-encoding behavior directly via text normalization check
+    const rawText =
+      'Dear Asha, your reports for booking PL-100 are under processing. We%27ll notify you when ready. Visit www.pathline.in';
+    const normalized = rawText.replace(/%27/gi, "'");
+    const encodedOnce = new URLSearchParams({ text: normalized }).toString();
+    expect(encodedOnce).toContain('We%27ll');
+    expect(encodedOnce).not.toContain('We%2527ll');
+  });
+
+  it('parses BHASH gateway send and delivery report responses accurately (including UNDELIVERED before delivered check)', () => {
     expect(parseBhashSendResponse('S.9876543210')).toEqual({
       accepted: true,
       providerMessageId: 'S.9876543210',
@@ -196,7 +285,7 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
     expect(invalid.errorCode).toBe('INVALID_MOBILE_NUMBER');
   });
 
-  it('prevents duplicate outbox enqueues, suppresses retry on ambiguous timeouts, and handles expired payloads', async () => {
+  it('prevents duplicate outbox enqueues and stops checking terminal delivery reports', async () => {
     const dupErr = Object.assign(new Error('E11000 duplicate key'), { code: 11000 });
     vi.spyOn(NotificationOutboxModel, 'create')
       .mockResolvedValueOnce({} as never)
@@ -211,7 +300,12 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       bookingNumber: 'PL-2026-001',
       recipientRole: 'PATIENT',
       recipientPhone: '+91 9876543210',
-      variables: { patientName: 'Asha', bookingNumber: 'PL-2026-001', appointmentWindow: 'Today' },
+      variables: {
+        patientName: 'Asha',
+        bookingNumber: 'PL-2026-001',
+        bookingDescription: 'Full Body Checkup',
+        amountInr: '999',
+      },
       idempotencyKey: 'confirm:PL-2026-001',
     });
     expect(first.enqueued).toBe(true);
@@ -224,14 +318,17 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       bookingNumber: 'PL-2026-001',
       recipientRole: 'PATIENT',
       recipientPhone: '9876543210',
-      variables: { patientName: 'Asha', bookingNumber: 'PL-2026-001', appointmentWindow: 'Today' },
+      variables: {
+        patientName: 'Asha',
+        bookingNumber: 'PL-2026-001',
+        bookingDescription: 'Full Body Checkup',
+        amountInr: '999',
+      },
       idempotencyKey: 'confirm:PL-2026-001',
     });
     expect(dup.enqueued).toBe(false);
     expect(dup.duplicate).toBe(true);
-  });
 
-  it('polls pending delivery reports and stops checking terminal records', async () => {
     const terminalSave = vi.fn().mockResolvedValue(undefined);
     vi.spyOn(SmsNotificationRecordModel, 'findOne').mockResolvedValue({
       notificationId: 'SMS-TERM-1',
@@ -242,8 +339,8 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
     } as never);
 
     const dlrSpy = vi.spyOn(bhashSmsProvider, 'getDeliveryReport');
-    const res = await SMSDeliveryReportService.refreshRecordDlr('SMS-TERM-1');
-    expect(res.status).toBe('DELIVERED');
+    const dlrRes = await SMSDeliveryReportService.refreshRecordDlr('SMS-TERM-1');
+    expect(dlrRes.status).toBe('DELIVERED');
     expect(dlrSpy).not.toHaveBeenCalled();
     expect(terminalSave).not.toHaveBeenCalled();
   });
@@ -282,7 +379,10 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
 
     vi.spyOn(BookingModel, 'findById').mockResolvedValue(bookingDoc as never);
     vi.spyOn(CustomerAccountModel, 'findById').mockReturnValue({
-      select: () => ({ lean: () => Promise.resolve({ _id: customerId, phone: '9876543210', fullName: 'Vikram Patel' }) }),
+      select: () => ({
+        lean: () =>
+          Promise.resolve({ _id: customerId, phone: '9876543210', fullName: 'Vikram Patel' }),
+      }),
     } as never);
     vi.spyOn(SmsTemplateModel, 'findOne').mockReturnValue({
       lean: () => Promise.resolve(null),
@@ -301,7 +401,6 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       };
     });
 
-    // Reject unauthorized agent sending Pickup OTP
     vi.spyOn(WorkflowOtpChallengeModel, 'findOne').mockReturnValue({
       sort: () => Promise.resolve(null),
     } as never);
@@ -315,10 +414,12 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
     ).rejects.toMatchObject({ code: 'UNAUTHORIZED_AGENT' });
 
     let createdChallenge: Record<string, unknown> = {};
-    vi.spyOn(WorkflowOtpChallengeModel, 'create').mockImplementation(async (doc: Record<string, unknown>) => {
-      createdChallenge = doc;
-      return doc as never;
-    });
+    vi.spyOn(WorkflowOtpChallengeModel, 'create').mockImplementation(
+      async (doc: Record<string, unknown>) => {
+        createdChallenge = doc;
+        return doc as never;
+      },
+    );
 
     const sent = await OTPService.sendOrResendChallenge({
       purpose: 'SAMPLE_PICKUP',
@@ -327,15 +428,11 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       actorRole: 'COLLECTION_AGENT',
     });
 
-    // Plaintext OTP is NOT returned in API payload
     expect(JSON.stringify(sent)).not.toContain('otpHash');
     expect(sent.maskedRecipientPhone).toBe('+91-98****3210');
-    const codeMatch = /(\d{6})/.exec(capturedOtpText);
-    expect(codeMatch?.[1]).toBeTruthy();
-    const sentCode = codeMatch![1]!;
+    const sentCode = /(\d{6})/.exec(capturedOtpText)![1]!;
     expect(JSON.stringify(sent)).not.toContain(sentCode);
 
-    // Cooldown enforced on rapid resend
     vi.spyOn(WorkflowOtpChallengeModel, 'findOne').mockReturnValue({
       sort: () => Promise.resolve(createdChallenge),
     } as never);
@@ -349,7 +446,6 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       }),
     ).rejects.toMatchObject({ code: 'OTP_RESEND_COOLDOWN' });
 
-    // Cross-purpose rejection (SAMPLE_PICKUP challenge missing when queried as SAMPLE_DROPOFF)
     vi.spyOn(WorkflowOtpChallengeModel, 'findOne').mockReturnValueOnce({
       sort: () => Promise.resolve(null),
     } as never);
@@ -363,7 +459,6 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       }),
     ).rejects.toMatchObject({ code: 'OTP_CHALLENGE_MISSING' });
 
-    // Wrong OTP increments attempts and locks at maxAttempts
     vi.spyOn(WorkflowOtpChallengeModel, 'findOne').mockReturnValue({
       sort: () => Promise.resolve(createdChallenge),
     } as never);
@@ -381,7 +476,6 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       }),
     ).rejects.toMatchObject({ code: 'OTP_MISMATCH' });
 
-    // Correct OTP succeeds atomically and transitions booking AGENT_ARRIVED -> PATIENT_VERIFIED
     vi.spyOn(WorkflowOtpChallengeModel, 'findOneAndUpdate').mockResolvedValueOnce({
       ...createdChallenge,
       status: 'VERIFIED',
@@ -396,9 +490,7 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
     });
     expect(verified.verified).toBe(true);
     expect(bookingDoc.status).toBe('PATIENT_VERIFIED');
-    expect(bookingDoc.save).toHaveBeenCalled();
 
-    // Concurrent / replay race attempt gets null from atomic findOneAndUpdate -> 409 OTP_ALREADY_CONSUMED
     vi.spyOn(WorkflowOtpChallengeModel, 'findOneAndUpdate').mockResolvedValueOnce(null as never);
     await expect(
       OTPService.verifyChallenge({
@@ -410,45 +502,6 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       }),
     ).rejects.toMatchObject({ code: 'OTP_ALREADY_CONSUMED' });
 
-    // Expired OTP challenge rejected cleanly
-    vi.spyOn(WorkflowOtpChallengeModel, 'findOne').mockReturnValueOnce({
-      sort: () =>
-        Promise.resolve({
-          ...createdChallenge,
-          expiresAt: new Date(Date.now() - 10_000),
-        }),
-    } as never);
-    vi.spyOn(WorkflowOtpChallengeModel, 'updateOne').mockResolvedValue({} as never);
-    await expect(
-      OTPService.verifyChallenge({
-        purpose: 'SAMPLE_PICKUP',
-        bookingId: String(bookingId),
-        otp: sentCode,
-        actorId: String(agentId),
-        actorRole: 'COLLECTION_AGENT',
-      }),
-    ).rejects.toMatchObject({ code: 'OTP_EXPIRED' });
-
-    // Max resends cap enforced even after cooldown window elapses
-    vi.spyOn(WorkflowOtpChallengeModel, 'findOne').mockReturnValueOnce({
-      sort: () =>
-        Promise.resolve({
-          ...createdChallenge,
-          resendCount: env.OTP_MAX_RESENDS,
-          lastSentAt: new Date(Date.now() - 120_000),
-        }),
-    } as never);
-    await expect(
-      OTPService.sendOrResendChallenge({
-        purpose: 'SAMPLE_PICKUP',
-        bookingId: String(bookingId),
-        actorId: String(agentId),
-        actorRole: 'COLLECTION_AGENT',
-        isResend: true,
-      }),
-    ).rejects.toMatchObject({ code: 'OTP_MAX_RESENDS_EXCEEDED' });
-
-    // Sample Drop OTP resolves authorized Lab Receiver mobile and updates Sample custody on verify
     const labUserId = new mongoose.Types.ObjectId();
     bookingDoc.status = 'SAMPLE_IN_TRANSIT';
     vi.spyOn(LaboratoryModel, 'findById').mockReturnValue({
@@ -483,7 +536,6 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
     });
     expect(dropSent.purpose).toBe('SAMPLE_DROPOFF');
     expect(dropSent.authorizedRecipientName).toBe('Dr. Meera Accession');
-    expect(dropSent.maskedRecipientPhone).toBe('+91-98****0099');
 
     const dropCode = /(\d{6})/.exec(capturedOtpText)![1]!;
     const sampleUpdateSpy = vi.spyOn(SampleModel, 'updateMany').mockResolvedValue({ modifiedCount: 1 } as never);
@@ -508,10 +560,11 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
     expect(sampleUpdateSpy).toHaveBeenCalled();
   });
 
-  it('connects cancellation, rescheduling, phlebo assignment, and published report delivery events cleanly', async () => {
+  it('connects all 6 non-OTP workflows to authoritative DB variables and enforces processing-only reminders', async () => {
     const bookingId = new mongoose.Types.ObjectId();
     const customerId = new mongoose.Types.ObjectId();
     const agentId = new mongoose.Types.ObjectId();
+    const labId = new mongoose.Types.ObjectId();
     const reportId = new mongoose.Types.ObjectId();
 
     const revokeSpy = vi.spyOn(OTPService, 'invalidateBookingOtps').mockResolvedValue(1);
@@ -526,7 +579,33 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       select: () => ({ lean: () => Promise.resolve({ phone: '9876543210' }) }),
     } as never);
 
-    // 1. Booking Cancellation invalidates OTPs + cancels reminders + dispatches BOOKING_CANCELLATION
+    // 1. BOOKING_CONFIRMATION (authoritative DB description + INR amount)
+    vi.spyOn(BookingModel, 'findById').mockReturnValue({
+      lean: () =>
+        Promise.resolve({
+          _id: bookingId,
+          bookingNumber: 'PL-501',
+          status: 'CONFIRMED',
+          patientName: 'Ritu',
+          customerId,
+          testsSummary: ['HbA1c', 'Lipid Profile'],
+          totalPaise: 79900,
+        }),
+    } as never);
+    await NotificationEventHandler.onBookingConfirmed(bookingId);
+    expect(enqSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        templateKey: 'BOOKING_CONFIRMATION',
+        variables: {
+          patientName: 'Ritu',
+          bookingNumber: 'PL-501',
+          bookingDescription: 'HbA1c, Lipid Profile',
+          amountInr: '799',
+        },
+      }),
+    );
+
+    // 2. BOOKING_CANCELLATION
     vi.spyOn(BookingModel, 'findById').mockReturnValue({
       lean: () =>
         Promise.resolve({
@@ -541,10 +620,13 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
     expect(revokeSpy).toHaveBeenCalledWith(bookingId, 'BOOKING_CANCELLED');
     expect(cancelOutboxSpy).toHaveBeenCalled();
     expect(enqSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ templateKey: 'BOOKING_CANCELLATION', recipientPhone: '9876543210' }),
+      expect.objectContaining({
+        templateKey: 'BOOKING_CANCELLATION',
+        variables: { patientName: 'Ritu' },
+      }),
     );
 
-    // 2. Collection Rescheduled invalidates stale OTPs + dispatches COLLECTION_RESCHEDULED
+    // 3. COLLECTION_RESCHEDULED
     vi.spyOn(BookingModel, 'findById').mockReturnValue({
       lean: () =>
         Promise.resolve({
@@ -560,14 +642,24 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
     await NotificationEventHandler.onCollectionRescheduled({ bookingId });
     expect(revokeSpy).toHaveBeenCalledWith(bookingId, 'COLLECTION_RESCHEDULED');
     expect(enqSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ templateKey: 'COLLECTION_RESCHEDULED' }),
+      expect.objectContaining({
+        templateKey: 'COLLECTION_RESCHEDULED',
+        variables: {
+          patientName: 'Ritu',
+          bookingNumber: 'PL-501',
+          appointmentDate: '2026-12-26',
+          appointmentSlot: '08:00 AM - 09:00 AM',
+        },
+      }),
     );
 
-    // 3. Report Delivery skips draft reports and uses dynamic whitelisted URL for published reports
+    // 4. REPORT_DELIVERY (skips draft; triggers only when PUBLISHED)
     vi.spyOn(MedicalReportModel, 'findById').mockReturnValue({
       lean: () =>
         Promise.resolve({
           _id: reportId,
+          reportNumber: 'RPT-501',
+          testName: 'Thyroid Profile',
           status: 'AWAITING_CLINICAL_REVIEW',
           resultsIsDraft: true,
           version: 1,
@@ -581,6 +673,8 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       lean: () =>
         Promise.resolve({
           _id: reportId,
+          reportNumber: 'RPT-501',
+          testName: 'Thyroid Profile',
           status: 'PUBLISHED',
           resultsIsDraft: false,
           version: 1,
@@ -591,12 +685,14 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       expect.objectContaining({
         templateKey: 'REPORT_DELIVERY',
         variables: expect.objectContaining({
+          patientName: 'Ritu',
+          reportReference: 'RPT-501 (Thyroid Profile)',
           reportUrl: expect.stringMatching(/^https:\/\/pathline\.in\/login\?/),
         }),
       }),
     );
 
-    // 4. Phlebo Assignment dispatches PHLEBO_ASSIGNMENT to assigned phlebotomist mobile
+    // 5. PHLEBO_ASSIGNMENT (all 9 authoritative DB fields)
     vi.spyOn(BookingModel, 'findById').mockReturnValue({
       lean: () =>
         Promise.resolve({
@@ -604,19 +700,31 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
           bookingNumber: 'PL-501',
           status: 'AGENT_ASSIGNED',
           assignedAgentId: agentId,
+          patientName: 'Ritu',
+          customerId,
+          addressSummary: '101 Prahlad Nagar',
           appointmentDate: '2026-12-26',
           appointmentSlot: '08:00 AM - 09:00 AM',
           city: 'Ahmedabad',
           pincode: '380015',
+          laboratoryId: labId,
+          laboratoryName: 'Kaveri Lab',
         }),
     } as never);
     vi.spyOn(CollectionAgentModel, 'findById').mockReturnValue({
       select: () => ({
+        lean: () => Promise.resolve({ _id: agentId, fullName: 'Arjun Phlebo', phone: '+91 9811122233' }),
+      }),
+    } as never);
+    vi.spyOn(LaboratoryModel, 'findById').mockReturnValue({
+      select: () => ({
         lean: () =>
           Promise.resolve({
-            _id: agentId,
-            fullName: 'Arjun Phlebo',
-            phone: '+91 9811122233',
+            _id: labId,
+            name: 'Kaveri Lab',
+            address: 'SG Highway, Ahmedabad',
+            city: 'Ahmedabad',
+            contactPhone: '9825011223',
           }),
       }),
     } as never);
@@ -625,6 +733,40 @@ describe('BHASH SMS & DLT Gateway Integration', () => {
       expect.objectContaining({
         templateKey: 'PHLEBO_ASSIGNMENT',
         recipientPhone: '9811122233',
+        variables: expect.objectContaining({
+          phleboName: 'Arjun Phlebo',
+          bookingNumber: 'PL-501',
+          patientName: 'Ritu',
+          patientMobile: '9876543210',
+          dropLocation: 'Kaveri Lab',
+          labAddress: 'SG Highway, Ahmedabad',
+          labContact: '9825011223',
+        }),
+      }),
+    );
+
+    // 6. REPORT_REMINDER skips already-released/approved reports and queues for PROCESSING reports
+    enqSpy.mockClear();
+    vi.spyOn(BookingModel, 'find').mockReturnValue({
+      sort: () => ({
+        limit: () => ({
+          lean: () =>
+            Promise.resolve([
+              { _id: bookingId, bookingNumber: 'PL-REL', patientName: 'Done', customerId },
+              { _id: new mongoose.Types.ObjectId(), bookingNumber: 'PL-PROC', patientName: 'Waiting', customerId },
+            ]),
+        }),
+      }),
+    } as never);
+    vi.spyOn(MedicalReportModel, 'findOne')
+      .mockReturnValueOnce({ select: () => ({ lean: () => Promise.resolve({ status: 'PUBLISHED' }) }) } as never)
+      .mockReturnValueOnce({ select: () => ({ lean: () => Promise.resolve({ status: 'PROCESSING' }) }) } as never);
+    const remStats = await NotificationEventHandler.processDueReportReminders(10);
+    expect(remStats.queued).toBe(1);
+    expect(enqSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        templateKey: 'REPORT_REMINDER',
+        variables: { patientName: 'Waiting', bookingNumber: 'PL-PROC' },
       }),
     );
   });

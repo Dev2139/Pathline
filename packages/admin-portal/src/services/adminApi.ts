@@ -1394,6 +1394,8 @@ export interface SmsTemplateStatusRecord {
   dltTemplateName: string;
   dltTemplateId: string;
   approvedContent: string;
+  bhashApproved?: boolean;
+  discrepancyNotes?: string[];
   senderId: string;
   recipientRole: string;
   businessEvent: string;
@@ -1402,7 +1404,12 @@ export interface SmsTemplateStatusRecord {
   providerMappingStatus: string;
   lastTestedAt?: string;
   lastTestStatus?: string;
-  variables: Array<{ name: string; type: 'ALP' | 'NUM'; maxLength: number; description: string }>;
+  variables: Array<{
+    name: string;
+    type: 'ALP' | 'NUM' | 'CBN' | 'URG';
+    maxLength: number;
+    description: string;
+  }>;
   stats: { submitted: number; accepted: number; delivered: number; failed: number; simulated: number };
 }
 

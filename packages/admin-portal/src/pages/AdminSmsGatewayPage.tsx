@@ -341,11 +341,18 @@ export const AdminSmsGatewayPage: React.FC = () => {
                         {tpl.key} • Sender: {tpl.senderId} • Role: {tpl.recipientRole}
                       </p>
                     </div>
-                    <span
-                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}
-                    >
-                      {badge.label}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {tpl.bhashApproved ? (
+                        <span className="inline-flex rounded-full border border-[#BBF7D0] bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#15803D]">
+                          Approved in BHASH
+                        </span>
+                      ) : null}
+                      <span
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}
+                      >
+                        {badge.label}
+                      </span>
+                    </div>
                   </div>
 
                   <p className="mt-2 text-xs text-[#475467]">
@@ -373,6 +380,14 @@ export const AdminSmsGatewayPage: React.FC = () => {
                       </span>
                     ))}
                   </div>
+
+                  {tpl.discrepancyNotes && tpl.discrepancyNotes.length > 0 ? (
+                    <div className="mt-2.5 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-2 text-[11px] text-[#92400E]">
+                      {tpl.discrepancyNotes.map((note) => (
+                        <p key={note}>• {note}</p>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-3 text-[11px]">
@@ -401,7 +416,11 @@ export const AdminSmsGatewayPage: React.FC = () => {
                         setTestModalTemplate(tpl);
                         const defaults: Record<string, string> = {};
                         tpl.variables.forEach((v) => {
-                          defaults[v.name] = v.type === 'NUM' ? '123456' : 'Test Value';
+                          if (v.type === 'NUM') defaults[v.name] = '123456';
+                          else if (v.type === 'CBN') defaults[v.name] = '9876543210';
+                          else if (v.type === 'URG')
+                            defaults[v.name] = 'https://pathline.in/login?next=report';
+                          else defaults[v.name] = 'Test Value';
                         });
                         setTestVars(defaults);
                       }}
