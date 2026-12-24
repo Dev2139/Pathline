@@ -1480,10 +1480,31 @@ adminRouter.use(adminCatalogUpgradeRouter);
 
 adminRouter.get('/catalogue/tests', requirePermission('catalogue.read'), async (req, res, next) => {
   try {
-    const scope=await network(req);
-      const tests=(await TestModel.find(req.query.composition==='true'?{...publicCatalogueFilter,isActive:true}:{}).sort({createdAt:-1}).lean()).filter(scope.visible);
-      const coverage=await scope.counters(tests);
-      sendSuccess(req,res,tests.map(t=>({...t,...coverage(t)})))
+    const query = req.query.composition === 'true' ? { ...publicCatalogueFilter, isActive: true } : {};
+    let scope: Awaited<ReturnType<typeof network>> | null = null;
+    try {
+      scope = await network(req);
+    } catch (scopeErr) {
+      if (!(scopeErr instanceof AppError && scopeErr.code === 'STATE_SCOPE')) {
+        throw scopeErr;
+      }
+    }
+    const allTests = await TestModel.find(query).sort({ createdAt: -1 }).lean();
+    if (!scope) {
+      sendSuccess(
+        req,
+        res,
+        allTests.map((t) => ({
+          ...t,
+          eligibleFranchiseCount: 0,
+          inheritedPinCount: t.coveredPincodes?.length ?? 0,
+        })),
+      );
+      return;
+    }
+    const tests = allTests.filter(scope.visible);
+    const coverage = await scope.counters(tests);
+    sendSuccess(req, res, tests.map((t) => ({ ...t, ...coverage(t) })));
   } catch (err) {
     next(err);
   }
@@ -1962,10 +1983,33 @@ adminRouter.get(
   requirePermission('catalogue.read'),
   async (req, res, next) => {
     try {
-      const scope=await network(req);
-      const packages=(await HealthPackageModel.find().select(hasPermission(req,'finance.view')?'+b2bCostPaise':'').sort({displayOrder:1,createdAt:-1}).lean()).filter(scope.visible);
-      const coverage=await scope.counters(packages);
-      sendSuccess(req,res,packages.map(p=>({...p,...coverage(p)})))
+      let scope: Awaited<ReturnType<typeof network>> | null = null;
+      try {
+        scope = await network(req);
+      } catch (scopeErr) {
+        if (!(scopeErr instanceof AppError && scopeErr.code === 'STATE_SCOPE')) {
+          throw scopeErr;
+        }
+      }
+      const allPackages = await HealthPackageModel.find()
+        .select(hasPermission(req, 'finance.view') ? '+b2bCostPaise' : '')
+        .sort({ displayOrder: 1, createdAt: -1 })
+        .lean();
+      if (!scope) {
+        sendSuccess(
+          req,
+          res,
+          allPackages.map((p) => ({
+            ...p,
+            eligibleFranchiseCount: 0,
+            inheritedPinCount: p.coveredPincodes?.length ?? 0,
+          })),
+        );
+        return;
+      }
+      const packages = allPackages.filter(scope.visible);
+      const coverage = await scope.counters(packages);
+      sendSuccess(req, res, packages.map((p) => ({ ...p, ...coverage(p) })));
     } catch (err) {
       next(err);
     }

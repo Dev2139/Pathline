@@ -32,6 +32,45 @@ const ACCREDITATION_OPTIONS = [
   { value: 'CAP', label: 'CAP Accredited (Verified Only)' },
 ] as const;
 
+const INDIA_STATES_AND_UTS = [
+  'Andaman and Nicobar Islands',
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chandigarh',
+  'Chhattisgarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jammu and Kashmir',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Ladakh',
+  'Lakshadweep',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Puducherry',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+] as const;
+
 const ACCREDITATION_LABELS: Record<string, string> = {
   NABL: 'NABL Accredited',
   ISO_15189: 'ISO 15189',
@@ -65,7 +104,7 @@ type LabFormState = {
 
 function makeEmptyLabForm(defaultState: string): LabFormState {
   return {
-    brandName: 'PATHLINE Diagnostics',
+    brandName: '',
     name: '',
     laboratoryCode: '',
     laboratoryType: 'Franchise Diagnostic Centre',
@@ -179,7 +218,7 @@ export const LabsErpPage: React.FC = () => {
   const openEdit = (lab: LabPerformanceRow, mode: 'EDIT' | 'VIEW') => {
     setEditingLab(lab);
     setForm({
-      brandName: lab.brandName || 'PATHLINE Diagnostics',
+      brandName: lab.brandName || '',
       name: lab.name || '',
       laboratoryCode: lab.laboratoryCode || '',
       laboratoryType: lab.laboratoryType || 'Franchise Diagnostic Centre',
@@ -658,9 +697,10 @@ export const LabsErpPage: React.FC = () => {
                 </label>
                 <input
                   required
-                  readOnly
                   value={form.brandName}
-                  className="h-9 w-full rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#101828]"
+                  onChange={(e) => setForm({ ...form, brandName: e.target.value })}
+                  placeholder="e.g., Partner Diagnostics Brand Name"
+                  className="h-9 w-full rounded-lg border border-[#E4E7EC] bg-white px-3 text-xs text-[#101828] focus:border-[#FFCC00] focus:outline-none"
                 />
               </div>
               <div>
@@ -729,18 +769,24 @@ export const LabsErpPage: React.FC = () => {
                   Operational State *
                 </label>
                 <select
+                  required
                   value={form.state}
                   onChange={(e) => setForm({ ...form, state: e.target.value })}
                   className="h-9 w-full rounded-lg border border-[#E4E7EC] bg-white px-3 text-xs"
                 >
                   <option value="">Select state</option>
-                  {activeStates.map(
-                    (st) => (
-                      <option key={st._id} value={st.name}>
-                        {st.name}
+                  {Array.from(
+                    new Set([
+                      ...INDIA_STATES_AND_UTS,
+                      ...activeStates.map((st) => st.name),
+                    ]),
+                  )
+                    .sort((a, b) => a.localeCompare(b))
+                    .map((stateName) => (
+                      <option key={stateName} value={stateName}>
+                        {stateName}
                       </option>
-                    ),
-                  )}
+                    ))}
                 </select>
               </div>
               <div>
