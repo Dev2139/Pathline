@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import argon2 from 'argon2';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import { randomInt } from 'node:crypto';
@@ -194,6 +195,26 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
     afterAll(async () => {
       vi.restoreAllMocks();
       await mongoose.disconnect();
+    });
+
+    it('loads the handover workspace with a freshly authenticated collection partner', async () => {
+      const identifier = 'collector@example.test';
+      const password = 'TestCollector#42';
+      await UserModel.updateOne({ collectionAgentId: agent }, {
+        $set: { email: identifier, passwordHash: await argon2.hash(password), tokenVersion: 0 },
+      });
+      const login = await post('', 'auth/login', { identifier, password }).expect(200);
+      const token = login.body.data.accessToken;
+      expect(login.body.data.user.collectionAgentId).toBe(String(agent));
+      const [me, dashboard, assignments, notifications, samples] = await Promise.all(
+        ['auth/me', 'agent/dashboard', 'agent/assignments', 'agent/notifications', 'agent/samples']
+          .map(path => get(token, path).expect(200)),
+      );
+      expect(me.body.data.user.collectionAgentId).toBe(String(agent));
+      expect(dashboard.body.data.profile.id).toBe(String(agent));
+      for (const response of [assignments, notifications, samples]) {
+        expect(Array.isArray(response.body.data)).toBe(true);
+      }
     });
 
     const checkout = (method: string, key: string, overrides: object = {}) =>

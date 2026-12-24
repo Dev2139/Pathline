@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { EnterpriseBadge } from '@pathline/shared-ui';
+import { ApiClientError } from '@pathline/api-client';
 import { useAgentHeartbeat } from '../hooks/useAgentHeartbeat';
 import { useAgentSocket } from '../hooks/useAgentSocket';
 import { useBackgroundLocation } from '../hooks/useBackgroundLocation';
@@ -64,10 +65,11 @@ export function CollectionAgentPortal({
   }, [historySearch]);
 
   const dashboardQ = useQuery({
-    queryKey: ['agent-dashboard'],
+    queryKey: ['agent-dashboard', basePrefix],
+    retry: false,
     queryFn: () => agentPortalService.getDashboard(),
     staleTime: 15_000,
-    refetchInterval: socketActive ? 60_000 : 30_000,
+    refetchInterval: query => query.state.status === 'error' ? false : socketActive ? 60_000 : 30_000,
   });
 
   const isAgentOnline = dashboardQ.data?.profile.availability === 'ONLINE';
@@ -81,16 +83,17 @@ export function CollectionAgentPortal({
   });
 
   const assignmentsQ = useQuery({
-    queryKey: ['agent-assignments'],
+    queryKey: ['agent-assignments', basePrefix],
+    retry: false,
     queryFn: () => agentPortalService.getAssignments(),
     staleTime: 15_000,
-    refetchInterval: socketActive ? 60_000 : 30_000,
+    refetchInterval: query => query.state.status === 'error' ? false : socketActive ? 60_000 : 30_000,
   });
 
   const samplesQ = useQuery({
-    queryKey: ['agent-samples'],
+    queryKey: ['agent-samples', basePrefix],
     queryFn: () => agentPortalService.getSamples(),
-    enabled: ['samples', 'handover', 'assignments'].includes(activeSection),
+    enabled: activeSection === 'samples',
   });
 
   const earningsQ = useQuery({
@@ -131,7 +134,8 @@ export function CollectionAgentPortal({
   });
 
   const notificationsQ = useQuery({
-    queryKey: ['agent-notifications'],
+    queryKey: ['agent-notifications', basePrefix],
+    retry: false,
     queryFn: () => agentPortalService.getNotifications(),
     staleTime: 15_000,
     enabled: activeSection === 'notifications',
@@ -253,7 +257,9 @@ export function CollectionAgentPortal({
   };
 
   const renderSection = () => {
-    if (dashboardQ.isLoading) {
+    const handover = activeSection === 'handover';
+    const error = dashboardQ.error ?? (handover ? assignmentsQ.error : null);
+    if (!error && (dashboardQ.isLoading || (handover && assignmentsQ.isLoading))) {
       return (
         <div className="rounded-2xl border border-[#E4E7EC] bg-white p-10 text-center text-sm text-[#667085]">
           Loading Collection Agent ERP workspace...
@@ -261,18 +267,31 @@ export function CollectionAgentPortal({
       );
     }
 
-    if (dashboardQ.isError || !dashboardQ.data) {
+    if (error || !dashboardQ.data) {
+      const retrying = dashboardQ.isFetching || (handover && assignmentsQ.isFetching);
+      const message = error instanceof ApiClientError && error.status === 403
+        ? 'This account does not have access to the collection workspace.'
+        : error instanceof ApiClientError && error.status === 0
+          ? error.message
+          : 'The collection workspace is temporarily unavailable. Please try again.';
       return (
         <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-8 text-center">
           <p className="text-sm font-bold text-[#991B1B]">
-            Unable to load agent workspace telemetry.
+            {message}
+            {error instanceof ApiClientError && error.correlationId && (
+              <span className="block text-xs">Request ID {error.correlationId}</span>
+            )}
           </p>
           <button
             type="button"
-            onClick={() => void dashboardQ.refetch()}
+            disabled={retrying}
+            onClick={() => void qc.refetchQueries({
+              type: 'active',
+              predicate: query => query.queryKey[1] === basePrefix && query.state.status === 'error',
+            }, { cancelRefetch: false })}
             className="mt-3 rounded-xl bg-[#101828] px-4 py-2 text-xs font-extrabold text-[#FFCC00]"
           >
-            Retry Connection
+            {retrying ? 'Reconnecting…' : 'Retry Connection'}
           </button>
         </div>
       );

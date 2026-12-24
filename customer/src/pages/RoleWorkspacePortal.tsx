@@ -97,14 +97,16 @@ export const RoleWorkspacePortal: React.FC<{
   });
 
   const agentHeaderDashQ = useQuery({
-    queryKey: ['agent-dashboard'],
+    queryKey: ['agent-dashboard', `/collection/${entityId}`],
+    retry: false,
     queryFn: () => agentPortalService.getDashboard(),
     enabled: Boolean(isAuthenticated && accessToken && activeScope === 'agent' && expectedScope === 'agent'),
     staleTime: 25_000,
   });
 
   const agentHeaderNotifQ = useQuery({
-    queryKey: ['agent-notifications'],
+    queryKey: ['agent-notifications', `/collection/${entityId}`],
+    retry: false,
     queryFn: () => agentPortalService.getNotifications(),
     enabled: Boolean(isAuthenticated && accessToken && activeScope === 'agent' && expectedScope === 'agent'),
     staleTime: 25_000,

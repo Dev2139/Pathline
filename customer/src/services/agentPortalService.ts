@@ -43,6 +43,10 @@ export const agentApiClient = createApiClient({
   baseUrl: AGENT_API_BASE_URL,
   portal: PORTAL_AUDIENCES.AGENT,
   getAccessToken: () => useAuthStore.getState().accessToken,
+  onAuthFailure: () => {
+    const session = useAuthStore.getState();
+    if (session.user?.portalScope === 'agent') session.logout();
+  },
 });
 
 export function formatInr(paise: number): string {

@@ -16,17 +16,24 @@ export function authenticateAgentMiddleware(req: Request, _res: Response, next: 
     const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
       audience: 'agent',
     }) as AgentTokenPayload;
+    if (![decoded.userId, decoded.agentId].every(id => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id))) {
+      next(new AppError('Invalid agent session', 401, 'INVALID_TOKEN'));
+      return;
+    }
     void (async () => {
       const [user, agent] = await Promise.all([
         UserModel.findById(decoded.userId).select('status tokenVersion').lean(),
         CollectionAgentModel.findById(decoded.agentId).select('approvalStatus').lean(),
       ]);
+      if (user && typeof decoded.tokenVersion === 'number' &&
+          typeof user.tokenVersion === 'number' &&
+          decoded.tokenVersion !== user.tokenVersion) {
+        next(new AppError('Session has been revoked.', 401, 'SESSION_REVOKED'));
+        return;
+      }
       if (
         !user ||
         user.status !== 'ACTIVE' ||
-        (typeof decoded.tokenVersion === 'number' &&
-          typeof user.tokenVersion === 'number' &&
-          decoded.tokenVersion !== user.tokenVersion) ||
         !agent ||
         agent.approvalStatus !== 'APPROVED'
       ) {

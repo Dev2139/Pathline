@@ -2,7 +2,22 @@ import { expect, it, vi } from 'vitest';
 import { LaboratoryModel } from '../src/models/Partner.js';
 import { UserModel } from '../src/models/User.js';
 import { OTPService } from '../src/services/sms/OTPService.js';
-import { env } from '../src/config/env.js';
+import { env, readDropSettings } from '../src/config/env.js';
+
+it('isolates invalid lab settings from API startup and accepts explicit time offsets', () => {
+  const settings = { LAB_DROP_OTP_TEST_MODE: 'true', LAB_DROP_OTP_TEST_MOBILE: '+919000000055' };
+  expect(readDropSettings({ ...settings, LAB_DROP_OTP_TEST_UNTIL: '2026-12-31T18:30:00+05:30' })
+    .LAB_DROP_OTP_TEST_MODE).toBe(true);
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  try {
+    for (const invalid of [{ LAB_DROP_OTP_TEST_UNTIL: 'invalid' }, { LAB_DROP_OTP_TEST_MOBILE: '' }]) {
+      expect(readDropSettings({ ...settings, ...invalid }).LAB_DROP_OTP_TEST_MODE).toBe(false);
+    }
+    expect(JSON.stringify(log.mock.calls)).not.toContain(settings.LAB_DROP_OTP_TEST_MOBILE);
+  } finally {
+    log.mockRestore();
+  }
+});
 import { usesTestReceiver } from '../src/services/sms/dropContext.js';
 
 it('requires an expiry for all-lab routing on production builds', () => {

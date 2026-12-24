@@ -1,8 +1,8 @@
 import { dropBinding, usesTestReceiver } from '../../services/sms/dropContext.js';
 import {ServiceAreaModel} from '../../models/Location.js';
-import { Router, type NextFunction, type Request, type Response, type Router as RouterType } from 'express';
+import { Router, type Router as RouterType } from 'express';
 import argon2 from 'argon2';
-import jwt from 'jsonwebtoken';
+import { authenticateAgentMiddleware } from './agentAuthContext.js';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { canTransitionBookingState, type BookingState } from '@pathline/shared-types';
@@ -21,7 +21,7 @@ import { WorkflowOtpChallengeModel } from '../../models/SmsNotification.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
-import { extractBearerOrCookieToken, recordAuditLog } from '../../middleware/auth.js';
+import { recordAuditLog } from '../../middleware/auth.js';
 import { createAuthenticatedSession, normalizePhoneInput } from '../../services/identityService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
 import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
@@ -53,46 +53,6 @@ import { agentRegisterOrderRouter } from './agentRegisterOrder.routes.js';
 import { agentErpMetaRouter } from './agentErpMeta.routes.js';
 
 export const agentRouter: RouterType = Router();
-
-function authenticateAgent(req: Request, _res: Response, next: NextFunction): void {
-  const token = extractBearerOrCookieToken(req);
-  if (!token) {
-    next(new AppError('Agent authentication required', 401, 'UNAUTHORIZED'));
-    return;
-  }
-  try {
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
-      audience: 'agent',
-    }) as AgentTokenPayload;
-    void (async () => {
-      const [user, agent] = await Promise.all([
-        UserModel.findById(decoded.userId).select('status tokenVersion').lean(),
-        CollectionAgentModel.findById(decoded.agentId).select('approvalStatus').lean(),
-      ]);
-      if (
-        !user ||
-        user.status !== 'ACTIVE' ||
-        (typeof decoded.tokenVersion === 'number' &&
-          typeof user.tokenVersion === 'number' &&
-          decoded.tokenVersion !== user.tokenVersion) ||
-        (!agent || agent.approvalStatus !== 'APPROVED')
-      ) {
-        next(
-          new AppError(
-            'Technician Portal access requires an approved active account.',
-            403,
-            'ACCOUNT_NOT_APPROVED',
-          ),
-        );
-        return;
-      }
-      (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal = decoded;
-      next();
-    })().catch(next);
-  } catch {
-    next(new AppError('Invalid or expired agent session', 401, 'INVALID_TOKEN'));
-  }
-}
 
 agentRouter.post('/auth/login', async (req, res, next) => {
   try {
@@ -170,7 +130,7 @@ agentRouter.post('/auth/login', async (req, res, next) => {
   }
 });
 
-agentRouter.use(authenticateAgent as never);
+agentRouter.use(authenticateAgentMiddleware);
 
 agentRouter.get('/profile', async (req, res, next) => {
   try {

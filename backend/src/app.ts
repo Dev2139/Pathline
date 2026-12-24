@@ -153,6 +153,17 @@ export function createApp({ manageDatabase = false } = {}): Express {
     });
   }
   apiV1.get(['/ready', '/health/ready'], async (req, res) => {
+    // On a cold start, join the same bounded connection attempt as application requests.
+    if (manageDatabase && !isDatabaseShuttingDown()) {
+      try {
+        await ensureDatabase();
+      } catch (error) {
+        logger.warn({
+          correlationId: req.correlationId,
+          errorType: error instanceof Error ? error.name : 'Unknown',
+        }, 'Readiness database connection failed');
+      }
+    }
     const ready = !isDatabaseShuttingDown() && (await pingDatabase());
     const dbDiag = getDatabaseDiagnostics();
     res.setHeader('Cache-Control', 'no-store');

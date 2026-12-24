@@ -6,6 +6,35 @@ const isServerlessRuntime = Boolean(process.env.VERCEL);
 // credentials are present. Local development and test environments stay mocked.
 const defaultsToLiveSms = isServerlessRuntime || process.env.NODE_ENV === 'production';
 
+// An invalid optional test route must never prevent the API from starting.
+const dropSettings = z.object({
+  LAB_DROP_OTP_TEST_MODE: z.enum(['true','false']).default('false'),
+  LAB_DROP_OTP_TEST_ALL_LABS: z.enum(['true','false']).default('false'),
+  LAB_DROP_OTP_TEST_UNTIL: z.string().trim().datetime({ offset: true }).refine(
+    value => Number.isFinite(Date.parse(value)),
+  ).or(z.literal('')).default(''),
+  LAB_DROP_OTP_TEST_MOBILE: z.string().trim().default(''),
+}).superRefine((config, context) => {
+  if (config.LAB_DROP_OTP_TEST_MODE === 'true' && !/^\+91[6-9]\d{9}$/.test(config.LAB_DROP_OTP_TEST_MOBILE)) {
+    context.addIssue({code:z.ZodIssueCode.custom,path:['LAB_DROP_OTP_TEST_MOBILE'],message:'Invalid test receiver.'});
+  }
+});
+
+export function readDropSettings(source: NodeJS.ProcessEnv) {
+  const result = dropSettings.safeParse(source);
+  if (!result.success) {
+    console.error('[pathline-api] Lab OTP test routing disabled', {
+      fields: result.error.issues.map(issue => issue.path.join('.')),
+    });
+  }
+  const settings = result.success ? result.data : dropSettings.parse({});
+  return {
+    ...settings,
+    LAB_DROP_OTP_TEST_MODE: settings.LAB_DROP_OTP_TEST_MODE === 'true',
+    LAB_DROP_OTP_TEST_ALL_LABS: settings.LAB_DROP_OTP_TEST_ALL_LABS === 'true',
+  };
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
@@ -53,10 +82,6 @@ const envSchema = z
       .enum(['true', 'false'])
       .default(defaultsToLiveSms ? 'false' : 'true')
       .transform((value) => value === 'true'),
-    LAB_DROP_OTP_TEST_MODE: z.enum(['true','false']).default('false').transform(value => value === 'true'),
-    LAB_DROP_OTP_TEST_ALL_LABS: z.enum(['true','false']).default('false').transform(value => value === 'true'),
-    LAB_DROP_OTP_TEST_UNTIL: z.string().trim().datetime().or(z.literal('')).default(''),
-    LAB_DROP_OTP_TEST_MOBILE: z.string().trim().default(''),
     SMS_TEST_ALLOWED_PHONES: z.string().default(''),
     BHASH_USERNAME: z.string().trim().default('PathlineTran'),
     BHASH_PASSWORD: z.string().optional(),
@@ -162,9 +187,6 @@ const envSchema = z
       ),
   })
   .superRefine((config, context) => {
-    if (config.LAB_DROP_OTP_TEST_MODE && !/^\+91[6-9]\d{9}$/.test(config.LAB_DROP_OTP_TEST_MOBILE)) {
-      context.addIssue({code:z.ZodIssueCode.custom,path:['LAB_DROP_OTP_TEST_MOBILE'],message:'Configure an authorized Indian E.164 test receiver.'});
-    }
     if (config.MONGO_MIN_POOL_SIZE > config.MONGO_MAX_POOL_SIZE) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -213,9 +235,9 @@ const envSchema = z
     }
   });
 
-export type EnvConfig = z.infer<typeof envSchema>;
+export type EnvConfig = z.infer<typeof envSchema> & ReturnType<typeof readDropSettings>;
 
-export const env: EnvConfig = envSchema.parse({
+export const env: EnvConfig = Object.assign(envSchema.parse({
   ...process.env,
   ...Object.fromEntries(
     [
@@ -242,4 +264,4 @@ export const env: EnvConfig = envSchema.parse({
       .filter((key) => process.env[key]?.trim() === '')
       .map((key) => [key, undefined]),
   ),
-});
+}), readDropSettings(process.env));

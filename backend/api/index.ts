@@ -39,7 +39,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       res.end();
       return;
     }
-    res.writeHead(500, {
+    res.writeHead(503, {
       'Content-Type': 'application/json; charset=utf-8',
       'X-Correlation-Id': correlationId,
       'Cache-Control': 'no-store',
@@ -48,8 +48,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       JSON.stringify({
         success: false,
         error: {
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'An unexpected server error occurred. Please try again.',
+          code: 'SERVICE_UNAVAILABLE',
+          message: 'Pathline could not start. Please try again later.',
         },
         meta: { correlationId },
       }),
