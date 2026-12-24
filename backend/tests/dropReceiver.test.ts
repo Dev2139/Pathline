@@ -54,16 +54,20 @@ it('routes a lab without a phone during the test window and restores the 422 aft
     booking: { assignedAgentId: 'collector', status: 'SAMPLE_IN_TRANSIT', laboratoryId: 'lab' },
   });
   try {
-    Object.assign(env, {
-      NODE_ENV: 'production',
-      LAB_DROP_OTP_TEST_MODE: true,
-      LAB_DROP_OTP_TEST_ALL_LABS: true,
-      LAB_DROP_OTP_TEST_MOBILE: '+919000000055',
+    env.NODE_ENV = 'production';
+    Object.assign(env, readDropSettings({
+      LAB_DROP_OTP_TEST_MODE: ' TRUE ',
+      LAB_DROP_OTP_TEST_ALL_LABS: '"true"',
+      LAB_DROP_OTP_TEST_MOBILE: '+91 9000000055',
       LAB_DROP_OTP_TEST_UNTIL: new Date(Date.now() + 60000).toISOString(),
-    });
+    }));
     await expect(resolve()).resolves.toMatchObject({ phone10: '9000000055', testReceiver: true });
     env.LAB_DROP_OTP_TEST_UNTIL = new Date(0).toISOString();
-    await expect(resolve()).rejects.toThrow(/Authorized laboratory receiver mobile/);
+    await expect(resolve()).rejects.toMatchObject({ code: 'TEST_RECEIVER_EXPIRED', statusCode: 422 });
+    env.LAB_DROP_OTP_TEST_UNTIL = '';
+    await expect(resolve()).rejects.toMatchObject({ code: 'TEST_RECEIVER_INVALID', statusCode: 503 });
+    env.LAB_DROP_OTP_TEST_MODE = false;
+    await expect(resolve()).rejects.toMatchObject({ code: 'LAB_RECEIVER_PHONE_MISSING', statusCode: 422 });
   } finally {
     Object.assign(env, original);
     vi.restoreAllMocks();

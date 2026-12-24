@@ -6,7 +6,7 @@ import { randomInt } from 'node:crypto';
 import request from 'supertest';
 import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
 import { createApp } from '../src/app.js';
-import { env } from '../src/config/env.js';
+import { env, readDropSettings } from '../src/config/env.js';
 import { UserModel } from '../src/models/User.js';
 import { BookingModel, SampleModel, MedicalReportModel } from '../src/models/Operations.js';
 import {
@@ -362,18 +362,24 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       expect(pdf.body).toEqual(file);
       expect((await get(customer, 'customer/bookings/' + id)).body.data.status).toBe('COMPLETED');
     }
-    it('scopes the test desk to internal bookings and binds codes to the assigned specimen', async () => {
-      const settings = {LAB_DROP_OTP_TEST_MODE: env.LAB_DROP_OTP_TEST_MODE, LAB_DROP_OTP_TEST_MOBILE: env.LAB_DROP_OTP_TEST_MOBILE};
+    it('binds test desk codes to the specimen for internal and all-lab routing', async () => {
+      const settings = { ...env };
       const receiver = '9000000055';
       const stranger = await staff('agent','COLLECTION_AGENT',{agentId:new mongoose.Types.ObjectId(),city});
       try {
-        Object.assign(env,{LAB_DROP_OTP_TEST_MODE:true, LAB_DROP_OTP_TEST_MOBILE:'+91'+receiver});
         for (const destination of [lab,otherLab]) {
+          const internal = destination === lab;
+          Object.assign(env, readDropSettings({
+            LAB_DROP_OTP_TEST_MODE: 'true',
+            LAB_DROP_OTP_TEST_ALL_LABS: String(!internal),
+            LAB_DROP_OTP_TEST_UNTIL: new Date(Date.now() + 60000).toISOString(),
+            LAB_DROP_OTP_TEST_MOBILE: '+91 ' + receiver,
+          }));
           const booking = await BookingModel.create({
             bookingNumber:'DROP-'+String(destination), customerName:'Internal Test',patientName:'Internal Test',customerPhoneMasked:'Masked',
             ...region, addressSummary:'Test area', laboratoryId:destination,laboratoryName:'Test Lab',
             assignedAgentId:agent, appointmentDate:'2099-01-01',appointmentSlot:'10:00-11:00',testsSummary:['Fixture'],
-            totalPaise:1000,status:'SAMPLE_IN_TRANSIT',paymentStatus:'PAID',isInternalTest:true,
+            totalPaise:1000,status:'SAMPLE_IN_TRANSIT',paymentStatus:'PAID',isInternalTest:internal,
           });
           const sample = await SampleModel.create({bookingId:booking._id,bookingNumber:booking.bookingNumber,
             sampleCode:'T-'+String(destination),sampleType:'Tube',laboratoryId:destination,laboratoryName:'Test Lab',

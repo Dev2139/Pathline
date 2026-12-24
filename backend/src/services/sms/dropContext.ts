@@ -2,13 +2,20 @@ import { createHash } from 'node:crypto';
 import { env } from '../../config/env.js';
 import type { IBooking, ISample } from '../../models/Operations.js';
 
-export function usesTestReceiver(booking: { isInternalTest?: boolean }) {
-  if (!env.LAB_DROP_OTP_TEST_MODE) return false;
+export function testReceiverStatus(booking: { isInternalTest?: boolean }) {
+  if (env.LAB_DROP_OTP_TEST_INVALID) return 'invalid';
+  if (!env.LAB_DROP_OTP_TEST_MODE) return 'disabled';
   const until = env.LAB_DROP_OTP_TEST_UNTIL;
-  if (until && Date.now() >= Date.parse(until)) return false;
-  if (booking.isInternalTest === true) return true;
+  if (until && Date.now() >= Date.parse(until)) return 'expired';
+  if (booking.isInternalTest === true) return 'active';
   // Production builds require an explicit, time-limited test window.
-  return env.LAB_DROP_OTP_TEST_ALL_LABS && (env.NODE_ENV !== 'production' || !!until);
+  if (!env.LAB_DROP_OTP_TEST_ALL_LABS) return 'internal-only';
+  if (env.NODE_ENV === 'production' && !until) return 'missing-expiry';
+  return 'active';
+}
+
+export function usesTestReceiver(booking: { isInternalTest?: boolean }) {
+  return testReceiverStatus(booking) === 'active';
 }
 
 // A verified receipt belongs to one collection, even if a specimen record is reused.

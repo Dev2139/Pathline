@@ -14,7 +14,7 @@ import {
 } from '../../models/SmsNotification.js';
 import { maskIndianMobile, normalizeIndianMobile10 } from './SMSConfigurationValidator.js';
 import { bhashSmsProvider } from './BhashSMSProvider.js';
-import { dropBinding, usesTestReceiver } from './dropContext.js';
+import { dropBinding, testReceiverStatus } from './dropContext.js';
 import { APPROVED_BHASH_TEMPLATE_IDS, APPROVED_BHASH_TEMPLATE_CONTENTS, SMSTemplateRegistry } from './SMSTemplateRegistry.js';
 import { SMSTemplateRenderer } from './SMSTemplateRenderer.js';
 import { SmsNotificationRecordModel } from '../../models/SmsNotification.js';
@@ -186,7 +186,8 @@ export class OTPService {
       : null;
 
     if (!lab) throw new AppError('Destination laboratory is missing.',422,'LAB_DESTINATION_MISSING');
-    if (usesTestReceiver(b)) {
+    const routing = testReceiverStatus(b);
+    if (routing === 'active') {
       const phone10 = normalizeIndianMobile10(env.LAB_DROP_OTP_TEST_MOBILE);
       if (!phone10) throw new AppError('Test receiver configuration is unavailable.',503,'TEST_RECEIVER_INVALID');
       return {recipientType:'LAB_RECEIVER', recipientName:'Test Receiver',phone10,testReceiver:true};
@@ -206,7 +207,16 @@ export class OTPService {
     const staffPhone = normalizeIndianMobile10(staff?.phone ?? '');
     const phone10 = staffPhone || normalizeIndianMobile10(lab.contactPersonMobile ?? '') ||
       normalizeIndianMobile10(lab.contactPhone ?? '');
-    if (!phone10) throw new AppError('Authorized laboratory receiver mobile number is not configured for this laboratory.',422,'LAB_RECEIVER_PHONE_MISSING');
+    if (!phone10) {
+      logger.warn({ laboratoryId: b.laboratoryId, testRouting: routing }, 'No lab drop OTP receiver');
+      if (routing === 'invalid' || routing === 'missing-expiry') {
+        throw new AppError('Lab OTP test settings are incomplete or invalid. Contact the administrator.', 503, 'TEST_RECEIVER_INVALID');
+      }
+      if (routing === 'expired') {
+        throw new AppError('The lab OTP test window expired and this lab has no receiver.', 422, 'TEST_RECEIVER_EXPIRED');
+      }
+      throw new AppError('Ask the lab administrator to configure an active handover receiver in laboratory settings.', 422, 'LAB_RECEIVER_PHONE_MISSING');
+    }
     return {
       recipientType:'LAB_RECEIVER',
       recipientId: staffPhone ? staff?._id as mongoose.Types.ObjectId : undefined,

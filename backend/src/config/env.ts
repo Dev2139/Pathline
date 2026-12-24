@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { z } from 'zod';
+import { normalizeIndianMobile10 } from '../utils/indianMobile.js';
 
 const isServerlessRuntime = Boolean(process.env.VERCEL);
 // Vercel/production deployments should use the real gateway when its validated
@@ -7,29 +8,37 @@ const isServerlessRuntime = Boolean(process.env.VERCEL);
 const defaultsToLiveSms = isServerlessRuntime || process.env.NODE_ENV === 'production';
 
 // An invalid optional test route must never prevent the API from starting.
+const dropFlag = z.string().trim().toLowerCase().pipe(z.enum(['true','false'])).default('false');
 const dropSettings = z.object({
-  LAB_DROP_OTP_TEST_MODE: z.enum(['true','false']).default('false'),
-  LAB_DROP_OTP_TEST_ALL_LABS: z.enum(['true','false']).default('false'),
+  LAB_DROP_OTP_TEST_MODE: dropFlag,
+  LAB_DROP_OTP_TEST_ALL_LABS: dropFlag,
   LAB_DROP_OTP_TEST_UNTIL: z.string().trim().datetime({ offset: true }).refine(
     value => Number.isFinite(Date.parse(value)),
   ).or(z.literal('')).default(''),
-  LAB_DROP_OTP_TEST_MOBILE: z.string().trim().default(''),
+  LAB_DROP_OTP_TEST_MOBILE: z.string().trim().default('').transform(value => {
+    const mobile = normalizeIndianMobile10(value);
+    return mobile ? '+91' + mobile : '';
+  }),
 }).superRefine((config, context) => {
-  if (config.LAB_DROP_OTP_TEST_MODE === 'true' && !/^\+91[6-9]\d{9}$/.test(config.LAB_DROP_OTP_TEST_MOBILE)) {
+  if (config.LAB_DROP_OTP_TEST_MODE === 'true' && !config.LAB_DROP_OTP_TEST_MOBILE) {
     context.addIssue({code:z.ZodIssueCode.custom,path:['LAB_DROP_OTP_TEST_MOBILE'],message:'Invalid test receiver.'});
   }
 });
 
 export function readDropSettings(source: NodeJS.ProcessEnv) {
-  const result = dropSettings.safeParse(source);
+  const input = Object.fromEntries(Object.entries(source)
+    .filter(([key]) => key.startsWith('LAB_DROP_OTP_TEST_'))
+    .map(([key, value]) => [key, value?.trim().replace(/^(['"])(.*)\1$/, '$2')]));
+  const result = dropSettings.safeParse(input);
   if (!result.success) {
     console.error('[pathline-api] Lab OTP test routing disabled', {
-      fields: result.error.issues.map(issue => issue.path.join('.')),
+      fields: [...new Set(result.error.issues.map(issue => issue.path.join('.')))],
     });
   }
   const settings = result.success ? result.data : dropSettings.parse({});
   return {
     ...settings,
+    LAB_DROP_OTP_TEST_INVALID: !result.success,
     LAB_DROP_OTP_TEST_MODE: settings.LAB_DROP_OTP_TEST_MODE === 'true',
     LAB_DROP_OTP_TEST_ALL_LABS: settings.LAB_DROP_OTP_TEST_ALL_LABS === 'true',
   };
