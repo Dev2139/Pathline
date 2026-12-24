@@ -10,7 +10,7 @@ describe('booking progress', () => {
         { to: 'AGENT_ASSIGNED', timestamp: '2026-01-02T11:00:00Z' },
       ],
     });
-    expect(progress.completed).toBe(2);
+    expect(progress.completed).toBe(0);
     expect(progress.next).toBe('AGENT_EN_ROUTE');
     expect(progress.timestamps.get('AGENT_ASSIGNED')).toBe('2026-01-02T11:00:00Z');
     expect(progress.ready).toBe(false);
@@ -33,8 +33,12 @@ describe('booking progress', () => {
     const published = bookingProgress({ status: 'REPORT_PUBLISHED' });
     expect(published.ready).toBe(true);
     expect(published.next).toBe('COMPLETED');
-    const finished = bookingProgress({ status: 'COMPLETED' });
-    expect(finished.completed).toBe(finished.timeline.length);
+    const finished = bookingProgress({
+      status: 'COMPLETED',
+      statusHistory: [{ to: 'COMPLETED', timestamp: '2026-01-02T11:00:00Z' }],
+    });
+    expect(finished.completed).toBe(1);
+    expect(finished.done.has('AGENT_EN_ROUTE')).toBe(false);
   });
   it('handles rescheduling and recollection', () => {
     expect(bookingProgress({ status: 'RESCHEDULED' }).next).toBe('AGENT_ASSIGNMENT_PENDING');

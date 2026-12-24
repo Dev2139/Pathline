@@ -68,5 +68,11 @@ export function emitSyncEvent(
     return;
   }
 
+  // Unscoped invalidation never discloses patient booking identifiers or stages.
+  if (event === 'booking:updated') {
+    ioInstance.to(['portal:customer','portal:agent','portal:laboratory','portal:admin','portal:super-admin','portal:super_admin'])
+      .emit(event, {timestamp: enriched.timestamp});
+    return;
+  }
   ioInstance.emit(event, enriched);
 }

@@ -16,6 +16,8 @@ export interface CreateNotificationInput {
 }
 
 export async function dispatchNotification(input: CreateNotificationInput): Promise<void> {
+  // A missing customer account must never turn a private notice into a portal broadcast.
+  if(input.recipientPortalScope==='customer' && !input.recipientUserId && ['Booking','MedicalReport'].includes(input.entityType??'')) return;
   try {
     const channels = input.channels ?? ['IN_APP'];
     const doc = await NotificationModel.create({

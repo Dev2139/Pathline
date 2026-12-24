@@ -215,7 +215,9 @@ export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading
                   </td>
                   <td className="p-3.5 text-right">
                     <div className="flex flex-wrap justify-end gap-1.5">
-                      {['LABEL_GENERATED', 'COLLECTED', 'IN_TRANSIT'].includes(s.status) ? (
+                      {s.status === 'IN_TRANSIT' || (s.status === 'COLLECTED' && s.collectedByAgentId) ? (
+                        <small>Awaiting verified handover</small>
+                      ) : s.status === 'COLLECTED' ? (
                         <button
                           type="button"
                           disabled={busyId === s._id}
@@ -233,7 +235,7 @@ export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading
                             void executeCustody(
                               s,
                               { action: 'ACCEPT', department: s.department || 'Haematology' },
-                              `Accepted specimen ${s.sampleCode} into processing`,
+                              `Accepted specimen ${s.sampleCode}`,
                             )
                           }
                           className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 text-[11px] font-bold text-white"
@@ -241,7 +243,7 @@ export const LabSamplesPage: React.FC<LabSamplesPageProps> = ({ samples, loading
                           <CheckCircle2 className="h-3 w-3" /> Accept
                         </button>
                       ) : null}
-                      {['RECEIVED', 'COLLECTED', 'IN_TRANSIT'].includes(s.status) ? (
+                      {s.status === 'RECEIVED' ? (
                         <button
                           type="button"
                           onClick={() => setRejectModal(s)}

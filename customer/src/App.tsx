@@ -249,7 +249,7 @@ export function App() {
           : configuredApiBaseUrl;
     const socketUrl = apiBaseUrl.replace(/\/api\/v1\/?$/, '');
     if (!socketUrl.startsWith('http') || socketUrl.includes('.vercel.app')) return undefined;
-    const socket = io(socketUrl, { withCredentials: true });
+    const socket = io(socketUrl, { withCredentials: true, auth:{token:accessToken} });
     setTrackingSocket(socket);
     socket.on('catalog:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['tests'] });
@@ -266,14 +266,17 @@ export function App() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'categories'] });
       void queryClient.invalidateQueries({ queryKey: ['sa', 'settings'] });
     });
-    socket.on('booking:updated', () => {
+    const refreshBookings = () => {
       void queryClient.invalidateQueries({ queryKey: ['reports'] });
       void queryClient.invalidateQueries({ queryKey: ['bookings'] });
       void queryClient.invalidateQueries({ queryKey: ['booking'] });
       void queryClient.invalidateQueries({ queryKey: ['lab'] });
       void queryClient.invalidateQueries({ queryKey: ['admin'] });
       void queryClient.invalidateQueries({ queryKey: ['super-admin'] });
-    });
+      void queryClient.invalidateQueries({ queryKey: ['sa'] });
+    };
+    socket.on('booking:updated', refreshBookings);
+    socket.on('connect', refreshBookings);
     socket.on('location:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['locations'] });
       void queryClient.invalidateQueries({ queryKey: ['sa', 'cities'] });
@@ -281,7 +284,7 @@ export function App() {
     return () => {
       socket.disconnect();
     };
-  }, []);
+  }, [accessToken]);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -195,7 +195,10 @@ interface BackendBooking {
   packageSnapshot?: { name?: string };
   updatedAt?: string;
   statusHistory?: Array<{ to: string; timestamp: string }>;
-  dedicatedAgentUserId?: string;
+  requiresCollectionOtp?: boolean;
+  notifications?:CustomerBooking['notifications'];
+  reportIds?:string[];
+  testingCompletedAt?:string;
   collectionMethod?: 'HOME' | 'LAB_VISIT';
   _id: string;
   bookingNumber: string;
@@ -495,7 +498,10 @@ function mapBooking(b: BackendBooking): CustomerBooking {
     collectionMethod: b.collectionMethod,
     updatedAt: b.updatedAt,
     statusHistory: b.statusHistory?.map(({ to, timestamp }) => ({ to, timestamp })),
-    requiresCollectionOtp: Boolean(b.dedicatedAgentUserId),
+    requiresCollectionOtp: b.requiresCollectionOtp,
+    notifications:b.notifications,
+    reportIds:b.reportIds,
+    testingCompletedAt:b.testingCompletedAt,
     agentName: b.assignedAgentName,
     agentLocation: b.agentLocation,
     samples: b.samples,
@@ -1156,10 +1162,10 @@ export const marketplaceService = {
     return rows.map(mapBooking);
   },
 
-  async getBookingById(id: string): Promise<CustomerBooking | undefined> {
+  async getBookingById(id: string, signal?: AbortSignal): Promise<CustomerBooking | undefined> {
     const row = await customerApiClient.get<BackendBooking>(
       `/customer/bookings/${encodeURIComponent(id)}`,
-      { cache: 'no-store' },
+      { cache: 'no-store',signal },
     );
     return mapBooking(row);
   },

@@ -390,6 +390,7 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
     const customerId = new mongoose.Types.ObjectId();
     const labId = new mongoose.Types.ObjectId();
 
+    vi.spyOn(mongoose.connection,'transaction').mockImplementation(async callback=>callback({} as never));
     const bookingDoc = {
       _id: bookingId,
       bookingNumber: 'PL-OTP-100',
@@ -570,9 +571,9 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
     const specimen = {_id:new mongoose.Types.ObjectId(), laboratoryId:labId, collectedByAgentId:agentId,
       status:'IN_TRANSIT',custodyEvents:[],save:vi.fn()};
     vi.spyOn(SampleModel,'findOne').mockReturnValue({
-      select:()=>({lean:async()=>specimen}),session:async()=>specimen,
+      sort:()=>({select:()=>({lean:async()=>specimen})}),session:async()=>specimen,
     } as never);
-    vi.spyOn(mongoose.connection,'transaction').mockImplementation(async callback=>callback({} as never));
+
     const dropSent = await OTPService.sendOrResendChallenge({
       purpose: 'SAMPLE_DROPOFF',
       bookingId: String(bookingId),

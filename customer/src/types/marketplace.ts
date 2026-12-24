@@ -462,6 +462,9 @@ export interface SavedAddress {
 }
 
 export interface CustomerBooking {
+  notifications?:Array<{templateKey:string;status:string;sentAt?:string;deliveredAt?:string;createdAt:string}>;
+  reportIds?:string[];
+  testingCompletedAt?:string;
   agentLocation?: { lat: number; lng: number; updatedAt: string };
   samples?: Array<{
     sampleCode: string;

@@ -41,8 +41,8 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
   const [customNote, setCustomNote] = useState('');
   const [inspectBooking, setInspectBooking] = useState<LabBookingDetailed | null>(null);
 
-  const summary = useMemo(() => {
-    const awaiting = bookings.filter((b) => !b.acceptanceStatus || b.acceptanceStatus === 'PENDING');
+  const summary = useMemo (() => {
+    const awaiting = bookings.filter((b) => ['CONFIRMED','AGENT_ASSIGNMENT_PENDING'].includes(b.status) && (!b.acceptanceStatus || b.acceptanceStatus === 'PENDING'));
     const accepted = bookings.filter((b) => b.acceptanceStatus === 'ACCEPTED');
     const rejected = bookings.filter((b) => b.acceptanceStatus === 'REJECTED');
     const urgentDeadline = awaiting.filter((b) => {
@@ -61,7 +61,7 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return bookings.filter((b) => {
-      if (filterTab === 'PENDING' && b.acceptanceStatus && b.acceptanceStatus !== 'PENDING') return false;
+      if (filterTab === 'PENDING' && (!['CONFIRMED','AGENT_ASSIGNMENT_PENDING'].includes(b.status) || (b.acceptanceStatus && b.acceptanceStatus !== 'PENDING'))) return false;
       if (filterTab === 'ACCEPTED' && b.acceptanceStatus !== 'ACCEPTED') return false;
       if (filterTab === 'REJECTED' && b.acceptanceStatus !== 'REJECTED') return false;
       if (!q) return true;
@@ -205,7 +205,7 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
             </thead>
             <tbody className="divide-y divide-[#F1F5F9]">
               {filtered.map((b) => {
-                const isPendingAcceptance = !b.acceptanceStatus || ['PENDING','CLARIFICATION_REQUESTED'].includes(b.acceptanceStatus);
+                const isPendingAcceptance = ['CONFIRMED','AGENT_ASSIGNMENT_PENDING'].includes(b.status) && (!b.acceptanceStatus || ['PENDING','CLARIFICATION_REQUESTED'].includes(b.acceptanceStatus));
                 const elapsedMins = Math.max(
                   1,
                   Math.round((Date.now() - new Date(b.createdAt ?? Date.now()).getTime()) / 60_000),
@@ -255,7 +255,7 @@ export const LabBookingsPage: React.FC<LabBookingsPageProps> = ({ bookings, load
                         </span>
                       ) : (
                         <span className="font-semibold text-[#16A34A]">
-                          {formatLabStatus(b.acceptanceStatus).label}
+                          {b.acceptanceStatus==='PENDING' ? 'Awaiting specimen acceptance' : formatLabStatus(b.acceptanceStatus).label}
                         </span>
                       )}
                     </td>

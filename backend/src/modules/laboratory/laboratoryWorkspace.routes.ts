@@ -1,3 +1,4 @@
+import {transition} from '../../services/bookingLifecycle.js';
 import { saveReportStage } from './reportLifecycle.js';
 import { dispatchBookingToAgents } from '../../services/dispatchService.js';
 import { generateEarningForBooking } from '../../services/earningsService.js';
@@ -265,7 +266,7 @@ laboratoryWorkspaceRouter.get('/overview', async (req, res, next) => {
     const awaitingAcceptanceBookings = allBookings.filter(
       (b) =>
         (!b.acceptanceStatus || b.acceptanceStatus === 'PENDING') &&
-        !['CANCELLED', 'COMPLETED', 'REPORT_PUBLISHED'].includes(b.status),
+        ['CONFIRMED','AGENT_ASSIGNMENT_PENDING'].includes(b.status),
     );
     const approachingDeadlineCount = awaitingAcceptanceBookings.filter((b) => {
       const deadlineMs = b.acceptanceDeadline
@@ -725,7 +726,7 @@ laboratoryWorkspaceRouter.get('/worklist', async (req, res, next) => {
         testOrPackage: b.testsSummary?.join(', ') || 'Diagnostic Panel',
         department: deriveDepartment(b.testsSummary?.[0] ?? ''),
         priority: 'ROUTINE',
-        stage: smp ? smp.status : b.status,
+        stage: b.status,
         assignedStaff: b.assignedAgentName ?? 'Pending Assignment',
         deadlineAt: new Date(deadlineMs).toISOString(),
         remainingMinutes,
@@ -742,7 +743,7 @@ laboratoryWorkspaceRouter.get('/worklist', async (req, res, next) => {
       if (tab === 'awaiting-samples' && !['LABEL_GENERATED', 'COLLECTED', 'IN_TRANSIT', 'AGENT_EN_ROUTE', 'AGENT_ARRIVED', 'SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(row.stage)) {
         return false;
       }
-      if (tab === 'processing' && !['RECEIVED', 'ACCEPTED', 'PROCESSING'].includes(row.stage)) {
+      if (tab === 'processing' && !['RECEIVED', 'ACCEPTED', 'SAMPLE_RECEIVED','SAMPLE_ACCEPTED','PROCESSING'].includes(row.stage)) {
         return false;
       }
       if (tab === 'pending-results' && row.stage !== 'RESULT_ENTRY') return false;
@@ -995,6 +996,7 @@ laboratoryWorkspaceRouter.post(['/samples/:id/custody','/samples/:id/action'],
     }
     const receiving = body.action === 'RECEIVE';
     const onSite = booking.collectionMethod === 'LAB_VISIT';
+    if (receiving && !onSite) throw new AppError('Finish verified laboratory handover first.',409,'HANDOVER_REQUIRED');
     if ((receiving && (sample.status !== (onSite ? 'COLLECTED' : 'IN_TRANSIT') ||
       booking.status !== (onSite ? 'SAMPLE_COLLECTED' : 'SAMPLE_IN_TRANSIT'))) ||
       (['ACCEPT','REJECT'].includes(body.action) && (sample.status !== 'RECEIVED' || booking.status !== 'SAMPLE_RECEIVED'))) {
@@ -1012,16 +1014,21 @@ laboratoryWorkspaceRouter.post(['/samples/:id/custody','/samples/:id/action'],
     if (body.storageTemp) sample.storageTemp = body.storageTemp;
 
     const previous = booking.status;
-    const advance = (to: typeof booking.status) => {
-      booking.statusHistory.push({ from: booking.status, to, actorId: principal.userId, actorRole: principal.role, timestamp: new Date() });
-      booking.status = to;
-    };
+    const previousSample = sample.status;
+    const advance = (to: typeof booking.status) => transition(booking,to,{actorId:principal.userId,actorRole:principal.role});
     await mongoose.connection.transaction(async session => {
+    // Serialize decisions for sibling tubes before computing the aggregate stage.
+    const lock=await BookingModel.updateOne({_id:booking._id,status:previous,laboratoryId:booking.laboratoryId},
+      {$currentDate:{updatedAt:true}},{session,timestamps:false});
+    if(!lock.matchedCount) throw new AppError('Booking changed. Refresh before continuing.',409,'STALE_BOOKING');
+    sample.$where = {status: previousSample, bookingId:booking._id,laboratoryId:booking.laboratoryId};
+    const remaining = await SampleModel.exists({bookingId: booking._id, _id: {$ne:sample._id},
+      status: {$nin: receiving ? ['RECEIVED','ACCEPTED'] : ['ACCEPTED']}}).session(session);
     if (body.action === 'RECEIVE') {
       sample.status = 'RECEIVED';
       sample.receivedAt = new Date();
       sample.currentCustodyHolder = principal.laboratoryName;
-      advance('SAMPLE_RECEIVED');
+      if (!remaining) advance('SAMPLE_RECEIVED');
     } else if (body.action === 'ACCEPT') {
       sample.status = 'ACCEPTED';
       if (booking.dedicatedAgentUserId && booking.acceptanceStatus === 'PENDING') {
@@ -1031,6 +1038,7 @@ laboratoryWorkspaceRouter.post(['/samples/:id/custody','/samples/:id/action'],
       }
       sample.receivedAt = sample.receivedAt ?? new Date();
       sample.currentCustodyHolder = principal.laboratoryName;
+      if (!remaining) {
       advance('SAMPLE_ACCEPTED');
       advance('PROCESSING');
       await MedicalReportModel.findOneAndUpdate(
@@ -1054,12 +1062,13 @@ laboratoryWorkspaceRouter.post(['/samples/:id/custody','/samples/:id/action'],
         },
         { upsert: true, session },
       );
+      }
     } else if (body.action === 'REJECT') {
       sample.status = 'REJECTED';
       sample.rejectionReason = body.reason!.trim();
       advance('SAMPLE_REJECTED');
       advance('RECOLLECTION_REQUIRED');
-      await EscalationModel.create({
+      await EscalationModel.create([{
         escalationCode: `ESC-SMP-${Date.now().toString().slice(-6)}`,
         bookingNumber: sample.bookingNumber,
         slaRuleKey: 'SAMPLE_REJECTED',
@@ -1071,7 +1080,7 @@ laboratoryWorkspaceRouter.post(['/samples/:id/custody','/samples/:id/action'],
         description: `Specimen ${sample.sampleCode} rejected: ${body.reason!.trim()}`,
         raisedBy: principal.email,
         status: 'OPEN',
-      }).catch(() => null);
+      }],{session});
     } else if (body.action === 'DISPOSE') {
       sample.disposedAt = new Date();
       sample.disposalMethod = body.disposalMethod || 'Autoclave Biohazard Protocol';
@@ -1084,7 +1093,7 @@ laboratoryWorkspaceRouter.post(['/samples/:id/custody','/samples/:id/action'],
       notes: body.reason || body.storageLocation || body.disposalMethod || body.condition,
       timestamp: new Date(),
     });
-    if (previous !== booking.status) {
+    if (previous !== booking.status || booking.isModified('acceptanceStatus')) {
       booking.$where = { status: previous };
       await booking.save({ session });
     }
@@ -1093,7 +1102,7 @@ laboratoryWorkspaceRouter.post(['/samples/:id/custody','/samples/:id/action'],
       await CollectionAgentModel.updateOne({_id: booking.assignedAgentId, activeAssignments: {$gt:0}},{$inc:{activeAssignments:-1}}, { session });
     }
     });
-    if (body.action === 'ACCEPT' && booking.assignedAgentId) {
+    if (body.action === 'ACCEPT' && booking.status === 'PROCESSING' && booking.assignedAgentId) {
       await generateEarningForBooking({bookingId: sample.bookingId, agentId: booking.assignedAgentId}).catch(() => undefined);
     }
 
@@ -1132,19 +1141,21 @@ laboratoryWorkspaceRouter.post(
       });
       if (!report) throw new AppError('Report processing item not found', 404, 'NOT_FOUND');
 
+      if (report.status !== 'PROCESSING') throw new AppError('Report is not in processing.',409,'INVALID_STAGE');
+      report.$where = {status:'PROCESSING',updatedAt:report.get('updatedAt')};
       if (body.action === 'COMPLETE') {
         const acceptedSample = await SampleModel.findOne({
-          bookingNumber: report.bookingNumber,
+          bookingId:report.bookingId,laboratoryId:report.laboratoryId,bookingNumber: report.bookingNumber,
           status: 'ACCEPTED',
         }).lean();
-        if (!acceptedSample) {
+        if (!acceptedSample || await SampleModel.exists({bookingNumber:report.bookingNumber,status:{$ne:'ACCEPTED'}})) {
           throw new AppError(
-            'Cannot complete test processing until at least one specimen is RECEIVED and ACCEPTED.',
+            'All required specimens must be received and accepted before testing can finish.',
             409,
             'SAMPLE_ACCEPTANCE_REQUIRED',
           );
         }
-        report.processingCompletedAt = new Date();
+        report.processingCompletedAt ??= new Date();
       } else if (body.action === 'START') {
         report.status = 'PROCESSING';
         report.processingStartedAt = report.processingStartedAt ?? new Date();
@@ -1152,6 +1163,7 @@ laboratoryWorkspaceRouter.post(
       } else if (body.action === 'ASSIGN_TECH') {
         report.assignedTechnicianName = body.technicianName?.trim() || principal.fullName;
       } else if (body.action === 'REPEAT') {
+        report.processingCompletedAt = undefined;
         report.repeatRequested = true;
         report.repeatReason = body.reason?.trim() || 'Repeat verification ordered by lab team';
         report.status = 'PROCESSING';
@@ -1161,6 +1173,7 @@ laboratoryWorkspaceRouter.post(
 
       if (body.department) report.department = body.department;
       await report.save();
+      emitSyncEvent('booking:updated',{bookingNumber:report.bookingNumber});
       sendSuccess(req, res, report);
     } catch (err) {
       next(err);
@@ -1292,6 +1305,7 @@ laboratoryWorkspaceRouter.post(
           throw new AppError('A documented reason is required when returning or repeating a report.', 400, 'REASON_REQUIRED');
         }
         report.status = 'PROCESSING';
+        report.processingCompletedAt=undefined;
         report.returnedReason = body.reason.trim();
         if (body.decision === 'REPEAT') {
           report.repeatRequested = true;
@@ -1328,7 +1342,7 @@ laboratoryWorkspaceRouter.post(
         const updatedBooking = await saveReportStage(report, principal,
           body.decision === 'PUBLISH' ? 'REPORT_PUBLISHED' : 'REPORT_APPROVED');
 
-        if (body.decision === 'PUBLISH' && updatedBooking) {
+        if (body.decision === 'PUBLISH' && updatedBooking.status==='COMPLETED') {
           if (updatedBooking.customerId) {
             const custUser = await UserModel.findOne({ customerAccountId: updatedBooking.customerId })
               .select('_id')
@@ -1388,6 +1402,7 @@ laboratoryWorkspaceRouter.post(
       if (report.status !== 'PUBLISHED') throw new AppError('Only published reports can be amended.', 409, 'INVALID_STAGE');
       report.version = (report.version ?? 1) + 1;
       report.status = 'PROCESSING';
+      report.processingCompletedAt=undefined;
       report.resultsIsDraft = true;
       report.publishedAt = undefined;
       report.verifiedAt = undefined;

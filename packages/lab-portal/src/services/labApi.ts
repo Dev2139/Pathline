@@ -197,6 +197,7 @@ export interface LabBookingDetailed {
 }
 
 export interface LabSampleDetailed {
+  collectedByAgentId?: string;
   _id: string;
   sampleCode: string;
   bookingNumber: string;

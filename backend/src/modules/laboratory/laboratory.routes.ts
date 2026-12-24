@@ -261,7 +261,7 @@ laboratoryRouter.post('/reports/:id/publish', async (req, res, next) => {
     });
     const updatedBooking = await saveReportStage(report, principal, 'REPORT_PUBLISHED');
 
-    if (updatedBooking?.customerId) {
+    if (updatedBooking.status==='COMPLETED' && updatedBooking.customerId) {
       const custUser = await UserModel.findOne({ customerAccountId: updatedBooking.customerId })
         .select('_id')
         .lean();
@@ -277,7 +277,7 @@ laboratoryRouter.post('/reports/:id/publish', async (req, res, next) => {
       }).catch(() => undefined);
     }
 
-    if (updatedBooking) {
+    if (updatedBooking.status==='COMPLETED') {
       await NotificationEventHandler.onReportDelivered({
         bookingId: updatedBooking._id,
         reportId: report._id,

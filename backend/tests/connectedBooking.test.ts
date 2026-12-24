@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { randomInt } from 'node:crypto';
 import request from 'supertest';
 import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
+import { reconcileReceipt } from '../src/services/reconcileReceipt.js';
 import { createApp } from '../src/app.js';
 import { env, readDropSettings } from '../src/config/env.js';
 import { UserModel } from '../src/models/User.js';
@@ -262,12 +263,19 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
           barcode: 'isolated-visit',
         }).expect(200);
       } else {
-        if (dedicated) await post(collector, assignment + '/accept').expect(409);
+        if (dedicated) await post(collector, assignment + '/accept').expect(200);
         else if (dispatch)
           await post(admin, 'admin/bookings/' + id + '/assign', { agentId: agent }).expect(200);
         else await post(collector, assignment + '/accept').expect(200);
+        await post(collector, assignment + '/accept').expect(200);
+        const ack=(await get(customer,'customer/bookings/'+id)).body.data;
+        expect(ack.agentAcceptanceStatus).toBe('ACCEPTED');
+        await post(collector, assignment + '/status', { nextStatus: 'AGENT_EN_ROUTE' }).expect(200);
         await post(collector, assignment + '/status', { nextStatus: 'AGENT_EN_ROUTE' }).expect(200);
         const track = 'customer/bookings/' + id;
+        const journey=(await get(customer,track)).body.data;
+        expect(journey.status).toBe('AGENT_EN_ROUTE');
+        expect(journey.statusHistory.filter((e:{to:string})=>e.to==='AGENT_EN_ROUTE')).toHaveLength(1);
         const point = { lat: 30.32, lng: 78.03 };
         await post(collector, 'agent/location', { ...point, bookingNumber: 'other' }).expect(200);
         expect((await get(customer, track).expect(200)).body.data.agentLocation).toBeUndefined();
@@ -318,13 +326,18 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         });
         expect(transit.status, transit.body.error?.message).toBe(200);
         const tracked = (await get(customer, track).expect(200)).body.data.samples[0];
+        const transitRecord=await BookingModel.findById(id).orFail();
+        await BookingModel.updateOne({_id:id},{$set:{status:'AGENT_ASSIGNED'}});
+        expect((await get(customer,track)).body.data.status).toBe('SAMPLE_IN_TRANSIT');
+        await BookingModel.updateOne({_id:id},{$set:{status:transitRecord.status}});
         expect(tracked.status).toBe('IN_TRANSIT');
         expect(tracked).not.toHaveProperty('custodyEvents');
       }
       const sample = await SampleModel.findOne({ bookingId: id }).orFail();
       const custody = 'laboratory/samples/' + sample._id + '/custody';
       await post(laboratory, custody, { action: 'ACCEPT' }).expect(409);
-      if (dispatch) {
+      if (method === 'HOME') {
+        await post(laboratory, custody, {action:'RECEIVE'}).expect(409);
         const drop = 'otp/sample-drop/';
         await post(collector, assignment + '/handover', {
           receiverName: 'Test Receiver', sealIntact: true, coldChainConfirmed: true,
@@ -336,6 +349,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         const otp = messages.at(-1)!.text.match(/\b\d{6}\b/)![0];
         await post(collector, drop + 'verify', { bookingId: id, otp }).expect(200);
         await post(collector, drop + 'verify', { bookingId: id, otp }).expect(409);
+        expect((await get(customer,'customer/bookings/'+id)).body.data.status).toBe('SAMPLE_IN_TRANSIT');
         await post(collector, assignment + '/handover', {
           receiverName: 'Test Receiver',
           sealIntact: true,
@@ -343,25 +357,50 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         }).expect(200);
         const receipt = (await get(customer, 'customer/bookings/' + id).expect(200)).body.data;
         expect(receipt.status).toBe('SAMPLE_RECEIVED');
+        expect(receipt.agentAcceptedAt).toBeTruthy();
+        expect(receipt.handover).toBeUndefined();
+        expect(receipt.dropoffOtpBinding).toBeUndefined();
+        expect(receipt.statusHistory.at(-1).actorId).toBeUndefined();
         expect(receipt.samples[0].status).toBe('RECEIVED');
+        expect(receipt.currentStageAt).toBe(receipt.samples[0].receivedAt);
+        await post(collector,assignment+'/handover',{receiverName:'Test Receiver',sealIntact:true,coldChainConfirmed:true}).expect(200);
+        const prior=await BookingModel.findById(id).orFail();
+        await BookingModel.updateOne({_id:id},{$set:{status:'AGENT_ASSIGNED',statusHistory:prior.statusHistory.slice(0,-1)}});
+        expect(await reconcileReceipt(id)).toMatchObject({result:'dry-run',to:'SAMPLE_RECEIVED'});
+        expect((await BookingModel.findById(id))?.status).toBe('AGENT_ASSIGNED');
+        expect(await reconcileReceipt(id,'isolated-test')).toMatchObject({result:'repaired'});
+        expect(await reconcileReceipt(id,'isolated-test')).toMatchObject({result:'unchanged'});
       }
-      for (const action of dispatch ? ['ACCEPT'] : ['RECEIVE', 'ACCEPT'])
-        await post(laboratory, custody, { action }).expect(200);
+      if(method==='LAB_VISIT'){
+        const second=await SampleModel.create({bookingId:id,bookingNumber:booking.bookingNumber,
+          laboratoryId:lab,laboratoryName:sample.laboratoryName,sampleCode:'second-'+id,sampleType:'Second tube',
+          currentCustodyHolder:sample.currentCustodyHolder,status:'COLLECTED',collectedAt:new Date()});
+        const other='laboratory/samples/'+second._id+'/custody';
+        await post(laboratory,other,{action:'RECEIVE'}).expect(200);
+        expect((await get(customer,'customer/bookings/'+id)).body.data.status).toBe('SAMPLE_COLLECTED');
+        await post(laboratory,custody,{action:'RECEIVE'}).expect(200);
+        await post(laboratory,other,{action:'ACCEPT'}).expect(200);
+        expect((await get(customer,'customer/bookings/'+id)).body.data.status).toBe('SAMPLE_RECEIVED');
+        expect(await MedicalReportModel.countDocuments({bookingId:id})).toBe(0);
+      }
+      await post(laboratory,custody,{action:'ACCEPT'}).expect(200);
       const detail = (await get(customer, 'customer/bookings/' + id).expect(200)).body.data;
       expect(detail.status).toBe('PROCESSING');
-      const accepted = detail.samples[0];
+      const accepted = detail.samples.find((s:{sampleCode:string})=>s.sampleCode===sample.sampleCode);
       expect(accepted).toMatchObject({ sampleCode: sample.sampleCode, status: 'ACCEPTED' });
       if (dispatch) {
         // Reproduce a stale booking summary while retaining the actual accepted specimen.
         const original = await BookingModel.findById(id).orFail();
-        const stale = { status: 'AGENT_ASSIGNED', handover: null, statusHistory: [] };
+        const stale = { status: 'AGENT_ASSIGNED', statusHistory: [] };
         await BookingModel.updateOne({ _id: id }, { $set: stale });
         try {
           const tracked = await get(customer, 'customer/bookings/' + booking.bookingNumber).expect(200);
-          expect(tracked.body.data.status).toBe('SAMPLE_ACCEPTED');
+          expect(tracked.body.data.status).toBe('SAMPLE_RECEIVED');
           const list = await get(customer, 'customer/bookings').expect(200);
-          expect(list.body.data).toContainEqual(expect.objectContaining({ _id: id, status: 'SAMPLE_ACCEPTED' }));
+          expect(list.body.data).toContainEqual(expect.objectContaining({ _id: id, status: 'SAMPLE_RECEIVED' }));
           await get(outsider, 'customer/bookings/' + id).expect(404);
+          await BookingModel.updateOne({_id:id},{$unset:{handover:1}});
+          expect((await get(customer,'customer/bookings/'+id)).body.data.status).toBe('AGENT_ASSIGNED');
         } finally {
           await BookingModel.updateOne({ _id: id }, { $set: {
             status: original.status, handover: original.handover, statusHistory: original.statusHistory,
@@ -379,12 +418,17 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       const download = 'customer/reports/' + report._id;
       await get(customer, download).expect(404);
       await post(laboratory, path + '/publish').expect(409);
+      for (const action of ['START','COMPLETE'])
+        await post(laboratory,'laboratory/processing/'+report._id+'/action',{action}).expect(200);
+      expect((await get(customer,'customer/bookings/'+id)).body.data.testingCompletedAt).toBeTruthy();
       const file = readFileSync(new URL('./helpers/report.pdf', import.meta.url));
       await post(laboratory, path + '/upload', {
         fileName: 'transport.pdf',
         contentBase64: file.toString('base64'),
       }).expect(200);
+      expect((await get(customer,'customer/bookings/'+id)).body.data.status).toBe('REPORT_UNDER_REVIEW');
       await post(laboratory, path + '/review', { decision: 'APPROVE' }).expect(200);
+      expect((await get(customer,'customer/bookings/'+id)).body.data.reportAvailable).toBe(false);
       await get(customer, download + '/download').expect(403);
       await post(laboratory, path + '/review', { decision: 'PUBLISH' }).expect(200);
       const visible = await get(customer, 'customer/reports').expect(200);
@@ -517,7 +561,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       const original = { ...collectionRoute };
       const userId = (token: string) => (jwt.decode(token) as { userId: string }).userId;
       Object.assign(collectionRoute, {
-        customer: prior.customerId,
+        customer: String((await BookingModel.findById(prior._id).orFail()).customerId),
         agent: String(agent),
         agentUser: userId(collector),
         admin: userId(admin),
@@ -533,8 +577,11 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         expect(smartping.submit).not.toHaveBeenCalled();
         const booking = order.body.data.bookings[0];
         await checkout('HOME', 'exclusive-collection').expect(200);
-        expect(booking.assignedAgentId).toBe(String(agent));
-        expect(booking.managingAdminId).toBe(userId(admin));
+        expect(booking.managingAdminId).toBeUndefined();
+        expect(booking.dedicatedAgentUserId).toBeUndefined();
+        const routed=await BookingModel.findById(booking._id).orFail();
+        expect(String(routed.assignedAgentId)).toBe(String(agent));
+        expect(String(routed.managingAdminId)).toBe(userId(admin));
         expect((await get(collector, 'agent/assignments').expect(200)).body.data).toContainEqual(
           expect.objectContaining({ _id: booking._id, isAssignedToMe: true }),
         );

@@ -1,3 +1,4 @@
+import { trackingRefresh } from './trackingRefresh';
 import React, { useEffect, useState } from 'react';
 import { bookingProgress } from './bookingProgress';
 import { Link, useParams } from 'react-router-dom';
@@ -62,11 +63,15 @@ const stages: Record<Status, [string, LucideIcon, string]> = {
   SAMPLE_COLLECTED: ['Sample collected', TestTube, 'Your sample has been collected for testing.'],
   SAMPLE_IN_TRANSIT: ['Sample in transit', Truck, 'Your sample is on its way to the laboratory.'],
   SAMPLE_RECEIVED: [
-    'Received by laboratory',
+    'Sample received at laboratory',
     Building2,
-    'The laboratory has received your sample and will check it before accepting it for testing.',
+    'Your sample has been successfully received by the assigned laboratory. It will proceed through registration and testing.',
   ],
-  SAMPLE_ACCEPTED: ['Sample accepted', PackageCheck, 'Your sample has been accepted for testing.'],
+  SAMPLE_ACCEPTED: [
+    'Sample registration and acceptance',
+    PackageCheck,
+    'Your sample has been accepted for testing.',
+  ],
   PROCESSING: ['Laboratory testing', Microscope, 'The laboratory is analysing your sample.'],
   REPORT_UNDER_REVIEW: ['Report under review', FileSearch, 'Your results are being reviewed.'],
   REPORT_APPROVED: [
@@ -75,7 +80,7 @@ const stages: Record<Status, [string, LucideIcon, string]> = {
     'Your report is approved and awaiting publication.',
   ],
   REPORT_PUBLISHED: ['Report available', FileCheck, 'Your report is available in My Reports.'],
-  COMPLETED: ['Completed', CheckCircle2, 'Your booking is complete.'],
+  COMPLETED: ['Report delivered', CheckCircle2, 'Your released report is available in My Reports.'],
   CANCELLED: ['Booking cancelled', AlertCircle, 'This appointment has been cancelled.'],
   RESCHEDULED: [
     'Booking rescheduled',
@@ -120,23 +125,42 @@ function slot(value: string) {
     )
     .join(' – ');
 }
-function Notifications({ sms }: { sms: CustomerBooking['smsLifecycle'] }) {
-  const entries = Object.entries({
-    'Booking confirmed': sms?.confirmationSentAt,
-    'Professional assigned': sms?.assignmentSentAt,
-    'Booking rescheduled': sms?.rescheduledSentAt,
-    'Booking cancelled': sms?.cancellationSentAt,
-    'Report ready': sms?.reportDeliveredSentAt,
-    'Appointment reminder': sms?.lastReminderAt,
-  })
-    .filter(([, at]) => date(at))
-    .sort((a, b) => Date.parse(b[1]!) - Date.parse(a[1]!))
-    .map(([title, at]) => (
-      <div key={title} className="mt-2">
-        <b>{title}</b>
-        <small>SMS · PATHLI · Dispatched · {date(at)}</small>
-      </div>
-    ));
+function Notifications({
+  sms,
+  records,
+}: {
+  sms: CustomerBooking['smsLifecycle'];
+  records: CustomerBooking['notifications'];
+}) {
+  const entries = records?.length
+    ? records.map((r, i) => (
+        <div key={i} className="mt-2">
+          <b>{r.templateKey.replaceAll('_', ' ').toLowerCase()}</b>
+          <small>
+            SMS &middot; PATHLI &middot;{' '}
+            {r.status === 'API_ACCEPTED'
+              ? 'Accepted by provider'
+              : r.status.replaceAll('_', ' ').toLowerCase()}{' '}
+            &middot; {date(r.deliveredAt ?? r.sentAt ?? r.createdAt)}
+          </small>
+        </div>
+      ))
+    : Object.entries({
+        'Booking confirmed': sms?.confirmationSentAt,
+        'Professional assigned': sms?.assignmentSentAt,
+        'Booking rescheduled': sms?.rescheduledSentAt,
+        'Booking cancelled': sms?.cancellationSentAt,
+        'Report ready': sms?.reportDeliveredSentAt,
+        'Appointment reminder': sms?.lastReminderAt,
+      })
+        .filter(([, at]) => date(at))
+        .sort((a, b) => Date.parse(b[1]!) - Date.parse(a[1]!))
+        .map(([title, at]) => (
+          <div key={title} className="mt-2">
+            <b>{title}</b>
+            <small>SMS · PATHLI · Dispatched · {date(at)}</small>
+          </div>
+        ));
   return (
     <section>
       <h2>
@@ -170,21 +194,12 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
     isPaused,
     error,
     refetch,
-  } = useQuery({
+  } = useQuery<CustomerBooking | undefined>({
     queryKey: ['booking', id, user],
-    queryFn: () => marketplaceService.getBookingById(id),
-    gcTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: 'always',
+    queryFn: ({ signal }) => marketplaceService.getBookingById(id, signal),
+    ...trackingRefresh,
     retry: (count, error) =>
       count < 1 && ![400, 401, 403, 404, 410].includes((error as { status?: number }).status ?? 0),
-    refetchInterval: (q) =>
-      [400, 401, 403, 404, 410].includes(
-        (q.state.error as { status?: number } | null)?.status ?? 0,
-      ) ||
-      ['COMPLETED', 'CANCELLED'].includes(q.state.data?.status ?? '')
-        ? false
-        : q.state.data && !q.state.error ? 10_000 : 30_000,
   });
   useEffect(() => {
     const sync = () => setConnected(Boolean(socket?.connected));
@@ -266,15 +281,37 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
   const { status, agentName, bookingNumber } = booking;
   const visit = booking.collectionMethod === 'LAB_VISIT';
   const travelling = !visit && status === 'AGENT_EN_ROUTE';
-  const agentLocation = travelling && !error && !isPaused && booking.agentLocation &&
+  const agentLocation =
+    travelling &&
+    !error &&
+    !isPaused &&
+    booking.agentLocation &&
     Date.now() - Date.parse(booking.agentLocation.updatedAt) < 120_000
-    ? booking.agentLocation : undefined;
-  const { index, timeline, success, ready, issue, next, completed, timestamps } =
-    bookingProgress(booking);
+      ? booking.agentLocation
+      : undefined;
+  const {
+    index,
+    timeline,
+    success,
+    ready,
+    issue,
+    next,
+    completed,
+    done: completedStages,
+    timestamps,
+  } = bookingProgress(booking);
+  const collected =
+    timestamps.has('SAMPLE_COLLECTED') ||
+    (index >= timeline.indexOf('SAMPLE_COLLECTED') && index >= 0);
   const [stageTitle, Icon, description] = stages[status];
-  const title = status === 'PROCESSING' && (timestamps.has('SAMPLE_ACCEPTED') ||
-    booking.samples?.some(sample => sample.status === 'ACCEPTED'))
-    ? 'Sample accepted · Laboratory testing' : stageTitle;
+  const title =
+    status === 'PROCESSING' && booking.testingCompletedAt
+      ? 'Testing completed'
+      : status === 'PROCESSING' &&
+          (timestamps.has('SAMPLE_ACCEPTED') ||
+            booking.samples?.some((sample) => sample.status === 'ACCEPTED'))
+        ? 'Sample accepted · Laboratory testing'
+        : stageTitle;
   const day = date(booking.appointmentDate, false);
   const windowLabel = slot(booking.appointmentSlot);
   const updated = date(booking.updatedAt ?? timestamps.get(status));
@@ -348,7 +385,9 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
                 <Icon />
                 {title}
               </h2>
-              {description}
+              {status === 'PROCESSING' && booking.testingCompletedAt
+                ? 'Testing is complete. Your results are awaiting review.'
+                : description}
               {next && (
                 <p className="mt-2">
                   <b>Next step</b> · {stages[next][0]}
@@ -372,18 +411,26 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
             </section>
             {!!booking.samples?.length && (
               <section aria-live="polite">
-                <h2><TestTube /> Sample tracking</h2>
-                {booking.samples.map(sample => (
+                <h2>
+                  <TestTube /> Sample tracking
+                </h2>
+                {booking.samples.map((sample) => (
                   <div key={sample.sampleCode} className="border-t border-slate-100 py-3">
                     <div className="flex flex-wrap justify-between gap-2">
                       <strong>{sample.sampleType}</strong>
-                      <b className={sample.status === 'REJECTED' ? 'text-red-700' : 'text-teal-700'}>
+                      <b
+                        className={sample.status === 'REJECTED' ? 'text-red-700' : 'text-teal-700'}
+                      >
                         {sample.status.replace(/_/g, ' ')}
                       </b>
                     </div>
                     <small>Sample ID {sample.sampleCode}</small>
                     {sample.collectedAt && <small>Collected {date(sample.collectedAt)}</small>}
-                    {sample.receivedAt && <small>Received at {booking.labName} {date(sample.receivedAt)}</small>}
+                    {sample.receivedAt && (
+                      <small>
+                        Received at {booking.labName} {date(sample.receivedAt)}
+                      </small>
+                    )}
                     {sample.updatedAt && <small>Last updated {date(sample.updatedAt)}</small>}
                   </div>
                 ))}
@@ -403,9 +450,9 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
                 {completed} of {timeline.length} {index < 0 ? 'recorded ' : ''}stages complete
               </div>
               <ol>
-                {timeline.map((key, i) => {
+                {timeline.map((key) => {
                   const [label, Symbol, detail] = stages[key];
-                  const done = i < completed;
+                  const done = completedStages.has(key);
                   const active = key === status;
                   return (
                     <li
@@ -428,86 +475,134 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
             </section>
           </div>
           <div className="track-right">
-            <section className="professional">
-              <h2>
-                {visit ? <Building2 /> : <UserCheck />}
-                {visit ? 'Laboratory visit' : 'Collection professional'}
-              </h2>
-              {visit ? (
+            {collected && !issue ? (
+              <section className="professional">
+                <h2>
+                  <Building2 />
+                  {ready
+                    ? 'Report available'
+                    : status === 'SAMPLE_IN_TRANSIT'
+                      ? 'Destination laboratory'
+                      : 'Laboratory'}
+                </h2>
                 <b>{booking.labName}</b>
-              ) : agentName ? (
-                <div className="flex items-center gap-3">
-                  <b className="grid size-11 shrink-0 place-items-center rounded-full bg-amber-100 text-yellow-900">
-                    {agentName
-                      .trim()
-                      .split(/\s+/)
-                      .slice(0, 2)
-                      .map((word) => word[0])
-                      .join('')
-                      .toUpperCase()}
-                  </b>
-                  <div>
-                    <b>{agentName}</b>
-                    <small>{booking.samples?.some(sample => sample.status !== 'LABEL_GENERATED')
-                      ? 'Collection professional for this sample' : 'Assigned collection professional'}</small>
+                <small>{title}</small>
+                {timestamps.has('SAMPLE_RECEIVED') && (
+                  <small>Received {date(timestamps.get('SAMPLE_RECEIVED'))}</small>
+                )}
+                {booking.testingCompletedAt && (
+                  <small>Testing completed {date(booking.testingCompletedAt)}</small>
+                )}
+                {ready &&
+                  booking.reportIds?.map((reportId) => (
+                    <div key={reportId}>
+                      <Link to={'/account/reports/' + reportId}>View report</Link>
+                      <button
+                        className="ml-3"
+                        onClick={async () => {
+                          try {
+                            const blob =
+                              await marketplaceService.downloadAuthorizedReport(reportId);
+                            const link = document.createElement('a');
+                            link.href = URL.createObjectURL(blob);
+                            link.download = 'Pathline-report.pdf';
+                            link.click();
+                            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+                          } catch {
+                            window.alert('Unable to download this report. Please try My Reports.');
+                          }
+                        }}
+                      >
+                        Download report
+                      </button>
+                    </div>
+                  ))}
+              </section>
+            ) : (
+              <section className="professional">
+                <h2>
+                  {visit ? <Building2 /> : <UserCheck />}
+                  {visit ? 'Laboratory visit' : 'Collection professional'}
+                </h2>
+                {visit ? (
+                  <b>{booking.labName}</b>
+                ) : agentName ? (
+                  <div className="flex items-center gap-3">
+                    <b className="grid size-11 shrink-0 place-items-center rounded-full bg-amber-100 text-yellow-900">
+                      {agentName
+                        .trim()
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((word) => word[0])
+                        .join('')
+                        .toUpperCase()}
+                    </b>
+                    <div>
+                      <b>{agentName}</b>
+                      <small>
+                        {booking.samples?.some((sample) => sample.status !== 'LABEL_GENERATED')
+                          ? 'Collection professional for this sample'
+                          : 'Assigned collection professional'}
+                      </small>
+                    </div>
                   </div>
-                </div>
-              ) : issue || ready || index >= 6 ? (
-                'No professional listed.'
-              ) : (
-                'Your professional’s details will appear here once assigned.'
-              )}
-              <small>
-                {day} · {windowLabel}
-              </small>
-              {!visit && !booking.requiresCollectionOtp && booking.status === 'AGENT_ARRIVED' && (
-                <button
-                  type="button"
-                  className="mt-3 rounded-xl bg-[#FFC700] px-4 py-2 font-semibold"
-                  onClick={async () => {
-                    if (pin) {
-                      setPin('');
-                      return;
-                    }
-                    try {
-                      const result = await customerApiClient.post<{ pin: string }>(
-                        '/customer/collection-pin/reveal',
-                      );
-                      setPin(result.pin);
-                    } catch {
-                      setPin('Unable to load PIN. Tap to clear.');
-                    }
-                  }}
-                >
-                  {pin || 'Reveal collection PIN'}
-                </button>
-              )}
-              {travelling && !agentLocation && (
-                <small>Waiting for a recent GPS update from your collection professional.</small>
-              )}
-              {agentLocation && (
-                <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E7EC]">
-                  <div className="flex items-center justify-between bg-[#F8F9FB] px-3 py-2 text-[11px] font-semibold text-[#101828]">
-                    <span>Last reported location</span>
-                    <span className="text-[#15803D]">
-                      Updated {new Date(agentLocation.updatedAt).toLocaleTimeString('en-IN')}
-                    </span>
+                ) : issue || ready || index >= 6 ? (
+                  'No professional listed.'
+                ) : (
+                  'Your professional’s details will appear here once assigned.'
+                )}
+                <small>
+                  {day} · {windowLabel}
+                </small>
+                {!visit && !booking.requiresCollectionOtp && booking.status === 'AGENT_ARRIVED' && (
+                  <button
+                    type="button"
+                    className="mt-3 rounded-xl bg-[#FFC700] px-4 py-2 font-semibold"
+                    onClick={async () => {
+                      if (pin) {
+                        setPin('');
+                        return;
+                      }
+                      try {
+                        const result = await customerApiClient.post<{ pin: string }>(
+                          '/customer/collection-pin/reveal',
+                        );
+                        setPin(result.pin);
+                      } catch {
+                        setPin('Unable to load PIN. Tap to clear.');
+                      }
+                    }}
+                  >
+                    {pin || 'Reveal collection PIN'}
+                  </button>
+                )}
+                {travelling && !agentLocation && (
+                  <small>Waiting for a recent GPS update from your collection professional.</small>
+                )}
+                {agentLocation && (
+                  <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E7EC]">
+                    <div className="flex items-center justify-between bg-[#F8F9FB] px-3 py-2 text-[11px] font-semibold text-[#101828]">
+                      <span>Last reported location</span>
+                      <span className="text-[#15803D]">
+                        Updated {new Date(agentLocation.updatedAt).toLocaleTimeString('en-IN')}
+                      </span>
+                    </div>
+                    <iframe
+                      referrerPolicy="no-referrer"
+                      title="Collection Agent Last reported location"
+                      src={`https://www.openstreetmap.org/export/embed.html?bbox=${agentLocation.lng - 0.012},${
+                        agentLocation.lat - 0.012
+                      },${agentLocation.lng + 0.012},${agentLocation.lat + 0.012}&layer=mapnik&marker=${
+                        agentLocation.lat
+                      },${agentLocation.lng}`}
+                      className="h-48 w-full border-0"
+                      loading="lazy"
+                    />
                   </div>
-                  <iframe
-                    referrerPolicy="no-referrer"
-                    title="Collection Agent Last reported location"
-                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${agentLocation.lng - 0.012},${
-                      agentLocation.lat - 0.012
-                    },${agentLocation.lng + 0.012},${agentLocation.lat + 0.012}&layer=mapnik&marker=${
-                      agentLocation.lat
-                    },${agentLocation.lng}`}
-                    className="h-48 w-full border-0"
-                    loading="lazy"
-                  />
-                </div>
-              )}
-            </section>
-            {!visit && (
+                )}
+              </section>
+            )}
+            {!visit && !collected && !issue && (
               <>
                 <section>
                   <h2>
@@ -540,7 +635,7 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
                 </section>
               </>
             )}
-            <Notifications sms={booking.smsLifecycle} />
+            <Notifications sms={booking.smsLifecycle} records={booking.notifications} />
             <section>
               <h2>
                 <FlaskConical />

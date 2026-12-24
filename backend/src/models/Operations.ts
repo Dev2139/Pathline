@@ -53,6 +53,7 @@ export interface IBooking extends Document {
   dedicatedAgentUserId?: mongoose.Types.ObjectId;
   acceptanceStatus?: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CLARIFICATION_REQUESTED';
   acceptanceDeadline?: Date;
+  agentAcceptedAt?: Date;
   acceptedAt?: Date;
   acceptedByUserId?: mongoose.Types.ObjectId;
   rejectionReason?: string;
@@ -171,6 +172,7 @@ const bookingSchema = new Schema<IBooking>(
       default: 'PENDING',
     },
     acceptanceDeadline: { type: Date },
+    agentAcceptedAt: Date,
     acceptedAt: { type: Date },
     acceptedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
     rejectionReason: { type: String },
@@ -254,6 +256,8 @@ bookingSchema.index({ collectionLocation: '2dsphere' });
 export const BookingModel = mongoose.model<IBooking>('Booking', bookingSchema);
 
 export interface ISample extends Document {
+  handover?:IBooking['handover'];
+  updatedAt?:Date;
   sampleCode: string;
   bookingId: mongoose.Types.ObjectId;
   bookingNumber: string;
@@ -291,6 +295,7 @@ export interface ISample extends Document {
 
 const sampleSchema = new Schema<ISample>(
   {
+    handover: {type:Schema.Types.Mixed,select:false},
     sampleCode: { type: String, required: true, unique: true },
     bookingId: { type: Schema.Types.ObjectId, ref: 'Booking', required: true, index: true },
     bookingNumber: { type: String, required: true },

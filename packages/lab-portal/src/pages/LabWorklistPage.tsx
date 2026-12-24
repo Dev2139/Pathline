@@ -45,6 +45,7 @@ export const LabWorklistPage: React.FC = () => {
   });
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
+    refetchInterval: 15000,
     queryKey: ['lab', 'worklist', tab, q, department, priority, page],
     queryFn: () => api.getWorklist({ tab, q, department, priority, page, limit: 15 }),
   });

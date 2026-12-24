@@ -14,6 +14,7 @@ import {
 } from '../../models/SmsNotification.js';
 import { maskIndianMobile, normalizeIndianMobile10 } from './SMSConfigurationValidator.js';
 import { bhashSmsProvider } from './BhashSMSProvider.js';
+import {transition} from '../bookingLifecycle.js';
 import { dropBinding, testReceiverStatus } from './dropContext.js';
 import { APPROVED_BHASH_TEMPLATE_IDS, APPROVED_BHASH_TEMPLATE_CONTENTS, SMSTemplateRegistry } from './SMSTemplateRegistry.js';
 import { SMSTemplateRenderer } from './SMSTemplateRenderer.js';
@@ -226,7 +227,8 @@ export class OTPService {
   }
 
   private static async dropContext(booking: InstanceType<typeof BookingModel>, requestedId?: string) {
-    const sample = await SampleModel.findOne({bookingId:booking._id}).select('_id barcode collectedAt laboratoryId collectedByAgentId status').lean();
+    const sample = await SampleModel.findOne({bookingId:booking._id,bookingNumber:booking.bookingNumber,laboratoryId:booking.laboratoryId,
+      collectedByAgentId:booking.assignedAgentId,status:{$in:['COLLECTED','IN_TRANSIT']},...(requestedId?{_id:requestedId}:{})}).sort({_id:1}).select('_id barcode collectedAt laboratoryId collectedByAgentId status').lean();
     const binding = dropBinding(booking,sample);
     if (!sample || !binding || (requestedId !== undefined && String(sample._id)!==requestedId)) {
       throw new AppError('The sample does not match this laboratory or assignment. Refresh the handover queue.',409,'DROP_SAMPLE_MISMATCH');
@@ -548,7 +550,9 @@ export class OTPService {
       throw new AppError(`Incorrect OTP. ${remaining} attempt(s) remaining.`, 400, 'OTP_MISMATCH');
     }
 
-    // Atomic consumption prevents concurrent replay / race condition
+    booking.$where = {...booking.$where,status:booking.status,assignedAgentId:booking.assignedAgentId};
+    // The challenge cannot be consumed without its booking and specimen updates.
+    return mongoose.connection.transaction(async session => {
     const consumed = await WorkflowOtpChallengeModel.findOneAndUpdate(
       {
         _id: challenge._id,
@@ -565,7 +569,7 @@ export class OTPService {
           consumedAt: now,
         },
       },
-      { new: true },
+      { new: true, session },
     );
 
     if (!consumed) {
@@ -578,21 +582,12 @@ export class OTPService {
       booking.pinVerifiedAt = now;
       booking.pinVerifiedByAgentId = new mongoose.Types.ObjectId(input.actorId);
       if (booking.status === 'AGENT_ARRIVED') {
-        booking.statusHistory.push({
-          from: booking.status,
-          to: 'PATIENT_VERIFIED',
-          actorId: input.actorId,
-          actorName: input.actorName,
-          actorRole: input.actorRole,
-          reason: `Sample Pickup OTP verified (${consumed.challengeId})`,
-          timestamp: now,
-        });
-        booking.status = 'PATIENT_VERIFIED';
+        transition(booking,'PATIENT_VERIFIED',{actorId:input.actorId,actorName:input.actorName,
+          actorRole:input.actorRole,reason:'Sample pickup OTP verified ('+consumed.challengeId+')'},now);
       }
-      await booking.save();
+      await booking.save({session});
     } else {
       if (!drop) throw new AppError('Missing sample binding.',409,'DROP_SAMPLE_MISMATCH');
-      await mongoose.connection.transaction(async session => {
         const sample = await SampleModel.findOne({_id:drop.sampleId,bookingId:booking._id}).session(session);
         if (!sample || dropBinding(booking,sample)!==drop.binding) throw new AppError('Sample changed. Refresh before continuing.',409,'DROP_CONTEXT_CHANGED');
         booking.dropoffOtpVerifiedAt = now;
@@ -608,7 +603,6 @@ export class OTPService {
           actorRole:'LAB_RECEIVER',notes:'Verified laboratory receipt ('+consumed.challengeId+')',timestamp:now
         });
         await sample.save({session});
-      });
     }
 
     return {
@@ -620,5 +614,6 @@ export class OTPService {
       verifiedAt: now.toISOString(),
       authorizedRecipientName: consumed.authorizedRecipientName,
     };
+    });
   }
 }

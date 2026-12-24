@@ -9,7 +9,8 @@ import { env } from '../../config/env.js';
 import { routeCollection, notifyCollectionTeam } from '../../services/dedicatedCollection.js';
 import { HealthPackageModel, TestModel } from '../../models/Catalogue.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
-import { customerTrackingStatus } from '../../services/customerTracking.js';
+import { SmsNotificationRecordModel } from '../../models/SmsNotification.js';
+import { customerTracking } from '../../services/customerTracking.js';
 import { SupportTicketModel } from '../../models/Finance.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { CityModel, ServiceAreaModel } from '../../models/Location.js';
@@ -1342,7 +1343,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
       city: confirmed.city,
       state: confirmed.state,
     });
-    sendSuccess(req, res, { booking: confirmed }, 201);
+    sendSuccess(req, res, { booking: customerTracking(confirmed,[]) }, 201);
   } catch (error) {
     next(error);
   } finally {
@@ -1371,14 +1372,10 @@ customerRouter.get('/bookings', async (req, res, next) => {
       .lean();
     const samples = await SampleModel.find({
       bookingId: { $in: bookings.map(b => b._id) },
-    }).select('bookingId bookingNumber status collectedAt receivedAt').lean();
+    }).select('bookingId bookingNumber laboratoryId collectedByAgentId status collectedAt receivedAt dropoffOtpVerifiedAt custodyEvents.eventType custodyEvents.timestamp').lean();
     res.setHeader('Cache-Control', 'private, no-store');
-    sendSuccess(req, res, bookings.map(booking => ({
-      ...booking,
-      status: customerTrackingStatus(booking, samples.filter(sample =>
-        String(sample.bookingId) === String(booking._id) && sample.bookingNumber === booking.bookingNumber,
-      )),
-    })));
+    sendSuccess(req, res, bookings.map(booking => customerTracking(booking,
+      samples.filter(sample => String(sample.bookingId) === String(booking._id)))));
   } catch (err) {
     next(err);
   }
@@ -1396,16 +1393,22 @@ customerRouter.get('/bookings/:id', async (req, res, next) => {
     }).lean();
     if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
     const travelling = booking.collectionMethod !== 'LAB_VISIT' && booking.status === 'AGENT_EN_ROUTE';
-    const [agent, samples] = await Promise.all([
+    const [agent, samples, reports, notifications] = await Promise.all([
       travelling && booking.assignedAgentId
         ? CollectionAgentModel.findOne({ _id: booking.assignedAgentId, approvalStatus: 'APPROVED' })
             .select('fullName lastLocation').lean()
         : null,
-      SampleModel.find({ bookingId: booking._id, bookingNumber: booking.bookingNumber })
-        .select('-_id sampleCode sampleType status collectedAt receivedAt updatedAt')
+      SampleModel.find({ bookingId: booking._id })
+        .select('bookingId bookingNumber laboratoryId collectedByAgentId dropoffOtpVerifiedAt custodyEvents.eventType custodyEvents.timestamp sampleCode sampleType status collectedAt receivedAt updatedAt')
         .sort({ createdAt: -1 }).lean(),
+      MedicalReportModel.find({bookingId:booking._id,bookingNumber:booking.bookingNumber,
+        laboratoryId:booking.laboratoryId,customerId:customer._id}).select('status publishedAt processingCompletedAt').lean(),
+      SmsNotificationRecordModel.find({bookingId:booking._id,recipientRole:'PATIENT',isTestDispatch:{$ne:true},
+        templateKey:{$nin:['SAMPLE_PICK_OTP','SAMPLE_DROP_OTP']}}).select('-_id templateKey status sentAt deliveredAt createdAt')
+        .sort({createdAt:-1}).limit(25).lean(),
     ]);
-    const status = customerTrackingStatus(booking, samples);
+    const tracking = customerTracking(booking, samples);
+    const {status} = tracking;
     const point = status === 'AGENT_EN_ROUTE' ? agent?.lastLocation : undefined;
     const age = Date.now() - (point?.updatedAt?.getTime() ?? 0);
     const agentLocation = point && point.bookingNumber === booking.bookingNumber &&
@@ -1414,11 +1417,13 @@ customerRouter.get('/bookings/:id', async (req, res, next) => {
       : undefined;
     res.setHeader('Cache-Control', 'private, no-store');
     sendSuccess(req, res, {
-      ...booking,
-      status,
+      ...tracking,notifications,
+      reportIds:tracking.reportAvailable ? reports.filter(r=>r.publishedAt && ['PUBLISHED','CORRECTED'].includes(r.status)).map(r=>r._id):[],
+      testingCompletedAt: reports.length && reports.every(r=>r.processingCompletedAt)
+        ? new Date(Math.max(...reports.map(r=>r.processingCompletedAt!.getTime()))) : undefined,
       assignedAgentName: agent?.fullName || booking.assignedAgentName,
       agentLocation,
-      samples,
+      samples: samples.filter(s=>s.bookingNumber===booking.bookingNumber && String(s.laboratoryId)===String(booking.laboratoryId)).map(({sampleCode,sampleType,status,collectedAt,receivedAt,updatedAt})=>({sampleCode,sampleType,status,collectedAt,receivedAt,updatedAt})),
     });
   } catch (err) {
     next(err);
@@ -1428,7 +1433,7 @@ customerRouter.get('/bookings/:id', async (req, res, next) => {
 customerRouter.get('/reports', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
-    const bookings = await BookingModel.find({ customerId: customer._id })
+    const bookings = await BookingModel.find({ customerId: customer._id,status:{$in:['COMPLETED','REPORT_PUBLISHED']} })
       .select('bookingNumber')
       .lean();
     const reports = await MedicalReportModel.find({
@@ -1458,6 +1463,8 @@ customerRouter.get('/reports/:id', async (req, res, next) => {
     if (!report) throw new AppError('Report not found', 404, 'NOT_FOUND');
     const ownsBooking = await BookingModel.exists({
       bookingNumber: report.bookingNumber,
+      ...(report.bookingId?{_id:report.bookingId}:{}),
+      ...(report.publishedAt?{status:{$in:['COMPLETED','REPORT_PUBLISHED']}}:{}),
       customerId: customer._id,
     });
     if (!ownsBooking) throw new AppError('Report not found', 404, 'NOT_FOUND');
@@ -1482,6 +1489,8 @@ customerRouter.get('/reports/:id/download', async (req, res, next) => {
 
     const ownsBooking = await BookingModel.exists({
       bookingNumber: report.bookingNumber,
+      ...(report.bookingId?{_id:report.bookingId}:{}),
+      ...(report.publishedAt?{status:{$in:['COMPLETED','REPORT_PUBLISHED']}}:{}),
       customerId: customer._id,
     });
     if (!ownsBooking) throw new AppError('Report not found', 404, 'NOT_FOUND');

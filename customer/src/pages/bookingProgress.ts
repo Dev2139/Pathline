@@ -49,8 +49,14 @@ export function bookingProgress({
   const ready = success || status === 'REPORT_PUBLISHED';
   const issue = /FAILED|REJECTED|CANCELLED|RECOLLECTION/.test(status);
   const upcoming = index >= 0 ? path[index + 1] : recovery[status];
-  const completed = success ? timeline.length : index >= 0 ? index : timeline.length - 1;
+  const done = new Set(
+    timeline.filter(
+      (stage, i) =>
+        (index < 0 || i < index || success) && timestamps.has(stage) && normal.includes(stage),
+    ),
+  );
+  const completed = done.size;
 
   const next = visit && upcoming === 'AGENT_ASSIGNMENT_PENDING' ? 'PATIENT_VERIFIED' : upcoming;
-  return { index, timeline, success, ready, issue, next, completed, timestamps };
+  return { index, timeline, success, ready, issue, next, completed, done, timestamps };
 }

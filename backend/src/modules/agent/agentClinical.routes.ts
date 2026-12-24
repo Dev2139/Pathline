@@ -1,3 +1,4 @@
+import {transition} from '../../services/bookingLifecycle.js';
 import { dropBinding } from '../../services/sms/dropContext.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
@@ -155,10 +156,18 @@ agentClinicalRouter.post('/assignments/:id/collect', async (req, res, next) => {
       throw new AppError('Not assigned to this agent', 403, 'FORBIDDEN');
     }
 
+    if (['SAMPLE_COLLECTED','SAMPLE_IN_TRANSIT'].includes(initialBooking.status)) {
+      const prior=await SampleModel.findOne({bookingId:initialBooking._id,bookingNumber:initialBooking.bookingNumber,
+        collectedByAgentId:principal.agentId,laboratoryId:initialBooking.laboratoryId,
+        containerType:body.containerType,quantityMl:body.quantityMl,fastingConfirmed:body.fastingConfirmed,
+        condition:body.condition,...(body.barcode?{barcode:body.barcode.toUpperCase()}:{}),
+        status:body.startTransit?'IN_TRANSIT':'COLLECTED'});
+      if(prior) return sendSuccess(req,res,{collected:true,bookingStatus:initialBooking.status,sample:prior});
+    }
     if (
       !initialBooking.pinVerifiedAt ||
       String(initialBooking.pinVerifiedByAgentId ?? '') !== principal.agentId ||
-      (initialBooking.status !== 'PATIENT_VERIFIED' && initialBooking.status !== 'SAMPLE_COLLECTED')
+      initialBooking.status !== 'PATIENT_VERIFIED'
     ) {
       throw new AppError(
         'Patient PIN verification is required before collection can be recorded.',
@@ -204,7 +213,7 @@ agentClinicalRouter.post('/assignments/:id/collect', async (req, res, next) => {
       }).session(session);
       if (!booking) throw new AppError('Assignment changed. Refresh before continuing.', 409, 'ASSIGNMENT_CHANGED');
       const sample = await SampleModel.findOneAndUpdate(
-        { bookingId: booking._id, status: { $in: ['LABEL_GENERATED', 'COLLECTED', 'IN_TRANSIT'] } },
+        { bookingId: booking._id, bookingNumber:booking.bookingNumber,laboratoryId:booking.laboratoryId,status:'LABEL_GENERATED' },
         {
           $setOnInsert: {
             bookingNumber: booking.bookingNumber,
@@ -238,19 +247,10 @@ agentClinicalRouter.post('/assignments/:id/collect', async (req, res, next) => {
         { upsert: true, new: true, session },
       );
 
-      if (booking.status !== nextBookingStatus) {
-        booking.statusHistory.push({
-          from: booking.status,
-          to: nextBookingStatus,
-          actorId: principal.userId,
-          actorName: principal.fullName,
-          actorRole: 'COLLECTION_AGENT',
-          reason: `Barcode ${cleanBarcode} sealed (${body.containerType})`,
-          timestamp: now,
-        });
-        booking.status = nextBookingStatus;
-        await booking.save({ session });
-      }
+      const actor={actorId:principal.userId,actorName:principal.fullName,actorRole:'COLLECTION_AGENT'};
+      transition(booking,'SAMPLE_COLLECTED',actor,now);
+      if(body.startTransit) transition(booking,'SAMPLE_IN_TRANSIT',actor,now);
+      await booking.save({session});
       return { booking, savedSample: sample };
     });
 
@@ -302,6 +302,10 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
       throw new AppError('Not assigned to this agent', 403, 'FORBIDDEN');
     }
 
+    if (initialBooking.status === 'SAMPLE_RECEIVED' && initialBooking.handover?.handedOverAt &&
+        initialBooking.handover.receiverName === body.receiverName) {
+      return sendSuccess(req,res,{handedOver:true,bookingNumber:initialBooking.bookingNumber,status:initialBooking.status});
+    }
     if (!['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(initialBooking.status)) {
       throw new AppError(
         'Formal Lab Handover requires specimen status to be Collected or In Transit.',
@@ -324,7 +328,9 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
         dropoffOtpVerifiedAt: initialBooking.dropoffOtpVerifiedAt ?? null,
       }).session(session);
       if (!booking) throw new AppError('Assignment changed. Refresh before continuing.', 409, 'ASSIGNMENT_CHANGED');
-      const sample = await SampleModel.findOne({ bookingId: booking._id }).session(session);
+      const sample = await SampleModel.findOne({ bookingId: booking._id, bookingNumber: booking.bookingNumber,
+        laboratoryId: booking.laboratoryId, collectedByAgentId: principal.agentId,
+        dropoffOtpVerifiedAt: booking.dropoffOtpVerifiedAt }).session(session);
       if (!sample) {
         throw new AppError(
           'Collected specimen record missing. Complete sample collection details first.',
@@ -350,8 +356,7 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
       });
       await sample.save({ session });
 
-      const prevStatus = booking.status;
-      booking.handover = {
+      const handover = {
         receiverName: body.receiverName.trim(),
         receiverStaffId: body.receiverStaffId?.trim() || undefined,
         sealIntact: body.sealIntact,
@@ -362,16 +367,19 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
         handedOverAt: now,
         handedOverByAgentId: new mongoose.Types.ObjectId(principal.agentId),
       };
-      booking.status = 'SAMPLE_RECEIVED';
-      booking.statusHistory.push({
-        from: prevStatus,
-        to: 'SAMPLE_RECEIVED',
-        actorId: principal.userId,
-        actorName: principal.fullName,
-        actorRole: 'COLLECTION_AGENT',
-        reason: `CoC handover signed with ${body.receiverName.trim()}`,
-        timestamp: now,
-      });
+      const remaining = await SampleModel.exists({bookingId:booking._id,status:{$ne:'RECEIVED'}}).session(session);
+      if (remaining) {
+        await SampleModel.updateOne({_id:sample._id},{$set:{handover}},{session});
+        booking.dropoffOtpBinding=undefined;
+        booking.dropoffOtpVerifiedAt=undefined;
+        booking.dropoffOtpVerifiedByName=undefined;
+        booking.dropoffOtpVerifiedByUserId=undefined;
+        await booking.save({session});
+        return {booking,updatedSample:sample};
+      }
+      booking.handover=handover;
+      transition(booking,'SAMPLE_RECEIVED',{actorId:principal.userId,actorRole:'COLLECTION_AGENT',
+        actorName:principal.fullName,reason:'Verified laboratory handover'},now);
       await booking.save({ session });
 
       await CollectionAgentModel.findOneAndUpdate(
@@ -383,7 +391,7 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
       return { booking, updatedSample: sample };
     });
 
-    await dispatchNotification({
+    if(booking.status==='SAMPLE_RECEIVED') await dispatchNotification({
       recipientPortalScope: booking.dedicatedAgentUserId ? 'admin' : 'laboratory',
       recipientUserId: booking.dedicatedAgentUserId ? booking.managingAdminId : undefined,
       type: 'SAMPLE_DELIVERED_TO_LAB',

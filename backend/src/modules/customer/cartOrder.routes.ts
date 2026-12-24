@@ -8,7 +8,8 @@ import { env } from '../../config/env.js';
 import { HealthPackageModel, TestModel } from '../../models/Catalogue.js';
 import { CouponModel } from '../../models/Finance.js';
 import { CityModel, ServiceAreaModel } from '../../models/Location.js';
-import { BookingModel } from '../../models/Operations.js';
+import {customerTracking} from '../../services/customerTracking.js';
+import { BookingModel, SampleModel } from '../../models/Operations.js';
 import { LaboratoryModel } from '../../models/Partner.js';
 import {
   BookingPatientModel,
@@ -902,7 +903,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     }).lean();
     if (existingOrder) {
       const bookings = await BookingModel.find({ customerId: customer._id, _id: { $in: existingOrder.bookingIds } }).lean();
-      sendSuccess(req, res, { order: existingOrder, bookings, idempotentReplay: true });
+      sendSuccess(req, res, { order: existingOrder, bookings:bookings.map(b=>customerTracking(b,[])), idempotentReplay: true });
       return;
     }
 
@@ -1202,7 +1203,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       const order = await CustomerOrderModel.findOne({customerId:customer._id,idempotencyKey:body.idempotencyKey}).lean();
       if (!order) throw error;
       const bookings = await BookingModel.find({customerId:customer._id, _id:{$in:order.bookingIds}}).lean();
-      sendSuccess(req,res,{order,bookings,idempotentReplay:true});
+      sendSuccess(req,res,{order,bookings:bookings.map(b=>customerTracking(b,[])),idempotentReplay:true});
       return null;
     });
     if (!checkout) return;
@@ -1240,7 +1241,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     sendSuccess(
       req,
       res,
-      { order: orderDoc, bookings: createdBookings },
+      { order: orderDoc, bookings: createdBookings.map(b=>customerTracking(b.toObject(),[])) },
       201,
     );
   } catch (err) {
@@ -1269,7 +1270,10 @@ cartOrderRouter.get('/orders/:id', async (req, res, next) => {
     }).lean();
     if (!order) throw new AppError('Order not found.', 404, 'ORDER_NOT_FOUND');
     const bookings = await BookingModel.find({ customerId: customer._id, _id: { $in: order.bookingIds } }).lean();
-    sendSuccess(req, res, { order, bookings });
+    const samples=await SampleModel.find({bookingId:{$in:bookings.map(b=>b._id)}}).lean();
+    res.setHeader('Cache-Control','private, no-store');
+    sendSuccess(req, res, { order, bookings:bookings.map(b=>customerTracking(b,
+      samples.filter(s=>String(s.bookingId)===String(b._id)))) });
   } catch (err) {
     next(err);
   }

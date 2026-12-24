@@ -1,3 +1,4 @@
+import {syncOrder,transition} from '../../services/bookingLifecycle.js';
 import { dropReceiverSchema } from './dropReceiver.js';
 import {validateBranch,validateListing,network} from './catalogueChecks.js';
 import { Router, type Router as RouterType } from 'express';
@@ -870,6 +871,7 @@ adminRouter.post(
       const prevStatus = booking.status;
       booking.assignedAgentId = agent._id as typeof booking.assignedAgentId;
       booking.assignedAgentName = agent.fullName;
+      booking.agentAcceptedAt = undefined;
       booking.status = 'AGENT_ASSIGNED';
       booking.statusHistory.push({
         from: prevStatus,
@@ -944,20 +946,16 @@ adminRouter.post(
       }
 
       const prev = booking.status;
-      booking.status = nextStatus as BookingState;
+      booking.$where = {status: prev, assignedAgentId: booking.assignedAgentId ?? null};
+      transition(booking,nextStatus as BookingState,{actorId:req.principal!.userId,actorRole:req.principal!.role,reason});
       if (nextStatus === 'RESCHEDULED') {
         if (appointmentDate) booking.appointmentDate = appointmentDate;
         if (appointmentSlot) booking.appointmentSlot = appointmentSlot;
       }
-      booking.statusHistory.push({
-        from: prev,
-        to: nextStatus,
-        actorId: req.principal!.userId,
-        actorRole: req.principal!.role,
-        reason,
-        timestamp: new Date(),
+      await mongoose.connection.transaction(async session=>{
+        await booking.save({session});
+        if(nextStatus==='CANCELLED') await syncOrder(booking,session);
       });
-      await booking.save();
 
       if (nextStatus === 'CANCELLED') {
         await NotificationEventHandler.onBookingCancelled(booking._id).catch(() => undefined);
