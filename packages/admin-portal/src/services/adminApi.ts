@@ -108,6 +108,7 @@ export interface AgentRecord {
   zone: string;
   pincodes: string[];
   approvalStatus: string;
+  showAwardsSection?: boolean;
   availability: string;
   activeAssignments: number;
   completedCollections: number;

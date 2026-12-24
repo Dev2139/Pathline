@@ -697,6 +697,7 @@ adminErpExtRouter.patch(
           vehicleNumber: z.string().trim().optional(),
           experienceYears: z.coerce.number().min(0).max(60).optional(),
           kycVerified: z.boolean().optional(),
+          showAwardsSection: z.boolean().optional(),
         })
         .parse(req.body);
 

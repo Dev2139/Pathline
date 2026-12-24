@@ -167,6 +167,7 @@ export interface ICollectionAgent extends Document {
   currentDutyStartedAt?: Date;
   lastSeenAt?: Date;
   kycVerified: boolean;
+  showAwardsSection?: boolean;
   suspensionReason?: string;
   employeeCode?: string;
   experienceYears?: number;
@@ -233,6 +234,7 @@ const agentSchema = new Schema<ICollectionAgent>(
     currentDutyStartedAt: { type: Date },
     lastSeenAt: { type: Date },
     kycVerified: { type: Boolean, default: false },
+    showAwardsSection: { type: Boolean, default: true },
     suspensionReason: { type: String },
     employeeCode: { type: String, trim: true },
     experienceYears: { type: Number, min: 0, max: 60 },

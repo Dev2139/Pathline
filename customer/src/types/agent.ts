@@ -138,6 +138,7 @@ export interface AgentDashboardDto {
     availability: AgentAvailability;
     dispatchEligible?: boolean;
     kycVerified?: boolean;
+    showAwardsSection?: boolean;
     approvalStatus?: string;
     agentType: 'PHLEBOTOMIST' | 'COURIER';
     qualification: string;

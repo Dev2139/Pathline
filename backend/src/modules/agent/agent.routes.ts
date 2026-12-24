@@ -323,6 +323,7 @@ agentRouter.get('/dashboard', async (req, res, next) => {
         availability: agent?.availability ?? 'OFFLINE',
         dispatchEligible,
         kycVerified: Boolean(agent?.kycVerified),
+        showAwardsSection: agent?.showAwardsSection !== false,
         approvalStatus: agent?.approvalStatus ?? 'PENDING',
         agentType: agent?.agentType ?? 'PHLEBOTOMIST',
         qualification: agent?.qualification ?? '',

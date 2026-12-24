@@ -295,7 +295,9 @@ export const RoleWorkspacePortal: React.FC<{
                 label: 'REWARDS & WALLET',
                 items: [
                   { key: 'earnings', label: 'Earnings & Payouts', icon: Wallet },
-                  { key: 'awards', label: 'Awards & 3-Tier Milestones', icon: Trophy },
+                  ...(agentHeaderDashQ.data?.profile.showAwardsSection === false
+                    ? []
+                    : [{ key: 'awards', label: 'Awards & 3-Tier Milestones', icon: Trophy }]),
                 ],
               },
               {

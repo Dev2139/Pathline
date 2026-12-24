@@ -498,6 +498,25 @@ export function CollectionAgentPortal({
         );
 
       case 'awards':
+        if (dashboardQ.data?.profile.showAwardsSection === false) {
+          return (
+            <div className="rounded-2xl border border-[#E4E7EC] bg-white p-8 text-center">
+              <p className="font-heading text-base font-extrabold text-[#101828]">
+                Awards &amp; 3-Tier Milestones Not Available
+              </p>
+              <p className="mt-1 text-xs text-[#667085]">
+                This section is currently hidden for your account by your administrator.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigateSection('dashboard')}
+                className="mt-4 rounded-xl bg-[#101828] px-4 py-2 text-xs font-bold text-[#FFCC00]"
+              >
+                Back to Dashboard
+              </button>
+            </div>
+          );
+        }
         return awardsQ.data ? (
           <AgentAwardsView
             awards={awardsQ.data}

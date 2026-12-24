@@ -103,7 +103,7 @@ agentRegisterOrderRouter.get('/catalog', async (req, res, next) => {
         ? req.query.pincode.trim()
         : undefined;
     const activeStates = await buildActiveStateRegexList();
-    const matchingLabs = await LaboratoryModel.find({
+    let matchingLabs = await LaboratoryModel.find({
       isActive: true,
       verificationStatus: 'APPROVED',
       businessModel: 'FRANCHISE',
@@ -116,6 +116,22 @@ agentRegisterOrderRouter.get('/catalog', async (req, res, next) => {
     })
       .select('name city state reportTurnaroundHours pincodes')
       .lean();
+
+    if (matchingLabs.length === 0 || env.TEST_UNIVERSAL_AREA_AVAILABILITY) {
+      const fallbackLabs = await LaboratoryModel.find({
+        isActive: true,
+        verificationStatus: 'APPROVED',
+      })
+        .select('name city state reportTurnaroundHours pincodes')
+        .lean();
+      if (fallbackLabs.length > 0) {
+        const seen = new Set(matchingLabs.map((l) => String(l._id)));
+        matchingLabs = [
+          ...matchingLabs,
+          ...fallbackLabs.filter((l) => !seen.has(String(l._id))),
+        ];
+      }
+    }
 
     const labMap = new Map(matchingLabs.map((l) => [String(l._id), l]));
 
@@ -173,7 +189,9 @@ agentRegisterOrderRouter.get('/catalog', async (req, res, next) => {
           mrpPaise: offering.mrpPaise,
           pricePaise: offering.pricePaise,
           collectionChargesPaise: offering.collectionChargesPaise ?? 0,
-          available: offering.available && offering.homeCollectionAvailable !== false,
+          available:
+            env.TEST_UNIVERSAL_AREA_AVAILABILITY ||
+            (offering.available && offering.homeCollectionAvailable !== false),
         };
       })
       .filter((item) => item.available);
@@ -202,7 +220,9 @@ agentRegisterOrderRouter.get('/catalog', async (req, res, next) => {
           mrpPaise: t.mrpPaise,
           pricePaise: t.pricePaise,
           collectionChargesPaise: t.collectionChargesPaise ?? 0,
-          available: t.homeCollectionAvailable !== false && Boolean(lab),
+          available:
+            env.TEST_UNIVERSAL_AREA_AVAILABILITY ||
+            (t.homeCollectionAvailable !== false && Boolean(lab)),
         };
       })
       .filter((item) => item.available);

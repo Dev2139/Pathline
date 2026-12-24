@@ -151,6 +151,21 @@ export const TechniciansErpPage: React.FC = () => {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Reset failed'),
   });
 
+  const toggleAwardsMutation = useMutation({
+    mutationFn: ({ id, show }: { id: string; show: boolean }) =>
+      adminApi.updateAgentDetails(id, { showAwardsSection: show }),
+    onSuccess: (_res, vars) => {
+      toast.success(
+        vars.show
+          ? 'Awards & 3-Tier Milestones enabled for this phlebotomist'
+          : 'Awards & 3-Tier Milestones hidden for this phlebotomist',
+      );
+      void qc.invalidateQueries({ queryKey: ['admin', 'agents'] });
+    },
+    onError: (err) =>
+      toast.error(err instanceof Error ? err.message : 'Could not update Awards visibility'),
+  });
+
   const inviteMutation = useMutation({
     mutationFn: () =>
       adminApi.inviteAgent({
@@ -388,6 +403,29 @@ export const TechniciansErpPage: React.FC = () => {
                     </td>
                     <td className="p-3.5 text-right">
                       <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          title={
+                            a.showAwardsSection === false
+                              ? 'Show Awards & 3-Tier Milestones for this phlebotomist'
+                              : 'Hide Awards & 3-Tier Milestones for this phlebotomist'
+                          }
+                          disabled={toggleAwardsMutation.isPending}
+                          onClick={() =>
+                            toggleAwardsMutation.mutate({
+                              id: a._id,
+                              show: a.showAwardsSection === false,
+                            })
+                          }
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
+                            a.showAwardsSection === false
+                              ? 'border-[#E4E7EC] bg-[#F8FAFC] text-[#667085]'
+                              : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
+                          }`}
+                        >
+                          <Award className="h-3 w-3" />
+                          {a.showAwardsSection === false ? 'Awards Off' : 'Awards On'}
+                        </button>
                         <button
                           type="button"
                           title="1. Inspect Profile"

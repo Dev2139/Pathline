@@ -23,6 +23,10 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'PACKAGES' | 'TESTS'>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [labFilter, setLabFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState<'DEFAULT' | 'PRICE_ASC' | 'PRICE_DESC' | 'NAME_ASC'>('DEFAULT');
+  const [selectedOnly, setSelectedOnly] = useState(false);
   const [selectedMap, setSelectedMap] = useState<
     Record<string, { item: AgentCatalogItemDto; memberCount: number }>
   >({});
@@ -103,11 +107,30 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
     }
   }, [slotsQuery.data, slotId]);
 
+  const categoryOptions = useMemo(() => {
+    const s = new Set<string>();
+    for (const item of catalogQuery.data?.items ?? []) {
+      if (item.category) s.add(item.category);
+    }
+    return Array.from(s).sort((a, b) => a.localeCompare(b));
+  }, [catalogQuery.data?.items]);
+
+  const labOptions = useMemo(() => {
+    const s = new Set<string>();
+    for (const item of catalogQuery.data?.items ?? []) {
+      if (item.laboratoryName) s.add(item.laboratoryName);
+    }
+    return Array.from(s).sort((a, b) => a.localeCompare(b));
+  }, [catalogQuery.data?.items]);
+
   const visibleCatalog = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (catalogQuery.data?.items ?? []).filter((item) => {
+    const list = (catalogQuery.data?.items ?? []).filter((item) => {
       if (typeFilter === 'PACKAGES' && item.itemType !== 'PACKAGE') return false;
       if (typeFilter === 'TESTS' && item.itemType !== 'TEST') return false;
+      if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
+      if (labFilter !== 'ALL' && item.laboratoryName !== labFilter) return false;
+      if (selectedOnly && !selectedMap[item.id]) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -116,7 +139,11 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
         item.includedTestNames.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [catalogQuery.data?.items, typeFilter, search]);
+    if (sortBy === 'PRICE_ASC') return [...list].sort((a, b) => a.pricePaise - b.pricePaise);
+    if (sortBy === 'PRICE_DESC') return [...list].sort((a, b) => b.pricePaise - a.pricePaise);
+    if (sortBy === 'NAME_ASC') return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    return list;
+  }, [catalogQuery.data?.items, typeFilter, categoryFilter, labFilter, selectedOnly, selectedMap, sortBy, search]);
 
   const pricing = useMemo(() => {
     let totalMrp = 0;
@@ -334,6 +361,79 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
                   {label}
                 </button>
               ))}
+            </div>
+
+            {/* Filter Toolbar */}
+            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-2.5 text-xs">
+              <select
+                aria-label="Filter by category"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="h-8 rounded-lg border border-[#D0D5DD] bg-white px-2.5 font-semibold text-[#101828]"
+              >
+                <option value="ALL">All Categories</option>
+                {categoryOptions.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Filter by lab"
+                value={labFilter}
+                onChange={(e) => setLabFilter(e.target.value)}
+                className="h-8 rounded-lg border border-[#D0D5DD] bg-white px-2.5 font-semibold text-[#101828]"
+              >
+                <option value="ALL">All Partner Labs</option>
+                {labOptions.map((lab) => (
+                  <option key={lab} value={lab}>
+                    {lab}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Sort offerings"
+                value={sortBy}
+                onChange={(e) =>
+                  setSortBy(e.target.value as 'DEFAULT' | 'PRICE_ASC' | 'PRICE_DESC' | 'NAME_ASC')
+                }
+                className="h-8 rounded-lg border border-[#D0D5DD] bg-white px-2.5 font-semibold text-[#101828]"
+              >
+                <option value="DEFAULT">Sort: Default</option>
+                <option value="PRICE_ASC">Price: Low–High</option>
+                <option value="PRICE_DESC">Price: High–Low</option>
+                <option value="NAME_ASC">Name: A–Z</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => setSelectedOnly((v) => !v)}
+                className={`h-8 rounded-lg border px-2.5 font-bold ${
+                  selectedOnly
+                    ? 'border-[#101828] bg-[#101828] text-[#FFCC00]'
+                    : 'border-[#D0D5DD] bg-white text-[#475467]'
+                }`}
+              >
+                Selected ({selectedList.length})
+              </button>
+              {(search ||
+                categoryFilter !== 'ALL' ||
+                labFilter !== 'ALL' ||
+                selectedOnly ||
+                sortBy !== 'DEFAULT') ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setCategoryFilter('ALL');
+                    setLabFilter('ALL');
+                    setSelectedOnly(false);
+                    setSortBy('DEFAULT');
+                  }}
+                  className="ml-auto font-bold text-[#DC2626] hover:underline"
+                >
+                  Reset
+                </button>
+              ) : null}
             </div>
 
             <div className="mt-4 max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
