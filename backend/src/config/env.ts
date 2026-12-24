@@ -248,7 +248,7 @@ export type EnvConfig = z.infer<typeof envSchema> & ReturnType<typeof readDropSe
 
 export const env: EnvConfig = Object.assign(envSchema.parse({
   ...process.env,
-  ...(['production','staging'].includes(process.env.NODE_ENV??'')||isServerlessRuntime ? {TEST_UNIVERSAL_AREA_AVAILABILITY:'false'} : {}),
+  ...(['production','staging'].includes(process.env.NODE_ENV??'')||isServerlessRuntime ? {TEST_UNIVERSAL_AREA_AVAILABILITY:'false',DEMO_ONLINE_PAYMENT_ENABLED:'false'} : {}),
   ...Object.fromEntries(
     [
       'OTP_HASH_SECRET',

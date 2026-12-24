@@ -11,10 +11,12 @@ import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Oper
 import { EscalationModel } from '../../models/ControlTower.js';
 import { SettlementModel, SupportTicketModel, TransactionModel } from '../../models/Finance.js';
 import { AuditLogModel } from '../../models/Governance.js';
+import { EarningTransactionModel } from '../../models/Earnings.js';
 import { runSlaEscalationSweep } from '../../services/slaService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
 import {
   PRODUCTION_BOOKING_FILTER,
+  bookingLedgerStages,
   resolveIndianStateCode,
 } from '../../services/superAdminMetricsService.js';
 
@@ -238,9 +240,11 @@ superAdminGovernanceExtRouter.get('/states', requirePermission('analytics.read')
           .lean(),
         BookingModel.aggregate([
           { $match: PRODUCTION_BOOKING_FILTER },
+          ...bookingLedgerStages(),
           {
             $group: {
               _id: '$state',
+              contribution:{$sum:{$subtract:['$recordedCommission','$recordedEarnings']}},
               totalBookings: { $sum: 1 },
               completedBookings: {
                 $sum: { $cond: [{ $in: ['$status', ['COMPLETED', 'REPORT_PUBLISHED']] }, 1, 0] },
@@ -317,7 +321,7 @@ superAdminGovernanceExtRouter.get('/states', requirePermission('analytics.read')
           totalBookings,
           completedBookings: bk?.completedBookings ?? 0,
           revenuePaise: bk?.revenuePaise ?? 0,
-          operatingContributionPaise: Math.round((bk?.revenuePaise ?? 0) * 0.15),
+          operatingContributionPaise: bk?.contribution ?? 0,
           slaCompliancePct,
           openEscalations: openEsc,
         };
@@ -646,7 +650,10 @@ superAdminGovernanceExtRouter.get(
         string,
         { agentId: string; agentName: string; state: string; city: string; tasks: number; payablePaise: number }
       >();
-      const perTaskPaise = 8000;
+      const earnings = await EarningTransactionModel.find({
+        bookingId:{$in:bookings.map(b=>b._id)},status:{$in:['PENDING','APPROVED']},
+      }).select('agentId bookingId totalPaise').lean();
+      const due = new Map(earnings.map(e=>[String(e.agentId)+'/'+String(e.bookingId),e.totalPaise]));
       for (const b of bookings) {
         const key = String(b.assignedAgentId);
         const existing = byAgent.get(key) ?? {
@@ -658,7 +665,7 @@ superAdminGovernanceExtRouter.get(
           payablePaise: 0,
         };
         existing.tasks += 1;
-        existing.payablePaise += perTaskPaise;
+        existing.payablePaise += due.get(key+'/'+String(b._id)) ?? 0;
         byAgent.set(key, existing);
       }
 

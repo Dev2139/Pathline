@@ -1365,6 +1365,29 @@ customerRouter.post('/bookings', async (req, res, next) => {
   }
 });
 
+customerRouter.get('/account-summary', async(req,res,next)=>{
+  try{
+    const customer=await getAuthenticatedCustomer(req);
+    const [result]=await BookingModel.aggregate([
+      {$match:{customerId:customer._id}},
+      {$lookup:{from:MedicalReportModel.collection.name,localField:'bookingNumber',foreignField:'bookingNumber',
+        pipeline:[{$project:{status:1,publishedAt:1}}],as:'reports'}},
+      {$group:{
+        _id:null,total:{$sum:1},
+        active:{$sum:{$cond:[{$in:['$status',['COMPLETED','REPORT_PUBLISHED','CANCELLED','ASSIGNMENT_FAILED','COLLECTION_FAILED']]},0,1]}},
+        completed:{$sum:{$cond:[{$in:['$status',['COMPLETED','REPORT_PUBLISHED']]},1,0]}},
+        cancelled:{$sum:{$cond:[{$eq:['$status','CANCELLED']},1,0]}},
+        availableReports:{$sum:{$cond:[{$in:['$status',['COMPLETED','REPORT_PUBLISHED']]},
+          {$size:{$filter:{input:'$reports',as:'r',cond:{$and:[{$in:['$$r.status',['PUBLISHED','CORRECTED']]},{$eq:[{$type:'$$r.publishedAt'},'date']}]}}}},0]}},
+        pendingReports:{$sum:{$size:{$filter:{input:'$reports',as:'r',cond:{$in:['$$r.status',['AWAITING_SAMPLE','PROCESSING','AWAITING_CLINICAL_REVIEW','DELAYED']]}}}}},
+      }},
+      {$project:{_id:0}},
+    ]);
+    res.setHeader('Cache-Control','private, no-store');
+    sendSuccess(req,res,result??{total:0,active:0,completed:0,cancelled:0,availableReports:0,pendingReports:0});
+  }catch(e){next(e)}
+});
+
 customerRouter.get('/bookings', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
@@ -1772,9 +1795,25 @@ customerRouter.post('/callbacks', collectionLimit, async (req, res, next) => {
   }
 });
 
+customerRouter.get('/payment-history',async(req,res,next)=>{
+  try{
+    const customer=await getAuthenticatedCustomer(req);
+    const page=z.coerce.number().int().min(1).max(100000).parse(req.query.page??1);
+    const filter={customerId:customer._id};
+    const [items,total]=await Promise.all([
+      CustomerPaymentModel.find(filter).sort({createdAt:-1,_id:-1}).skip((page-1)*20).limit(20)
+        .select('bookingId amountPaise status method createdAt').populate({path:'bookingId',match:filter,select:'bookingNumber'}).lean(),
+      CustomerPaymentModel.countDocuments(filter),
+    ]);
+    res.setHeader('Cache-Control','private, no-store');
+    sendSuccess(req,res,{items,total});
+  }catch(e){next(e)}
+});
+
 customerRouter.get('/reviews', async (req, res, next) => {
   try {
     const reviews = await CustomerReviewModel.find({
+      isDevSeed:{$ne:true},
       moderationStatus: 'APPROVED',
       consentToPublicDisplay: true,
     })

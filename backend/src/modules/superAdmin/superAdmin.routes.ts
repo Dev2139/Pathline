@@ -120,7 +120,7 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
       }),
       PartnerApplicationModel.countDocuments({ status: { $in: ['SUBMITTED', 'UNDER_REVIEW'] } }),
       CityModel.countDocuments({ isActive: true }),
-      ServiceAreaModel.countDocuments(SERVICEABLE_PIN_QUERY),
+      ServiceAreaModel.distinct('pincode',SERVICEABLE_PIN_QUERY).then(pins=>pins.filter(Boolean).length),
       TransactionModel.aggregate([
         { $match: { status: 'SUCCESS', ...dateFilter } },
         {
@@ -151,7 +151,7 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
           $group: {
             _id: '$city',
             bookings: { $sum: 1 },
-            revenuePaise: { $sum: '$totalPaise' },
+            revenuePaise: { $sum: {$cond:[{$eq:['$paymentStatus','PAID']},'$totalPaise',0]} },
           },
         },
         { $sort: { bookings: -1 } },
@@ -160,18 +160,14 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
       AuditLogModel.find().sort({ createdAt: -1 }).limit(8).lean(),
     ]);
 
-    const bookingFallbackGbv = await BookingModel.aggregate([
+    const bookingValue = await BookingModel.aggregate([
       { $match: { ...PRODUCTION_BOOKING_FILTER, ...dateFilter, paymentStatus: { $ne: 'FAILED' } } },
       { $group: { _id: null, grossPaise: { $sum: '$totalPaise' } } },
     ]);
 
     const txGrossPaise = txAgg[0]?.grossPaise ?? 0;
-    const grossBookingValuePaise =
-      txGrossPaise > 0 ? txGrossPaise : (bookingFallbackGbv[0]?.grossPaise ?? 0);
-    const netPlatformRevenuePaise =
-      txGrossPaise > 0
-        ? (txAgg[0]?.commissionPaise ?? 0)
-        : Math.round(grossBookingValuePaise * 0.15);
+    const grossBookingValuePaise = bookingValue[0]?.grossPaise ?? 0;
+    const netPlatformRevenuePaise = txAgg[0]?.commissionPaise ?? 0;
     const refundsPaise = refundAgg[0]?.refundedPaise ?? 0;
     const pendingSettlementsPaise = settlementAgg[0]?.pendingPaise ?? 0;
 
@@ -195,7 +191,7 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
         completedBookings,
         pendingPartnerApplications: pendingCollectionApps + pendingLegacyApps,
         grossBookingValuePaise,
-        collectedPaymentsPaise: grossBookingValuePaise,
+        collectedPaymentsPaise: txGrossPaise,
         refundsPaise,
         netPlatformRevenuePaise,
         pendingSettlementsCount: settlementAgg[0]?.count ?? 0,

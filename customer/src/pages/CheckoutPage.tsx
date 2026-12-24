@@ -840,6 +840,7 @@ export const CheckoutPage: React.FC = () => {
                             Pay via UPI or cash directly after sample draw at doorstep.
                           </p>
                         </button>
+                        {import.meta.env.DEV && (
                         <button
                           type="button"
                           onClick={() => setPaymentMethod('ONLINE')}
@@ -856,6 +857,7 @@ export const CheckoutPage: React.FC = () => {
                             Testing only: simulates instant payment approval with no real charge.
                           </p>
                         </button>
+                        )}
                       </div>
 
                       {paymentMethod === 'ONLINE' ? (

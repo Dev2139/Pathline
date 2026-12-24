@@ -75,7 +75,7 @@ export function CollectionAgentPortal({
   const isAgentOnline = dashboardQ.data?.profile.availability === 'ONLINE';
 
   const offersQ = useQuery({
-    queryKey: ['agent-offers'],
+    queryKey: ['agent-offers',basePrefix],
     queryFn: () => agentPortalService.getOffers(),
     staleTime: 15_000,
     enabled: activeSection === 'dashboard' && isAgentOnline,
@@ -270,9 +270,10 @@ export function CollectionAgentPortal({
   };
 
   const renderSection = () => {
-    const handover = activeSection === 'handover';
-    const error = dashboardQ.error ?? (handover ? assignmentsQ.error : null);
-    if (!error && (dashboardQ.isLoading || (handover && assignmentsQ.isLoading))) {
+    const requiresAssignments=['dashboard','assignments','handover'].includes(activeSection);
+    const requiresOffers=activeSection==='dashboard'&&isAgentOnline;
+    const error = dashboardQ.error ?? (requiresAssignments ? assignmentsQ.error : null) ?? (requiresOffers?offersQ.error:null);
+    if (!error && (dashboardQ.isLoading || (requiresAssignments && assignmentsQ.isLoading))) {
       return (
         <div className="rounded-2xl border border-[#E4E7EC] bg-white p-10 text-center text-sm text-[#667085]">
           Loading Collection Agent ERP workspace...
@@ -281,7 +282,7 @@ export function CollectionAgentPortal({
     }
 
     if (error || !dashboardQ.data) {
-      const retrying = dashboardQ.isFetching || (handover && assignmentsQ.isFetching);
+      const retrying = dashboardQ.isFetching || (requiresAssignments && assignmentsQ.isFetching) || (requiresOffers&&offersQ.isFetching);
       const message = error instanceof ApiClientError && error.status === 403
         ? 'This account does not have access to the collection workspace.'
         : error instanceof ApiClientError && error.status === 0
@@ -315,7 +316,7 @@ export function CollectionAgentPortal({
         return (
           <AgentDashboardView
             dashboard={dashboardQ.data}
-            offers={offersQ.data ?? []}
+            offers={requiresOffers?offersQ.data??[]:[]}
             assignments={assignmentsQ.data ?? []}
             socketConnected={socket.connected}
             onAcceptOffer={(id) => acceptOfferMut.mutate(id)}

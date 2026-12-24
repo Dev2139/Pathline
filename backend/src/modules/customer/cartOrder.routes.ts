@@ -1217,7 +1217,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         await NotificationEventHandler.onBookingConfirmed(bk._id).catch(() => undefined);
       }
       await dispatchNotification({
-        recipientUserId: customer.userId,
+        recipientUserId: customer.userId??customer._id,
         recipientPortalScope: 'customer',
         type: 'BOOKING_CONFIRMED',
         title: `Order ${orderDoc.orderNumber} Confirmed`,

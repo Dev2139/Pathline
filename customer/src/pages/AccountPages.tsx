@@ -18,11 +18,25 @@ import { marketplaceService } from '../services/marketplaceService';
 import { useAuthStore } from '../stores/authStore';
 import { formatInr } from '../utils/format';
 
+function AccountStatus({title,query}:{title:string;query:{error:unknown;refetch:()=>unknown;data?:unknown}}){
+  const status=(query.error as {status?:number})?.status;
+  return <AccountLayout title={title}>{query.error?<div role="alert" className="rounded-xl border bg-white p-5">
+    {status===401?'Please sign in again.':status===403?'Access denied.':status===0?'Network unavailable.':
+      query.data?'Saved information may be out of date.':'Unable to load your information.'}
+    <button className="ml-3 font-semibold underline" onClick={()=>void query.refetch()}>Retry</button>
+  </div>:<p role="status">Loading…</p>}</AccountLayout>;
+}
+const completed=(s:string)=>['COMPLETED','REPORT_PUBLISHED'].includes(s);
+const active=(s:string)=>!completed(s)&&!['CANCELLED','COLLECTION_FAILED','ASSIGNMENT_FAILED'].includes(s);
+
 export const AccountOverviewPage: React.FC = () => {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
-  const { data: bookings = [] } = useBookings();
-  const { data: reports = [] } = useReports();
+  const bookingQuery=useBookings();
+  const summary=useQuery({queryKey:['bookings','summary',user?.id],queryFn:()=>marketplaceService.getAccountSummary(),gcTime:0,refetchInterval:15000});
+  if(summary.isPending||summary.error)return <AccountStatus title="Your account" query={summary}/>;
+  if(bookingQuery.isPending||bookingQuery.error)return <AccountStatus title="Your account" query={bookingQuery}/>;
+  const bookings=bookingQuery.data;
 
   return (
     <AccountLayout
@@ -32,7 +46,8 @@ export const AccountOverviewPage: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
           <p className="text-xs font-semibold uppercase text-[#667085]">Active Bookings</p>
-          <p className="mt-2 text-2xl font-extrabold text-[#101828]">{bookings.length}</p>
+          <p className="mt-2 text-2xl font-extrabold text-[#101828]">{summary.data.active}</p>
+          <p className="text-xs">{summary.data.total} total · {summary.data.completed} completed · {summary.data.cancelled} cancelled</p>
           <Link
             to="/account/bookings"
             className="mt-2 inline-block text-xs font-bold text-[#A16207]"
@@ -42,7 +57,8 @@ export const AccountOverviewPage: React.FC = () => {
         </div>
         <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
           <p className="text-xs font-semibold uppercase text-[#667085]">Available Reports</p>
-          <p className="mt-2 text-2xl font-extrabold text-[#101828]">{reports.length}</p>
+          <p className="mt-2 text-2xl font-extrabold text-[#101828]">{summary.data.availableReports}</p>
+          <p className="text-xs">{summary.data.pendingReports} pending</p>
           <Link
             to="/account/reports"
             className="mt-2 inline-block text-xs font-bold text-[#A16207]"
@@ -64,7 +80,8 @@ export const AccountOverviewPage: React.FC = () => {
       <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
         <h2 className="text-base font-bold text-[#101828]">Recent Bookings</h2>
         <div className="mt-4 space-y-3">
-          {bookings.map((b) => (
+          {!bookings.length&&<p>No bookings yet.</p>}
+          {bookings.slice(0,5).map((b) => (
             <div
               key={b.id}
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4E7EC] p-4"
@@ -98,11 +115,13 @@ export const AccountOverviewPage: React.FC = () => {
 export const AccountBookingsPage: React.FC = () => {
   const navigate = useNavigate();
   const [tab, setTab] = useState<'all' | 'upcoming' | 'completed'>('all');
-  const { data: bookings = [] } = useBookings();
+  const query=useBookings();
+  if(query.error||query.isPending)return <AccountStatus title="My bookings" query={query}/>;
+  const bookings=query.data;
 
   const filtered = bookings.filter((b) => {
-    if (tab === 'completed') return b.status === 'COMPLETED';
-    if (tab === 'upcoming') return b.status !== 'COMPLETED' && b.status !== 'CANCELLED';
+    if (tab === 'completed') return completed(b.status);
+    if (tab === 'upcoming') return active(b.status);
     return true;
   });
 
@@ -181,13 +200,14 @@ export const AccountBookingDetailsPage: React.FC = () => {
   const account = useAuthStore(s => s.user?.id);
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { data: booking } = useQuery({
+  const { data: booking,error,isPending,refetch } = useQuery({
     queryKey: ['booking', id, account],
     gcTime: 0,
     refetchInterval: query => query.state.data && !['CANCELLED', 'COMPLETED'].includes(query.state.data.status)
       ? 10_000 : false,
     queryFn: () => marketplaceService.getBookingById(id),
   });
+  if(error||isPending)return <AccountStatus title="Booking" query={{error,refetch}}/>;
 
   return (
     <AccountLayout title={`Booking ${booking?.bookingNumber ?? id}`}>
@@ -268,7 +288,9 @@ function ReportPreview({ id }: { id: string }) {
 export const AccountReportsPage: React.FC = () => {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const { data: reports = [] } = useReports();
+  const query=useReports();
+  if(query.error||query.isPending)return <AccountStatus title="My reports" query={query}/>;
+  const reports=query.data;
 
   const filtered = reports.filter(
     (r) =>
@@ -344,11 +366,12 @@ export const AccountReportsPage: React.FC = () => {
 export const AccountReportViewerPage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   const account = useAuthStore((s) => s.user?.id);
-  const { data: report, isPending } = useQuery({
+  const { data: report, isPending,error,refetch } = useQuery({
     queryKey: ['report', account, id],
     gcTime: 0,
     queryFn: () => marketplaceService.getReportById(id),
   });
+  if(error)return <AccountStatus title="Secure report viewer" query={{error,refetch}}/>;
 
   return (
     <AccountLayout title="Secure Report Viewer">
@@ -442,9 +465,12 @@ export const AccountAddressesPage: React.FC = () => {
 };
 
 export const AccountPaymentsPage: React.FC = () => {
-  const { data: bookings = [] } = useBookings();
+  const account=useAuthStore(s=>s.user?.id);
+  const [page,setPage]=useState(1);
+  const query=useQuery({queryKey:['payments',account,page],queryFn:()=>marketplaceService.getPaymentHistory(page),gcTime:0,refetchInterval:30000});
+  if(query.error||query.isPending)return <AccountStatus title="Payments" query={query}/>;
   return (
-    <AccountLayout title="Payments & Invoices" subtitle="Review booking payments and GST invoices.">
+    <AccountLayout title="Payment history" subtitle="Review your recorded payment attempts.">
       <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC] bg-white">
         <table className="w-full min-w-[540px] text-left text-sm">
           <thead className="bg-[#F8FAFC] text-xs uppercase text-[#667085]">
@@ -456,14 +482,15 @@ export const AccountPaymentsPage: React.FC = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E4E7EC]">
-            {bookings.map((b) => (
-              <tr key={b.id}>
-                <td className="p-4 font-semibold text-[#101828]">{b.bookingNumber}</td>
-                <td className="p-4 text-[#667085]">{b.appointmentDate}</td>
-                <td className="p-4 font-bold text-[#101828]">{formatInr(b.totalPaise)}</td>
+            {!query.data.items.length&&<tr><td colSpan={4} className="p-4">No transactions recorded.</td></tr>}
+            {query.data.items.map((b) => (
+              <tr key={b._id}>
+                <td className="p-4 font-semibold text-[#101828]">{b.bookingId?.bookingNumber??'—'}</td>
+                <td className="p-4 text-[#667085]">{new Date(b.createdAt).toLocaleString('en-IN')}</td>
+                <td className="p-4 font-bold text-[#101828]">{formatInr(b.amountPaise)}</td>
                 <td className="p-4">
-                  <StatusBadge tone={b.paymentStatus === 'PAID' ? 'success' : 'yellow'}>
-                    {b.paymentStatus ?? 'PENDING'}
+                  <StatusBadge tone={b.status === 'SUCCEEDED' ? 'success' : 'yellow'}>
+                    {b.status}
                   </StatusBadge>
                 </td>
               </tr>
@@ -471,21 +498,26 @@ export const AccountPaymentsPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+      {(page>1||query.data.total>20)&&<div className="flex gap-4"><button disabled={page===1} onClick={()=>setPage(page-1)}>Previous</button>Page {page}<button disabled={page*20>=query.data.total} onClick={()=>setPage(page+1)}>Next</button></div>}
     </AccountLayout>
   );
 };
 
 export const AccountNotificationsPage: React.FC = () => {
-  const { data: notifications = [] } = useQuery({
-    queryKey: ['notifications'],
+  const account=useAuthStore(s=>s.user?.id);
+  const query = useQuery({
+    queryKey: ['notifications',account],gcTime:0,refetchInterval:30000,
     queryFn: () => marketplaceService.getNotifications(),
   });
+  if(query.error||query.isPending)return <AccountStatus title="Notifications" query={query}/>;
+  const notifications=query.data;
   return (
     <AccountLayout
       title="Notifications"
       subtitle="Booking, collection, and report availability alerts."
     >
       <div className="space-y-3">
+        {!notifications.length&&<p>No notifications available.</p>}
         {notifications.map((n) => (
           <div
             key={n.id}

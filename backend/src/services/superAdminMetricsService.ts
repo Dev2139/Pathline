@@ -2,8 +2,37 @@ import { BookingModel, MedicalReportModel, SampleModel } from '../models/Operati
 import { TransactionModel, SettlementModel, SupportTicketModel } from '../models/Finance.js';
 import { CityModel, ServiceAreaModel, StateModel } from '../models/Location.js';
 import { LaboratoryModel, CollectionAgentModel } from '../models/Partner.js';
-import { CustomerAccountModel } from '../models/CustomerBooking.js';
+import { normalizeIndianMobile10 } from '../utils/indianMobile.js';
+import { CustomerAccountModel,CustomerOrderModel,CustomerPaymentModel } from '../models/CustomerBooking.js';
+import { UserModel } from '../models/User.js';
+import { HealthPackageModel,TestModel } from '../models/Catalogue.js';
 import { EscalationModel } from '../models/ControlTower.js';
+import { EarningTransactionModel } from '../models/Earnings.js';
+import type { PipelineStage } from 'mongoose';
+
+// Aggregate before joining so multiple payment attempts never duplicate a booking.
+export function bookingLedgerStages(): PipelineStage[] {
+  return [
+    { $lookup: {
+      from: TransactionModel.collection.name, localField:'bookingNumber', foreignField:'bookingNumber',
+      pipeline:[
+        { $match:{status:'SUCCESS'} },
+        { $group:{_id:null,paid:{$sum:'$amountPaise'},commission:{$sum:'$commissionPaise'}} },
+      ], as:'payments',
+    }},
+    { $lookup: {
+      from:EarningTransactionModel.collection.name, localField:'_id', foreignField:'bookingId',
+      pipeline:[
+        { $match:{status:{$in:['PENDING','APPROVED','PAID']}} },
+        { $group:{_id:null,earned:{$sum:'$totalPaise'},due:{$sum:{$cond:[{$eq:['$status','PAID']},0,'$totalPaise']}}} },
+      ], as:'earnings',
+    }},
+    { $set:{
+      recordedCommission:{$sum:'$payments.commission'},recordedPayment:{$sum:'$payments.paid'},
+      recordedEarnings:{$sum:'$earnings.earned'},unpaidEarnings:{$sum:'$earnings.due'},
+    }},
+  ];
+}
 
 export const SERVICEABLE_PIN_QUERY = { isActive: true, isServiceable: { $ne: false } };
 export const ACTIVE_LAB_QUERY = { verificationStatus: 'APPROVED', isActive: true };
@@ -240,6 +269,30 @@ export function formatBookingStatusMeta(status: string) {
   );
 }
 
+async function platformInventory(){
+  const [customers,collectors,admins,superAdmins,laboratories,tests,packages,areas,pins,orders,samples,reports,payments]=await Promise.all([
+    CustomerAccountModel.countDocuments(),CollectionAgentModel.countDocuments(),
+    UserModel.countDocuments({portalScope:'admin'}),UserModel.countDocuments({portalScope:'super-admin'}),
+    LaboratoryModel.find().select('name contactPersonMobile contactPhone +dropReceiver').lean(),TestModel.countDocuments(),HealthPackageModel.countDocuments(),
+    ServiceAreaModel.countDocuments(),ServiceAreaModel.distinct('pincode'),
+    CustomerOrderModel.countDocuments(),SampleModel.countDocuments(),MedicalReportModel.countDocuments(),
+    CustomerPaymentModel.countDocuments(),
+  ]);
+  const staff = await UserModel.find({
+    portalScope:'laboratory', status:'ACTIVE', laboratoryId:{$exists:true},
+    role:{$in:['LAB_RECEPTION','LAB_TECHNICIAN','LAB_MANAGER','LAB_OWNER']},
+    phone:{$exists:true,$nin:['',null]},
+  }).select('laboratoryId phone').lean();
+  const linked = new Set(staff.filter(s=>normalizeIndianMobile10(s.phone ?? '')).map(s=>String(s.laboratoryId)));
+  // An explicit disabled desk blocks all fallback routes, just as in OTPService.
+  const receiverIssues = laboratories.filter(lab => lab.dropReceiver
+    ? !lab.dropReceiver.active || !normalizeIndianMobile10(lab.dropReceiver.mobile)
+    : !linked.has(String(lab._id)) && !normalizeIndianMobile10(lab.contactPersonMobile ?? '') &&
+      !normalizeIndianMobile10(lab.contactPhone ?? '')
+  ).map(lab=>lab.name).sort();
+  return {receiverIssues, inventory:{customers,collectors,admins,superAdmins,laboratories:laboratories.length,tests,packages,areas,pins:pins.filter(Boolean).length,orders,samples,reports,payments}};
+}
+
 export async function buildSuperAdminCommandOverview(params: CommandFilterParams) {
   const dateInfo = resolveCommandDateRange(params.preset, params.from, params.to);
   const bookingMatch = buildProductionBookingMatch(params, false);
@@ -264,8 +317,18 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
       : {};
 
   const scopedState = params.state && params.state !== 'ALL' ? { state: params.state } : {};
+  const scopedTransactions: PipelineStage[] = [
+    {$match:txDateMatch},
+    {$lookup:{from:BookingModel.collection.name,localField:'bookingNumber',foreignField:'bookingNumber',
+      pipeline:[{$match:bookingMatch},{$project:{_id:1}}],as:'booking'}},
+    {$match:{'booking.0':{$exists:true}}},
+  ];
+  const scopedLabs = bookingMatch.laboratoryName || bookingMatch.state || bookingMatch.city ||
+    bookingMatch.assignedAgentName || bookingMatch.testsSummary || bookingMatch.status || bookingMatch.paymentStatus
+    ? await BookingModel.distinct('laboratoryName',bookingMatch) : null;
 
   const [
+    {inventory, receiverIssues},
     bookingRows,
     prevBookingTotals,
     txByStatus,
@@ -276,7 +339,7 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
     monthlyAgg,
     heatmapAgg,
     stateAgg,
-    labStates,
+    earningTotals,
     stateDocs,
     cityDocs,
     areaDocs,
@@ -295,6 +358,7 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
     openTicketsCount,
     filterOptions,
   ] = await Promise.all([
+    platformInventory(),
     BookingModel.find(bookingMatch)
       .select(
         'bookingNumber state city laboratoryName assignedAgentName status paymentStatus totalPaise customerId statusHistory createdAt',
@@ -318,7 +382,7 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
         ])
       : Promise.resolve([]),
     TransactionModel.aggregate([
-      { $match: txDateMatch },
+      ...scopedTransactions,
       {
         $group: {
           _id: '$status',
@@ -329,14 +393,17 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
       },
     ]),
     TransactionModel.aggregate([
-      { $match: { status: 'SUCCESS', ...txDateMatch } },
+      ...scopedTransactions,
+      { $match: { status: 'SUCCESS' } },
       { $group: { _id: '$method', count: { $sum: 1 }, amountPaise: { $sum: '$amountPaise' } } },
       { $sort: { amountPaise: -1 } },
     ]),
     SettlementModel.aggregate([
+      {$match:{...txDateMatch,...(scopedLabs?{laboratoryName:{$in:scopedLabs}}:{}),
+        status:{$in:['PENDING','UNDER_REVIEW','APPROVED']}}},
       {
         $group: {
-          _id: '$status',
+          _id:{$dateToString:{format:granularityFormat,date:'$createdAt',timezone:'Asia/Kolkata'}},
           count: { $sum: 1 },
           grossPaise: { $sum: '$grossPaise' },
           commissionPaise: { $sum: '$commissionPaise' },
@@ -350,9 +417,12 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
     ]),
     BookingModel.aggregate([
       { $match: bookingMatch },
+      ...bookingLedgerStages(),
       {
         $group: {
           _id: { $dateToString: { format: granularityFormat, date: '$createdAt', timezone: 'Asia/Kolkata' } },
+          commission:{$sum:'$recordedCommission'},
+          agentDue:{$sum:'$unpaidEarnings'},
           bookings: { $sum: 1 },
           completed: {
             $sum: { $cond: [{ $in: ['$status', ['COMPLETED', 'REPORT_PUBLISHED']] }, 1, 0] },
@@ -385,10 +455,12 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
       { $sort: { _id: 1 } },
     ]),
     BookingModel.aggregate([
-      { $match: PRODUCTION_BOOKING_FILTER },
+      { $match: bookingMatch },
+      ...bookingLedgerStages(),
       {
         $group: {
           _id: { $dateToString: { format: '%Y-%m', date: '$createdAt', timezone: 'Asia/Kolkata' } },
+          commission:{$sum:'$recordedCommission'},
           gbvPaise: { $sum: '$totalPaise' },
           bookings: { $sum: 1 },
           refundsPaise: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'REFUNDED'] }, '$totalPaise', 0] } },
@@ -411,9 +483,11 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
     ]),
     BookingModel.aggregate([
       { $match: bookingMatch },
+      ...bookingLedgerStages(),
       {
         $group: {
           _id: '$state',
+          commission:{$sum:'$recordedCommission'},
           bookings: { $sum: 1 },
           completedBookings: {
             $sum: { $cond: [{ $in: ['$status', ['COMPLETED', 'REPORT_PUBLISHED']] }, 1, 0] },
@@ -422,7 +496,10 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
         },
       },
     ]),
-    LaboratoryModel.find(ACTIVE_LAB_QUERY).select('state commissionBps').lean(),
+    BookingModel.aggregate([
+      {$match:bookingMatch},...bookingLedgerStages(),
+      {$group:{_id:null,earned:{$sum:'$recordedEarnings'},due:{$sum:'$unpaidEarnings'}}},
+    ]),
     StateModel.find().lean(),
     CityModel.find({ isActive: true, ...scopedState }).lean(),
     ServiceAreaModel.find({ ...SERVICEABLE_PIN_QUERY, ...scopedState }).lean(),
@@ -461,12 +538,6 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
     status: { $in: ['RECEIVED', 'ACCEPTED'] },
   });
 
-  // Financial reconciliation using actual booking + transaction + commission rules
-  const avgLabCommRate =
-    labStates.length > 0
-      ? labStates.reduce((acc, l) => acc + (l.commissionBps ?? 1500), 0) / labStates.length / 10000
-      : 0.15;
-
   const totalBookings = bookingRows.length;
   const completedStatuses = new Set(['COMPLETED', 'REPORT_PUBLISHED']);
   const cancelledStatuses = new Set(['CANCELLED', 'COLLECTION_FAILED', 'ASSIGNMENT_FAILED']);
@@ -492,25 +563,13 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
   const totalTxAttempts =
     (txSuccess?.count ?? 0) + (txFailed?.count ?? 0) + (txPending?.count ?? 0) + (txRefunded?.count ?? 0);
 
-  // Use Transaction ledger when present; fallback proportionally when filters narrow booking slice
-  const scopedRatio =
-    params.state && params.state !== 'ALL'
-      ? 1
-      : txSuccess && bookingGbvPaise > 0
-        ? 1
-        : 1;
-  const paidPaymentsPaise = txSuccess?.amountPaise ?? Math.max(0, bookingGbvPaise - bookingRefundsPaise);
-  const platformCommissionPaise =
-    txSuccess?.commissionPaise && (!params.state || params.state === 'ALL')
-      ? txSuccess.commissionPaise
-      : Math.round(bookingGbvPaise * avgLabCommRate * scopedRatio);
-  const agentPayablesPaise = bookingRows.filter((b) => b.assignedAgentName).length * 8000;
-  const laboratoryPayablesPaise = Math.max(0, bookingGbvPaise - bookingRefundsPaise - platformCommissionPaise);
-  const netPlatformRevenuePaise = Math.max(0, platformCommissionPaise - bookingRefundsPaise);
-  const contributionMarginPaise = netPlatformRevenuePaise - agentPayablesPaise;
+  const paidPaymentsPaise = txSuccess?.amountPaise ?? 0;
+  const platformCommissionPaise = txSuccess?.commissionPaise ?? 0;
+  const agentPayablesPaise = earningTotals[0]?.due ?? 0;
+  const netPlatformRevenuePaise = platformCommissionPaise;
+  const contributionMarginPaise = netPlatformRevenuePaise - (earningTotals[0]?.earned ?? 0);
 
   const settlementPending = settlementAgg
-    .filter((s) => ['PENDING', 'UNDER_REVIEW', 'APPROVED'].includes(String(s._id)))
     .reduce(
       (acc, s) => ({
         count: acc.count + (s.count ?? 0),
@@ -519,11 +578,12 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
       { count: 0, paise: 0 },
     );
 
-  // Build Revenue Performance series anchored to the real bookings & commission rate
+  const laboratoryPayablesPaise = settlementPending.paise;
+  const labByPeriod=new Map(settlementAgg.map(row=>[row._id,row.netPayablePaise]));
   const revenueSeries = seriesAgg.map((row) => {
-    const netRev = Math.round((row.gbvPaise ?? 0) * avgLabCommRate);
-    const labShare = Math.max(0, (row.gbvPaise ?? 0) - netRev - (row.refundedPaise ?? 0));
-    const agentShare = (row.completed ?? 0) * 8000;
+    const netRev = row.commission ?? 0;
+    const labShare = labByPeriod.get(row._id)??0;
+    const agentShare = row.agentDue ?? 0;
     return {
       period: row._id,
       gbvPaise: row.gbvPaise ?? 0,
@@ -653,6 +713,8 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
   );
 
   return {
+    inventory,
+    receiverIssues,
     meta: {
       rangeLabel: dateInfo.label,
       generatedAt: new Date().toISOString(),
@@ -695,7 +757,7 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
       // Network
       activeStates: activeStateSet.size,
       activeCities: activeCityCount,
-      serviceablePincodes: areaDocs.length,
+      serviceablePincodes: new Set(areaDocs.map(a=>a.pincode).filter(Boolean)).size,
       registeredLabs: labs.length,
       activeLabs: labs.filter((l) => l.verificationStatus === 'APPROVED' && l.isActive).length,
       activeAgents: agents.filter((a) => a.approvalStatus === 'APPROVED').length,
@@ -728,7 +790,7 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
       monthlyPerformance: [...monthlyAgg].reverse().map((m) => ({
         month: m._id,
         gbvPaise: m.gbvPaise,
-        recognizedRevenuePaise: Math.round((m.gbvPaise ?? 0) * avgLabCommRate),
+        recognizedRevenuePaise: m.commission ?? 0,
         refundsPaise: m.refundsPaise ?? 0,
         bookings: m.bookings,
       })),
@@ -761,7 +823,7 @@ export async function buildSuperAdminCommandOverview(params: CommandFilterParams
           bookings: st.bookings,
           completedBookings: st.completedBookings,
           gbvPaise: st.gbvPaise,
-          netRevenuePaise: Math.round((st.gbvPaise ?? 0) * avgLabCommRate),
+          netRevenuePaise: st.commission ?? 0,
           aovPaise: st.bookings > 0 ? Math.round((st.gbvPaise ?? 0) / st.bookings) : 0,
         }))
         .sort((a, b) => b.gbvPaise - a.gbvPaise),

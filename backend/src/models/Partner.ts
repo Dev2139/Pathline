@@ -139,6 +139,7 @@ const laboratorySchema = new Schema<ILaboratory>(
 export const LaboratoryModel = mongoose.model<ILaboratory>('Laboratory', laboratorySchema);
 
 export interface ICollectionAgent extends Document {
+  controlledTestOnly?: boolean;
   userId?: mongoose.Types.ObjectId;
   fullName: string;
   phone: string;
@@ -185,6 +186,7 @@ export interface ICollectionAgent extends Document {
 
 const agentSchema = new Schema<ICollectionAgent>(
   {
+    controlledTestOnly: { type: Boolean, immutable: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
     fullName: { type: String, required: true, trim: true },
     phone: { type: String, required: true, unique: true },

@@ -85,6 +85,14 @@ export const LabPortalWorkspace: React.FC<{ activeTab: LabNavTab }> = ({ activeT
     );
   }
 
+  const failed=[bookingsQ,samplesQ,reportsQ,catalogueQ].find(q=>q.isEnabled&&q.isError);
+  if(failed){
+    const status=(failed.error as {status?:number})?.status;
+    return <div role="alert" className="rounded-xl border bg-white p-6">
+      {status===403?'Your role cannot access these records.':status===401?'Please sign in again.':status===0?'Network unavailable.':failed.data?'These records may be out of date.':'Unable to load laboratory records.'}
+      <button className="ml-3 font-semibold underline" onClick={()=>void failed.refetch()}>Retry</button>
+    </div>;
+  }
   switch (activeTab) {
     case 'dashboard':
       return <LabDashboardPage />;

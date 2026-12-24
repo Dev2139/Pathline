@@ -607,6 +607,8 @@ export interface CmsDocDetail {
 export type SuperAdminApi = ReturnType<typeof createSuperAdminApi>;
 
 export interface CommandCenterOverview {
+  inventory?:Record<string,number>;
+  receiverIssues?:string[];
   meta: { rangeLabel: string; generatedAt: string; timezone: string };
   kpis: {
     grossBookingValuePaise: number;

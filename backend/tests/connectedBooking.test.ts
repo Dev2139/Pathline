@@ -75,7 +75,9 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       );
     };
 
+    const originalRouting = env.LAB_DROP_OTP_TEST_MODE;
     beforeAll(async () => {
+      env.LAB_DROP_OTP_TEST_MODE = false;
       const uri = process.env.PATHLINE_TEST_MONGO!;
       if (!/^mongodb:\/\/127\.0\.0\.1:\d+\/pathline_test_\d+/.test(uri) || env.NODE_ENV !== 'test')
         throw new Error('Local database required');
@@ -194,6 +196,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       global = await staff('super-admin', 'SUPER_ADMIN', { permissions, scopeType: 'GLOBAL' });
     });
     afterAll(async () => {
+      env.LAB_DROP_OTP_TEST_MODE = originalRouting;
       vi.restoreAllMocks();
       await mongoose.disconnect();
     });

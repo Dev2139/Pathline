@@ -1157,6 +1157,9 @@ export const marketplaceService = {
     return mapBooking(result.booking);
   },
 
+  getAccountSummary(){
+    return customerApiClient.get<{total:number;active:number;completed:number;cancelled:number;availableReports:number;pendingReports:number}>('/customer/account-summary',{cache:'no-store'});
+  },
   async getBookings(): Promise<CustomerBooking[]> {
     const rows = await customerApiClient.get<BackendBooking[]>('/customer/bookings', { cache: 'no-store' });
     return rows.map(mapBooking);
@@ -1240,7 +1243,14 @@ export const marketplaceService = {
   },
 
   async getNotifications(): Promise<CustomerNotification[]> {
-    return [];
+    const {items}=await customerApiClient.get<{items:Array<{_id:string;type:string;title:string;message:string;createdAt:string;isRead:boolean}>}>('/notifications',{cache:'no-store'});
+    return items.map(n=>({id:n._id,title:n.title,message:n.message,read:n.isRead,
+      timestamp:new Date(n.createdAt).toLocaleString('en-IN'),
+      category:n.type.includes('REPORT')?'Report Availability':n.type.includes('COLLECTION')?'Collection Updates':n.type.includes('PAYMENT')?'Payments':'Bookings'}));
+  },
+
+  getPaymentHistory(page:number){
+    return customerApiClient.get<{total:number;items:Array<{_id:string;bookingId?:{bookingNumber:string}|null;createdAt:string;amountPaise:number;status:string;method:string}>}>('/customer/payment-history?page='+page,{cache:'no-store'});
   },
 
   async getSupportTickets(): Promise<SupportTicket[]> {

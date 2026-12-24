@@ -6,6 +6,8 @@ import { extractBearerOrCookieToken } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { NotificationModel } from '../../models/Identity.js';
 import { sendSuccess } from '../../utils/response.js';
+import { getAuthenticatedCustomer } from '../../middleware/customerAuth.js';
+import type { Request } from 'express';
 
 export const notificationsRouter: RouterType = Router();
 
@@ -13,7 +15,7 @@ function buildRecipientScopeFilter(userId: string, portalScope: string) {
   const broadcastClause = { recipientUserId: null, recipientPortalScope: portalScope };
   if (mongoose.Types.ObjectId.isValid(userId)) {
     return {
-      $or: [{ recipientUserId: new mongoose.Types.ObjectId(userId) }, broadcastClause],
+      $or: [{ recipientUserId: new mongoose.Types.ObjectId(userId),recipientPortalScope:portalScope }, broadcastClause],
     };
   }
   return broadcastClause;
@@ -29,19 +31,29 @@ function decodeAnyPrincipal(req: Parameters<RouterType['get']>[1] extends (a: in
   const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as {
     userId?: string;
     sub?: string;
+    stage?:string;
     portalScope?: string;
   };
   const userId = decoded.userId ?? decoded.sub;
-  if (!userId || !decoded.portalScope) {
+  if (!userId || !decoded.portalScope || decoded.stage) {
     throw new AppError('Invalid session token', 401, 'INVALID_TOKEN');
   }
   return { userId, portalScope: decoded.portalScope };
 }
 
+async function notificationScope(req:Request){
+  const {userId,portalScope}=decodeAnyPrincipal(req);
+  if(portalScope!=='customer')return buildRecipientScopeFilter(userId,portalScope);
+  const customer=await getAuthenticatedCustomer(req);
+  // Legacy bookings reference a CustomerAccount, unified sessions reference a User.
+  // Never show a missing-recipient clinical notification as a broadcast.
+  return {recipientPortalScope:'customer',recipientUserId:{$in:customer.userId?[customer._id,customer.userId]:[customer._id]}};
+}
+
 notificationsRouter.get('/', async (req, res, next) => {
   try {
-    const { userId, portalScope } = decodeAnyPrincipal(req);
-    const items = await NotificationModel.find(buildRecipientScopeFilter(userId, portalScope))
+    res.setHeader('Cache-Control','private, no-store');
+    const items = await NotificationModel.find(await notificationScope(req))
       .sort({ createdAt: -1 })
       .limit(40)
       .lean();
@@ -55,14 +67,14 @@ notificationsRouter.get('/', async (req, res, next) => {
 
 notificationsRouter.patch('/:id/read', async (req, res, next) => {
   try {
-    const { userId, portalScope } = decodeAnyPrincipal(req);
+    const scope=await notificationScope(req);
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       throw new AppError('Notification not found', 404, 'NOT_FOUND');
     }
     const updated = await NotificationModel.findOneAndUpdate(
       {
         _id: req.params.id,
-        ...buildRecipientScopeFilter(userId, portalScope),
+        ...scope,
       },
       { $set: { isRead: true, readAt: new Date() } },
       { new: true },
@@ -76,11 +88,11 @@ notificationsRouter.patch('/:id/read', async (req, res, next) => {
 
 notificationsRouter.patch('/read-all', async (req, res, next) => {
   try {
-    const { userId, portalScope } = decodeAnyPrincipal(req);
+    const scope=await notificationScope(req);
     await NotificationModel.updateMany(
       {
         isRead: false,
-        ...buildRecipientScopeFilter(userId, portalScope),
+        ...scope,
       },
       { $set: { isRead: true, readAt: new Date() } },
     );

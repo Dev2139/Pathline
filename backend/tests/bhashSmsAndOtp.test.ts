@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { CustomerAccountModel } from '../src/models/CustomerBooking.js';
@@ -374,6 +374,9 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
   });
 
   it('generates crypto-secure 6-digit OTPs, hashes with keyed HMAC, and enforces Sample Pickup + Drop-Off security rules', async () => {
+    const routing = env.LAB_DROP_OTP_TEST_MODE;
+    onTestFinished(() => { env.LAB_DROP_OTP_TEST_MODE = routing; });
+    env.LAB_DROP_OTP_TEST_MODE = false;
     const otp = generateNumericOtp(6);
     expect(otp).toMatch(/^\d{6}$/);
     const h1 = hashOtpValue(otp, 'OTP-TEST1', 'SAMPLE_PICKUP');

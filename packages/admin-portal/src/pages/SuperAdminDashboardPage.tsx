@@ -608,7 +608,7 @@ export const SuperAdminDashboardPage: React.FC<{ onNavigate: (key: string) => vo
         />
         <KpiCard
           label="SLA Compliance Rate"
-          value={`${kpis.slaCompliancePct}%`}
+          value={kpis.totalBookings?`${kpis.slaCompliancePct}%`:'—'}
           deltaText={`${kpis.activeEscalations} open SLA breaches`}
           deltaDirection={kpis.slaCompliancePct >= 95 ? 'up' : 'down'}
           hint={
@@ -622,6 +622,26 @@ export const SuperAdminDashboardPage: React.FC<{ onNavigate: (key: string) => vo
         />
       </div>
 
+      {!!overview.receiverIssues?.length && (
+        <details className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-slate-900">
+          <summary className="cursor-pointer font-semibold">
+            Missing or inactive laboratory OTP receivers ({overview.receiverIssues.length})
+          </summary>
+          <p className="mt-2">Review these laboratories before live handovers. Test routing is excluded.</p>
+          <ul className="mt-2 list-inside list-disc break-words">
+            {overview.receiverIssues.map((name,i)=><li key={i}>{name}</li>)}
+          </ul>
+        </details>
+      )}
+      {overview.inventory&&<details className="min-w-0 rounded-2xl border bg-white p-4">
+        <summary className="cursor-pointer text-sm font-semibold">Platform records · all regions and dates</summary>
+        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {Object.entries(overview.inventory).map(([key,count])=><div key={key} className="min-w-0 rounded-xl bg-slate-50 p-3">
+            <dt className="break-words text-xs capitalize">{key==='pins'?'PIN codes':key==='superAdmins'?'Super Admins':key==='collectors'?'Collection partners':key==='payments'?'Payment attempts':key}</dt>
+            <dd className="font-bold">{count.toLocaleString('en-IN')}</dd>
+          </div>)}
+        </dl>
+      </details>}
       {/* C. Compact 8-Metric Secondary Operational Strip */}
       <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-[#E5E7EB] bg-white p-3.5 shadow-sm sm:grid-cols-4 lg:grid-cols-8">
         {[

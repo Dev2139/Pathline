@@ -5,6 +5,7 @@ export interface IUser extends Document {
   email?: string;
   phone?: string;
   collectionReceiptMobile?: string;
+  testContactPhone?: string;
   fullName: string;
   passwordHash?: string;
   role: string;
@@ -38,6 +39,7 @@ const userSchema = new Schema<IUser>(
     email: { type: String, sparse: true, unique: true, lowercase: true, trim: true },
     phone: { type: String, sparse: true, unique: true, trim: true },
     collectionReceiptMobile: { type: String, select: false },
+    testContactPhone: { type: String, select: false, immutable: true },
     fullName: { type: String, required: true, trim: true },
     passwordHash: { type: String },
     role: { type: String, required: true },

@@ -409,6 +409,8 @@ export interface AdminDashboardData {
     pendingReports: number;
     activeLabs: number;
     onlineAgents: number;
+    assignedAgents?:number;
+    assignedLabs?:number;
     slaBreachCount: number;
     authorizedRevenuePaise: number;
   };

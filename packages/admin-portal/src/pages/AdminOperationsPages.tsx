@@ -11,8 +11,22 @@ function formatInr(paise: number): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(Math.round(paise / 100));
+    maximumFractionDigits: 2,
+  }).format(paise / 100);
+}
+
+function QueryFailure({error,retry}:{error:unknown;retry:()=>unknown}){
+  const status=(error as {status?:number})?.status;
+  return <div role="alert" className="rounded-xl border bg-white p-4 text-sm">
+    {status===403?'Access denied for this region or role.':status===401?'Sign in again to view this information.':
+      status===0?'Connection lost. Check your network.':'Unable to load current records.'}
+    <button className="ml-3 font-semibold underline" onClick={()=>void retry()}>Retry</button>
+  </div>;
+}
+
+function useAdminScope(){
+  const {user,selectedStateFilter,selectedCityFilter}=useAdminPortal();
+  return [user.id,selectedStateFilter,selectedCityFilter];
 }
 
 export const AdminBookingsView: React.FC = () => {
@@ -23,13 +37,15 @@ export const AdminBookingsView: React.FC = () => {
   const [selected, setSelected] = useState<BookingRecord | null>(null);
   const [selectedAgentId, setSelectedAgentId] = useState('');
 
-  const { data: bookings = [], isLoading } = useQuery({
-    queryKey: ['admin', 'bookings', statusFilter, search],
+  const scope=useAdminScope();
+  const { data: bookings = [], isLoading,error,refetch } = useQuery({
+    queryKey: ['admin', 'bookings', ...scope,statusFilter, search],
+    refetchInterval: 30000,
     queryFn: () => adminApi.getBookings({ status: statusFilter, q: search }),
   });
 
-  const { data: agents = [] } = useQuery({
-    queryKey: ['admin', 'agents'],
+  const { data: agents = [],error:agentError,refetch:reloadAgents } = useQuery({
+    queryKey: ['admin', 'agents',...scope],
     queryFn: () => adminApi.getAgents(),
   });
 
@@ -115,13 +131,13 @@ export const AdminBookingsView: React.FC = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E4E7EC]">
-            {isLoading ? (
+            {error?<tr><td colSpan={8}><QueryFailure error={error} retry={refetch}/></td></tr>:isLoading ? (
               <tr>
                 <td colSpan={8} className="p-6 text-center text-[#667085]">
                   Loading bookings...
                 </td>
               </tr>
-            ) : (
+            ) : bookings.length===0?<tr><td colSpan={8} className="p-6 text-center">No matching bookings.</td></tr>: (
               bookings.map((b) => (
                 <tr key={b._id} className="hover:bg-[#FFF9E5]/40">
                   <td className="p-3.5 font-bold text-[#101828]">{b.bookingNumber}</td>
@@ -180,6 +196,7 @@ export const AdminBookingsView: React.FC = () => {
                 <UserCheck className="h-4 w-4 text-[#A16207]" />
                 Assign Qualified Phlebotomist
               </h4>
+              {agentError&&<QueryFailure error={agentError} retry={reloadAgents}/>}
               <select
                 value={selectedAgentId}
                 onChange={(e) => setSelectedAgentId(e.target.value)}
@@ -194,7 +211,7 @@ export const AdminBookingsView: React.FC = () => {
               </select>
               <Button
                 size="sm"
-                disabled={!selectedAgentId || assignMutation.isPending}
+                disabled={!!agentError || !selectedAgentId || assignMutation.isPending}
                 className="w-full bg-[#FFCC00] hover:bg-[#F5B800] text-[#101828]"
                 onClick={() =>
                   assignMutation.mutate({ bookingId: selected._id, agentId: selectedAgentId })
@@ -236,8 +253,9 @@ export const AdminBookingsView: React.FC = () => {
 export const AdminCatalogueTestsView: React.FC = () => {
   const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
-  const { data: tests = [] } = useQuery({
-    queryKey: ['admin', 'tests'],
+  const scope=useAdminScope();
+  const { data: tests = [],error,refetch,isLoading } = useQuery({
+    queryKey: ['admin', 'tests',...scope],
     queryFn: () => adminApi.getTests(),
   });
   const { data: categories = [] } = useQuery({
@@ -245,6 +263,7 @@ export const AdminCatalogueTestsView: React.FC = () => {
     queryFn: () => adminApi.getCategories(),
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const branches=useQuery({queryKey:['admin','labs',...scope],queryFn:adminApi.getLabs,enabled:drawerOpen});
   const [editingTest, setEditingTest] = useState<Awaited<ReturnType<import('../services/adminApi.js').AdminApi['getTests']>>[number] | null>(null);
   const [editForm, setEditForm] = useState({
     name: '',
@@ -265,12 +284,12 @@ export const AdminCatalogueTestsView: React.FC = () => {
   const [form, setForm] = useState({
     code: '',
     name: '',
-    categorySlug: 'blood-disorders-anemia',
-    sampleType: 'Serum (3 ml)',
-    parameterCount: 5,
-    mrpPaise: 70000,
-    pricePaise: 49900,
-    laboratoryName: 'Arogya Central Diagnostics (Demo)',
+    categorySlug: '',
+    sampleType: '',
+    parameterCount: 0,
+    mrpPaise: 0,
+    pricePaise: 0,
+    laboratoryName: '',
   });
 
   const createMutation = useMutation({
@@ -373,6 +392,7 @@ export const AdminCatalogueTestsView: React.FC = () => {
           <h1 className="font-heading text-2xl font-extrabold text-[#101828]">
             Diagnostic Test Catalogue
           </h1>
+          {error?<QueryFailure error={error} retry={refetch}/>:isLoading?'Loading tests…':!tests.length?'No tests available.':null}
           <p className="text-sm text-[#667085]">
             Manage master tests, disease categories, dynamic parameters, medical review, and prices in MongoDB.
           </p>
@@ -584,6 +604,21 @@ export const AdminCatalogueTestsView: React.FC = () => {
               className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
             />
           </div>
+          {branches.error&&<QueryFailure error={branches.error} retry={branches.refetch}/>}
+          <label className="block">Laboratory
+            <select required className="mt-1 h-10 w-full rounded-xl border" value={form.laboratoryName} onChange={e=>setForm({...form,laboratoryName:e.target.value})}>
+              <option value="">{branches.isLoading?'Loading laboratories…':'Select an approved laboratory'}</option>
+              {branches.data?.filter(l=>l.isActive&&l.verificationStatus==='APPROVED').map(l=><option key={l._id} value={l.name}>{l.name} · {l.city}</option>)}
+            </select>
+          </label>
+          <label className="block">Category
+            <select required className="mt-1 h-10 w-full rounded-xl border" value={form.categorySlug} onChange={e=>setForm({...form,categorySlug:e.target.value})}>
+              <option value="">Select a category</option>
+              {categories.map(c=><option key={c._id} value={c.slug}>{c.name}</option>)}
+            </select>
+          </label>
+          <label className="block">Sample type<input required className="mt-1 h-10 w-full rounded-xl border" value={form.sampleType} onChange={e=>setForm({...form,sampleType:e.target.value})}/></label>
+          <label className="block">Parameter count<input type="number" required min={1} className="mt-1 h-10 w-full rounded-xl border" value={form.parameterCount||''} onChange={e=>setForm({...form,parameterCount:Number(e.target.value)})}/></label>
           <div>
             <label className="block font-semibold text-[#344054]">Test Name</label>
             <input
@@ -600,7 +635,7 @@ export const AdminCatalogueTestsView: React.FC = () => {
               <input
                 type="number"
                 required
-                value={form.mrpPaise}
+                min={100} value={form.mrpPaise||''}
                 onChange={(e) => setForm((f) => ({ ...f, mrpPaise: Number(e.target.value) }))}
                 className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
               />
@@ -610,7 +645,7 @@ export const AdminCatalogueTestsView: React.FC = () => {
               <input
                 type="number"
                 required
-                value={form.pricePaise}
+                min={100} max={form.mrpPaise} value={form.pricePaise||''}
                 onChange={(e) => setForm((f) => ({ ...f, pricePaise: Number(e.target.value) }))}
                 className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
               />
@@ -631,10 +666,14 @@ export const AdminCatalogueTestsView: React.FC = () => {
 
 export const AdminReportsMetadataView: React.FC = () => {
   const { adminApi } = useAdminPortal();
-  const { data: reports = [] } = useQuery({
-    queryKey: ['admin', 'reports'],
+  const scope=useAdminScope();
+  const { data: reports = [],error,isLoading,refetch } = useQuery({
+    queryKey: ['admin', 'reports',...scope],
+    refetchInterval:30000,
     queryFn: () => adminApi.getReports(),
   });
+  if(error)return <QueryFailure error={error} retry={refetch}/>;
+  if(isLoading||!reports.length)return <p role="status">{isLoading?'Loading reports…':'No reports available.'}</p>;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -689,11 +728,18 @@ export const AdminGenericListView: React.FC<{ section: 'labs' | 'agents' | 'samp
   section,
 }) => {
   const { adminApi } = useAdminPortal();
-  const { data: labs = [] } = useQuery({ queryKey: ['admin', 'labs'], queryFn: adminApi.getLabs, enabled: section === 'labs' });
-  const { data: agents = [] } = useQuery({ queryKey: ['admin', 'agents'], queryFn: adminApi.getAgents, enabled: section === 'agents' });
-  const { data: samples = [] } = useQuery({ queryKey: ['admin', 'samples'], queryFn: adminApi.getSamples, enabled: section === 'samples' });
-  const { data: txs = [] } = useQuery({ queryKey: ['admin', 'txs'], queryFn: adminApi.getTransactions, enabled: section === 'finance' });
-  const { data: tickets = [] } = useQuery({ queryKey: ['admin', 'tickets'], queryFn: adminApi.getTickets, enabled: section === 'support' });
+  const scope=useAdminScope();
+  const options=(key:string,enabled:boolean)=>({queryKey:['admin',key,...scope],enabled,refetchInterval:30000,gcTime:0});
+  const branchQ=useQuery({...options('labs',section==='labs'),queryFn:adminApi.getLabs});
+  const agentQ=useQuery({...options('agents',section==='agents'),queryFn:adminApi.getAgents});
+  const sampleQ=useQuery({...options('samples',section==='samples'),queryFn:adminApi.getSamples});
+  const financeQ=useQuery({...options('txs',section==='finance'),queryFn:adminApi.getTransactions});
+  const supportQ=useQuery({...options('tickets',section==='support'),queryFn:adminApi.getTickets});
+  const current={labs:branchQ,agents:agentQ,samples:sampleQ,finance:financeQ,support:supportQ}[section];
+  if(current.error)return <QueryFailure error={current.error} retry={current.refetch}/>;
+  if(current.isPending)return <p role="status">Loading…</p>;
+  if(!current.data?.length)return <p className="rounded-xl border bg-white p-6">{{labs:'No laboratories assigned.',agents:'No collection partners assigned.',samples:'No samples awaiting receipt.',finance:'No transactions recorded.',support:'No support tickets.'}[section]}</p>;
+  const labs=branchQ.data??[],agents=agentQ.data??[],samples=sampleQ.data??[],txs=financeQ.data??[],tickets=supportQ.data??[];
 
   if (section === 'labs') {
     return (

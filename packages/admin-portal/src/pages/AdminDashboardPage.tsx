@@ -40,13 +40,14 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
       : 'All States'
     : user?.assignedStates[0] ?? 'Assigned State';
 
-  const { data: territories } = useQuery({
-    queryKey: ['admin', 'territories', selectedStateFilter],
+  const { data: territories,error:areaError,refetch:retryAreas } = useQuery({
+    queryKey: ['admin', 'territories',user.id,selectedStateFilter,selectedCityFilter],
     queryFn: () => adminApi.getTerritories(),
   });
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['admin', 'dashboard', selectedStateFilter, selectedCityFilter],
+    queryKey: ['admin', 'dashboard',user.id, selectedStateFilter, selectedCityFilter],
+    refetchInterval:30000,
     queryFn: () => adminApi.getDashboard(),
   });
 
@@ -57,7 +58,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
       { labName: string; pincode: string; orders: number; itemsCount: number; revenuePaise: number }
     >();
     for (const b of bookings) {
-      const key = b.laboratoryName || 'Pathline Partner Lab';
+      const key = b.laboratoryName || 'Unassigned';
       const cur = grouped.get(key) ?? {
         labName: key,
         pincode: b.pincode || '—',
@@ -66,8 +67,8 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
         revenuePaise: 0,
       };
       cur.orders += 1;
-      cur.itemsCount += b.testsSummary?.length || 1;
-      cur.revenuePaise += b.totalPaise || 0;
+      cur.itemsCount += b.testsSummary?.length ?? 0;
+      if(b.paymentStatus==='PAID')cur.revenuePaise += b.totalPaise;
       if (b.pincode && cur.pincode === '—') cur.pincode = b.pincode;
       grouped.set(key, cur);
     }
@@ -100,7 +101,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
 
   const kpiCards = [
     {
-      label: 'TOTAL ORDERS',
+      label: 'TOTAL BOOKINGS',
       value: kpis.totalBookings,
       sub: `${kpis.activeCollections} active collection(s)`,
       bg: 'bg-[#EFF6FF] border-[#BFDBFE]',
@@ -110,7 +111,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
       target: 'bookings',
     },
     {
-      label: 'COMPLETED ORDERS',
+      label: 'COMPLETED BOOKINGS',
       value: kpis.completedBookings,
       sub: 'Delivered & processed',
       bg: 'bg-[#ECFDF5] border-[#A7F3D0]',
@@ -120,9 +121,9 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
       target: 'bookings',
     },
     {
-      label: 'PENDING ORDERS',
+      label: 'PENDING ASSIGNMENTS',
       value: kpis.pendingAssignments,
-      sub: 'Awaiting phlebo / transit',
+      sub: 'Awaiting assignment',
       bg: 'bg-[#FFFBEB] border-[#FDE68A]',
       text: 'text-[#B45309]',
       iconBg: 'bg-white text-[#D97706]',
@@ -130,9 +131,9 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
       target: 'bookings',
     },
     {
-      label: 'FIELD PHLEBOS',
-      value: kpis.onlineAgents,
-      sub: 'Online field partners',
+      label: 'COLLECTION PARTNERS',
+      value: kpis.assignedAgents??'—',
+      sub: `${kpis.onlineAgents} online`,
       bg: 'bg-[#F5F3FF] border-[#DDD6FE]',
       text: 'text-[#6D28D9]',
       iconBg: 'bg-white text-[#6D28D9]',
@@ -141,8 +142,8 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
     },
     {
       label: 'PARTNER LABS',
-      value: kpis.activeLabs,
-      sub: `${availableCities.length} active cities`,
+      value: kpis.assignedLabs??'—',
+      sub: `${kpis.activeLabs} active`,
       bg: 'bg-[#F0FDFA] border-[#99F6E4]',
       text: 'text-[#0F766E]',
       iconBg: 'bg-white text-[#0F766E]',
@@ -150,9 +151,9 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
       target: 'labs',
     },
     {
-      label: 'TOTAL REVENUE',
+      label: 'PAID BOOKING VALUE',
       value: formatInr(kpis.authorizedRevenuePaise),
-      sub: 'Authorized GMV',
+      sub: 'In selected region',
       bg: 'bg-[#FFF1F2] border-[#FECDD3]',
       text: 'text-[#BE123C]',
       iconBg: 'bg-white text-[#BE123C]',
@@ -202,6 +203,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Filter by city"
+            disabled={!territories||!!areaError}
             value={selectedCityFilter}
             onChange={(e) =>
               setRegionFilter(
@@ -218,6 +220,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
               </option>
             ))}
           </select>
+          {areaError&&<button className="text-xs font-bold underline" onClick={()=>void retryAreas()}>Retry territory lookup</button>}
           <button
             type="button"
             onClick={() => onNavigate('activity-logs')}
@@ -458,7 +461,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
             >
               <p className="text-[#667085]">Active PIN Zones</p>
               <p className="mt-1 font-heading text-lg font-extrabold text-[#101828]">
-                {territories?.areas.length ?? 0}
+                {areaError?'Unavailable':territories?new Set(territories.areas.map(a=>a.pincode)).size:'Loading…'}
               </p>
             </button>
           </div>
