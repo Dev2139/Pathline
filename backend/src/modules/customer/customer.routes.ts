@@ -9,6 +9,7 @@ import { env } from '../../config/env.js';
 import { routeCollection, notifyCollectionTeam } from '../../services/dedicatedCollection.js';
 import { HealthPackageModel, TestModel } from '../../models/Catalogue.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
+import { customerTrackingStatus } from '../../services/customerTracking.js';
 import { SupportTicketModel } from '../../models/Finance.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { CityModel, ServiceAreaModel } from '../../models/Location.js';
@@ -1368,7 +1369,16 @@ customerRouter.get('/bookings', async (req, res, next) => {
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();
-    sendSuccess(req, res, bookings);
+    const samples = await SampleModel.find({
+      bookingId: { $in: bookings.map(b => b._id) },
+    }).select('bookingId bookingNumber status collectedAt receivedAt').lean();
+    res.setHeader('Cache-Control', 'private, no-store');
+    sendSuccess(req, res, bookings.map(booking => ({
+      ...booking,
+      status: customerTrackingStatus(booking, samples.filter(sample =>
+        String(sample.bookingId) === String(booking._id) && sample.bookingNumber === booking.bookingNumber,
+      )),
+    })));
   } catch (err) {
     next(err);
   }
@@ -1395,7 +1405,8 @@ customerRouter.get('/bookings/:id', async (req, res, next) => {
         .select('-_id sampleCode sampleType status collectedAt receivedAt updatedAt')
         .sort({ createdAt: -1 }).lean(),
     ]);
-    const point = agent?.lastLocation;
+    const status = customerTrackingStatus(booking, samples);
+    const point = status === 'AGENT_EN_ROUTE' ? agent?.lastLocation : undefined;
     const age = Date.now() - (point?.updatedAt?.getTime() ?? 0);
     const agentLocation = point && point.bookingNumber === booking.bookingNumber &&
       age >= 0 && age < 120_000 && Number.isFinite(point.lat) && Number.isFinite(point.lng)
@@ -1404,6 +1415,7 @@ customerRouter.get('/bookings/:id', async (req, res, next) => {
     res.setHeader('Cache-Control', 'private, no-store');
     sendSuccess(req, res, {
       ...booking,
+      status,
       assignedAgentName: agent?.fullName || booking.assignedAgentName,
       agentLocation,
       samples,

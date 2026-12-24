@@ -185,7 +185,7 @@ export const AccountBookingDetailsPage: React.FC = () => {
     queryKey: ['booking', id, account],
     gcTime: 0,
     refetchInterval: query => query.state.data && !['CANCELLED', 'COMPLETED'].includes(query.state.data.status)
-      ? 30_000 : false,
+      ? 10_000 : false,
     queryFn: () => marketplaceService.getBookingById(id),
   });
 

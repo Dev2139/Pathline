@@ -341,11 +341,33 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
           sealIntact: true,
           coldChainConfirmed: true,
         }).expect(200);
+        const receipt = (await get(customer, 'customer/bookings/' + id).expect(200)).body.data;
+        expect(receipt.status).toBe('SAMPLE_RECEIVED');
+        expect(receipt.samples[0].status).toBe('RECEIVED');
       }
       for (const action of dispatch ? ['ACCEPT'] : ['RECEIVE', 'ACCEPT'])
         await post(laboratory, custody, { action }).expect(200);
-      const accepted = (await get(customer, 'customer/bookings/' + id).expect(200)).body.data.samples[0];
+      const detail = (await get(customer, 'customer/bookings/' + id).expect(200)).body.data;
+      expect(detail.status).toBe('PROCESSING');
+      const accepted = detail.samples[0];
       expect(accepted).toMatchObject({ sampleCode: sample.sampleCode, status: 'ACCEPTED' });
+      if (dispatch) {
+        // Reproduce a stale booking summary while retaining the actual accepted specimen.
+        const original = await BookingModel.findById(id).orFail();
+        const stale = { status: 'AGENT_ASSIGNED', handover: null, statusHistory: [] };
+        await BookingModel.updateOne({ _id: id }, { $set: stale });
+        try {
+          const tracked = await get(customer, 'customer/bookings/' + booking.bookingNumber).expect(200);
+          expect(tracked.body.data.status).toBe('SAMPLE_ACCEPTED');
+          const list = await get(customer, 'customer/bookings').expect(200);
+          expect(list.body.data).toContainEqual(expect.objectContaining({ _id: id, status: 'SAMPLE_ACCEPTED' }));
+          await get(outsider, 'customer/bookings/' + id).expect(404);
+        } finally {
+          await BookingModel.updateOne({ _id: id }, { $set: {
+            status: original.status, handover: original.handover, statusHistory: original.statusHistory,
+          } });
+        }
+      }
       if (method === 'HOME')
         expect((await EarningTransactionModel.findOne({ bookingId: id }).orFail()).totalPaise).toBe(
           4000,

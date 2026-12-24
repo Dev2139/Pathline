@@ -1152,13 +1152,14 @@ export const marketplaceService = {
   },
 
   async getBookings(): Promise<CustomerBooking[]> {
-    const rows = await customerApiClient.get<BackendBooking[]>('/customer/bookings');
+    const rows = await customerApiClient.get<BackendBooking[]>('/customer/bookings', { cache: 'no-store' });
     return rows.map(mapBooking);
   },
 
   async getBookingById(id: string): Promise<CustomerBooking | undefined> {
     const row = await customerApiClient.get<BackendBooking>(
       `/customer/bookings/${encodeURIComponent(id)}`,
+      { cache: 'no-store' },
     );
     return mapBooking(row);
   },

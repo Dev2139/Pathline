@@ -64,7 +64,7 @@ const stages: Record<Status, [string, LucideIcon, string]> = {
   SAMPLE_RECEIVED: [
     'Received by laboratory',
     Building2,
-    'The laboratory has received your sample.',
+    'The laboratory has received your sample and will check it before accepting it for testing.',
   ],
   SAMPLE_ACCEPTED: ['Sample accepted', PackageCheck, 'Your sample has been accepted for testing.'],
   PROCESSING: ['Laboratory testing', Microscope, 'The laboratory is analysing your sample.'],
@@ -184,7 +184,7 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
       ) ||
       ['COMPLETED', 'CANCELLED'].includes(q.state.data?.status ?? '')
         ? false
-        : q.state.data?.status === 'AGENT_EN_ROUTE' ? 10_000 : 30_000,
+        : q.state.data && !q.state.error ? 10_000 : 30_000,
   });
   useEffect(() => {
     const sync = () => setConnected(Boolean(socket?.connected));
@@ -271,7 +271,10 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
     ? booking.agentLocation : undefined;
   const { index, timeline, success, ready, issue, next, completed, timestamps } =
     bookingProgress(booking);
-  const [title, Icon, description] = stages[status];
+  const [stageTitle, Icon, description] = stages[status];
+  const title = status === 'PROCESSING' && (timestamps.has('SAMPLE_ACCEPTED') ||
+    booking.samples?.some(sample => sample.status === 'ACCEPTED'))
+    ? 'Sample accepted · Laboratory testing' : stageTitle;
   const day = date(booking.appointmentDate, false);
   const windowLabel = slot(booking.appointmentSlot);
   const updated = date(booking.updatedAt ?? timestamps.get(status));
@@ -445,7 +448,8 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
                   </b>
                   <div>
                     <b>{agentName}</b>
-                    <small>Assigned collection professional</small>
+                    <small>{booking.samples?.some(sample => sample.status !== 'LABEL_GENERATED')
+                      ? 'Collection professional for this sample' : 'Assigned collection professional'}</small>
                   </div>
                 </div>
               ) : issue || ready || index >= 6 ? (
