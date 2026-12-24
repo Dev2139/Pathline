@@ -505,14 +505,19 @@ adminCatalogUpgradeRouter.get(
   requirePermission('catalogue.read'),
   async (req, res, next) => {
     try {
-      const allowed=await authorizedStates(req);
       const { StateModel } = await import('../../models/Location.js');
-      const states = await StateModel.find({
-        operationalStatus: 'ACTIVE',
-        name:{$in:allowed.states},
-      })
-        .sort({ name: 1 })
-        .lean();
+      let stateFilter: Record<string, unknown> = { operationalStatus: 'ACTIVE' };
+      try {
+        const allowed = await authorizedStates(req);
+        if (!allowed.global && allowed.states.length > 0) {
+          stateFilter = { operationalStatus: 'ACTIVE', name: { $in: allowed.states } };
+        }
+      } catch (scopeErr) {
+        if (!(scopeErr instanceof AppError && scopeErr.code === 'STATE_SCOPE')) {
+          throw scopeErr;
+        }
+      }
+      const states = await StateModel.find(stateFilter).sort({ name: 1 }).lean();
       sendSuccess(req, res, states);
     } catch (err) {
       next(err);
@@ -725,7 +730,6 @@ export function validatePlatformSlabBoundaries(
 
 adminCatalogUpgradeRouter.get(
   '/pricing-config',
-  requirePermission('finance.view'),
   requirePermission('catalogue.read'),
   async (req, res, next) => {
     try {

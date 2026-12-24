@@ -11,6 +11,8 @@ import {
   FileText,
   FlaskConical,
   History,
+  LayoutGrid,
+  List,
   MessageSquare,
   Package,
   Phone,
@@ -88,6 +90,7 @@ export const PatientBookingsErpPage: React.FC = () => {
   const qc = useQueryClient();
 
   const [viewMode, setViewMode] = useState<'ALL_ORDERS' | 'PATIENT_WISE'>('PATIENT_WISE');
+  const [patientLayout, setPatientLayout] = useState<'LIST' | 'GRID'>('LIST');
   const [timeframe, setTimeframe] = useState<'ALL' | 'TODAY' | 'WEEK' | 'MONTH'>('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -298,25 +301,69 @@ export const PatientBookingsErpPage: React.FC = () => {
           </select>
           <input className="h-9 rounded-xl border px-3 text-xs" placeholder="PIN territory" value={pin} maxLength={6} onChange={e=>setPin(e.target.value.replace(/\D/g,''))}/>
           <select className="h-9 rounded-xl border px-3 text-xs" aria-label="Technician" value={agent} onChange={e=>setAgent(e.target.value)}><option value="">All technicians</option>{agents.map(a=><option key={a._id} value={a._id}>{a.fullName}</option>)}</select>
+          {viewMode === 'PATIENT_WISE' ? (
+            <div className="inline-flex rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-0.5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setPatientLayout('LIST')}
+                aria-label="List view"
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 ${
+                  patientLayout === 'LIST'
+                    ? 'bg-[#101828] font-bold text-[#FFCC00]'
+                    : 'text-[#667085] hover:text-[#101828]'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" /> List
+              </button>
+              <button
+                type="button"
+                onClick={() => setPatientLayout('GRID')}
+                aria-label="Grid view"
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 ${
+                  patientLayout === 'GRID'
+                    ? 'bg-[#101828] font-bold text-[#FFCC00]'
+                    : 'text-[#667085] hover:text-[#101828]'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" /> Grid
+              </button>
+            </div>
+          ) : null}
           <Button variant="outline" size="sm" onClick={()=>{setPin('');setAgent('');setTimeframe('ALL');setSearch('');setStatusFilter('ALL')}}>Reset filters</Button>
         </div>
       </div>
-      {isError?<Button onClick={()=>void refetch()}>Loading failed. Retry</Button>:isLoading?<div className="h-32 animate-pulse rounded-xl bg-white" role="status">Loading bookings?</div>:!filteredOrders.length?<p>No matching bookings</p>:null}
+      {isError?<Button onClick={()=>void refetch()}>Loading failed. Retry</Button>:isLoading?<div className="h-32 animate-pulse rounded-xl bg-white" role="status">Loading bookings...</div>:!filteredOrders.length?<p className="rounded-2xl border border-[#E4E7EC] bg-white p-8 text-center text-xs text-[#667085]">No matching bookings</p>:null}
       {viewMode==='ALL_ORDERS' && <div className="flex gap-3 items-center text-xs"><Button variant="outline" size="sm" onClick={()=>setAscending(!ascending)}>{ascending?'Oldest first':'Newest first'}</Button><Button size="sm" disabled={!page} onClick={()=>setPage(page-1)}>Previous</Button>Page {page+1}<Button size="sm" disabled={(page+1)*25>=filteredOrders.length} onClick={()=>setPage(page+1)}>Next</Button></div>}
 
       {viewMode === 'PATIENT_WISE' ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div
+          className={
+            patientLayout === 'GRID'
+              ? 'grid grid-cols-1 gap-4 md:grid-cols-2'
+              : 'space-y-3'
+          }
+        >
           {patientGroups.map((pg) => (
             <div key={pg.key} className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-sm">
-              <div className="flex items-start justify-between gap-2 border-b border-[#E4E7EC] pb-3">
-                <div>
-                  <p className="font-heading text-sm font-extrabold text-[#101828]">
-                    <span className="mr-2 inline-grid h-9 w-9 place-items-center rounded-full bg-teal-50 text-teal-800">{pg.patientName.split(' ').slice(0,2).map(x=>x[0]).join('')}</span>{pg.patientName}
-                    <small className="block font-mono">{pg.key.startsWith('unlinked-')?'Patient ID unavailable':pg.key}</small>{pg.orders[0]?.email}
-                  </p>
-                  <p className="text-xs text-[#667085]">
-                    {pg.phoneMasked} • {pg.city} (PIN {pg.pincode})
-                  </p>
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E4E7EC] pb-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-50 text-xs font-extrabold text-teal-800">
+                    {pg.patientName.split(' ').slice(0, 2).map((x) => x[0]).join('')}
+                  </span>
+                  <div>
+                    <p className="font-heading text-sm font-extrabold text-[#101828]">
+                      {pg.patientName}
+                    </p>
+                    <small className="block font-mono text-[11px] text-[#667085]">
+                      {pg.key.startsWith('unlinked-') ? 'Patient ID unavailable' : pg.key}
+                    </small>
+                    {pg.orders[0]?.email ? (
+                      <p className="text-xs font-semibold text-[#101828]">{pg.orders[0].email}</p>
+                    ) : null}
+                    <p className="text-xs text-[#667085]">
+                      {pg.phoneMasked} • {pg.city} (PIN {pg.pincode})
+                    </p>
+                  </div>
                 </div>
                 <div className="text-right">
                   <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
@@ -327,7 +374,12 @@ export const PatientBookingsErpPage: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <p className="mt-3 text-xs">Latest {pg.orders[0]?.createdAt?.slice(0,10)} ? {pg.orders.filter(x=>x.status==='COMPLETED').length} completed ? {pg.orders.filter(x=>!['CANCELLED','COMPLETED'].includes(x.status)).length} pending</p>
+              <p className="mt-2.5 text-xs text-[#475467]">
+                Latest {pg.orders[0]?.createdAt?.slice(0, 10) || '—'} •{' '}
+                {pg.orders.filter((x) => x.status === 'COMPLETED').length} completed •{' '}
+                {pg.orders.filter((x) => !['CANCELLED', 'COMPLETED'].includes(x.status)).length}{' '}
+                pending
+              </p>
               <details className="mt-3 space-y-2"><summary className="cursor-pointer text-sm font-bold text-teal-700">View Orders</summary>
                 {pg.orders.map((ord) => {
                   const st = formatLifecycleStatus(ord.status);
@@ -608,6 +660,11 @@ export const BookPatientOrderErpPage: React.FC = () => {
   const [step, setStep] = useState<1 | 2>(1);
   const [catalogTab, setCatalogTab] = useState<'ALL' | 'PACKAGES' | 'TESTS'>('ALL');
   const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogCategory, setCatalogCategory] = useState('ALL');
+  const [catalogLab, setCatalogLab] = useState('ALL');
+  const [recommendedOnly, setRecommendedOnly] = useState(false);
+  const [selectedOnly, setSelectedOnly] = useState(false);
+  const [catalogSort, setCatalogSort] = useState<'DEFAULT' | 'PRICE_ASC' | 'PRICE_DESC' | 'NAME_ASC'>('DEFAULT');
   const [selectedPkgIds, setSelectedPkgIds] = useState<string[]>([]);
   const [selectedTestIds, setSelectedTestIds] = useState<string[]>([]);
   const [createdOrder, setCreatedOrder] = useState<BookingRecord | null>(null);
@@ -732,16 +789,57 @@ export const BookPatientOrderErpPage: React.FC = () => {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Unable to create booking'),
   });
 
+  const catalogCategories = useMemo(() => {
+    const s = new Set<string>();
+    packages.forEach((p) => p.categorySlug && s.add(p.categorySlug));
+    tests.forEach((t) => t.categorySlug && s.add(t.categorySlug));
+    return Array.from(s).sort((a, b) => a.localeCompare(b));
+  }, [packages, tests]);
+
+  const catalogLabs = useMemo(() => {
+    const s = new Set<string>();
+    packages.forEach((p) => p.laboratoryName && s.add(p.laboratoryName));
+    tests.forEach((t) => t.laboratoryName && s.add(t.laboratoryName));
+    return Array.from(s).sort((a, b) => a.localeCompare(b));
+  }, [packages, tests]);
+
   const q = catalogSearch.trim().toLowerCase();
-  const visiblePackages = packages.filter(
-    (p) =>
-      catalogTab !== 'TESTS' &&
-      (!q || p.name.toLowerCase().includes(q) || (p.packageCode ?? '').toLowerCase().includes(q)),
+  const sortItems = <T extends { name: string; pricePaise: number }>(list: T[]) => {
+    const copy = [...list];
+    if (catalogSort === 'PRICE_ASC') copy.sort((a, b) => a.pricePaise - b.pricePaise);
+    else if (catalogSort === 'PRICE_DESC') copy.sort((a, b) => b.pricePaise - a.pricePaise);
+    else if (catalogSort === 'NAME_ASC') copy.sort((a, b) => a.name.localeCompare(b.name));
+    return copy;
+  };
+  const visiblePackages = sortItems(
+    packages.filter((p) => {
+      if (catalogTab === 'TESTS') return false;
+      if (catalogCategory !== 'ALL' && p.categorySlug !== catalogCategory) return false;
+      if (catalogLab !== 'ALL' && p.laboratoryName !== catalogLab) return false;
+      if (recommendedOnly && !p.isRecommended) return false;
+      if (selectedOnly && !selectedPkgIds.includes(p._id)) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        (p.packageCode ?? '').toLowerCase().includes(q) ||
+        (p.laboratoryName ?? '').toLowerCase().includes(q)
+      );
+    }),
   );
-  const visibleTests = tests.filter(
-    (t) =>
-      catalogTab !== 'PACKAGES' &&
-      (!q || t.name.toLowerCase().includes(q) || t.code.toLowerCase().includes(q)),
+  const visibleTests = sortItems(
+    tests.filter((t) => {
+      if (catalogTab === 'PACKAGES') return false;
+      if (catalogCategory !== 'ALL' && t.categorySlug !== catalogCategory) return false;
+      if (catalogLab !== 'ALL' && t.laboratoryName !== catalogLab) return false;
+      if (recommendedOnly && !t.isRecommended) return false;
+      if (selectedOnly && !selectedTestIds.includes(t._id)) return false;
+      if (!q) return true;
+      return (
+        t.name.toLowerCase().includes(q) ||
+        t.code.toLowerCase().includes(q) ||
+        (t.laboratoryName ?? '').toLowerCase().includes(q)
+      );
+    }),
   );
 
   const togglePkg = (id: string) =>
@@ -867,6 +965,92 @@ export const BookPatientOrderErpPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Filter Toolbar for Easy Package & Test Selection */}
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-2.5 text-xs">
+                <select
+                  aria-label="Filter by category"
+                  value={catalogCategory}
+                  onChange={(e) => setCatalogCategory(e.target.value)}
+                  className="h-8 rounded-lg border border-[#E4E7EC] bg-white px-2.5 font-semibold text-[#101828]"
+                >
+                  <option value="ALL">All Categories</option>
+                  {catalogCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat.replace(/-/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter by lab"
+                  value={catalogLab}
+                  onChange={(e) => setCatalogLab(e.target.value)}
+                  className="h-8 rounded-lg border border-[#E4E7EC] bg-white px-2.5 font-semibold text-[#101828]"
+                >
+                  <option value="ALL">All Labs / Brands</option>
+                  {catalogLabs.map((labName) => (
+                    <option key={labName} value={labName}>
+                      {labName}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Sort catalog"
+                  value={catalogSort}
+                  onChange={(e) =>
+                    setCatalogSort(e.target.value as 'DEFAULT' | 'PRICE_ASC' | 'PRICE_DESC' | 'NAME_ASC')
+                  }
+                  className="h-8 rounded-lg border border-[#E4E7EC] bg-white px-2.5 font-semibold text-[#101828]"
+                >
+                  <option value="DEFAULT">Sort: Default</option>
+                  <option value="PRICE_ASC">Price: Low–High</option>
+                  <option value="PRICE_DESC">Price: High–Low</option>
+                  <option value="NAME_ASC">Name: A–Z</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setRecommendedOnly((v) => !v)}
+                  className={`h-8 rounded-lg border px-2.5 font-semibold ${
+                    recommendedOnly
+                      ? 'border-[#F59E0B] bg-[#FEF3C7] text-[#B45309]'
+                      : 'border-[#E4E7EC] bg-white text-[#475467]'
+                  }`}
+                >
+                  ★ Recommended
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOnly((v) => !v)}
+                  className={`h-8 rounded-lg border px-2.5 font-semibold ${
+                    selectedOnly
+                      ? 'border-[#101828] bg-[#101828] text-[#FFCC00]'
+                      : 'border-[#E4E7EC] bg-white text-[#475467]'
+                  }`}
+                >
+                  Selected ({selectedPkgIds.length + selectedTestIds.length})
+                </button>
+                {(catalogSearch ||
+                  catalogCategory !== 'ALL' ||
+                  catalogLab !== 'ALL' ||
+                  recommendedOnly ||
+                  selectedOnly ||
+                  catalogSort !== 'DEFAULT') ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatalogSearch('');
+                      setCatalogCategory('ALL');
+                      setCatalogLab('ALL');
+                      setRecommendedOnly(false);
+                      setSelectedOnly(false);
+                      setCatalogSort('DEFAULT');
+                    }}
+                    className="ml-auto font-semibold text-[#DC2626] hover:underline"
+                  >
+                    Reset Filters
+                  </button>
+                ) : null}
+              </div>
+
               {isLoading ? (
                 <p className="py-6 text-center text-xs text-[#667085]">Loading order catalog...</p>
               ) : (
@@ -896,8 +1080,10 @@ export const BookPatientOrderErpPage: React.FC = () => {
                               ) : null}
                             </p>
                             <p className="text-[11px] text-[#667085]">
-                              {p.parameterCount} Parameters • {p.laboratoryName} • Report in{' '}
-                              {p.reportTurnaroundHours}h
+                              {p.parameterCount} Parameters • {p.laboratoryName} •{' '}
+                              {p.reportTurnaroundHours
+                                ? `Report in ${p.reportTurnaroundHours}h`
+                                : 'Standard TAT'}
                             </p>
                           </div>
                         </div>

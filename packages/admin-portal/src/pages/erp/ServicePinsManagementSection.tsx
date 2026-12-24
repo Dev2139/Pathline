@@ -555,52 +555,94 @@ export const ServicePinsErpPage: React.FC = () => {
 
             <div>
               <label className="mb-1 block font-semibold text-[#334155]">City *</label>
-              <select
-                value={form.cityId}
+              <input
+                required
+                list="service-pin-existing-cities"
+                value={
+                  form.cityId
+                    ? (cities.find((c) => c._id === form.cityId)?.name ?? form.customCityName)
+                    : form.customCityName
+                }
                 onChange={(e) => {
-                  const chosen = cities.find((c) => c._id === e.target.value);
+                  const val = e.target.value;
+                  const chosen = cities.find(
+                    (c) => c.name.toLowerCase() === val.trim().toLowerCase(),
+                  );
                   setForm({
                     ...form,
-                    cityId: e.target.value,
-                    customCityName: chosen?.name ?? '',
+                    cityId: chosen?._id ?? '',
+                    customCityName: val,
                     district: chosen?.district ?? form.district,
                   });
                 }}
-                className="h-9 w-full rounded-lg border border-[#E4E7EC] bg-white px-3 text-xs"
-              >
-                <option value="">-- Enter new city below --</option>
+                placeholder="Type or select city (e.g., Dholka, Dehradun)"
+                className="h-9 w-full rounded-lg border border-[#E4E7EC] bg-white px-3 text-xs text-[#101828] focus:border-[#FFCC00] focus:outline-none"
+              />
+              <datalist id="service-pin-existing-cities">
                 {cities.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {c.name} {c.district ? `(${c.district})` : ''}
+                  <option key={c._id} value={c.name}>
+                    {c.district ? `${c.name} (${c.district})` : c.name}
                   </option>
                 ))}
-              </select>
-              {!form.cityId && (
-                <input
-                  required
-                  value={form.customCityName}
-                  onChange={(e) => setForm({ ...form, customCityName: e.target.value })}
-                  placeholder="Enter new city name in the selected state"
-                  className="mt-2 h-9 w-full rounded-lg border border-[#E4E7EC] px-3 text-xs focus:border-[#FFCC00] focus:outline-none"
-                />
-              )}
+              </datalist>
             </div>
 
             <div>
               <label className="mb-1 block font-semibold text-[#334155]">State *</label>
               <select
+                required
                 value={form.state}
                 onChange={(e) => setForm({ ...form, state: e.target.value })}
                 className="h-9 w-full rounded-lg border border-[#E4E7EC] bg-white px-3 text-xs"
               >
                 <option value="">Select state</option>
-                  {activeStates.map(
-                  (st) => (
-                    <option key={st._id} value={st.name}>
-                      {st.name}
+                {Array.from(
+                  new Set([
+                    'Andaman and Nicobar Islands',
+                    'Andhra Pradesh',
+                    'Arunachal Pradesh',
+                    'Assam',
+                    'Bihar',
+                    'Chandigarh',
+                    'Chhattisgarh',
+                    'Dadra and Nagar Haveli and Daman and Diu',
+                    'Delhi',
+                    'Goa',
+                    'Gujarat',
+                    'Haryana',
+                    'Himachal Pradesh',
+                    'Jammu and Kashmir',
+                    'Jharkhand',
+                    'Karnataka',
+                    'Kerala',
+                    'Ladakh',
+                    'Lakshadweep',
+                    'Madhya Pradesh',
+                    'Maharashtra',
+                    'Manipur',
+                    'Meghalaya',
+                    'Mizoram',
+                    'Nagaland',
+                    'Odisha',
+                    'Puducherry',
+                    'Punjab',
+                    'Rajasthan',
+                    'Sikkim',
+                    'Tamil Nadu',
+                    'Telangana',
+                    'Tripura',
+                    'Uttar Pradesh',
+                    'Uttarakhand',
+                    'West Bengal',
+                    ...activeStates.map((st) => st.name),
+                  ]),
+                )
+                  .sort((a, b) => a.localeCompare(b))
+                  .map((stateName) => (
+                    <option key={stateName} value={stateName}>
+                      {stateName}
                     </option>
-                  ),
-                )}
+                  ))}
               </select>
             </div>
 
