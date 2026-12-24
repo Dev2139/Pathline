@@ -236,13 +236,6 @@ export const TechniciansErpPage: React.FC = () => {
           <Button variant="outline" size="sm" onClick={exportAgentsCsv}>
             <Download className="mr-1.5 h-3.5 w-3.5" /> Export to Excel
           </Button>
-          <Button
-            size="sm"
-            className="bg-[#FFCC00] font-bold text-[#101828]"
-            onClick={() => setInviteOpen(true)}
-          >
-            <Plus className="mr-1 h-4 w-4" /> Invite Phlebotomist
-          </Button>
         </div>
       </div>
 
@@ -252,8 +245,8 @@ export const TechniciansErpPage: React.FC = () => {
       {['By State','By City','Top PIN Territories'].map((title,i)=>{
         const counts=new Map<string,number>();
         for(const a of agents.filter(a=>a.approvalStatus==='APPROVED'))for(const key of i===2?a.pincodes:[i?a.city:a.state])counts.set(key,(counts.get(key)??0)+1);
-        return <div key={title}><h3 className="mb-2 font-bold">{title}</h3>{[...counts].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,n])=><button key={k} className="m-1 rounded-lg bg-slate-100 p-2" onClick={()=>setRegion(k)}>{k} ? {n}</button>)}</div>
-      })}{region&&<button onClick={()=>setRegion('')}>Clear {region} ?</button>}</section>
+        return <div key={title}><h3 className="mb-2 font-bold">{title}</h3>{[...counts].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,n])=><button key={k} className="m-1 rounded-lg bg-slate-100 px-2.5 py-1.5 font-semibold text-[#344054] hover:bg-slate-200" onClick={()=>setRegion(k)}>{k} · {n}</button>)}</div>
+      })}{region&&<button className="font-semibold text-[#DC2626] hover:underline" onClick={()=>setRegion('')}>Clear {region} ×</button>}</section>
       <div className="flex flex-wrap gap-1.5 text-xs font-bold">
           <button
             type="button"
@@ -327,9 +320,17 @@ export const TechniciansErpPage: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-[#E4E7EC]">
               {isLoading ? (
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <tr key={idx} className="animate-pulse">
+                    <td colSpan={6} className="p-3.5">
+                      <div className="h-8 rounded-lg bg-[#F2F4F7]" />
+                    </td>
+                  </tr>
+                ))
+              ) : visibleAgents.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-6 text-center text-[#667085]">
-                    Loading collection partners...
+                  <td colSpan={6} className="p-8 text-center text-[#667085]">
+                    No collection partners match the current filter.
                   </td>
                 </tr>
               ) : (
@@ -796,7 +797,7 @@ export const PhleboAreaRequestsErpPage: React.FC = () => {
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-4 text-xs">
+      <div className="grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
         <div className="rounded-2xl border border-[#E4E7EC] bg-white p-4">
           <p className="font-bold text-[#667085]">TOTAL REQUESTS</p>
           <p className="mt-1 font-heading text-2xl font-extrabold text-[#101828]">
@@ -806,13 +807,19 @@ export const PhleboAreaRequestsErpPage: React.FC = () => {
         <div className="rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4">
           <p className="font-bold text-[#B45309]">PENDING DECISION</p>
           <p className="mt-1 font-heading text-2xl font-extrabold text-[#B45309]">
-            {requests.filter((r) => r.status === 'PENDING').length}
+            {requests.filter((r) => r.status === 'PENDING' || r.status === 'ESCALATED').length}
           </p>
         </div>
         <div className="rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-4">
           <p className="font-bold text-[#047857]">APPROVED</p>
           <p className="mt-1 font-heading text-2xl font-extrabold text-[#047857]">
             {requests.filter((r) => r.status === 'APPROVED').length}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4">
+          <p className="font-bold text-[#DC2626]">REJECTED</p>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-[#DC2626]">
+            {requests.filter((r) => r.status === 'REJECTED').length}
           </p>
         </div>
       </div>
@@ -830,10 +837,14 @@ export const PhleboAreaRequestsErpPage: React.FC = () => {
 
       <div className="space-y-3">
         {isLoading ? (
-          <p className="text-xs text-[#667085]">Loading area expansion requests...</p>
+          <div className="space-y-3">
+            {[1, 2].map((i) => (
+              <div key={i} className="h-24 animate-pulse rounded-2xl border border-[#E4E7EC] bg-white" />
+            ))}
+          </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-8 text-center text-xs text-[#667085]">
-            No area requests match the search filter.
+            No area expansion requests found.
           </div>
         ) : (
           filtered.map((req) => (
@@ -865,8 +876,8 @@ export const PhleboAreaRequestsErpPage: React.FC = () => {
                 </p>
                 <p className="mt-1 text-[#667085]">Reason: {req.reason}</p>
               </div>
-              {req.status === 'PENDING' ? (
-                <div className="flex items-center gap-2">
+              {req.status === 'PENDING' || req.status === 'ESCALATED' ? (
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     className="bg-[#047857] text-white"
@@ -875,14 +886,16 @@ export const PhleboAreaRequestsErpPage: React.FC = () => {
                   >
                     Approve &amp; Sync PINs
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={reviewMutation.isPending}
-                    onClick={() => reviewMutation.mutate({ id: req._id, decision: 'ESCALATED' })}
-                  >
-                    Escalate
-                  </Button>
+                  {req.status !== 'ESCALATED' ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={reviewMutation.isPending}
+                      onClick={() => reviewMutation.mutate({ id: req._id, decision: 'ESCALATED' })}
+                    >
+                      Escalate
+                    </Button>
+                  ) : null}
                   <Button
                     size="sm"
                     variant="outline"

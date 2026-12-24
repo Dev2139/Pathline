@@ -228,7 +228,6 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { key: 'bookings', label: 'Patient Bookings', icon: CalendarCheck },
       { key: 'book-order', label: 'Book Patient Order', icon: PlusCircle },
       { key: 'prescriptions', label: 'Prescriptions', icon: FilePlus2 },
-      { key: 'appointments', label: 'Appointments', icon: CalendarCheck },
       { key: 'agents', label: 'Technicians (Phlebo)', icon: Truck },
       { key: 'area-requests', label: 'Phlebo Area Requests', icon: UserCheck },
       { key: 'rewards', label: 'Rewards, Wallets & Gifts', icon: Award },
@@ -284,7 +283,6 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
         { key: 'super-admin/bookings', label: 'Patient Bookings', icon: CalendarCheck },
         { key: 'super/book-order', label: 'Book Patient Order', icon: PlusCircle },
         { key: 'super/prescriptions', label: 'Prescriptions', icon: FilePlus2 },
-      { key: 'super/appointments', label: 'Appointments', icon: CalendarCheck },
         { key: 'super/agents', label: 'Technicians (Phlebo)', icon: Truck },
         { key: 'super/area-requests', label: 'Phlebo Area Requests', icon: MapPin },
         { key: 'super/rewards', label: 'Rewards, Wallets & Gifts', icon: Award },
@@ -341,7 +339,7 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
   const entry=(key:string,label:string,icon:typeof Images)=>({key:'super-admin/'+key,label,icon});
   return [
     group('Command Centre',['dashboard','live','control-tower','bi']),
-    {label:'Operations Management',items:[entry('monitor','Lifecycle and exceptions',Activity),...group('', ['bookings','book-order','appointments','reports-quality','prescriptions']).items]},
+    {label:'Operations Management',items:[entry('monitor','Lifecycle and exceptions',Activity),...group('', ['bookings','book-order','reports-quality','prescriptions']).items]},
     group('Network Management',['labs','agents','area-requests','states','territories','approvals','troubleshooting']),
     group('Customer Management',['patients','grievances','inquiries','testimonials']),
     group('Catalogue Management',['categories','tests','packages','pricing-slabs','catalog-governance']),

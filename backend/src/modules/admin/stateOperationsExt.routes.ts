@@ -11,7 +11,7 @@ import {
 import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { buildCsvDocument } from '../../utils/csvExport.js';
-import { CityModel, ServiceAreaModel } from '../../models/Location.js';
+import { CityModel, ServiceAreaModel, StateModel } from '../../models/Location.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
 import { HealthPackageModel, TestModel, standaloneTestFilter } from '../../models/Catalogue.js';
@@ -376,11 +376,35 @@ stateOperationsExtRouter.post('/territories/pincode', requirePermission('booking
       })
       .parse(req.body);
 
-    const city = await CityModel.findById(body.cityId).lean();
+    const city = await CityModel.findById(body.cityId);
     if (!city) throw new AppError('City not found', 404, 'CITY_NOT_FOUND');
     resolveAuthorizedPrimaryState(req.principal, city.state);
 
-    if(!city.isActive || !(await buildActiveStateRegexList()).some(rx=>rx.test(city.state)))throw new AppError('Inactive city or state',400,'INACTIVE_LOCATION')
+    // Ensure valid submitted city and its state are activated automatically
+    if (!city.isActive) {
+      city.isActive = true;
+      await city.save();
+    }
+    const stateDoc = await StateModel.findOne({
+      name: new RegExp(`^${city.state.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+    });
+    if (!stateDoc) {
+      const code = city.state
+        .replace(/[^A-Za-z]/g, '')
+        .slice(0, 2)
+        .toUpperCase() || 'IN';
+      await StateModel.updateOne(
+        { name: city.state },
+        {
+          $setOnInsert: { name: city.state, code },
+          $set: { operationalStatus: 'ACTIVE' },
+        },
+        { upsert: true },
+      ).catch(() => undefined);
+    } else if (stateDoc.operationalStatus !== 'ACTIVE') {
+      stateDoc.operationalStatus = 'ACTIVE';
+      await stateDoc.save();
+    }
     if(await ServiceAreaModel.exists({pincode:body.pincode,$or:[{locality:body.locality},{areaName:body.locality}]}).collation({locale:'en',strength:2}))throw new AppError('PIN and locality already registered',409,'DUPLICATE_PIN_LOCALITY')
     const area=await ServiceAreaModel.create({...body,cityId:city._id,citySlug:city.slug,cityName:city.name,state:city.state,district:city.district||body.district,areaName:body.locality,isServiceable:body.isActive})
     emitSyncEvent('location:updated',{pincode:area.pincode});

@@ -1,77 +1,274 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { useAdminPortal } from './context/AdminPortalContext.js';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.js';
-import { AdminSmsGatewayPage } from './pages/AdminSmsGatewayPage.js';
-import { AdminGenericListView } from './pages/AdminOperationsPages.js';
-import { CollectionApplicationsPage } from './pages/CollectionApplicationsPage.js';
-import { EscalationsAndExtrasView } from './pages/ControlTowerModulesPage.js';
-import { PackageManagementPage } from './pages/PackageManagementPage.js';
-import {
-  PaginatedBookingsDirectoryView,
-  StateLaboratoryDetailPage,
-  StateSettlementsPage,
-} from './pages/StateAdminWorkspacePages.js';
-import { SuperAdminCatalogGovernancePage } from './pages/SuperAdminCatalogGovernancePage.js';
-import { SuperAdminDashboardPage } from './pages/SuperAdminDashboardPage.js';
-import {
-  SuperAdminBiAnalyticsPage,
-  SuperAdminBookingsWorkspacePage,
-  SuperAdminGovernanceDirectoryPage,
-  SuperAdminGrievancesPage,
-  SuperAdminLiveCommandPage,
-  SuperAdminReconciliationPage,
-} from './pages/SuperAdminEnterprisePages.js';
-import {
-  SuperAdminAdminsView,
-  SuperAdminApprovalsView,
-  SuperAdminLocationsFinanceView,
-  SuperAdminSystemView,
-} from './pages/SuperAdminGovernancePages.js';
-import {
-  SuperAdminPlatformSettingsPage,
-  SuperAdminRolesPermissionsPage,
-} from './pages/SuperAdminPlatformPages.js';
-import {
-  SuperAdminAnalyticsPage,
-  SuperAdminControlTowerPage,
-  SuperAdminPayoutsPage,
-  SuperAdminPricingSimulatorPage,
-  SuperAdminStateDetailPage,
-  SuperAdminStatesPage,
-} from './pages/SuperAdminStatesControlPages.js';
-import {
-  CategoriesErpPage,
-  LabsErpPage,
-  PackageEditorPage,
-  PricingProfitMasterPage,
-  ServicePinsErpPage,
-  TestEditorPage,
-  TestsErpPage,
-} from './pages/erp/AdminCatalogErpPages.js';
-import {
-  ActivityLogsErpPage,
-  BookPatientOrderErpPage,
-  PatientBookingsErpPage,
-  PrescriptionsAppointmentsPage,
-  ReportVaultErpPage,
-} from './pages/erp/AdminOrdersAndEnquiriesPages.js';
-import {
-  FieldTroubleshootingErpPage,
-  PhleboAreaRequestsErpPage,
-  RewardsWalletsErpPage,
-  TechniciansErpPage,
-} from './pages/erp/AdminPhleboAndRewardsPages.js';
-import {
-  HealthBlogsCmsErpPage,
-  InquiriesAndComplaintsErpPage,
-  PatientsDirectoryErpPage,
-  PoliciesCmsErpPage,
-  SupportSettingsErpPage,
-  TestimonialsErpPage,
-  WebsiteSlidersErpPage,
-} from './pages/erp/AdminUsersAndCmsPages.js';
+
+const AdminSmsGatewayPage = lazy(() =>
+  import('./pages/AdminSmsGatewayPage.js').then((m) => ({ default: m.AdminSmsGatewayPage })),
+);
+const AdminGenericListView = lazy(() =>
+  import('./pages/AdminOperationsPages.js').then((m) => ({ default: m.AdminGenericListView })),
+);
+const CollectionApplicationsPage = lazy(() =>
+  import('./pages/CollectionApplicationsPage.js').then((m) => ({
+    default: m.CollectionApplicationsPage,
+  })),
+);
+const EscalationsAndExtrasView = lazy(() =>
+  import('./pages/ControlTowerModulesPage.js').then((m) => ({
+    default: m.EscalationsAndExtrasView,
+  })),
+);
+const PackageManagementPage = lazy(() =>
+  import('./pages/PackageManagementPage.js').then((m) => ({ default: m.PackageManagementPage })),
+);
+const PaginatedBookingsDirectoryView = lazy(() =>
+  import('./pages/StateAdminWorkspacePages.js').then((m) => ({
+    default: m.PaginatedBookingsDirectoryView,
+  })),
+);
+const StateLaboratoryDetailPage = lazy(() =>
+  import('./pages/StateAdminWorkspacePages.js').then((m) => ({
+    default: m.StateLaboratoryDetailPage,
+  })),
+);
+const StateSettlementsPage = lazy(() =>
+  import('./pages/StateAdminWorkspacePages.js').then((m) => ({ default: m.StateSettlementsPage })),
+);
+const SuperAdminCatalogGovernancePage = lazy(() =>
+  import('./pages/SuperAdminCatalogGovernancePage.js').then((m) => ({
+    default: m.SuperAdminCatalogGovernancePage,
+  })),
+);
+const SuperAdminDashboardPage = lazy(() =>
+  import('./pages/SuperAdminDashboardPage.js').then((m) => ({
+    default: m.SuperAdminDashboardPage,
+  })),
+);
+const SuperAdminBiAnalyticsPage = lazy(() =>
+  import('./pages/SuperAdminEnterprisePages.js').then((m) => ({
+    default: m.SuperAdminBiAnalyticsPage,
+  })),
+);
+const SuperAdminBookingsWorkspacePage = lazy(() =>
+  import('./pages/SuperAdminEnterprisePages.js').then((m) => ({
+    default: m.SuperAdminBookingsWorkspacePage,
+  })),
+);
+const SuperAdminGovernanceDirectoryPage = lazy(() =>
+  import('./pages/SuperAdminEnterprisePages.js').then((m) => ({
+    default: m.SuperAdminGovernanceDirectoryPage,
+  })),
+);
+const SuperAdminGrievancesPage = lazy(() =>
+  import('./pages/SuperAdminEnterprisePages.js').then((m) => ({
+    default: m.SuperAdminGrievancesPage,
+  })),
+);
+const SuperAdminLiveCommandPage = lazy(() =>
+  import('./pages/SuperAdminEnterprisePages.js').then((m) => ({
+    default: m.SuperAdminLiveCommandPage,
+  })),
+);
+const SuperAdminReconciliationPage = lazy(() =>
+  import('./pages/SuperAdminEnterprisePages.js').then((m) => ({
+    default: m.SuperAdminReconciliationPage,
+  })),
+);
+const SuperAdminAdminsView = lazy(() =>
+  import('./pages/SuperAdminGovernancePages.js').then((m) => ({ default: m.SuperAdminAdminsView })),
+);
+const SuperAdminApprovalsView = lazy(() =>
+  import('./pages/SuperAdminGovernancePages.js').then((m) => ({
+    default: m.SuperAdminApprovalsView,
+  })),
+);
+const SuperAdminLocationsFinanceView = lazy(() =>
+  import('./pages/SuperAdminGovernancePages.js').then((m) => ({
+    default: m.SuperAdminLocationsFinanceView,
+  })),
+);
+const SuperAdminSystemView = lazy(() =>
+  import('./pages/SuperAdminGovernancePages.js').then((m) => ({ default: m.SuperAdminSystemView })),
+);
+const SuperAdminPlatformSettingsPage = lazy(() =>
+  import('./pages/SuperAdminPlatformPages.js').then((m) => ({
+    default: m.SuperAdminPlatformSettingsPage,
+  })),
+);
+const SuperAdminRolesPermissionsPage = lazy(() =>
+  import('./pages/SuperAdminPlatformPages.js').then((m) => ({
+    default: m.SuperAdminRolesPermissionsPage,
+  })),
+);
+const SuperAdminAnalyticsPage = lazy(() =>
+  import('./pages/SuperAdminStatesControlPages.js').then((m) => ({
+    default: m.SuperAdminAnalyticsPage,
+  })),
+);
+const SuperAdminControlTowerPage = lazy(() =>
+  import('./pages/SuperAdminStatesControlPages.js').then((m) => ({
+    default: m.SuperAdminControlTowerPage,
+  })),
+);
+const SuperAdminPayoutsPage = lazy(() =>
+  import('./pages/SuperAdminStatesControlPages.js').then((m) => ({
+    default: m.SuperAdminPayoutsPage,
+  })),
+);
+const SuperAdminPricingSimulatorPage = lazy(() =>
+  import('./pages/SuperAdminStatesControlPages.js').then((m) => ({
+    default: m.SuperAdminPricingSimulatorPage,
+  })),
+);
+const SuperAdminStateDetailPage = lazy(() =>
+  import('./pages/SuperAdminStatesControlPages.js').then((m) => ({
+    default: m.SuperAdminStateDetailPage,
+  })),
+);
+const SuperAdminStatesPage = lazy(() =>
+  import('./pages/SuperAdminStatesControlPages.js').then((m) => ({
+    default: m.SuperAdminStatesPage,
+  })),
+);
+const CategoriesErpPage = lazy(() =>
+  import('./pages/erp/AdminCatalogErpPages.js').then((m) => ({ default: m.CategoriesErpPage })),
+);
+const LabsErpPage = lazy(() =>
+  import('./pages/erp/AdminCatalogErpPages.js').then((m) => ({ default: m.LabsErpPage })),
+);
+const PackageEditorPage = lazy(() =>
+  import('./pages/erp/AdminCatalogErpPages.js').then((m) => ({ default: m.PackageEditorPage })),
+);
+const PricingProfitMasterPage = lazy(() =>
+  import('./pages/erp/AdminCatalogErpPages.js').then((m) => ({
+    default: m.PricingProfitMasterPage,
+  })),
+);
+const ServicePinsErpPage = lazy(() =>
+  import('./pages/erp/AdminCatalogErpPages.js').then((m) => ({ default: m.ServicePinsErpPage })),
+);
+const TestEditorPage = lazy(() =>
+  import('./pages/erp/AdminCatalogErpPages.js').then((m) => ({ default: m.TestEditorPage })),
+);
+const TestsErpPage = lazy(() =>
+  import('./pages/erp/AdminCatalogErpPages.js').then((m) => ({ default: m.TestsErpPage })),
+);
+const ActivityLogsErpPage = lazy(() =>
+  import('./pages/erp/AdminOrdersAndEnquiriesPages.js').then((m) => ({
+    default: m.ActivityLogsErpPage,
+  })),
+);
+const BookPatientOrderErpPage = lazy(() =>
+  import('./pages/erp/AdminOrdersAndEnquiriesPages.js').then((m) => ({
+    default: m.BookPatientOrderErpPage,
+  })),
+);
+const PatientBookingsErpPage = lazy(() =>
+  import('./pages/erp/AdminOrdersAndEnquiriesPages.js').then((m) => ({
+    default: m.PatientBookingsErpPage,
+  })),
+);
+const PrescriptionsAppointmentsPage = lazy(() =>
+  import('./pages/erp/AdminOrdersAndEnquiriesPages.js').then((m) => ({
+    default: m.PrescriptionsAppointmentsPage,
+  })),
+);
+const ReportVaultErpPage = lazy(() =>
+  import('./pages/erp/AdminOrdersAndEnquiriesPages.js').then((m) => ({
+    default: m.ReportVaultErpPage,
+  })),
+);
+const FieldTroubleshootingErpPage = lazy(() =>
+  import('./pages/erp/AdminPhleboAndRewardsPages.js').then((m) => ({
+    default: m.FieldTroubleshootingErpPage,
+  })),
+);
+const PhleboAreaRequestsErpPage = lazy(() =>
+  import('./pages/erp/AdminPhleboAndRewardsPages.js').then((m) => ({
+    default: m.PhleboAreaRequestsErpPage,
+  })),
+);
+const RewardsWalletsErpPage = lazy(() =>
+  import('./pages/erp/AdminPhleboAndRewardsPages.js').then((m) => ({
+    default: m.RewardsWalletsErpPage,
+  })),
+);
+const TechniciansErpPage = lazy(() =>
+  import('./pages/erp/AdminPhleboAndRewardsPages.js').then((m) => ({
+    default: m.TechniciansErpPage,
+  })),
+);
+const HealthBlogsCmsErpPage = lazy(() =>
+  import('./pages/erp/AdminUsersAndCmsPages.js').then((m) => ({
+    default: m.HealthBlogsCmsErpPage,
+  })),
+);
+const InquiriesAndComplaintsErpPage = lazy(() =>
+  import('./pages/erp/AdminUsersAndCmsPages.js').then((m) => ({
+    default: m.InquiriesAndComplaintsErpPage,
+  })),
+);
+const PatientsDirectoryErpPage = lazy(() =>
+  import('./pages/erp/AdminUsersAndCmsPages.js').then((m) => ({
+    default: m.PatientsDirectoryErpPage,
+  })),
+);
+const PoliciesCmsErpPage = lazy(() =>
+  import('./pages/erp/AdminUsersAndCmsPages.js').then((m) => ({
+    default: m.PoliciesCmsErpPage,
+  })),
+);
+const SupportSettingsErpPage = lazy(() =>
+  import('./pages/erp/AdminUsersAndCmsPages.js').then((m) => ({
+    default: m.SupportSettingsErpPage,
+  })),
+);
+const TestimonialsErpPage = lazy(() =>
+  import('./pages/erp/AdminUsersAndCmsPages.js').then((m) => ({
+    default: m.TestimonialsErpPage,
+  })),
+);
+const WebsiteSlidersErpPage = lazy(() =>
+  import('./pages/erp/AdminUsersAndCmsPages.js').then((m) => ({
+    default: m.WebsiteSlidersErpPage,
+  })),
+);
+
+const AdminPageSkeleton: React.FC = () => (
+  <div className="space-y-4 animate-pulse" role="status" aria-label="Loading section">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-2">
+        <div className="h-7 w-64 rounded-lg bg-[#E4E7EC]" />
+        <div className="h-3.5 w-96 max-w-full rounded bg-[#F2F4F7]" />
+      </div>
+      <div className="h-9 w-36 rounded-xl bg-[#E4E7EC]" />
+    </div>
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {[1, 2, 3, 4].map((i) => (
+        <div key={i} className="h-20 rounded-2xl border border-[#E4E7EC] bg-white p-4">
+          <div className="h-3 w-20 rounded bg-[#F2F4F7]" />
+          <div className="mt-3 h-6 w-14 rounded bg-[#E4E7EC]" />
+        </div>
+      ))}
+    </div>
+    <div className="rounded-2xl border border-[#E4E7EC] bg-white p-4 space-y-3">
+      <div className="h-10 w-full rounded-xl bg-[#F2F4F7]" />
+      {[1, 2, 3, 4, 5].map((i) => (
+        <div key={i} className="h-12 w-full rounded-lg bg-[#F8FAFC]" />
+      ))}
+    </div>
+  </div>
+);
 
 export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePath }) => {
+  return (
+    <Suspense fallback={<AdminPageSkeleton />}>
+      <AdminPortalWorkspaceInner routePath={routePath} />
+    </Suspense>
+  );
+};
+
+const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath }) => {
   const { user, onNavigate } = useAdminPortal();
   const isSuperAdmin = user.portalScope === 'super-admin';
   const [rawPath, rawQuery = ''] = routePath.split('?');
@@ -188,9 +385,6 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
       case 'super-admin/book-order':
       case 'super/book-order':
         return <BookPatientOrderErpPage />;
-      case 'super/appointments':
-      case 'super-admin/appointments':
-      case 'appointments': return <PrescriptionsAppointmentsPage appointments />;
       case 'prescriptions':
       case 'super-admin/prescriptions':
       case 'super/prescriptions':
@@ -310,7 +504,6 @@ export const AdminPortalWorkspace: React.FC<{ routePath: string }> = ({ routePat
       return <PaginatedBookingsDirectoryView />;
     case 'book-order':
       return <BookPatientOrderErpPage />;
-    case 'appointments': return <PrescriptionsAppointmentsPage appointments />;
     case 'prescriptions':
       return <PrescriptionsAppointmentsPage />;
     case 'agents':

@@ -160,6 +160,8 @@ export interface ReportMetadataRecord {
   patientReference: string;
   status: string;
   version: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface PackageContentBlockRecord {

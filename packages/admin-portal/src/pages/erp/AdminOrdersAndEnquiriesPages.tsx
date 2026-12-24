@@ -336,79 +336,173 @@ export const PatientBookingsErpPage: React.FC = () => {
       {viewMode==='ALL_ORDERS' && <div className="flex gap-3 items-center text-xs"><Button variant="outline" size="sm" onClick={()=>setAscending(!ascending)}>{ascending?'Oldest first':'Newest first'}</Button><Button size="sm" disabled={!page} onClick={()=>setPage(page-1)}>Previous</Button>Page {page+1}<Button size="sm" disabled={(page+1)*25>=filteredOrders.length} onClick={()=>setPage(page+1)}>Next</Button></div>}
 
       {viewMode === 'PATIENT_WISE' ? (
-        <div
-          className={
-            patientLayout === 'GRID'
-              ? 'grid grid-cols-1 gap-4 md:grid-cols-2'
-              : 'space-y-3'
-          }
-        >
-          {patientGroups.map((pg) => (
-            <div key={pg.key} className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E4E7EC] pb-3">
-                <div className="flex items-start gap-2.5">
-                  <span className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-50 text-xs font-extrabold text-teal-800">
-                    {pg.patientName.split(' ').slice(0, 2).map((x) => x[0]).join('')}
-                  </span>
-                  <div>
-                    <p className="font-heading text-sm font-extrabold text-[#101828]">
-                      {pg.patientName}
-                    </p>
-                    <small className="block font-mono text-[11px] text-[#667085]">
-                      {pg.key.startsWith('unlinked-') ? 'Patient ID unavailable' : pg.key}
-                    </small>
-                    {pg.orders[0]?.email ? (
-                      <p className="text-xs font-semibold text-[#101828]">{pg.orders[0].email}</p>
-                    ) : null}
-                    <p className="text-xs text-[#667085]">
-                      {pg.phoneMasked} • {pg.city} (PIN {pg.pincode})
+        patientLayout === 'LIST' ? (
+          <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC] bg-white shadow-sm">
+            <table className="w-full min-w-[920px] text-left text-xs">
+              <thead className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wide text-[#667085]">
+                <tr>
+                  <th className="p-3.5">Patient / Account</th>
+                  <th className="p-3.5">Contact &amp; Location</th>
+                  <th className="p-3.5 text-center">Orders</th>
+                  <th className="p-3.5">Latest Activity</th>
+                  <th className="p-3.5 text-right">Total Value</th>
+                  <th className="p-3.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC]">
+                {patientGroups.map((pg) => {
+                  const latestOrd = pg.orders[0];
+                  const completedCount = pg.orders.filter((x) => x.status === 'COMPLETED').length;
+                  const pendingCount = pg.orders.filter((x) => !['CANCELLED', 'COMPLETED'].includes(x.status)).length;
+                  return (
+                    <tr key={pg.key} className="transition hover:bg-[#FFF9E5]/40">
+                      <td className="p-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <span className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-50 text-xs font-extrabold text-teal-800">
+                            {pg.patientName.split(' ').slice(0, 2).map((x) => x[0]).join('')}
+                          </span>
+                          <div>
+                            <p className="font-heading text-sm font-extrabold text-[#101828]">
+                              {pg.patientName}
+                            </p>
+                            <p className="font-mono text-[10px] text-[#667085]">
+                              {pg.key.startsWith('unlinked-') ? 'Patient ID unavailable' : pg.key}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="p-3.5">
+                        <p className="font-semibold text-[#344054]">
+                          {latestOrd?.email || pg.phoneMasked}
+                        </p>
+                        <p className="text-[11px] text-[#667085]">
+                          {pg.phoneMasked} • {pg.city} (PIN {pg.pincode})
+                        </p>
+                      </td>
+                      <td className="p-3.5 text-center">
+                        <span className="inline-flex rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                          {pg.orders.length} Order{pg.orders.length === 1 ? '' : 's'}
+                        </span>
+                        <p className="mt-1 text-[10px] text-[#667085]">
+                          {completedCount} done • {pendingCount} pending
+                        </p>
+                      </td>
+                      <td className="p-3.5">
+                        {latestOrd ? (
+                          <>
+                            <p className="font-mono font-bold text-[#1D4ED8]">{latestOrd.bookingNumber}</p>
+                            <p className="text-[11px] text-[#667085]">
+                              {latestOrd.createdAt?.slice(0, 10) || latestOrd.appointmentDate} •{' '}
+                              {formatLifecycleStatus(latestOrd.status).label}
+                            </p>
+                          </>
+                        ) : (
+                          <span className="text-[#98A2B3]">—</span>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-right tabular-nums">
+                        <p className="text-sm font-extrabold text-[#047857]">
+                          {formatInr(pg.totalSpentPaise)}
+                        </p>
+                      </td>
+                      <td className="p-3.5 text-right">
+                        {latestOrd ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openManageDrawer(latestOrd)}
+                            >
+                              Manage Latest
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSearch(pg.patientName);
+                                setViewMode('ALL_ORDERS');
+                              }}
+                            >
+                              View All
+                            </Button>
+                          </div>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {patientGroups.map((pg) => (
+              <div key={pg.key} className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E4E7EC] pb-3">
+                  <div className="flex items-start gap-2.5">
+                    <span className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-50 text-xs font-extrabold text-teal-800">
+                      {pg.patientName.split(' ').slice(0, 2).map((x) => x[0]).join('')}
+                    </span>
+                    <div>
+                      <p className="font-heading text-sm font-extrabold text-[#101828]">
+                        {pg.patientName}
+                      </p>
+                      <small className="block font-mono text-[11px] text-[#667085]">
+                        {pg.key.startsWith('unlinked-') ? 'Patient ID unavailable' : pg.key}
+                      </small>
+                      {pg.orders[0]?.email ? (
+                        <p className="text-xs font-semibold text-[#101828]">{pg.orders[0].email}</p>
+                      ) : null}
+                      <p className="text-xs text-[#667085]">
+                        {pg.phoneMasked} • {pg.city} (PIN {pg.pincode})
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                      {pg.orders.length} Order(s)
+                    </span>
+                    <p className="mt-1 text-xs font-extrabold text-[#047857]">
+                      {formatInr(pg.totalSpentPaise)}
                     </p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
-                    {pg.orders.length} Order(s)
-                  </span>
-                  <p className="mt-1 text-xs font-extrabold text-[#047857]">
-                    {formatInr(pg.totalSpentPaise)}
-                  </p>
-                </div>
+                <p className="mt-2.5 text-xs text-[#475467]">
+                  Latest {pg.orders[0]?.createdAt?.slice(0, 10) || '—'} •{' '}
+                  {pg.orders.filter((x) => x.status === 'COMPLETED').length} completed •{' '}
+                  {pg.orders.filter((x) => !['CANCELLED', 'COMPLETED'].includes(x.status)).length}{' '}
+                  pending
+                </p>
+                <details className="mt-3 space-y-2"><summary className="cursor-pointer text-sm font-bold text-teal-700">View Orders</summary>
+                  {pg.orders.map((ord) => {
+                    const st = formatLifecycleStatus(ord.status);
+                    return (
+                      <div
+                        key={ord._id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2 text-xs"
+                      >
+                        <div>
+                          <span className="font-mono font-bold text-[#1D4ED8]">
+                            {ord.bookingNumber}
+                          </span>
+                          <p className="text-[11px] text-[#475467]">
+                            {ord.testsSummary.join(', ')} • {ord.appointmentDate} ({ord.appointmentSlot})
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <EnterpriseBadge tone={toEnterpriseTone(st.tone)}>{st.label}</EnterpriseBadge>
+                          <Button size="sm" variant="outline" onClick={() => openManageDrawer(ord)}>
+                            Manage
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </details>
               </div>
-              <p className="mt-2.5 text-xs text-[#475467]">
-                Latest {pg.orders[0]?.createdAt?.slice(0, 10) || '—'} •{' '}
-                {pg.orders.filter((x) => x.status === 'COMPLETED').length} completed •{' '}
-                {pg.orders.filter((x) => !['CANCELLED', 'COMPLETED'].includes(x.status)).length}{' '}
-                pending
-              </p>
-              <details className="mt-3 space-y-2"><summary className="cursor-pointer text-sm font-bold text-teal-700">View Orders</summary>
-                {pg.orders.map((ord) => {
-                  const st = formatLifecycleStatus(ord.status);
-                  return (
-                    <div
-                      key={ord._id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2 text-xs"
-                    >
-                      <div>
-                        <span className="font-mono font-bold text-[#1D4ED8]">
-                          {ord.bookingNumber}
-                        </span>
-                        <p className="text-[11px] text-[#475467]">
-                          {ord.testsSummary.join(', ')} • {ord.appointmentDate} ({ord.appointmentSlot})
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <EnterpriseBadge tone={toEnterpriseTone(st.tone)}>{st.label}</EnterpriseBadge>
-                        <Button size="sm" variant="outline" onClick={() => openManageDrawer(ord)}>
-                          Manage
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </details>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )
       ) : (
         /* Individual Orders Table */
         <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC] bg-white shadow-sm">
@@ -1613,6 +1707,8 @@ export const ReportVaultErpPage: React.FC = () => {
   const { adminApi } = useAdminPortal();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
 
   const { data: reports = [], isLoading } = useQuery({
     queryKey: ['admin', 'reports'],
@@ -1636,10 +1732,15 @@ export const ReportVaultErpPage: React.FC = () => {
         r.reportNumber.toLowerCase().includes(q) ||
         r.bookingNumber.toLowerCase().includes(q) ||
         r.testName.toLowerCase().includes(q) ||
-        r.laboratoryName.toLowerCase().includes(q)
+        r.laboratoryName.toLowerCase().includes(q) ||
+        (r.patientReference ?? '').toLowerCase().includes(q)
       );
     });
   }, [reports, search, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div className="space-y-5">
@@ -1647,36 +1748,42 @@ export const ReportVaultErpPage: React.FC = () => {
         <div>
           <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#101828]">
             <FileText className="h-6 w-6 text-[#047857]" />
-            Report Status &amp; Delivery
+            Diagnostic Report Vault (PDF Management)
           </h1>
           <p className="text-xs text-[#667085]">
-            The assigned lab accepts the sample and uploads the PDF. A lab owner or signatory
-            approves and publishes it. Track progress here and resend published report alerts.
+            Track laboratory PDF results published to patient accounts, verify versions, and resend SMS delivery alerts.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-xs font-bold text-[#047857]">
+        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-xs font-bold text-[#047857]">
           <ShieldCheck className="h-4 w-4" /> PHI Encryption Guard Active
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[240px]">
+      {/* Search & Total Count Bar */}
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E4E7EC] bg-white p-3.5 shadow-sm">
+        <div className="relative min-w-[260px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by report number, booking code, test name or lab..."
-            className="h-10 w-full rounded-xl border border-[#E4E7EC] bg-white pl-9 pr-3 text-xs"
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Type to instantly filter reports by booking code, patient name, title, lab..."
+            className="h-10 w-full rounded-xl border border-[#E4E7EC] bg-white pl-9 pr-3 text-xs focus:border-[#FFCC00] focus:outline-none"
           />
         </div>
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-10 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-semibold"
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
+          className="h-10 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-semibold text-[#101828]"
         >
-          <option value="ALL">All Stages ({reports.length})</option>
-          <option value="PUBLISHED">Published (Patient Visible)</option>
+          <option value="ALL">All Stages</option>
+          <option value="PUBLISHED">Active (Patient Visible)</option>
           <option value="APPROVED">Clinically Approved</option>
           <option value="AWAITING_CLINICAL_REVIEW">Under Clinical Review</option>
           <option value="PROCESSING">Processing in Lab</option>
@@ -1685,69 +1792,145 @@ export const ReportVaultErpPage: React.FC = () => {
           <option value="CORRECTED">Corrected Version</option>
           <option value="WITHDRAWN">Withdrawn</option>
         </select>
+        <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-2 text-xs font-extrabold text-[#101828]">
+          Total {filtered.length} Report{filtered.length === 1 ? '' : 's'}
+        </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC] bg-white shadow-sm">
-        <table className="w-full min-w-[820px] text-left text-xs">
-          <thead className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[11px] uppercase text-[#667085]">
-            <tr>
-              <th className="p-3.5">Report &amp; Version</th>
-              <th className="p-3.5">Booking Code</th>
-              <th className="p-3.5">Patient Ref</th>
-              <th className="p-3.5">Diagnostic Profile</th>
-              <th className="p-3.5">Partner Lab</th>
-              <th className="p-3.5">State</th>
-              <th className="p-3.5 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#E4E7EC]">
-            {isLoading ? (
+      {/* Released Medical Reports Table Card */}
+      <div className="overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white shadow-sm">
+        <div className="flex items-center justify-between border-b border-[#E4E7EC] px-5 py-3.5">
+          <h2 className="font-heading text-sm font-extrabold text-[#101828]">
+            Released Medical Reports ({filtered.length})
+          </h2>
+          {totalPages > 1 ? (
+            <span className="text-[11px] font-semibold text-[#667085]">
+              Page {safePage} of {totalPages}
+            </span>
+          ) : null}
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] text-left text-xs">
+            <thead className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wide text-[#475467]">
               <tr>
-                <td colSpan={7} className="p-6 text-center text-[#667085]">
-                  Loading report metadata...
-                </td>
+                <th className="p-4">Report Title &amp; Version</th>
+                <th className="p-4">Booking Code</th>
+                <th className="p-4">Patient Name</th>
+                <th className="p-4">Partner Lab</th>
+                <th className="p-4">Uploaded On</th>
+                <th className="p-4">State</th>
+                <th className="p-4 text-right">Action</th>
               </tr>
-            ) : (
-              filtered.map((r) => (
-                <tr key={r._id} className="hover:bg-[#FFF9E5]/40">
-                  <td className="p-3.5">
-                    <p className="font-mono font-bold text-[#101828]">{r.reportNumber}</p>
-                    <span className="inline-block rounded bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
-                      Version {r.version}
-                    </span>
-                  </td>
-                  <td className="p-3.5 font-mono font-bold text-[#1D4ED8]">{r.bookingNumber}</td>
-                  <td className="p-3.5 font-semibold text-[#344054]">{r.patientReference}</td>
-                  <td className="p-3.5 font-medium text-[#101828]">{r.testName}</td>
-                  <td className="p-3.5 text-[#475467]">{r.laboratoryName}</td>
-                  <td className="p-3.5">
-                    <EnterpriseBadge
-                      tone={
-                        ['PUBLISHED', 'APPROVED'].includes(r.status)
-                          ? 'success'
-                          : r.status === 'DELAYED' || r.status === 'WITHDRAWN'
-                            ? 'error'
-                            : 'warning'
-                      }
-                    >
-                      {r.status === 'PUBLISHED' ? 'Published (Patient Visible)' : r.status.replace(/_/g, ' ')}
-                    </EnterpriseBadge>
-                  </td>
-                  <td className="p-3.5 text-right">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={resendMutation.isPending}
-                      onClick={() => resendMutation.mutate(r._id)}
-                    >
-                      <Send className="mr-1 h-3 w-3 text-[#047857]" /> Resend SMS / Alert
-                    </Button>
+            </thead>
+            <tbody className="divide-y divide-[#E4E7EC]">
+              {isLoading ? (
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <tr key={idx} className="animate-pulse">
+                    <td colSpan={7} className="p-4">
+                      <div className="h-8 rounded-lg bg-[#F2F4F7]" />
+                    </td>
+                  </tr>
+                ))
+              ) : pageItems.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="p-10 text-center text-xs text-[#667085]">
+                    No medical reports match your search or stage filter.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                pageItems.map((r) => (
+                  <tr key={r._id} className="transition hover:bg-[#FFF9E5]/40">
+                    <td className="p-4">
+                      <div className="flex items-start gap-2.5">
+                        <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#FEE2E2] text-[10px] font-extrabold text-[#DC2626]">
+                          PDF
+                        </span>
+                        <div>
+                          <p className="font-bold text-[#101828]">
+                            {r.testName || 'Comprehensive Diagnostic Pathology Report'}
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <span className="rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-bold text-[#047857]">
+                              Version {r.version}
+                            </span>
+                            <span className="font-mono text-[10px] text-[#667085]">
+                              {r.reportNumber}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="p-4 font-mono font-bold text-[#1D4ED8]">{r.bookingNumber}</td>
+                    <td className="p-4">
+                      <p className="font-bold text-[#101828]">{r.patientReference}</p>
+                    </td>
+                    <td className="p-4 font-medium uppercase text-[#344054]">
+                      {r.laboratoryName}
+                    </td>
+                    <td className="p-4 font-mono text-[11px] text-[#475467]">
+                      {r.updatedAt ? formatIstDateTime(r.updatedAt) : '—'}
+                    </td>
+                    <td className="p-4">
+                      <EnterpriseBadge
+                        tone={
+                          ['PUBLISHED', 'APPROVED'].includes(r.status)
+                            ? 'success'
+                            : r.status === 'DELAYED' || r.status === 'WITHDRAWN'
+                              ? 'error'
+                              : 'warning'
+                        }
+                      >
+                        {r.status === 'PUBLISHED'
+                          ? 'Active (Patient Visible)'
+                          : r.status.replace(/_/g, ' ')}
+                      </EnterpriseBadge>
+                    </td>
+                    <td className="p-4 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={resendMutation.isPending}
+                          onClick={() => resendMutation.mutate(r._id)}
+                          className="border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:bg-[#D1FAE5]"
+                        >
+                          <Send className="mr-1 h-3 w-3" /> Resend SMS
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {totalPages > 1 ? (
+          <div className="flex items-center justify-between border-t border-[#E4E7EC] px-5 py-3 text-xs">
+            <span className="text-[#667085]">
+              Showing {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} of{' '}
+              {filtered.length}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );
