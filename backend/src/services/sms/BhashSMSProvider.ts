@@ -232,6 +232,7 @@ export class BhashSMSProvider implements SMSProvider {
 
     try {
       const target = new URL(apiUrl);
+      if(target.protocol!=='https:'||target.username||target.password) throw new Error('Invalid provider endpoint');
       target.search = params.toString();
 
       const response = await fetch(target.toString(), {
@@ -326,6 +327,7 @@ export class BhashSMSProvider implements SMSProvider {
     }
     try {
       const target = new URL(urlStr);
+      if(target.protocol!=='https:'||target.username||target.password) throw new Error('Invalid provider endpoint');
       target.search = new URLSearchParams({
         user: env.BHASH_USERNAME.trim(),
         pass: env.BHASH_PASSWORD ?? '',
@@ -388,6 +390,7 @@ export class BhashSMSProvider implements SMSProvider {
     }
     try {
       const target = new URL(urlStr);
+      if(target.protocol!=='https:'||target.username||target.password) throw new Error('Invalid provider endpoint');
       target.search = new URLSearchParams({
         user: env.BHASH_USERNAME.trim(),
         pass: env.BHASH_PASSWORD ?? '',
@@ -459,6 +462,7 @@ export class BhashSMSProvider implements SMSProvider {
     }
     try {
       const target = new URL(urlStr);
+      if(target.protocol!=='https:'||target.username||target.password) throw new Error('Invalid provider endpoint');
       target.search = new URLSearchParams({
         user: env.BHASH_USERNAME.trim(),
         msgid: input.providerMessageId,

@@ -307,18 +307,16 @@ superAdminErpExtRouter.patch(
         })
         .parse(req.body);
 
-      const updated = await CompensationRuleModel.findOneAndUpdate(
-        { isActive: true },
-        {
-          $set: {
-            ...body,
-            name: body.name ?? 'Standard Doorstep Phlebotomy Payout Policy',
-            updatedBy: req.principal?.email ?? 'super-admin',
-          },
-          $setOnInsert: { isActive: true, effectiveFrom: new Date() },
-        },
-        { upsert: true, new: true },
-      ).lean();
+      const updated = await mongoose.connection.transaction(async session=>{
+ const now=new Date();
+ const old=await CompensationRuleModel.findOne({isActive:true}).sort({effectiveFrom:-1}).session(session);
+ const snapshot=old?.toObject();
+ const next=new CompensationRuleModel({...snapshot,_id:new mongoose.Types.ObjectId(),__v:0,createdAt:now,updatedAt:now,
+ ...body,name:body.name??old?.name??'Standard Doorstep Phlebotomy Payout Policy',updatedBy:req.principal?.email,
+ isActive:true,effectiveFrom:now,effectiveTo:undefined});
+ await CompensationRuleModel.updateMany({isActive:true},{$set:{isActive:false,effectiveTo:now}},{session});
+ return next.save({session});
+ });
 
       await recordAuditLog(req, {
         action: 'UPDATE_COMPENSATION_RULE',
@@ -529,7 +527,7 @@ const saveSlidersHandler: RequestHandler = async (req, res, next) => {
           heading: z.string().trim().min(2),
           description: z.string().trim().min(2),
           ctaLabel: z.string().trim().min(1),
-          ctaHref: z.string().trim().min(1),
+          ctaHref: z.string().trim().regex(/^\/(?![\/\\])/),
           imageUrl: z.string().trim().default(''),
           isActive: z.boolean().default(true),
         }),
@@ -655,7 +653,7 @@ superAdminErpExtRouter.get(
   async (_req, res, next) => {
     try {
       const docs = await ContentDocumentModel.find({
-        key: { $regex: /^blog-/ },
+        key: { $regex: /^blog-/ },archivedAt:null,
       })
         .sort({ updatedAt: -1 })
         .lean();
@@ -750,9 +748,9 @@ superAdminErpExtRouter.delete(
   async (req, res, next) => {
     try {
       const id = assertValidObjectId(req.params.id, 'blog article');
-      const doc = await ContentDocumentModel.findByIdAndDelete(id).lean();
+      const doc = await ContentDocumentModel.findOneAndUpdate({_id:id,key:/^blog-/,type:'PAGE_SECTION'},{$set:{archivedAt:new Date()}}).lean();
       if (!doc) throw new AppError('Article not found', 404, 'NOT_FOUND');
-      await ContentVersionModel.deleteMany({ document: doc._id });
+
       await recordAuditLog(req, {
         action: 'DELETE_BLOG_ARTICLE',
         resourceType: 'ContentDocument',

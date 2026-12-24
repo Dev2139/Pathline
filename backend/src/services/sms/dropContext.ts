@@ -8,9 +8,10 @@ export function testReceiverStatus(booking: { isInternalTest?: boolean }) {
   const until = env.LAB_DROP_OTP_TEST_UNTIL;
   if (until && Date.now() >= Date.parse(until)) return 'expired';
   if (booking.isInternalTest === true) return 'active';
-  // Production builds require an explicit, time-limited test window.
+  // Never redirect a real production specimen, even during a configured test window.
+  if (env.NODE_ENV==='production') return until?'internal-only':'missing-expiry';
   if (!env.LAB_DROP_OTP_TEST_ALL_LABS) return 'internal-only';
-  if (env.NODE_ENV === 'production' && !until) return 'missing-expiry';
+
   return 'active';
 }
 

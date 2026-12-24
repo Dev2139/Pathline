@@ -1,3 +1,4 @@
+import {requireCurrentTerms} from '../cms/publication.js';
 import {mappedHomeFee} from '../../utils/franchiseCatalogue.js';
 import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
 import { Router, type Router as RouterType } from 'express';
@@ -183,9 +184,9 @@ async function evaluateCartServerSide(
       const pkg = pkgMap.get(raw.itemId);
       if (!pkg) continue;
       const rawCityLabs = await getLabsForCity(effectiveCity, effectivePin);
-      const filteredLabs = rawCityLabs.filter(eligible);
-      const labs = filteredLabs.length > 0 ? filteredLabs : rawCityLabs;
+      const labs = rawCityLabs.filter(eligible);
       const offering = resolvePackageOffering(pkg, {
+        collectionMethod: raw.collectionMethod === 'LAB_VISIT' ? 'LAB_VISIT' : 'HOME',
         city: env.TEST_UNIVERSAL_AREA_AVAILABILITY && labs.length === 0 ? undefined : effectiveCity,
         matchingLabs: labs as never,
       });
@@ -254,8 +255,7 @@ async function evaluateCartServerSide(
       if (!test) continue;
       const memberCount = Math.max(1, Math.min(4, raw.memberCount)) as 1 | 2 | 3 | 4;
       const rawMatching = await getLabsForCity(effectiveCity, effectivePin);
-      const filteredMatching = rawMatching.filter(eligible);
-      const chosenLab = filteredMatching[0] ?? rawMatching[0];
+      const chosenLab = rawMatching.find(eligible);
       const lineTotal = test.pricePaise * memberCount;
       const origTotal = Math.max(test.pricePaise, test.mrpPaise ?? test.pricePaise) * memberCount;
 
@@ -294,7 +294,7 @@ async function evaluateCartServerSide(
         preparation: test.preparation ?? 'No special preparation required.',
         includedTestNames: [test.name],
         includedTestIds: [String(test._id)],
-        available: (!effectivePin || !!chosenLab) && (raw.collectionMethod === 'LAB_VISIT'
+        available: (!(effectiveCity || effectivePin) || !!chosenLab) && (raw.collectionMethod === 'LAB_VISIT'
           ? test.labVisitAvailable !== false : test.homeCollectionAvailable !== false),
         memberPricingTiers: computeMemberPricingTiers({
           pricePaise: test.pricePaise,
@@ -907,6 +907,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       return;
     }
 
+    await requireCurrentTerms('CUSTOMER',String(customer._id));
     if (body.paymentMethod === 'ONLINE' && !env.DEMO_ONLINE_PAYMENT_ENABLED) {
       throw new AppError(
         'Online payment gateway is disabled. Choose Pay at Sample Collection.',

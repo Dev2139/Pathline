@@ -64,6 +64,9 @@ importers:
       helmet:
         specifier: ^8.0.0
         version: 8.3.1
+      image-size:
+        specifier: '2'
+        version: 2.4.0
       ioredis:
         specifier: ^5.4.2
         version: 5.11.1
@@ -201,6 +204,9 @@ importers:
       autoprefixer:
         specifier: ^10.4.20
         version: 10.7.1(postcss@8.5.34)
+      playwright-core:
+        specifier: ^1.66.1
+        version: 1.66.1
       postcss:
         specifier: ^8.4.49
         version: 8.5.34
@@ -2175,6 +2181,11 @@ packages:
     resolution: {integrity: sha512-0c3zcBRlWmcKhcIQWckzkYncJRv5HHB8O32wO/FcWL8DDXWDJgiEF6SX9ThbTv5h/eZ+xJK+VvDjjQ+cQJhp3Q==}
     engines: {node: '>= 4'}
 
+  image-size@2.4.0:
+    resolution: {integrity: sha512-eGePLgMFrKqI7uDdbn961p+yrb1UbpU2pB/918H+FEhUc9Vtsh59x7hfBN+oa0rpxeTo3tiNOmR5O47AWbWwTw==}
+    engines: {node: '>=22'}
+    hasBin: true
+
   immer@11.2.14:
     resolution: {integrity: sha512-Xujh/D+NWN1mM/eJb30ASOOTrI74DA6BV+SdkvfeIvHt8Pk70h0lP5l4LRIvBcEujxbw7LbVTFvcxgGg6pgvKA==}
 
@@ -2584,6 +2595,11 @@ packages:
   pirates@4.0.7:
     resolution: {integrity: sha512-TfySrs/5nm8fQJDcBDuUng3VOUKsd7S+zqvbOTiGXHfxX4wK31ard+hoNuvkicM/2YFzlpDgABOevKSsB4G/FA==}
     engines: {node: '>= 6'}
+
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   postcss-import@15.1.0:
     resolution: {integrity: sha512-hpr+J05B2FVYUAXHeK1YyI267J/dDDhMU6B6civm8hSY1jYJnBXxzKDKDswzJmtLHryrjhnDjqqp/49t8FALew==}
@@ -4960,6 +4976,8 @@ snapshots:
 
   ignore@7.0.17: {}
 
+  image-size@2.4.0: {}
+
   immer@11.2.14: {}
 
   import-fresh@3.3.1:
@@ -5322,6 +5340,8 @@ snapshots:
       thread-stream: 3.2.0
 
   pirates@4.0.7: {}
+
+  playwright-core@1.66.1: {}
 
   postcss-import@15.1.0(postcss@8.5.34):
     dependencies:

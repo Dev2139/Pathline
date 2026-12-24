@@ -1,3 +1,4 @@
+import {SiteStrip} from '../features/admin/Published';
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, Phone, ShieldCheck, User } from 'lucide-react';
@@ -5,7 +6,7 @@ import { toast } from 'sonner';
 import { UnifiedLoginForm } from '@pathline/shared-ui';
 import { validateSafeRedirectPath } from '@pathline/api-client';
 import type { AuthUserSummary } from '@pathline/shared-types';
-import { BrandMark } from '../components/common/BrandMark';
+import { BrandMark,SuperLogo } from '../components/common/BrandMark';
 import { useAuthStore } from '../stores/authStore';
 import { marketplaceService } from '../services/marketplaceService';
 import { getPortalOrigin, isTrustedPortalRedirectUri } from '../config/portals';
@@ -299,7 +300,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
     <div className="flex h-dvh w-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#FACC15] via-[#FDE047] to-[#FFE885] px-3 py-3 sm:px-6 sm:py-4">
       <div className="flex max-h-full w-full max-w-[1040px] flex-col justify-between overflow-y-auto rounded-[24px] bg-white px-5 py-4 shadow-[0_24px_60px_rgba(16,24,40,0.14)] sm:px-8 sm:py-5 lg:px-10 lg:py-6">
         <div className="flex shrink-0 items-center justify-between gap-4">
-          <BrandMark darkText />
+          {safeRedirect?.startsWith('/super-admin')?<SuperLogo/>:<BrandMark darkText />}
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#FFFCF2] px-3 py-1 text-xs font-bold text-[#344054] transition-colors hover:border-[#FACC15] hover:text-[#101828]"
@@ -307,7 +308,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Home</span>
           </Link>
-        </div>
+        </div>{mode==='register'&&<SiteStrip footer/>}
 
         <div className="mt-3 grid grid-cols-1 items-center gap-5 lg:mt-4 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5">

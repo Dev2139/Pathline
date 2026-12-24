@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -26,9 +27,9 @@ describe('Unified Auth Persistence & AuthPage UI', () => {
     useAuthStore.getState().logout();
 
     const loginHtml = renderToStaticMarkup(
-      <MemoryRouter initialEntries={['/login?redirect=%2Faccount%2Freports']}>
+      <QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/login?redirect=%2Faccount%2Freports']}>
         <AuthPage mode="login" />
-      </MemoryRouter>,
+      </MemoryRouter></QueryClientProvider>,
     );
     expect(loginHtml).toContain('Welcome Back');
     expect(loginHtml).toContain('Email Address or Mobile Number');
@@ -42,9 +43,9 @@ describe('Unified Auth Persistence & AuthPage UI', () => {
     expect(loginHtml).not.toContain('Laboratory Login');
 
     const registerHtml = renderToStaticMarkup(
-      <MemoryRouter initialEntries={['/register']}>
+      <QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/register']}>
         <AuthPage mode="register" />
-      </MemoryRouter>,
+      </MemoryRouter></QueryClientProvider>,
     );
     expect(registerHtml).toContain('Create Patient Account');
     expect(registerHtml).toContain('h-dvh');

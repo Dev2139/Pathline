@@ -65,8 +65,16 @@ describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', 
     const appointmentDate = new Date(Date.now() + 330 * 60000 + 24 * 60 * 60 * 1000)
       .toISOString()
       .slice(0, 10);
-    const laboratory = await LaboratoryModel.findOne({ name: 'Kaveri Pathology Lab (Demo)' }).lean();
+    const laboratory = await LaboratoryModel.findOne({ name: 'Kaveri Pathology Lab (Demo)' }).select('+dropReceiver').lean();
     expect(laboratory).toBeTruthy();
+    if (mongoose.connection.host !== '127.0.0.1' || !/^pathline_test_\d+$/.test(mongoose.connection.name))
+      throw new Error('Run the handover fixture in an isolated local test database');
+    const branch = { _id: laboratory!._id };
+    const receiver = { name: 'E2E Lab Reception', mobile: '+919000000055', staffId: 'TEST', designation: 'Receiver', active: true };
+    await LaboratoryModel.updateOne(branch, { $set: { dropReceiver: receiver } });
+    cleanup.push(() => LaboratoryModel.updateOne(branch, laboratory!.dropReceiver
+      ? { $set: { dropReceiver: laboratory!.dropReceiver } }
+      : { $unset: { dropReceiver: 1 } }));
     const customer = await CustomerAccountModel.create({
       phone: `+9190${String(Date.now()).slice(-8)}`,
       fullName: 'E2E Patient',
@@ -149,13 +157,15 @@ describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', 
     expect(pinRes.status, JSON.stringify(pinRes.body)).toBe(200);
     await advanceAgent('SAMPLE_COLLECTED');
     await advanceAgent('SAMPLE_IN_TRANSIT');
-    let code = '';
+    let code = '', destination = '';
     const provider = vi.spyOn(bhashSmsProvider,'sendSms').mockImplementation(async input=>{
+      destination = input.phone10;
       code = input.text.match(/\b\d{6}\b/)?.[0] ?? '';
       return {accepted:true,simulated:false,provider:'BHASH'};
     });
     try {
       await request(app).post('/api/v1/otp/sample-drop/send').set('Authorization','Bearer '+agentToken).send({bookingId}).expect(200);
+      expect(destination).toBe('9000000055');
       await request(app).post('/api/v1/otp/sample-drop/verify').set('Authorization','Bearer '+agentToken).send({bookingId,otp:code}).expect(200);
     } finally { provider.mockRestore(); }
     const handoverRes = await request(app)

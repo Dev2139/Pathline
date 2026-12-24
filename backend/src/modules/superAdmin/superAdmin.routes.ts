@@ -1,3 +1,4 @@
+import {oversight} from './oversight.js';
 import { Router, type RequestHandler, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
@@ -1306,9 +1307,9 @@ superAdminRouter.patch('/settings', requirePermission('settings.manage'), async 
       .object({
         settings: z.array(
           z.object({
-            key: z.string().min(2),
-            category: z.string().default('Catalog & Support'),
-            value: z.string(),
+            key: z.string().min(2).max(100).regex(/^[a-zA-Z0-9_.-]+$/).refine(k=>!/password|secret|api.?key|token|credential|mongo.?uri/i.test(k)),
+              category: z.string().default('Catalog & Support'),
+            value: z.string().max(2048),
             description: z.string().optional(),
           }),
         ),
@@ -1335,7 +1336,7 @@ superAdminRouter.patch('/settings', requirePermission('settings.manage'), async 
       action: 'UPDATE_PLATFORM_SETTINGS',
       resourceType: 'PlatformSetting',
       resourceId: body.settings.map((s) => s.key).join(','),
-      summary: `Updated settings: ${body.settings.map((s) => `${s.key}=${s.value}`).join(', ')}`,
+      summary: 'Changed setting keys '+body.settings.map(s=>s.key).join(', '),
     });
     const { emitSyncEvent } = await import('../../sockets/realtime.js');
     emitSyncEvent('catalog:updated', { type: 'settings' });
@@ -1372,6 +1373,7 @@ superAdminRouter.post('/pricing-slabs', requirePermission('settings.manage'), as
   }
 });
 
+superAdminRouter.use(oversight);
 superAdminRouter.use(superAdminGovernanceExtRouter);
 superAdminRouter.use(superAdminCommandExtRouter);
 superAdminRouter.use(superAdminErpExtRouter);

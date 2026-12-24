@@ -1,3 +1,6 @@
+import {Agreements,ReviewQueue} from '../features/admin/Published';
+import {Studio} from '../features/admin/Studio';
+import {Oversight} from '../features/admin/Oversight';
 import React, { useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,7 +54,7 @@ import { useAuthStore } from '../stores/authStore';
 import { customerApiClient, marketplaceService } from '../services/marketplaceService';
 import { agentPortalService, formatInr } from '../services/agentPortalService';
 import { getPortalOrigin } from '../config/portals';
-import { PATHLINE_LOGO_URL } from '../components/common/BrandMark';
+import { PATHLINE_LOGO_URL,SuperLogo,SUPER_LOGO } from '../components/common/BrandMark';
 import { AdminProfileDrawer } from '../components/admin/AdminProfileDrawer';
 import {
   WhatsAppIcon,
@@ -482,7 +485,7 @@ export const RoleWorkspacePortal: React.FC<{
     <EnterpriseShell
       portalTitle={portalSubtitle}
       variant={isModernWorkspaceShell ? 'admin-modern' : 'default'}
-      collapsibleSidebar={!isModernWorkspaceShell}
+      collapsibleSidebar={expectedScope==='super-admin'||!isModernWorkspaceShell}
       showThemeToggle={!isModernWorkspaceShell}
       profilePlacement={isModernWorkspaceShell ? 'header' : 'sidebar'}
       profileLabel={profileAriaPrefix}
@@ -506,7 +509,7 @@ export const RoleWorkspacePortal: React.FC<{
             )
           : undefined
       }
-      brandLogo={
+      brandLogo={expectedScope==='super-admin'?<SuperLogo/>:
         <img
           src={PATHLINE_LOGO_URL}
           alt="Pathline Diagnostics"
@@ -795,7 +798,13 @@ export const RoleWorkspacePortal: React.FC<{
         </div>
       }
     >
-      {isAdminScope ? (
+      {expectedScope==='admin' && user.permissions?.includes('legal.approve') && <ReviewQueue/>}
+      {expectedScope!=='super-admin' && <Agreements audience={expectedScope==='laboratory'?'lab':expectedScope}/>}
+      {expectedScope==='super-admin'&&/^(super-admin|super)\/(website-sliders|studio|policies|training|compliance|media)$/.test(normalizedSection)?
+        <Studio key={normalizedSection} section={normalizedSection.split('/')[1]!}/>:
+        expectedScope==='super-admin'&&/^(super-admin|super)\/(ledger|monitor|delivery)$/.test(normalizedSection)?
+        <Oversight key={normalizedSection} section={normalizedSection.split('/')[1]!}/>:
+        isAdminScope ? (
         <AdminPortalWorkspace
           routePath={`${expectedScope === 'super-admin' ? location.pathname : normalizedSection}${location.search}`}
         />
@@ -835,7 +844,7 @@ export const RoleWorkspacePortal: React.FC<{
     return (
       <AdminPortalProvider
         value={{
-          brandLogoUrl:PATHLINE_LOGO_URL,
+          brandLogoUrl:expectedScope==='super-admin'?SUPER_LOGO:PATHLINE_LOGO_URL,
           adminApi,
           superAdminApi,
           user: adminUserSummary,

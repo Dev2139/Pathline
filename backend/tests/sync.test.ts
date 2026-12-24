@@ -1,17 +1,21 @@
+import {prepareFranchiseCoverage} from './helpers/franchiseCoverage.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { TestModel } from '../src/models/Catalogue.js';
 import { configureTestMfa, currentTestMfaCode } from './helpers/mfa.js';
 
 describe('Cross-portal MongoDB sync (Admin <-> Customer)', () => {
   const app = createApp();
   let superAdminToken = '';
+  let fixtureCode = '';
   let restoreMfa = async () => {};
 
   beforeAll(async () => {
     await mongoose.connect(env.MONGO_URI);
+    await prepareFranchiseCoverage();
     restoreMfa = await configureTestMfa(['superadmin@pathlinehealth.in']);
     const loginRes = await request(app).post('/api/v1/auth/admin/login').send({
       email: 'superadmin@pathlinehealth.in',
@@ -25,6 +29,7 @@ describe('Cross-portal MongoDB sync (Admin <-> Customer)', () => {
   });
 
   afterAll(async () => {
+    if (fixtureCode) await TestModel.deleteOne({code:fixtureCode,name:'Sync Test '+fixtureCode});
     await restoreMfa();
     await mongoose.disconnect();
   });
@@ -37,14 +42,15 @@ describe('Cross-portal MongoDB sync (Admin <-> Customer)', () => {
       .send({
         code,
         name: `Sync Test ${code}`,
-        categorySlug: 'diabetes',
+        categorySlug: 'thyroid-disorders',
+        reportTurnaroundHours: 6,
         sampleType: 'Serum (2 ml)',
         parameterCount: 3,
         mrpPaise: 50000,
         pricePaise: 39900,
-        laboratoryName: 'Kaveri Pathology Lab (Demo)',
       });
     expect(createRes.status).toBe(201);
+    fixtureCode = code;
 
     const customerRes = await request(app).get('/api/v1/catalog/tests');
     expect(customerRes.status).toBe(200);

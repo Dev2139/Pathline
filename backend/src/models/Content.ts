@@ -15,6 +15,7 @@ export interface IContentDocument extends Document {
   title: string;
   type: ContentDocType;
   language: string;
+  archivedAt?:Date;
   draftVersion?: mongoose.Types.ObjectId;
   publishedVersion?: mongoose.Types.ObjectId;
   createdBy?: string;
@@ -33,6 +34,7 @@ const contentDocumentSchema = new Schema<IContentDocument>(
       index: true,
     },
     language: { type: String, default: 'en', trim: true },
+    archivedAt:Date,
     draftVersion: { type: Schema.Types.ObjectId, ref: 'ContentVersion' },
     publishedVersion: { type: Schema.Types.ObjectId, ref: 'ContentVersion' },
     createdBy: { type: String },
@@ -59,6 +61,13 @@ export interface IContentVersion extends Document {
   createdBy?: string;
   publishedBy?: string;
   publishedAt?: Date;
+  authorId?:string;
+  reviewerId?:string;
+  approverId?:string;
+  approvedAt?:Date;
+  submittedAt?:Date;
+  expiresAt?:Date;
+  digest?:string;
   isPublishedSnapshot: boolean;
 }
 
@@ -74,6 +83,7 @@ const contentVersionSchema = new Schema<IContentVersion>(
     createdBy: { type: String },
     publishedBy: { type: String },
     publishedAt: { type: Date },
+    authorId:String,reviewerId:String,approverId:String,submittedAt:Date,approvedAt:Date,expiresAt:Date,digest:String,
     isPublishedSnapshot: { type: Boolean, default: false, index: true },
   },
   { timestamps: true },
@@ -134,3 +144,23 @@ const announcementSchema = new Schema<IAnnouncement>(
 announcementSchema.index({ status: 1, targetAudience: 1, startDate: 1, endDate: 1 });
 
 export const AnnouncementModel = mongoose.model<IAnnouncement>('Announcement', announcementSchema);
+
+const acknowledgement=new Schema({
+  document:{type:Schema.Types.ObjectId,required:true,ref:'ContentDocument'},
+  version:{type:Schema.Types.ObjectId,required:true,ref:'ContentVersion'},
+  versionNumber:{type:Number,required:true},digest:{type:String,required:true},
+  actor:{type:String,required:true},role:{type:String,required:true},audience:{type:String,required:true},
+  method:{type:String,default:'EXPLICIT_CHECKBOX'},acceptedAt:{type:Date,default:Date.now}
+},{strict:'throw'});
+acknowledgement.index({version:1,actor:1,audience:1},{unique:true});
+acknowledgement.index({actor:1,audience:1,document:1,acceptedAt:-1});
+export const Acknowledgement=mongoose.model('ContentAcknowledgement',acknowledgement);
+
+const media=new Schema({
+ width:Number,height:Number,
+ name:{type:String,required:true},alt:String,category:String,mime:{type:String,required:true},
+ bytes:{type:Number,required:true},body:{type:Buffer,required:true,select:false},
+ createdBy:String,archivedAt:Date,usageRevision:{type:Number,default:0}
+},{timestamps:true});
+media.index({archivedAt:1,createdAt:-1});
+export const MediaAsset=mongoose.model('MediaAsset',media);

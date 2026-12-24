@@ -1,9 +1,10 @@
+import {prepareFranchiseCoverage} from './helpers/franchiseCoverage.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
-import { DiseaseCategoryTestMapModel, HealthPackageModel, TestModel } from '../src/models/Catalogue.js';
+import { HealthPackageModel, TestModel } from '../src/models/Catalogue.js';
 import { configureTestMfa, currentTestMfaCode } from './helpers/mfa.js';
 
 describe('Dynamic Health Package Details, Synchronization & RBAC Governance', () => {
@@ -14,6 +15,7 @@ describe('Dynamic Health Package Details, Synchronization & RBAC Governance', ()
 
   beforeAll(async () => {
     await mongoose.connect(env.MONGO_URI);
+    await prepareFranchiseCoverage();
     restoreMfa = await configureTestMfa([
       'ops.admin@pathlinehealth.in',
       'superadmin@pathlinehealth.in',
@@ -71,7 +73,7 @@ describe('Dynamic Health Package Details, Synchronization & RBAC Governance', ()
     expect(sampleTests.length).toBeGreaterThanOrEqual(2);
     const firstTestId = String(sampleTests[0]!._id);
     const secondTestId = String(sampleTests[1]!._id);
-    const tempSlug = `e2e-sync-package-${Date.now()}`;
+    const tempSlug = `sync-package-${Date.now()}`;
     let createdId = '';
 
     try {
@@ -82,6 +84,8 @@ describe('Dynamic Health Package Details, Synchronization & RBAC Governance', ()
         .send({
           name: 'E2E Sync Test Package',
           slug: tempSlug,
+          packageCode: 'SYNC-'+Date.now(),
+          categorySlug:'thyroid-disorders',
           mrpPaise: 249900,
           pricePaise: 149900,
           includedTestIds: [firstTestId],
@@ -193,7 +197,7 @@ describe('Dynamic Health Package Details, Synchronization & RBAC Governance', ()
     }
   });
 
-  it('allows laboratory partners to fetch categories/master tests, create structured tests & packages, and sync customer portal', async () => {
+  it('allows laboratory partners to read the catalogue and rejects direct central test and package writes', async () => {
     const labLogin = await request(app).post('/api/v1/laboratory/auth/login').send({
       email: 'lab.demo@pathlinehealth.in',
       password: 'Lab#2026',
@@ -209,11 +213,7 @@ describe('Dynamic Health Package Details, Synchronization & RBAC Governance', ()
     expect(catRes.body.data.masterTests.length).toBeGreaterThanOrEqual(37);
 
     const uniqueSuffix = Date.now().toString().slice(-5);
-    let createdTestId = '';
-    let createdPkgId = '';
-
-    try {
-      const testRes = await request(app)
+    const testRes = await request(app)
         .post('/api/v1/laboratory/catalogue/tests')
         .set('Authorization', `Bearer ${labToken}`)
         .send({
@@ -236,54 +236,13 @@ describe('Dynamic Health Package Details, Synchronization & RBAC Governance', ()
             },
           ],
         });
-      expect(testRes.status).toBe(201);
-      createdTestId = testRes.body.data._id as string;
-      expect(testRes.body.data.parameterCount).toBe(2);
-
-      const categoryFeed = await request(app).get('/api/v1/catalog/health-categories/blood-disorders-anemia');
-      expect(categoryFeed.status).toBe(200);
-      const foundInCategory = (categoryFeed.body.data.tests as Array<{ _id: string; name: string }>).some(
-        (t) => t._id === createdTestId,
-      );
-      expect(foundInCategory).toBe(true);
-
-      const cbcMaster = await TestModel.findOne({ code: 'FR-T-001' }).lean();
-      expect(cbcMaster).toBeTruthy();
-
-      const pkgRes = await request(app)
-        .post('/api/v1/laboratory/catalogue/packages')
-        .set('Authorization', `Bearer ${labToken}`)
-        .send({
-          name: `Kaveri Anemia & Marrow Profile ${uniqueSuffix}`,
-          categorySlug: 'blood-disorders-anemia',
-          includedTestIds: [createdTestId, String(cbcMaster!._id)],
-          reportTurnaroundHours: 24,
-          pricePaise: 75000,
-          shortDescription: 'Combined CBC and Reticulocyte evaluation.',
-          medicalContentBlocks: [
-            {
-              sectionKey: 'about',
-              heading: 'About Package',
-              contentType: 'PARAGRAPH',
-              content: 'Comprehensive anemia screen.',
-            },
-          ],
-        });
-      expect(pkgRes.status).toBe(201);
-      createdPkgId = pkgRes.body.data._id as string;
-      expect(pkgRes.body.data.testCount).toBe(2);
-      expect(pkgRes.body.data.parameterCount).toBeGreaterThanOrEqual(15);
-    } finally {
-      if (createdTestId) {
-        await DiseaseCategoryTestMapModel.deleteMany({ testId: createdTestId });
-        await request(app)
-          .delete(`/api/v1/laboratory/catalogue/tests/${createdTestId}`)
-          .set('Authorization', `Bearer ${labToken}`);
-        await TestModel.deleteOne({ _id: createdTestId });
-      }
-      if (createdPkgId) {
-        await HealthPackageModel.deleteOne({ _id: createdPkgId });
-      }
-    }
+    expect(testRes.status).toBe(403);
+    expect(testRes.body.error.code).toBe('CENTRAL_CATALOGUE_LOCKED');
+    expect(await TestModel.exists({code:'KAV-RET-'+uniqueSuffix})).toBeNull();
+    const pkgRes=await request(app).post('/api/v1/laboratory/catalogue/packages')
+      .set('Authorization','Bearer '+labToken).send({name:'Restricted bundle',packageCode:'KAV-'+uniqueSuffix});
+    expect(pkgRes.status).toBe(403);
+    expect(pkgRes.body.error.code).toBe('CENTRAL_CATALOGUE_LOCKED');
+    expect(await HealthPackageModel.exists({packageCode:'KAV-'+uniqueSuffix})).toBeNull();
   });
 });

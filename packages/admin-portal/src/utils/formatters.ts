@@ -252,7 +252,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
 ];
 
 export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup[] {
-  return [
+  const original:NavGroup[]=[
     {
       label: 'CONTROL TOWER',
       items: [
@@ -335,6 +335,21 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
         { key: 'super/settings', label: 'Platform Settings', icon: Settings },
       ],
     },
+  ];
+  const items=original.flatMap(g=>g.items);
+  const group=(label:string,keys:string[])=>({label,items:items.filter(item=>keys.includes(item.key.split('/').pop()!))});
+  const entry=(key:string,label:string,icon:typeof Images)=>({key:'super-admin/'+key,label,icon});
+  return [
+    group('Command Centre',['dashboard','live','control-tower','bi']),
+    {label:'Operations Management',items:[entry('monitor','Lifecycle and exceptions',Activity),...group('', ['bookings','book-order','appointments','reports-quality','prescriptions']).items]},
+    group('Network Management',['labs','agents','area-requests','states','territories','approvals','troubleshooting']),
+    group('Customer Management',['patients','grievances','inquiries','testimonials']),
+    group('Catalogue Management',['categories','tests','packages','pricing-slabs','catalog-governance']),
+    {label:'Website and CMS',items:[entry('website-sliders','Hero and homepage',Images),entry('studio','Pages, banners and SEO',Newspaper),entry('media','Media library',Images),...group('', ['blogs','support-settings']).items]},
+    {label:'Legal and Compliance',items:[entry('policies','Policies and agreements',Scale),entry('training','SOP and training',BookOpen),entry('compliance','Acceptance register',UserCheck)]},
+    {label:'Finance and Accounts',items:[entry('ledger','Financial ledger',CreditCard),...group('', ['payouts','reconciliation','rewards']).items]},
+    {label:'Communication Centre',items:[entry('delivery','Delivery and OTP activity',MessageSquare),...group('', ['sms-gateway']).items]},
+    group('Administration and Security',['admins','roles','audit-logs','system-health','settings','security'])
   ];
 }
 

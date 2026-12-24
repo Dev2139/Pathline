@@ -1,3 +1,4 @@
+import {requireCurrentTerms} from '../cms/publication.js';
 import {transition} from '../../services/bookingLifecycle.js';
 import { saveReportStage } from './reportLifecycle.js';
 import { dispatchBookingToAgents } from '../../services/dispatchService.js';
@@ -896,6 +897,7 @@ laboratoryWorkspaceRouter.post(
       }
       booking.$where = { status: booking.status, acceptanceStatus: { $nin: ['ACCEPTED','REJECTED'] } };
       if (body.decision === 'ACCEPT') {
+        await requireCurrentTerms('LAB',principal.userId);
         booking.acceptanceStatus = 'ACCEPTED';
         booking.acceptedAt = new Date();
         booking.acceptedByUserId = new mongoose.Types.ObjectId(principal.userId);

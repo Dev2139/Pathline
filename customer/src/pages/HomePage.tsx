@@ -1,3 +1,4 @@
+import {ManagedHome} from '../features/admin/Published';
 import { MainLayout } from '../layouts/MainLayout';
 import { useCategories, usePackages } from '../hooks/useMarketplace';
 import { useLocationStore } from '../stores/locationStore';
@@ -53,7 +54,7 @@ export function HomePage() {
     <MainLayout>
       <div className="bg-white">
         {/* 2. Hero with Quick Actions panel */}
-        <HeroSearchBanner />
+        <ManagedHome><HeroSearchBanner />
 
         <ExplorePackagesSection />
 
@@ -72,7 +73,7 @@ export function HomePage() {
         <PopularTestsSection />
 
         {/* 6. Packages for Every Life Stage */}
-        {lifeStageLoading || safeLifeStages.length > 0 ? (
+        <>{lifeStageLoading || safeLifeStages.length > 0 ? (
           <section className="bg-white py-4">
             <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
               {lifeStageLoading ? (
@@ -103,7 +104,7 @@ export function HomePage() {
               )}
             </div>
           </section>
-        ) : null}
+        ) : null}</>
 
         {/* 12. 4-Step Health Journey — How Pathline Works */}
         <HowPathlineWorks />
@@ -111,7 +112,7 @@ export function HomePage() {
         <WhyBookWithPathline />
 
         {/* 17. Customer Feedback (Just above footer) */}
-        <CustomerReviewsSection />
+        <CustomerReviewsSection /></ManagedHome>
       </div>
       <HomeCallbackBar />
     </MainLayout>

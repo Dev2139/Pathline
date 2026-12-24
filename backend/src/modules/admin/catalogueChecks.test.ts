@@ -36,7 +36,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)('isolated catalogue API', () => 
     cityId = '';
   beforeAll(async () => {
     const uri = process.env.PATHLINE_TEST_MONGO!;
-    if (!/^mongodb:\/\/127\.0\.0\.1:\d+$/.test(uri)) throw Error('Local test server required');
+    if (!/^mongodb:\/\/127\.0\.0\.1:\d+(?:\/pathline_test_\d+(?:\?replicaSet=rsTest)?)?$/.test(uri)) throw Error('Local test server required');
     await mongoose.connect(uri, { dbName: 'pathline_test_' + randomUUID() });
     const state = 'Uttarakhand';
     await StateModel.create({ name: state, code: 'UK' });

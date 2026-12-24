@@ -1,3 +1,4 @@
+import {ManagedPage} from './features/admin/Published';
 import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -252,6 +253,7 @@ export function App() {
     const socket = io(socketUrl, { withCredentials: true, auth:{token:accessToken} });
     setTrackingSocket(socket);
     socket.on('catalog:updated', () => {
+      void queryClient.invalidateQueries({queryKey:['published']});
       void queryClient.invalidateQueries({ queryKey: ['tests'] });
       void queryClient.invalidateQueries({ queryKey: ['test'] });
       void queryClient.invalidateQueries({ queryKey: ['disease-categories'] });
@@ -418,11 +420,12 @@ export function App() {
                   />
                 }
               />
-              <Route path="/faq" element={<FaqPage />} />
-              <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
-              <Route path="/terms-and-conditions" element={<TermsAndConditionsPage />} />
+              <Route path="/pages/:slug" element={<ManagedPage/>}/>
+              <Route path="/faq" element={<ManagedPage fallback={<FaqPage />}/>} />
+              <Route path="/privacy-policy" element={<ManagedPage fallback={<PrivacyPolicyPage />}/>} />
+              <Route path="/terms-and-conditions" element={<ManagedPage fallback={<TermsAndConditionsPage />}/>} />
               <Route path="/terms" element={<Navigate to="/terms-and-conditions" replace />} />
-              <Route path="/refund-policy" element={<RefundPolicyPage />} />
+              <Route path="/refund-policy" element={<ManagedPage fallback={<RefundPolicyPage />}/>} />
               <Route path="/phlebo-portal-policy" element={<PhleboPortalPolicyPage />} />
               <Route
                 path="/lab-portal-policy"
@@ -430,7 +433,7 @@ export function App() {
               />
               <Route
                 path="/cancellation-policy"
-                element={
+                element={<ManagedPage fallback={
                   <InfoPage
                     title="Cancellation Policy (Draft)"
                     subtitle="Subject to legal review prior to production launch."
@@ -441,10 +444,10 @@ export function App() {
                           'Appointments may be rescheduled or cancelled before the phlebotomist collects the sample.',
                       },
                     ]}
-                  />
+                  />}/>
                 }
               />
-              <Route path="/cookie-policy" element={<CookiePolicyPage />} />
+              <Route path="/cookie-policy" element={<ManagedPage fallback={<CookiePolicyPage />}/>} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/careers" element={<CareersPage />} />
               <Route path="/test-information" element={<TestInformationPage />} />

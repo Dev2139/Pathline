@@ -43,15 +43,15 @@ it('requires an expiry for all-lab routing on production builds', () => {
   }
 });
 
-it('routes a lab without a phone during the test window and restores the 422 after expiry', async () => {
+it('reserves test receiver routing for controlled bookings in production', async () => {
   const original = { ...env };
   const lookup = (row: unknown) => ({ select: () => ({ lean: async () => row }) });
   vi.spyOn(LaboratoryModel, 'findById').mockReturnValue(lookup({ name: 'Lab' }) as never);
   vi.spyOn(UserModel, 'findOne').mockReturnValue(lookup(null) as never);
-  const resolve = () => OTPService['resolveAuthorizedRecipient']({
+  const resolve = (isInternalTest=false) => OTPService['resolveAuthorizedRecipient']({
     purpose: 'SAMPLE_DROPOFF',
     actorId: 'collector',
-    booking: { assignedAgentId: 'collector', status: 'SAMPLE_IN_TRANSIT', laboratoryId: 'lab' },
+    booking: { isInternalTest, assignedAgentId: 'collector', status: 'SAMPLE_IN_TRANSIT', laboratoryId: 'lab' },
   });
   try {
     env.NODE_ENV = 'production';
@@ -61,7 +61,8 @@ it('routes a lab without a phone during the test window and restores the 422 aft
       LAB_DROP_OTP_TEST_MOBILE: '+91 9000000055',
       LAB_DROP_OTP_TEST_UNTIL: new Date(Date.now() + 60000).toISOString(),
     }));
-    await expect(resolve()).resolves.toMatchObject({ phone10: '9000000055', testReceiver: true });
+    await expect(resolve()).rejects.toMatchObject({code:'LAB_RECEIVER_PHONE_MISSING',statusCode:422});
+    await expect(resolve(true)).resolves.toMatchObject({ phone10: '9000000055', testReceiver: true });
     env.LAB_DROP_OTP_TEST_UNTIL = new Date(0).toISOString();
     await expect(resolve()).rejects.toMatchObject({ code: 'TEST_RECEIVER_EXPIRED', statusCode: 422 });
     env.LAB_DROP_OTP_TEST_UNTIL = '';

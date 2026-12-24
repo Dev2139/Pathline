@@ -1,3 +1,4 @@
+import {requireCurrentTerms} from '../cms/publication.js';
 import {mappedHomeFee} from '../../utils/franchiseCatalogue.js';
 import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
 import { rateLimit } from 'express-rate-limit';
@@ -1081,6 +1082,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
         'DEMO_BOOKING_DISABLED',
       );
     }
+    await requireCurrentTerms('CUSTOMER',String(customer._id));
     const activeSession = await mongoose.startSession();
     session = activeSession;
     await activeSession.withTransaction(async () => {

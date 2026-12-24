@@ -333,6 +333,7 @@ export function resolvePackageOffering(
   pkg: Omit<LeanPackageInput, 'includedTestIds' | 'includedTestsConfig'>,
   options: {
     city?: string;
+    collectionMethod?: 'HOME' | 'LAB_VISIT';
     matchingLabs: Array<{
       _id: unknown;
       name: string;
@@ -342,8 +343,26 @@ export function resolvePackageOffering(
     }>;
   },
 ) {
-  const cityQuery = options.city?.trim();
-  const lab = options.matchingLabs[0];
+  const cityQuery = options.city?.trim() || options.matchingLabs[0]?.city;
+  const now = Date.now();
+  const restrictions = (pkg.locationOfferings ?? []).filter(row =>
+    row.isActive && (!row.effectiveFrom || +row.effectiveFrom <= now) &&
+    (!row.effectiveTo || +row.effectiveTo > now));
+  const candidates = options.matchingLabs.map(branch => {
+    const rules = restrictions.filter(row =>
+      row.city.trim().toLowerCase() === (options.city?.trim() || branch.city || '').toLowerCase() &&
+      (!row.state || row.state.trim().toLowerCase() === branch.state?.trim().toLowerCase()) &&
+      (!row.laboratoryId || String(row.laboratoryId) === String(branch._id)));
+    const allowed = rules.every(row => row.availabilityStatus !== 'UNAVAILABLE');
+    return {
+      branch,
+      home: allowed && pkg.homeCollection && rules.every(row => row.homeCollectionAvailable !== false),
+      visit: allowed && pkg.labVisitAvailable !== false && rules.every(row => row.labVisitAvailable !== false),
+    };
+  });
+  const selected = candidates.find(candidate => options.collectionMethod === 'LAB_VISIT'
+    ? candidate.visit : options.collectionMethod === 'HOME' ? candidate.home : candidate.home || candidate.visit);
+  const lab = selected?.branch;
 
   if (cityQuery) {
     if (!lab) {
@@ -369,8 +388,8 @@ export function resolvePackageOffering(
       pricePaise: pkg.pricePaise,
       mrpPaise: pkg.mrpPaise,
       collectionChargesPaise: pkg.collectionChargesPaise ?? 0,
-      homeCollectionAvailable: pkg.homeCollection,
-      labVisitAvailable: pkg.labVisitAvailable ?? true,
+      homeCollectionAvailable: Boolean(selected?.home),
+      labVisitAvailable: Boolean(selected?.visit),
       reportTurnaroundHours: lab.reportTurnaroundHours || pkg.reportTurnaroundHours,
       fastingRequired: pkg.fastingRequired,
       fastingHours: pkg.fastingHours,

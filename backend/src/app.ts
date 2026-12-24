@@ -28,6 +28,7 @@ import { laboratoryRouter } from './modules/laboratory/laboratory.routes.js';
 import { websiteRouter } from './modules/website/website.routes.js';
 import { collectionOnboardingRouter } from './modules/partnerOnboarding/collectionOnboarding.routes.js';
 import { collectionApplicationsAdminRouter } from './modules/partnerOnboarding/collectionApplicationsAdmin.routes.js';
+import { resources,management } from './modules/cms/resources.js';
 import { cmsRouter, cmsPublicRouter } from './modules/cms/cms.routes.js';
 import { otpWorkflowRouter } from './modules/sms/otpWorkflow.routes.js';
 import { adminSmsRouter } from './modules/sms/adminSms.routes.js';
@@ -196,8 +197,8 @@ export function createApp({ manageDatabase = false } = {}): Express {
   apiV1.use('/admin', adminRouter);
   apiV1.use('/super-admin', superAdminRouter);
   apiV1.use('/website', websiteRouter);
-  apiV1.use('/content', cmsPublicRouter);
-  apiV1.use('/super-admin/cms', cmsRouter);
+  apiV1.use('/content', resources,cmsPublicRouter);
+  apiV1.use('/super-admin/cms', cmsRouter, management);
   apiV1.use('/partner-onboarding/collection', collectionOnboardingRouter);
   apiV1.use('/otp', otpWorkflowRouter);
   apiV1.use('/admin/sms', adminSmsRouter);

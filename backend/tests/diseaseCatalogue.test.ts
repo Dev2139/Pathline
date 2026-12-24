@@ -1,3 +1,4 @@
+import {prepareFranchiseCoverage} from './helpers/franchiseCoverage.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
@@ -13,6 +14,7 @@ describe('Disease-wise diagnostic test discovery & dynamic parameters', () => {
 
   beforeAll(async () => {
     await mongoose.connect(env.MONGO_URI);
+    await prepareFranchiseCoverage();
     restoreMfa = await configureTestMfa(['superadmin@pathlinehealth.in']);
     const loginRes = await request(app).post('/api/v1/auth/admin/login').send({
       email: 'superadmin@pathlinehealth.in',

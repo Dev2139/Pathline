@@ -1,3 +1,5 @@
+import {live,draft,decide,link} from './publication.js';
+import {emitSyncEvent} from '../../sockets/realtime.js';
 ﻿import { Router, type Router as RouterType } from "express";
 import { z } from "zod";
 import { authenticatePortal, recordAuditLog, requirePermission } from "../../middleware/auth.js";
@@ -17,7 +19,7 @@ const policyDefaults = [
   { key: "cookie-policy", title: "Cookie Policy", slug: "cookie-policy" },
 ];
 
-async function ensureDefaultPolicies(actor = "system") {
+async function ensureDefaultPolicies(actor= "system") {
   for (const p of policyDefaults) {
     const existing = await ContentDocumentModel.findOne({ key: p.key });
     if (existing) continue;
@@ -28,37 +30,19 @@ async function ensureDefaultPolicies(actor = "system") {
   }
 }
 
-function toPublicPayload(doc: any, version: any) {
-  return { key: doc.key, slug: doc.slug, title: doc.title, type: doc.type, language: doc.language, version: version?.versionNumber ?? null, effectiveDate: version?.effectiveDate ?? null, publishedAt: version?.publishedAt ?? null, updatedAt: version?.updatedAt ?? doc.updatedAt, content: version?.content ?? "", contentFormat: version?.contentFormat ?? "html", meta: version?.meta ?? {} };
-}
 
-cmsPublicRouter.get("/policies/:slug", async (req, res, next) => {
-  try {
-    await ensureDefaultPolicies();
-    const slug = String(req.params.slug).toLowerCase();
-    const doc = await ContentDocumentModel.findOne({ slug, type: "POLICY" }).lean();
-    if (!doc?.publishedVersion) throw new AppError("Policy not found.", 404, "NOT_FOUND");
-    const version = await ContentVersionModel.findById(doc.publishedVersion).lean();
-    if (!version) throw new AppError("Policy not found.", 404, "NOT_FOUND");
-    sendSuccess(req, res, toPublicPayload(doc, version));
-  } catch (err) { next(err); }
+cmsPublicRouter.get('/published',async(req,res,next)=>{
+ try{res.setHeader('Cache-Control','no-store');sendSuccess(req,res,(await live('CUSTOMER')).filter(d=>d.type!=='SITE_SETTING' && (d.meta.active!==false || d.meta.kind==='section')));}catch(e){next(e)}
 });
-
-cmsPublicRouter.get("/pages/:slug", async (req, res, next) => {
-  try {
-    const slug = String(req.params.slug).toLowerCase();
-    const doc = await ContentDocumentModel.findOne({ slug, type: { $in: ["PAGE_SECTION", "SITE_SETTING", "FAQ"] } }).lean();
-    if (!doc?.publishedVersion) throw new AppError("Content not found.", 404, "NOT_FOUND");
-    const version = await ContentVersionModel.findById(doc.publishedVersion).lean();
-    if (!version) throw new AppError("Content not found.", 404, "NOT_FOUND");
-    sendSuccess(req, res, toPublicPayload(doc, version));
-  } catch (err) { next(err); }
+cmsPublicRouter.get(['/policies/:slug','/pages/:slug'],async(req,res,next)=>{
+ try{const [row]=await live('CUSTOMER',String(req.params.slug));
+ if(!row||row.meta.active===false||row.type==='SITE_SETTING'||(row.type==='POLICY')!==req.path.startsWith('/policies/'))throw new AppError('Content unavailable',404,'NOT_FOUND');
+ res.setHeader('Cache-Control','no-store');sendSuccess(req,res,row)}catch(e){next(e)}
 });
-
 cmsPublicRouter.get("/announcements", async (req, res, next) => {
   try {
     const now = new Date();
-    const audience = String(req.query.audience ?? "CUSTOMER").toUpperCase();
+    const audience = 'CUSTOMER';
     const location = req.query.location ? String(req.query.location) : undefined;
     const docs = await AnnouncementModel.find({
       status: { $in: ["ACTIVE", "SCHEDULED"] },
@@ -68,8 +52,8 @@ cmsPublicRouter.get("/announcements", async (req, res, next) => {
         { $or: [{ endDate: { $exists: false } }, { endDate: null }, { endDate: { $gte: now } }] },
       ],
     }).sort({ updatedAt: -1 }).lean();
-    const filtered = docs.filter((d) => !location || !d.targetLocations?.length || d.targetLocations.includes(location));
-    sendSuccess(req, res, filtered.map((d) => ({ id: String(d._id), title: d.title, message: d.message, announcementType: d.announcementType, targetAudience: d.targetAudience, targetLocations: d.targetLocations ?? [], startDate: d.startDate ?? null, endDate: d.endDate ?? null, ctaLabel: d.ctaLabel ?? null, ctaUrl: d.ctaUrl ?? null, status: d.status })));
+    const filtered = docs.filter((d) => !d.targetLocations?.length || (location && d.targetLocations.includes(location)));
+    sendSuccess(req, res, filtered.map((d) => ({ id: String(d._id), title: d.title, message: d.message, announcementType: d.announcementType, targetAudience: d.targetAudience, targetLocations: d.targetLocations ?? [], startDate: d.startDate ?? null, endDate: d.endDate ?? null, ctaLabel: d.ctaLabel ?? null, ctaUrl: link.safeParse(d.ctaUrl).success?d.ctaUrl:null, status: d.status })));
   } catch (err) { next(err); }
 });
 
@@ -89,39 +73,13 @@ cmsRouter.get("/content", async (req, res, next) => {
     sendSuccess(req, res, docs.map((d) => {
       const draft = d.draftVersion ? vMap.get(String(d.draftVersion)) : null;
       const pub = d.publishedVersion ? vMap.get(String(d.publishedVersion)) : null;
-      return { id: String(d._id), key: d.key, slug: d.slug, title: d.title, type: d.type, language: d.language, draftVersion: draft?.versionNumber ?? null, publishedVersion: pub?.versionNumber ?? null, status: pub ? "PUBLISHED" : "DRAFT", effectiveDate: pub?.effectiveDate ?? draft?.effectiveDate ?? null, lastUpdated: d.updatedAt, updatedBy: d.updatedBy ?? null };
+      return { id: String(d._id), key: d.key, slug: d.slug, title: draft?.meta?.title??d.title, type: d.type, language: d.language, draftVersion: draft?.versionNumber ?? null, publishedVersion: pub?.versionNumber ?? null, slides:draft?.meta?.slides,kind:draft?.meta?.kind??(d.type==='POLICY'?'policy':'page'),status:d.archivedAt?'ARCHIVED':draft?.isPublishedSnapshot?(draft.effectiveDate && draft.effectiveDate>new Date()?'SCHEDULED':draft.expiresAt && draft.expiresAt<=new Date()?'EXPIRED':'PUBLISHED'):draft?.approvedAt?'APPROVED':draft?.submittedAt?'UNDER REVIEW':'DRAFT', effectiveDate: pub?.effectiveDate ?? draft?.effectiveDate ?? null, lastUpdated: d.updatedAt, updatedBy: d.updatedBy ?? null };
     }));
   } catch (err) { next(err); }
 });
 
-const upsertSchema = z.object({
-  key: z.string().min(2).max(120).optional(),
-  slug: z.string().min(2).max(160).optional(),
-  title: z.string().min(2).max(200),
-  type: z.enum(["POLICY", "PAGE_SECTION", "ANNOUNCEMENT", "FAQ", "SITE_SETTING"]),
-  language: z.string().default("en"),
-  content: z.string().default(""),
-  contentFormat: z.enum(["html", "json", "text"]).default("html"),
-  effectiveDate: z.string().optional(),
-  changeSummary: z.string().max(500).optional(),
-  meta: z.record(z.unknown()).optional(),
-});
 
-cmsRouter.post("/content", async (req, res, next) => {
-  try {
-    const body = upsertSchema.parse(req.body);
-    const key = (body.key || slugify(body.title)).toLowerCase();
-    const slug = (body.slug || slugify(body.title)).toLowerCase();
-    const exists = await ContentDocumentModel.findOne({ $or: [{ key }, { slug }] });
-    if (exists) throw new AppError("Content key/slug already exists.", 409, "CONFLICT");
-    const doc = await ContentDocumentModel.create({ key, slug, title: body.title, type: body.type, language: body.language || "en", createdBy: req.principal?.email, updatedBy: req.principal?.email });
-    const version = await ContentVersionModel.create({ document: doc._id, versionNumber: 1, content: body.contentFormat === "html" ? sanitizeCmsHtml(body.content) : body.content, contentFormat: body.contentFormat, effectiveDate: body.effectiveDate ? new Date(body.effectiveDate) : undefined, changeSummary: body.changeSummary, meta: body.meta ?? {}, createdBy: req.principal?.email, isPublishedSnapshot: false });
-    doc.draftVersion = version._id; await doc.save();
-    await recordAuditLog(req, { action: "CMS_CONTENT_CREATE", resourceType: "ContentDocument", resourceId: String(doc._id), summary: `Created content ${doc.key}` });
-    sendSuccess(req, res, { id: String(doc._id) }, 201);
-  } catch (err) { next(err); }
-});
-
+cmsRouter.post('/content',async(req,res,next)=>{try{sendSuccess(req,res,await draft(req),201)}catch(e){next(e)}});
 cmsRouter.get("/content/:id", async (req, res, next) => {
   try {
     const doc = await ContentDocumentModel.findById(req.params.id).lean();
@@ -131,70 +89,24 @@ cmsRouter.get("/content/:id", async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-cmsRouter.patch("/content/:id", async (req, res, next) => {
-  try {
-    const body = upsertSchema.partial().parse(req.body);
-    const doc = await ContentDocumentModel.findById(req.params.id);
-    if (!doc) throw new AppError("Content not found.", 404, "NOT_FOUND");
-    if (body.title) doc.title = body.title;
-    if (body.slug) doc.slug = slugify(body.slug);
-    if (body.language) doc.language = body.language;
-    doc.updatedBy = req.principal?.email;
-    const latest = await ContentVersionModel.findOne({ document: doc._id }).sort({ versionNumber: -1 }).lean();
-    const shouldCreateVersion = body.content !== undefined || body.changeSummary !== undefined || body.effectiveDate !== undefined || body.meta !== undefined || body.contentFormat !== undefined;
-    if (shouldCreateVersion) {
-      const nextVersion = (latest?.versionNumber ?? 0) + 1;
-      const contentFormat = body.contentFormat ?? latest?.contentFormat ?? "html";
-      const v = await ContentVersionModel.create({ document: doc._id, versionNumber: nextVersion, content: contentFormat === "html" ? sanitizeCmsHtml(body.content ?? (latest?.content as string) ?? "") : (body.content ?? (latest?.content as string) ?? ""), contentFormat, effectiveDate: body.effectiveDate ? new Date(body.effectiveDate) : latest?.effectiveDate, changeSummary: body.changeSummary ?? "", meta: body.meta ?? latest?.meta ?? {}, createdBy: req.principal?.email, isPublishedSnapshot: false });
-      doc.draftVersion = v._id;
-    }
-    await doc.save();
-    await recordAuditLog(req, { action: "CMS_CONTENT_UPDATE", resourceType: "ContentDocument", resourceId: String(doc._id), summary: `Updated content ${doc.key}` });
-    sendSuccess(req, res, { id: String(doc._id) });
-  } catch (err) { next(err); }
-});
 
-cmsRouter.post("/content/:id/publish", async (req, res, next) => {
-  try {
-    const doc = await ContentDocumentModel.findById(req.params.id);
-    if (!doc) throw new AppError("Content not found.", 404, "NOT_FOUND");
-    const versionId = req.body?.versionId ? String(req.body.versionId) : (doc.draftVersion ? String(doc.draftVersion) : null);
-    if (!versionId) throw new AppError("No draft version to publish.", 400, "NO_DRAFT");
-    const version = await ContentVersionModel.findOne({ _id: versionId, document: doc._id });
-    if (!version) throw new AppError("Version not found.", 404, "NOT_FOUND");
-    version.isPublishedSnapshot = true; version.publishedAt = new Date(); version.publishedBy = req.principal?.email;
-    if (!version.effectiveDate) version.effectiveDate = new Date();
-    await version.save();
-    doc.publishedVersion = version._id; doc.draftVersion = version._id; doc.updatedBy = req.principal?.email; await doc.save();
-    await recordAuditLog(req, { action: "CMS_CONTENT_PUBLISH", resourceType: "ContentDocument", resourceId: String(doc._id), summary: `Published ${doc.key} v${version.versionNumber}` });
-    sendSuccess(req, res, { id: String(doc._id), publishedVersion: version.versionNumber });
-  } catch (err) { next(err); }
-});
-
+cmsRouter.patch('/content/:id',async(req,res,next)=>{try{sendSuccess(req,res,await draft(req))}catch(e){next(e)}});
+for(const action of ['approve','publish','submit','archive']){
+ cmsRouter.post('/content/:id/'+action,requirePermission(action==='approve'?'legal.approve':action==='submit'?'settings.manage':'cms.publish'),async(req,res,next)=>{
+ try{const state=await decide(req,action);emitSyncEvent('catalog:updated',{type:'content'});sendSuccess(req,res,state)}catch(e){next(e)}
+ });
+}
 cmsRouter.get("/content/:id/versions", async (req, res, next) => {
   try {
     const doc = await ContentDocumentModel.findById(req.params.id).lean();
     if (!doc) throw new AppError("Content not found.", 404, "NOT_FOUND");
     const versions = await ContentVersionModel.find({ document: doc._id }).sort({ versionNumber: -1 }).lean();
-    sendSuccess(req, res, versions.map((v) => ({ id: String(v._id), versionNumber: v.versionNumber, effectiveDate: v.effectiveDate ?? null, changeSummary: v.changeSummary ?? "", createdBy: v.createdBy ?? null, publishedBy: v.publishedBy ?? null, publishedAt: v.publishedAt ?? null, isPublishedSnapshot: v.isPublishedSnapshot, createdAt: v.createdAt })));
+    sendSuccess(req, res, versions.map((v) => ({ id: String(v._id),content:v.content,meta:v.meta,expiresAt:v.expiresAt,reviewerId:v.reviewerId,approvedAt:v.approvedAt, versionNumber: v.versionNumber, effectiveDate: v.effectiveDate ?? null, changeSummary: v.changeSummary ?? "", createdBy: v.createdBy ?? null, publishedBy: v.publishedBy ?? null, publishedAt: v.publishedAt ?? null, isPublishedSnapshot: v.isPublishedSnapshot, createdAt: v.createdAt })));
   } catch (err) { next(err); }
 });
 
-cmsRouter.post("/content/:id/restore", async (req, res, next) => {
-  try {
-    const doc = await ContentDocumentModel.findById(req.params.id);
-    if (!doc) throw new AppError("Content not found.", 404, "NOT_FOUND");
-    const source = await ContentVersionModel.findOne({ _id: String(req.body?.versionId ?? ""), document: doc._id }).lean();
-    if (!source) throw new AppError("Version not found.", 404, "NOT_FOUND");
-    const latest = await ContentVersionModel.findOne({ document: doc._id }).sort({ versionNumber: -1 }).lean();
-    const nextVersion = (latest?.versionNumber ?? 0) + 1;
-    const draft = await ContentVersionModel.create({ document: doc._id, versionNumber: nextVersion, content: source.content, contentFormat: source.contentFormat, effectiveDate: source.effectiveDate, changeSummary: `Restored from v${source.versionNumber}`, meta: source.meta ?? {}, createdBy: req.principal?.email, isPublishedSnapshot: false });
-    doc.draftVersion = draft._id; doc.updatedBy = req.principal?.email; await doc.save();
-    await recordAuditLog(req, { action: "CMS_CONTENT_RESTORE", resourceType: "ContentDocument", resourceId: String(doc._id), summary: `Restored ${doc.key} from v${source.versionNumber}` });
-    sendSuccess(req, res, { draftVersion: nextVersion });
-  } catch (err) { next(err); }
-});
 
+cmsRouter.post('/content/:id/restore',async(req,res,next)=>{try{sendSuccess(req,res,await draft(req,true))}catch(e){next(e)}});
 // Announcements
 cmsRouter.get("/announcements", async (_req, res, next) => {
   try {
@@ -209,7 +121,7 @@ const annSchema = z.object({
   targetAudience: z.enum(["ALL","CUSTOMER","ADMIN","LAB","AGENT"]).default("ALL"),
   targetLocations: z.array(z.string()).default([]),
   startDate: z.string().optional(), endDate: z.string().optional(),
-  ctaLabel: z.string().optional(), ctaUrl: z.string().optional(),
+  ctaLabel: z.string().optional(), ctaUrl: link.optional(),
   status: z.enum(["DRAFT","SCHEDULED","ACTIVE","EXPIRED","DISABLED"]).default("DRAFT"),
 });
 

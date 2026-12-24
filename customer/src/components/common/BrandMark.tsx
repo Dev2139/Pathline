@@ -4,6 +4,11 @@ import { Link, useLocation } from 'react-router-dom';
 export const PATHLINE_LOGO_URL =
   'https://res.cloudinary.com/urzka7oz/image/upload/v1797189535/WhatsApp_Image_2026-12-13_at_8.18.15_PM.jpg';
 
+export const SUPER_LOGO='https://res.cloudinary.com/urzka7oz/image/upload/v1798127669/WhatsApp_Image_2026-12-24_at_2.41.41_PM.webp';
+export function SuperLogo(){
+ const [failed,setFailed]=React.useState(false);
+ return failed?<strong className="text-slate-900">Pathline Diagnostics</strong>:<img src={SUPER_LOGO} alt="Pathline Diagnostics" onError={()=>setFailed(true)} className="h-10 w-auto max-w-full object-contain"/>;
+}
 export const BrandMark: React.FC<{
   darkText?: boolean;
   className?: string;

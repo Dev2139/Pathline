@@ -1,3 +1,4 @@
+import {requireCurrentTerms} from '../cms/publication.js';
 import {transition} from '../../services/bookingLifecycle.js';
 import { dropBinding, usesTestReceiver } from '../../services/sms/dropContext.js';
 import {ServiceAreaModel} from '../../models/Location.js';
@@ -624,6 +625,7 @@ agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
         }
         return {pendingBooking, claimedOffer:false, duplicate};
       }
+      await requireCurrentTerms('AGENT',principal.userId);
       if (pendingBooking.status !== 'AGENT_ASSIGNMENT_PENDING' || pendingBooking.collectionMethod === 'LAB_VISIT' || pendingBooking.acceptanceStatus !== 'ACCEPTED' || pendingBooking.declinedAgentIds?.some(id => String(id) === principal.agentId)) {
         throw new AppError('Assignment no longer available for acceptance', 409, 'NOT_PENDING');
       }
