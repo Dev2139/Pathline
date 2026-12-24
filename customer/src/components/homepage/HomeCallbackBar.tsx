@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useOptionalCookieConsent } from '../../context/CookieConsentContext';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Headset,
@@ -23,20 +24,63 @@ export function HomeCallbackBar() {
   const [phone, setPhone] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
 
-  // Keep the footer reachable while the fixed bar is on screen.
-  useEffect(() => {
-    const previous = document.body.style.paddingBottom;
-    document.body.style.paddingBottom = '64px';
-    return () => {
-      document.body.style.paddingBottom = previous;
+  const barRef = useRef<HTMLDivElement>(null);
+  const consent = useOptionalCookieConsent();
+  const noticeVisible = consent?.bannerVisible && !consent.preferencesOpen;
+
+  // The header is sticky and the bottom controls are fixed, outside the hero's flow.
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const header = document.querySelector('header');
+    const findNav = () => document.querySelector('nav[aria-label="Mobile quick navigation"]');
+    let nav = findNav();
+    const notice = document.querySelector('[aria-label="Cookie Consent"]');
+    const body = document.body;
+    const previous = body.style.paddingBottom;
+    const measure = () => {
+      const navHeight = nav?.getBoundingClientRect().height ?? 0;
+      const barHeight = bar.getBoundingClientRect().height;
+      const noticeHeight = notice?.getBoundingClientRect().height ?? 0;
+      const bottom = navHeight + barHeight;
+      bar.style.bottom = navHeight + 'px';
+      body.style.paddingBottom = barHeight + 'px';
+      body.style.setProperty('--home-bottom', bottom + 'px');
+      body.style.setProperty('--home-header', (header?.getBoundingClientRect().height ?? 0) + 'px');
+      body.style.setProperty('--home-notice', noticeHeight ? noticeHeight + 12 + 'px' : '0px');
     };
-  }, []);
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const node of [header, nav, bar, notice]) {
+      if (node) observer.observe(node);
+    }
+    // Header removes and recreates the bottom nav when the software keyboard opens.
+    const navObserver = new MutationObserver(() => {
+      const next = findNav();
+      if (next === nav) return;
+      if (nav) observer.unobserve(nav);
+      nav = next;
+      if (nav) observer.observe(nav);
+      measure();
+    });
+    if (header?.parentElement) navObserver.observe(header.parentElement, { childList: true });
+    return () => {
+      navObserver.disconnect();
+      observer.disconnect();
+      body.style.paddingBottom = previous;
+      for (const key of ['--home-bottom', '--home-header', '--home-notice'])
+        body.style.removeProperty(key);
+    };
+  }, [noticeVisible]);
 
   const openModal = () => setModalOpen(true);
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(57px+env(safe-area-inset-bottom,0px))] z-[34] flex justify-center lg:bottom-0">
+      <div
+        ref={barRef}
+        className="home-callback pointer-events-none fixed inset-x-0 bottom-0 z-[34] flex justify-center"
+      >
         <div className="pointer-events-auto relative flex w-full items-center gap-3 border-t border-[#FDBA74]/60 bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C] px-4 py-2.5 text-white shadow-[0_-10px_30px_rgba(249,115,22,0.24)] lg:max-w-[820px] lg:rounded-t-[20px] lg:border-x lg:px-6 lg:py-3 xl:max-w-[920px]">
           <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFCC00] text-[#101828] shadow-xs sm:flex">
             <Headset className="h-5 w-5" />

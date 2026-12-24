@@ -28,7 +28,9 @@ describe('HeroCarousel & HERO_SLIDES', () => {
     expect(html).toContain('aspect-video w-full');
     expect(html).toContain('aria-label="Book a Test"');
     expect(html).toContain('aria-label="Download Reports"');
-    expect(html).toContain('absolute right-1 top-1/2');
+    expect(html).toContain('hero-quick-access');
+    expect(html).toContain('md:divide-y');
+    expect(html).toContain('object-contain');
     expect(html).toContain(HERO_SLIDES[0].image.src);
     expect(html).toContain('loading="eager"');
     expect(html.indexOf('</section>')).toBeLessThan(html.indexOf('aria-label="Quick Access"'));

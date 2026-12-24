@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
+import './hero.css';
 import { CarouselIndicators } from './CarouselIndicators';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/authStore';
@@ -82,7 +90,12 @@ export function HeroCarousel() {
   const currentSlide = HERO_SLIDES[activeIndex] ?? HERO_SLIDES[0];
 
   return (
-    <div className="relative w-full bg-[#FBF7EE]">
+    <div className="home-hero relative isolate w-full">
+      <div
+        aria-hidden="true"
+        className="hero-backdrop"
+        style={{ backgroundImage: 'url(' + currentSlide.image.src + ')' }}
+      />
       <section
         role="region"
         aria-roledescription="carousel"
@@ -96,7 +109,7 @@ export function HeroCarousel() {
         onFocusCapture={(event) => {
           if (event.target.matches(':focus-visible')) setUserPaused(true);
         }}
-        className="relative aspect-video w-full overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC400]"
+        className="hero-stage relative outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC400]"
         style={{ touchAction: 'pan-y' }}
       >
         <div
@@ -104,16 +117,21 @@ export function HeroCarousel() {
           role="group"
           aria-roledescription="slide"
           aria-label={`${activeIndex + 1} of ${HERO_SLIDES.length}`}
-          className="animate-hero-slide-enter relative h-full"
+          className="animate-hero-slide-enter relative aspect-video w-full"
         >
           <HeroSlide slide={currentSlide} prioritizeImage={activeIndex === 0} />
+        </div>
+        <div className="hero-actions">
+          <p className="w-full text-center font-heading text-sm font-bold text-slate-900 md:hidden">
+            {currentSlide.image.alt.split('.')[0]}
+          </p>
           {'actions' in currentSlide &&
             currentSlide.actions?.map(({ label, left, top, width }) => {
               const props = {
                 'aria-label': label,
                 className:
-                  'absolute rounded-full hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500',
-                style: { left: left + '%', top: top + '%', width: width + '%', height: '8%' },
+                  'hero-action rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500',
+                style: { '--x': left + '%', '--y': top, '--w': width + '%' } as CSSProperties,
               };
               if (label === 'Book Home Collection') {
                 return (
@@ -122,7 +140,9 @@ export function HeroCarousel() {
                     type="button"
                     {...props}
                     onClick={() => setCollectionOpen(true)}
-                  />
+                  >
+                    <span className="md:sr-only">{label}</span>
+                  </button>
                 );
               }
               const to =
@@ -133,11 +153,15 @@ export function HeroCarousel() {
                   : label === 'Book a Test'
                     ? '/tests'
                     : '/packages';
-              return <Link key={label} {...props} to={to} />;
+              return (
+                <Link key={label} {...props} to={to}>
+                  <span className="md:sr-only">{label}</span>
+                </Link>
+              );
             })}
         </div>
 
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-full bg-white/80 px-2 sm:bottom-3">
+        <div className="hero-dots mx-auto w-fit rounded-full bg-white/80 px-2">
           <CarouselIndicators
             slides={HERO_SLIDES}
             activeIndex={activeIndex}

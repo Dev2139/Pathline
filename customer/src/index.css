@@ -50,7 +50,7 @@
 @keyframes heroSlideEnter {
   from {
     opacity: 0;
-    transform: translate3d(16px, 0, 0);
+    transform: translate3d(var(--hero-enter-offset, 16px), 0, 0);
   }
   to {
     opacity: 1;

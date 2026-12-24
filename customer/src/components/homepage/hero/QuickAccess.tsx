@@ -72,26 +72,26 @@ export function QuickAccess({
       <aside
         ref={anchorRef}
         aria-label="Quick Access"
-        className="absolute right-1 top-1/2 z-10 -translate-y-1/2 bg-transparent sm:right-3 lg:right-5"
+        className="hero-quick-access z-10 rounded-2xl border border-amber-200/80 bg-white/95 shadow-[0_5px_20px_rgba(40,50,68,0.10)]"
       >
-        <div className="qa-list-container grid grid-cols-1 gap-0.5 sm:gap-2 lg:gap-4">
+        <div className="qa-list-container grid h-full grid-cols-4 divide-x divide-amber-100 md:grid-cols-1 md:grid-rows-4 md:divide-x-0 md:divide-y">
           {items.map((item, index) => {
             const Icon = item.icon;
             const tileClasses =
-              'group flex size-10 flex-col items-center justify-center gap-1 rounded-xl bg-transparent text-center transition hover:bg-white/40 focus-visible:ring-2 focus-visible:ring-amber-700 sm:size-12 lg:h-24 lg:w-24';
+              'group flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-center transition-colors hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500 md:first:rounded-t-2xl md:last:rounded-b-2xl';
             const inner = (
               <>
                 <span
                   style={{ '--qa-delay': `${index * 1.2}s` } as CSSProperties}
-                  className="animate-qa-icon flex size-9 items-center justify-center rounded-full bg-transparent drop-shadow-[0_0_3px_white] lg:size-12"
+                  className="animate-qa-icon flex items-center justify-center rounded-full"
                 >
                   <Icon
-                    className="size-6 text-[#AD7900] lg:size-8"
+                    className="size-6 text-[#AD7900] lg:size-7"
                     strokeWidth={2.4}
                     aria-hidden="true"
                   />
                 </span>
-                <span className="sr-only font-heading text-xs font-bold leading-tight text-slate-950 [text-shadow:0_0_3px_white,0_0_6px_white,0_0_9px_white] lg:not-sr-only">
+                <span className="font-heading text-[11px] font-bold leading-tight text-slate-900 lg:text-xs">
                   {item.label}
                 </span>
               </>

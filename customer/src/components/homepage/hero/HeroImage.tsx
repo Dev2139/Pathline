@@ -14,7 +14,7 @@ export function HeroImage({
       loading={prioritizeLoad ? 'eager' : 'lazy'}
       decoding={prioritizeLoad ? 'sync' : 'async'}
       draggable={false}
-      className="h-full w-full object-cover"
+      className="h-full w-full object-contain"
       style={{ objectPosition: image.objectPosition }}
     />
   );
