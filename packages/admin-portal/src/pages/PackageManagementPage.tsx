@@ -12,7 +12,7 @@ const PAGE_SIZE = 20;
 export const PackageManagementPage: React.FC<{ initialOpenNew?: boolean }> = ({
   initialOpenNew,
 }) => {
-  const { adminApi, onNavigate } = useAdminPortal();
+  const { user, adminApi, onNavigate } = useAdminPortal();
   const qc = useQueryClient();
   const didOpenNewRef = useRef(false);
 
@@ -30,11 +30,11 @@ export const PackageManagementPage: React.FC<{ initialOpenNew?: boolean }> = ({
   }, [initialOpenNew, onNavigate]);
 
   const { data: packages = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['admin', 'packages'],
+    queryKey: ['admin', 'packages',user.id,user.assignedStates],
     queryFn: adminApi.getPackages,
   });
   const { data: categories = [] } = useQuery({
-    queryKey: ['admin', 'categories'],
+    queryKey: ['admin', 'categories',user.id,user.assignedStates],
     queryFn: adminApi.getCategories,
   });
 

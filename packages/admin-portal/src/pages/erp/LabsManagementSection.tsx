@@ -88,7 +88,7 @@ function makeEmptyLabForm(defaultState: string): LabFormState {
 }
 
 export const LabsErpPage: React.FC = () => {
-  const { adminApi, onNavigate } = useAdminPortal();
+  const { user, adminApi, onNavigate } = useAdminPortal();
   const qc = useQueryClient();
 
   const [search, setSearch] = useState('');
@@ -101,20 +101,20 @@ export const LabsErpPage: React.FC = () => {
   const [pinSearch, setPinSearch] = useState('');
 
   const { data: activeStates = [] } = useQuery({
-    queryKey: ['admin', 'active-states'],
+    queryKey: ['admin', 'active-states',user.id,user.assignedStates],
     queryFn: () => adminApi.getActiveStates(),
   });
-  const defaultState = activeStates[0]?.name || 'Uttarakhand';
+  const defaultState = activeStates.length===1?activeStates[0]!.name:'';
 
-  const [form, setForm] = useState<LabFormState>(() => makeEmptyLabForm('Uttarakhand'));
+  const [form, setForm] = useState<LabFormState>(() => makeEmptyLabForm(defaultState));
 
   const { data: labs = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['admin', 'lab-performance'],
+    queryKey: ['admin', 'lab-performance',user.id,user.assignedStates],
     queryFn: () => adminApi.getLabPerformance(),
   });
 
   const { data: territories } = useQuery({
-    queryKey: ['admin', 'territories'],
+    queryKey: ['admin', 'territories',user.id,user.assignedStates],
     queryFn: () => adminApi.getTerritories(),
   });
 
@@ -165,6 +165,7 @@ export const LabsErpPage: React.FC = () => {
     void qc.invalidateQueries({ queryKey: ['admin', 'lab-performance'] });
     void qc.invalidateQueries({ queryKey: ['admin', 'labs'] });
     void qc.invalidateQueries({ queryKey: ['admin', 'territories'] });
+    void qc.invalidateQueries({queryKey:['admin','catalogue-coverage']});
   };
 
   const openCreate = () => {
@@ -732,7 +733,8 @@ export const LabsErpPage: React.FC = () => {
                   onChange={(e) => setForm({ ...form, state: e.target.value })}
                   className="h-9 w-full rounded-lg border border-[#E4E7EC] bg-white px-3 text-xs"
                 >
-                  {(activeStates.length > 0 ? activeStates : [{ _id: 'uk', name: 'Uttarakhand' }]).map(
+                  <option value="">Select state</option>
+                  {activeStates.map(
                     (st) => (
                       <option key={st._id} value={st.name}>
                         {st.name}
@@ -915,7 +917,7 @@ export const LabsErpPage: React.FC = () => {
               <div className="max-h-36 overflow-y-auto rounded border border-[#E4E7EC] bg-white p-2">
                 {filteredAreaOptions.length === 0 ? (
                   <p className="py-2 text-center text-[11px] text-[#667085]">
-                    No active Uttarakhand PIN zones match filter.
+                    No active approved PIN zones match filter.
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">

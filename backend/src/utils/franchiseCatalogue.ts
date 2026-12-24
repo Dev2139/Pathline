@@ -56,16 +56,9 @@ export async function findEligibleFranchiseLabs(location?: {
       filter.city = new RegExp(`^${escapeRegex(location.city.trim())}$`, 'i');
     }
     if (location?.pincode?.trim()) {
-      if (
-        !(await ServiceAreaModel.exists({
-          pincode: location.pincode.trim(),
-          state: { $in: activeStateRegexes },
-          isActive: true,
-          isServiceable: { $ne: false },
-        }))
-      ) {
-        return [];
-      }
+      const zone=await ServiceAreaModel.findOne({pincode:location.pincode.trim(),state:{$in:activeStateRegexes},isActive:true,isServiceable:{$ne:false}}).select('state').lean();
+      if(!zone?.state)return [];
+      filter.state=new RegExp('^'+escapeRegex(zone.state)+'$','i');
       filter.pincodes = location.pincode.trim();
     }
     return LaboratoryModel.find(filter)

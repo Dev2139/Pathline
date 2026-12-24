@@ -1,3 +1,4 @@
+import {loadComponents,supportsListing,type ListingScope} from '../../utils/listingCoverage.js';
 import {requireCurrentTerms} from '../cms/publication.js';
 import {mappedHomeFee} from '../../utils/franchiseCatalogue.js';
 import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
@@ -120,7 +121,7 @@ async function findServiceableLab(
   _laboratoryName: string,
   pincode: string,
   _businessModel?: 'COLLABORATION' | 'FRANCHISE',
-  listing?:{coveredPincodes?:string[],performingLaboratoryIds?:readonly unknown[]}|null,
+  listing?:ListingScope|null,
 ): Promise<{
   lab: { _id: mongoose.Types.ObjectId; name: string };
   city: string;
@@ -148,15 +149,17 @@ async function findServiceableLab(
 
   const matchingLabs = await findEligibleFranchiseLabs({
     pincode,
-    limit: 1,
+    limit: 0,
     labIds: env.TEST_UNIVERSAL_AREA_AVAILABILITY ? undefined : listing?.performingLaboratoryIds,
   });
-  const lab = matchingLabs[0];
+  const tests=listing?await loadComponents([listing]):new Map();
+  const lab=matchingLabs.find(l=>env.TEST_UNIVERSAL_AREA_AVAILABILITY||
+    (l.state===serviceArea?.state&&(!listing||supportsListing(listing,l,pincode,tests))));
   if (!lab) return null;
   return {
     lab,
-    city: city?.name || serviceArea?.cityName || lab.city || 'Haldwani',
-    state: city?.state || serviceArea?.state || lab.state || 'Uttarakhand',
+    city: city?.name || serviceArea?.cityName || lab.city,
+    state: city?.state || serviceArea?.state || lab.state,
   };
 }
 

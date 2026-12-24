@@ -42,6 +42,7 @@ describe('Cross-portal MongoDB sync (Admin <-> Customer)', () => {
       .send({
         code,
         name: `Sync Test ${code}`,
+        diagnosticBrand: 'Catalogue Integration',
         categorySlug: 'thyroid-disorders',
         reportTurnaroundHours: 6,
         sampleType: 'Serum (2 ml)',

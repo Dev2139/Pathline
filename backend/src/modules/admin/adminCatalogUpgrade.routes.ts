@@ -1,3 +1,4 @@
+import {authorizedStates} from './catalogueChecks.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
@@ -504,11 +505,11 @@ adminCatalogUpgradeRouter.get(
   requirePermission('catalogue.read'),
   async (req, res, next) => {
     try {
-      const regexes = await buildActiveStateRegexList();
+      const allowed=await authorizedStates(req);
       const { StateModel } = await import('../../models/Location.js');
       const states = await StateModel.find({
         operationalStatus: 'ACTIVE',
-        ...(regexes.length > 0 ? { name: { $in: regexes } } : {}),
+        name:{$in:allowed.states},
       })
         .sort({ name: 1 })
         .lean();

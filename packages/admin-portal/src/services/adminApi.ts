@@ -214,6 +214,10 @@ export interface PackageReferenceRangeRecord {
 }
 
 export interface PackageRecord {
+  catalogueState?:string;
+  categoryId?:string;
+  prePromoPricePaise?:number;
+  specialDiscountPercent?:number;
   _id: string;
   packageCode?: string;
   name: string;
@@ -293,6 +297,7 @@ export interface PackageRecord {
 }
 
 export interface AdminTestParameter {
+  clinicalParameterId?:string;
   methodology?:string;
   parameterCode?: string;
   name: string;
@@ -315,6 +320,8 @@ export interface AdminTestParameterGroup {
 }
 
 export interface TestRecord {
+  catalogueState?:string;
+  categoryId?:string;
   isStandaloneBookable?:boolean;
   prePromoPricePaise?:number;
   _id: string;
@@ -583,6 +590,8 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     >('/admin/rewards'),
   getSamples: () => opts.client.get<SampleRecord[]>('/admin/samples'),
   getReports: () => opts.client.get<ReportMetadataRecord[]>('/admin/reports'),
+  getCatalogueCoverage:()=>opts.client.get<{states:string[];labs:LabRecord[];areas:Array<{state:string;cityName:string;district?:string;locality:string;pincode:string;isActive:boolean}>}>('/admin/catalogue/coverage'),
+  getCompositionTests:()=>opts.client.get<TestRecord[]>('/admin/catalogue/tests?composition=true'),
   getTests: () => opts.client.get<TestRecord[]>('/admin/catalogue/tests'),
   getCategories: () =>
     opts.client.get<
@@ -647,7 +656,8 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     isRecommended?: boolean;
     coveredPincodes?: string[];
     isActive?: boolean;
-    laboratoryName: string;
+    laboratoryName?: string;
+    categoryId?:string;
   }) => opts.client.post<TestRecord>('/admin/catalogue/tests', payload),
   updateTest: (
     id: string,

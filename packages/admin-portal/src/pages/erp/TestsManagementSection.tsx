@@ -18,7 +18,7 @@ import { formatInr } from '../../utils/formatters.js';
 const PAGE_SIZE = 20;
 
 export const TestsErpPage: React.FC<{ initialOpenNew?: boolean }> = ({ initialOpenNew }) => {
-  const { adminApi, onNavigate } = useAdminPortal();
+  const { user, adminApi, onNavigate } = useAdminPortal();
   const qc = useQueryClient();
   const didRedirectNew = useRef(false);
 
@@ -37,11 +37,11 @@ export const TestsErpPage: React.FC<{ initialOpenNew?: boolean }> = ({ initialOp
   }, [initialOpenNew, onNavigate]);
 
   const { data: tests = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['admin', 'tests'],
+    queryKey: ['admin', 'tests',user.id,user.assignedStates],
     queryFn: adminApi.getTests,
   });
   const { data: categories = [] } = useQuery({
-    queryKey: ['admin', 'categories'],
+    queryKey: ['admin', 'categories',user.id,user.assignedStates],
     queryFn: adminApi.getCategories,
   });
 
@@ -110,7 +110,7 @@ export const TestsErpPage: React.FC<{ initialOpenNew?: boolean }> = ({ initialOp
             Individual Pathology Tests
           </h1>
           <p className="text-xs text-[#667085]">
-            Centralized PATHLINE test catalogue shared across all active Uttarakhand franchise laboratories.
+            Centralized PATHLINE test catalogue shared across all active approved franchise laboratories.
           </p>
         </div>
         <Button

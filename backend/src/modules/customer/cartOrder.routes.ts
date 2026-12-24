@@ -1,3 +1,4 @@
+import {componentKeys,loadComponents, supportsListing, type BranchScope} from '../../utils/listingCoverage.js';
 import {requireCurrentTerms} from '../cms/publication.js';
 import {mappedHomeFee} from '../../utils/franchiseCatalogue.js';
 import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
@@ -104,15 +105,8 @@ async function evaluateCartServerSide(
   const patientMap = new Map(ownedPatients.map((p) => [String(p._id), p]));
 
   // Load test names referenced by packages for overlap detection
-  const allIncludedTestIds = Array.from(
-    new Set(packages.flatMap((p) => (p.includedTestIds ?? []).map((id) => String(id)))),
-  ).filter((id) => mongoose.isValidObjectId(id));
-  const includedTestsDocs = allIncludedTestIds.length
-    ? await TestModel.find({ ...publicCatalogueFilter, _id: { $in: allIncludedTestIds }, isActive: true })
-        .select('_id name')
-        .lean()
-    : [];
-  const includedTestNameById = new Map(includedTestsDocs.map((t) => [String(t._id), t.name]));
+  const components=await loadComponents(packages);
+  const includedTestNameById = new Map([...components.values()].map(t=>[String(t._id),t.name]));
 
   // Check city labs if city/pincode specified
   const matchingLabsCache = new Map<
@@ -172,8 +166,7 @@ async function evaluateCartServerSide(
     const effectiveCity = location?.city || raw.city;
     const effectivePin = location?.pincode || raw.pincode;
     const listing=raw.itemType==='PACKAGE'?pkgMap.get(raw.itemId):testMap.get(raw.itemId)
-    const ids=listing?.performingLaboratoryIds?.map(String)
-    const eligible=(lab:{_id:unknown})=>env.TEST_UNIVERSAL_AREA_AVAILABILITY || ((!ids?.length||ids.includes(String(lab._id)))&&(!effectivePin||!listing?.coveredPincodes?.length||listing.coveredPincodes.includes(effectivePin)))
+    const eligible=(lab:BranchScope)=>env.TEST_UNIVERSAL_AREA_AVAILABILITY||!!listing&&supportsListing(listing,lab,effectivePin,components);
     const assignedIds = Array.from(new Set((raw.assignedPatientIds ?? []).filter((id) => patientMap.has(id))));
     const assignedPatients = assignedIds.map((id) => {
       const p = patientMap.get(id)!;
@@ -208,7 +201,7 @@ async function evaluateCartServerSide(
       groupDiscountPaise += itemGroupDiscount;
       if (raw.collectionMethod !== 'LAB_VISIT') maxCollectionChargePaise = Math.max(maxCollectionChargePaise, offering.collectionChargesPaise ?? 0);
 
-      const incTestIds = (pkg.includedTestIds ?? []).map((id) => String(id));
+      const incTestIds = componentKeys(pkg).map(key=>String(components.get(key)?._id??key));
       const incTestNames =
         pkg.includedTestNames?.length > 0
           ? pkg.includedTestNames
@@ -951,7 +944,8 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     if (!env.TEST_UNIVERSAL_AREA_AVAILABILITY && !strictAreaValid) {
       throw new AppError('Address outside service area.', 409, 'LOCATION_UNAVAILABLE');
     }
-    const resolvedState = cityDoc?.state || address.state || 'Uttarakhand';
+    const resolvedState = cityDoc?.state || address.state;
+    if(!resolvedState)throw new AppError('Verify the state for this address.',409,'LOCATION_UNAVAILABLE');
 
     const evaluated = await evaluateCartServerSide(
       customer._id,
@@ -970,7 +964,12 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         'LOCATION_UNAVAILABLE',
       );
     }
+    const packagedTests=new Set(evaluated.items.filter(i=>i.itemType==='PACKAGE')
+      .flatMap(i=>i.assignedPatientIds.flatMap(id=>i.includedTestIds.map(t=>id+':'+t))));
     for (const item of evaluated.items) {
+      if(item.itemType==='TEST'&&item.assignedPatientIds.some(id=>packagedTests.has(id+':'+item.itemId))){
+        throw new AppError('Remove the standalone test already included in the package for this patient.',409,'TEST_ALREADY_INCLUDED');
+      }
       if (item.assignedPatients.length !== item.memberCount) {
         throw new AppError(
           `Assign exactly ${item.memberCount} patient(s) for ${item.name}.`,
@@ -1000,6 +999,9 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     }
 
     const checkout = await mongoose.connection.transaction(async session => {
+    // A transaction retried after a slot write conflict must replay the original order.
+    if(await CustomerOrderModel.exists({customerId:customer._id,idempotencyKey:body.idempotencyKey}).session(session))
+      throw new AppError('Order already created.',409,'ORDER_REPLAY');
     const slot = await CollectionSlotModel.findOneAndUpdate(
       {
         _id: body.slotId, laboratoryId: labId, pincode: address.pincode,
@@ -1200,7 +1202,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     return { orderDoc, createdBookings, slot, orderNumber };
     }).catch(async (error: unknown) => {
       if (!(error instanceof Error && 'code' in error && error.code === 11000) &&
-          !(error instanceof AppError && error.code === 'SLOT_UNAVAILABLE')) throw error;
+          !(error instanceof AppError && ['SLOT_UNAVAILABLE','ORDER_REPLAY'].includes(error.code))) throw error;
       const order = await CustomerOrderModel.findOne({customerId:customer._id,idempotencyKey:body.idempotencyKey}).lean();
       if (!order) throw error;
       const bookings = await BookingModel.find({customerId:customer._id, _id:{$in:order.bookingIds}}).lean();

@@ -108,9 +108,9 @@ function escapeHtmlAttr(value: string): string {
 }
 
 function sanitizeHref(rawValue: string): string | null {
-  const decoded = decodeBasicHtmlEntities(rawValue)
-    .replace(/[\u0000-\u001F\u007F\s]+/g, '')
-    .trim();
+  const decoded = Array.from(decodeBasicHtmlEntities(rawValue))
+    .filter(char => char.charCodeAt(0) > 31 && char.charCodeAt(0) !== 127 && !/\s/.test(char))
+    .join('');
   if (!decoded) return null;
   if (decoded.startsWith('//')) return null;
   if (decoded.startsWith('#') || (decoded.startsWith('/') && !decoded.startsWith('//'))) {
@@ -195,8 +195,8 @@ export function formatCurrencyInr(paise: number): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(Math.round(paise / 100));
+    maximumFractionDigits: paise % 100 ? 2 : 0,
+  }).format(paise / 100);
 }
 
 export function formatHoursText(hours?: number): string {
@@ -291,7 +291,7 @@ export function computePackageComposition(
     if(!activeParams.length)fallbackCount+=test.parameterCount||0;
     for (const p of activeParams) {
       const spec = (p.specimenType || test.sampleType || String(test._id)).toLowerCase().trim();
-      const key = `${(p.parameterCode || p.name).toLowerCase().trim()}::${spec}::${p.methodology?.trim().toLowerCase()??""}`;
+      const key = p.clinicalParameterId ?? `${(p.parameterCode || p.name).toLowerCase().trim()}::${spec}::${p.methodology?.trim().toLowerCase()??""}`;
       seenMeasurementKeys.add(key);
     }
 

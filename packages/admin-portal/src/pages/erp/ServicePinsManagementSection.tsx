@@ -19,7 +19,7 @@ type AreaRow = StateTerritoriesData['areas'][number];
 const PAGE_SIZE = 20;
 
 export const ServicePinsErpPage: React.FC = () => {
-  const { adminApi } = useAdminPortal();
+  const { user, adminApi } = useAdminPortal();
   const qc = useQueryClient();
 
   const [search, setSearch] = useState('');
@@ -33,13 +33,13 @@ export const ServicePinsErpPage: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
 
   const { data: activeStates = [] } = useQuery({
-    queryKey: ['admin', 'active-states'],
+    queryKey: ['admin', 'active-states',user.id,user.assignedStates],
     queryFn: () => adminApi.getActiveStates(),
   });
-  const defaultState = activeStates[0]?.name || 'Uttarakhand';
+  const defaultState = activeStates.length===1?activeStates[0]!.name:'';
 
   const { data: territories, isLoading, isError, refetch } = useQuery({
-    queryKey: ['admin', 'territories'],
+    queryKey: ['admin', 'territories',user.id,user.assignedStates],
     queryFn: () => adminApi.getTerritories(),
   });
 
@@ -165,6 +165,7 @@ export const ServicePinsErpPage: React.FC = () => {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'territories'] });
+    void qc.invalidateQueries({queryKey:['admin','catalogue-coverage']});
       toast.success(
         drawerMode === 'EDIT'
           ? `Updated service PIN ${form.pincode}.`
@@ -184,6 +185,7 @@ export const ServicePinsErpPage: React.FC = () => {
         : adminApi.toggleServicePinStatus(area._id, true),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'territories'] });
+    void qc.invalidateQueries({queryKey:['admin','catalogue-coverage']});
       toast.success('Service PIN status updated.');
     },
     onError: (err) => {
@@ -578,7 +580,7 @@ export const ServicePinsErpPage: React.FC = () => {
                   required
                   value={form.customCityName}
                   onChange={(e) => setForm({ ...form, customCityName: e.target.value })}
-                  placeholder="Enter new city name in Uttarakhand"
+                  placeholder="Enter new city name in the selected state"
                   className="mt-2 h-9 w-full rounded-lg border border-[#E4E7EC] px-3 text-xs focus:border-[#FFCC00] focus:outline-none"
                 />
               )}
@@ -591,7 +593,8 @@ export const ServicePinsErpPage: React.FC = () => {
                 onChange={(e) => setForm({ ...form, state: e.target.value })}
                 className="h-9 w-full rounded-lg border border-[#E4E7EC] bg-white px-3 text-xs"
               >
-                {(activeStates.length > 0 ? activeStates : [{ _id: 'uk', name: 'Uttarakhand' }]).map(
+                <option value="">Select state</option>
+                  {activeStates.map(
                   (st) => (
                     <option key={st._id} value={st.name}>
                       {st.name}

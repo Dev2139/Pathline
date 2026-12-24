@@ -187,7 +187,7 @@ export function computeMemberPricingTiers(
   const tiers: MemberPricingTier[] = [];
   for (let count = 1; count <= maxMembers; count += 1) {
     const memberCount = count as 1 | 2 | 3 | 4;
-    const explicit = explicitMap.get(memberCount);
+    const explicit = count === 1 ? undefined : explicitMap.get(memberCount);
     const totalPricePaise =
       explicit?.totalPricePaise ??
       (memberCount === 2 && pkg.twoMemberPricePaise ? pkg.twoMemberPricePaise : unitPrice * memberCount);

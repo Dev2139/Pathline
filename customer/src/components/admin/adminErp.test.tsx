@@ -493,7 +493,7 @@ it('resolves the dedicated admin editors and removes obsolete navigation',()=>{
 
 it('renders upgraded 6-col Categories, 9-col Tests/Packages/Labs, 7-col Service PINs, and Pricing Slabs calculator', () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  qc.setQueryData(['admin', 'categories'], [
+  const categories = [
     {
       _id: 'cat-1',
       name: 'Diabetes & Blood Sugar',
@@ -504,7 +504,9 @@ it('renders upgraded 6-col Categories, 9-col Tests/Packages/Labs, 7-col Service 
       testsCount: 4,
       packagesCount: 5,
     },
-  ]);
+  ];
+  qc.setQueryData(['admin','categories'],categories);
+  qc.setQueryData(['admin','categories',stateUser.id,stateUser.assignedStates],categories);
   const catHtml = renderInPortal(<AdminPortalWorkspace routePath="categories" />, stateUser, qc);
   expect(catHtml).toContain('Category Name &amp; Slug');
   expect(catHtml).toContain('Tests &amp; Packages Count');
@@ -512,7 +514,7 @@ it('renders upgraded 6-col Categories, 9-col Tests/Packages/Labs, 7-col Service 
   expect(catHtml).toContain('4 Tests');
   expect(catHtml).toContain('5 Packages');
 
-  qc.setQueryData(['admin', 'tests'], [
+  qc.setQueryData(['admin', 'tests', stateUser.id, stateUser.assignedStates], [
     {
       _id: 'test-1',
       code: 'PL-HBA1C',
@@ -538,7 +540,7 @@ it('renders upgraded 6-col Categories, 9-col Tests/Packages/Labs, 7-col Service 
   expect(testsHtml).toContain('Covered PINs');
   expect(testsHtml).toContain('PL-HBA1C');
 
-  qc.setQueryData(['admin', 'lab-performance'], [
+  qc.setQueryData(['admin', 'lab-performance', stateUser.id, stateUser.assignedStates], [
     {
       _id: 'lab-1',
       name: 'Pathline Dehradun Central',
@@ -576,7 +578,7 @@ it('renders upgraded 6-col Categories, 9-col Tests/Packages/Labs, 7-col Service 
   expect(labsHtml).toContain('PL-UK-DDN01');
   expect(labsHtml).toContain('37 Tests');
 
-  qc.setQueryData(['admin', 'territories'], {
+  qc.setQueryData(['admin', 'territories', stateUser.id, stateUser.assignedStates], {
     cities: [{ _id: 'c1', name: 'Dehradun', slug: 'dehradun', state: 'Uttarakhand', district: 'Dehradun', isActive: true }],
     areas: [
       {

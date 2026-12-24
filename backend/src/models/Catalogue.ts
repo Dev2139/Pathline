@@ -67,6 +67,7 @@ export const ClinicalParameterModel = mongoose.model<IClinicalParameter>(
 );
 
 export interface ITestParameterItem {
+  clinicalParameterId?: string;
   parameterCode?: string;
   name: string;
   abbreviation?: string;
@@ -138,6 +139,8 @@ export interface ITest extends Document {
   b2bCostPaise?: number;
   prePromoPricePaise?:number;
   specialDiscountPercent?: number;
+  catalogueState?: string;
+  categoryId?: mongoose.Types.ObjectId;
   diagnosticBrand?: string;
   performingLaboratoryIds?: mongoose.Types.ObjectId[];
   isRecommended?: boolean;
@@ -171,6 +174,7 @@ export interface ITest extends Document {
 
 const parameterItemSchema = new Schema<ITestParameterItem>(
   {
+    clinicalParameterId: { type: String, ref:'ClinicalParameter' },
     parameterCode: { type: String, trim: true },
     name: { type: String, required: true, trim: true },
     abbreviation: { type: String, trim: true },
@@ -233,6 +237,8 @@ const testSchema = new Schema<ITest>(
     b2bCostPaise: { type: Number, min: 0,select:false },
     prePromoPricePaise:{type:Number,min:0},
     specialDiscountPercent: { type: Number, min: 0, max: 100, default: 0 },
+    catalogueState: {type:String, trim:true, index:true},
+    categoryId: {type:Schema.Types.ObjectId, ref:'HealthCategory',index:true},
     diagnosticBrand: { type: String, trim: true, default: 'PATHLINE Diagnostics' },
     performingLaboratoryIds: {
       type: [{ type: Schema.Types.ObjectId, ref: 'Laboratory' }],
@@ -428,9 +434,12 @@ export interface IHealthPackage extends Document {
   includedTestsConfig: IPackageIncludedTestConfig[];
   laboratoryName: string;
   mrpPaise: number;
+  prePromoPricePaise?: number;
   pricePaise: number;
   b2bCostPaise?: number;
   specialDiscountPercent?: number;
+  catalogueState?: string;
+  categoryId?: mongoose.Types.ObjectId;
   diagnosticBrand?: string;
   performingLaboratoryIds?: mongoose.Types.ObjectId[];
   isRecommended?: boolean;
@@ -512,6 +521,8 @@ const packageSchema = new Schema<IHealthPackage>(
       default: 'COLLABORATION',
       index: true,
     },
+    catalogueState: {type:String, trim:true, index:true},
+    categoryId: {type:Schema.Types.ObjectId, ref:'HealthCategory',index:true},
     diagnosticBrand: { type: String, trim: true, default: 'PATHLINE Diagnostics' },
     performingLaboratoryIds: {
       type: [{ type: Schema.Types.ObjectId, ref: 'Laboratory' }],
@@ -534,6 +545,8 @@ const packageSchema = new Schema<IHealthPackage>(
     },
     laboratoryName: { type: String, required: true },
     mrpPaise: { type: Number, required: true },
+    prePromoPricePaise: {type:Number,min:0},
+    specialDiscountPercent: {type:Number,min:0,max:100,default:0},
     pricePaise: { type: Number, required: true },
     b2bCostPaise: { type: Number, min: 0,select:false },
     isRecommended: { type: Boolean, default: false },

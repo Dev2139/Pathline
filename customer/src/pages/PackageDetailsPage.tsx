@@ -131,7 +131,7 @@ export const PackageDetailsPage: React.FC = () => {
       offers: {
         '@type': 'Offer',
         priceCurrency: 'INR',
-        price: (pkg.pricePaise / 100).toFixed(0),
+        price: (pkg.pricePaise / 100).toFixed(2),
         availability:
           pkg.availableInLocation !== false
             ? 'https://schema.org/InStock'
@@ -888,7 +888,8 @@ export const PackageDetailsPage: React.FC = () => {
                     </div>
                     <p className="flex items-center gap-1.5">
                       <ShieldCheck className="h-3.5 w-3.5 text-[#16A36A]" />
-                      <span>Lab: {labName}</span>
+                      {pkg.diagnosticBrand && <span className="block font-semibold text-[#101828]">{pkg.diagnosticBrand}</span>}
+                    <span>Lab: {labName}</span>
                     </p>
                     <p className="flex items-center gap-1.5">
                       <Home className="h-3.5 w-3.5 text-[#16A36A]" />

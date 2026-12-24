@@ -83,6 +83,7 @@ describe('Dynamic Health Package Details, Synchronization & RBAC Governance', ()
         .set('Authorization', `Bearer ${opsAdminToken}`)
         .send({
           name: 'E2E Sync Test Package',
+          diagnosticBrand: 'Catalogue Integration',
           slug: tempSlug,
           packageCode: 'SYNC-'+Date.now(),
           categorySlug:'thyroid-disorders',

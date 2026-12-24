@@ -1,7 +1,8 @@
+import {publicCatalogueFilter} from '../../models/Catalogue.js';
 import {syncOrder,transition} from '../../services/bookingLifecycle.js';
 import { dropReceiverSchema } from './dropReceiver.js';
 import {collectorFilter,testCollector} from '../../utils/controlledTesting.js';
-import {validateBranch,validateListing,network} from './catalogueChecks.js';
+import {validateBranch,validateListing,network,guardListing,packagePrice,checkParameterIds} from './catalogueChecks.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
@@ -59,6 +60,17 @@ import {
 
 export const adminRouter: RouterType = Router();
 adminRouter.use(authenticatePortal(['admin', 'super-admin']));
+adminRouter.use('/catalogue/:kind/:id',async(req,_res,next)=>{
+  if(!['tests','packages'].includes(String(req.params.kind).toLowerCase()))return next();
+  try {await guardListing(req);next()} catch(error){next(error)}
+});
+adminRouter.get('/catalogue/coverage',requirePermission('catalogue.read'),async(req,res,next)=>{
+  try {
+    const {states,labs,areas}=await network(req);
+    res.set('Cache-Control','private, no-store');
+    sendSuccess(req,res,{states,labs,areas});
+  }catch(error){next(error)}
+});
 
 const DEFAULT_SLA_MINUTES = 10;
 
@@ -1468,14 +1480,17 @@ adminRouter.use(adminCatalogUpgradeRouter);
 
 adminRouter.get('/catalogue/tests', requirePermission('catalogue.read'), async (req, res, next) => {
   try {
-    const [tests,coverage]=await Promise.all([TestModel.find().sort({createdAt:-1}).lean(),network()])
-    sendSuccess(req,res,tests.map(t=>({...t,...coverage(t)})))
+    const scope=await network(req);
+      const tests=(await TestModel.find(req.query.composition==='true'?{...publicCatalogueFilter,isActive:true}:{}).sort({createdAt:-1}).lean()).filter(scope.visible);
+      const coverage=await scope.counters(tests);
+      sendSuccess(req,res,tests.map(t=>({...t,...coverage(t)})))
   } catch (err) {
     next(err);
   }
 });
 
 const testParameterSchema = z.object({
+  clinicalParameterId:z.string().refine(mongoose.isValidObjectId).optional(),
   parameterCode: z.string().optional(),
   name: z.string().trim().min(1).max(200),
   abbreviation: z.string().optional(),
@@ -1541,14 +1556,15 @@ const createTestSchema = z.object({
   pricePaise: z.coerce.number().int().min(100),
   b2bCostPaise: z.coerce.number().int().min(0).optional(),
   specialDiscountPercent: z.coerce.number().min(0).max(100).optional(),
-  diagnosticBrand: z.literal('PATHLINE Diagnostics').default('PATHLINE Diagnostics'),
+  diagnosticBrand: z.string().trim().min(1,'Diagnostic brand is required').max(160),
+  categoryId:z.string().refine(mongoose.isValidObjectId).optional(),
   performingLaboratoryIds: z.array(z.string().refine(mongoose.isValidObjectId)).optional(),
   isRecommended: z.boolean().optional(),
   coveredPincodes: z.array(z.string()).optional(),
   laboratoryName: z.string().min(2).default('PATHLINE Diagnostics'),
   isActive: z.boolean().optional(),
   contentReviewStatus: z.enum(['DRAFT', 'PENDING_REVIEW', 'REVIEWED']).default('REVIEWED'),
-  parameters: z.array(testParameterSchema).optional(),
+  parameters: z.array(testParameterSchema).refine(rows=>new Set(rows.map(r=>r.name.trim().replace(/\s+/g,' ').toLowerCase())).size===rows.length,'Duplicate clinical parameter').optional(),
   parameterGroups: z.array(testParameterGroupSchema).optional(),
   faqs: z.array(testFaqSchema).optional(),
   referenceSources: z.array(testReferenceSchema).optional(),
@@ -1607,8 +1623,9 @@ adminRouter.post(
   async (req, res, next) => {
     try {
       const body = createTestSchema.parse(req.body);
+      await checkParameterIds(body.parameters);
       if(body.b2bCostPaise!==undefined&&!hasPermission(req,'finance.view'))throw new AppError('Finance permission required',403,'FORBIDDEN');
-      await validateListing(body);
+      const ownership=await validateListing(req,body);
       if (body.mrpPaise > 0 && body.pricePaise > body.mrpPaise) {
         throw new AppError('Selling price cannot exceed declared MRP.', 400, 'INVALID_PRICING');
       }
@@ -1639,7 +1656,7 @@ adminRouter.post(
         code,
         prePromoPricePaise:body.pricePaise,
         pricePaise:Math.round(body.pricePaise*(100-(body.specialDiscountPercent??0))/100),
-        diagnosticBrand: body.diagnosticBrand || 'PATHLINE Diagnostics',
+        ...ownership,
         performingLaboratoryIds: (body.performingLaboratoryIds ?? []).map(
           (id) => new mongoose.Types.ObjectId(id),
         ),
@@ -1691,11 +1708,13 @@ adminRouter.patch(
   async (req, res, next) => {
     try {
       const body = updateTestSchema.parse(req.body);
+      await checkParameterIds(body.parameters);
       const existing = await TestModel.findById(req.params.id);
       if (!existing) throw new AppError('Test not found', 404, 'NOT_FOUND');
 
       if(body.b2bCostPaise!==undefined&&!hasPermission(req,'finance.view'))throw new AppError('Finance permission required',403,'FORBIDDEN');
-      await validateListing({...existing.toObject(),...body})
+      Object.assign(existing,await validateListing(req,{...existing.toObject(),...body,categoryId:body.categoryId,
+        ...('includedTestIds' in body && body.includedTestIds!==undefined ? {includedTestsConfig:[]} : {})}));
       const nextMrp = body.mrpPaise ?? existing.mrpPaise;
       const nextPrice = body.pricePaise ?? existing.prePromoPricePaise ?? existing.pricePaise;
       if (nextMrp > 0 && nextPrice > nextMrp) {
@@ -1943,7 +1962,9 @@ adminRouter.get(
   requirePermission('catalogue.read'),
   async (req, res, next) => {
     try {
-      const [packages,coverage]=await Promise.all([HealthPackageModel.find().select(hasPermission(req,'finance.view')?'+b2bCostPaise':'').sort({displayOrder:1,createdAt:-1}).lean(),network()])
+      const scope=await network(req);
+      const packages=(await HealthPackageModel.find().select(hasPermission(req,'finance.view')?'+b2bCostPaise':'').sort({displayOrder:1,createdAt:-1}).lean()).filter(scope.visible);
+      const coverage=await scope.counters(packages);
       sendSuccess(req,res,packages.map(p=>({...p,...coverage(p)})))
     } catch (err) {
       next(err);
@@ -2046,11 +2067,13 @@ const upsertPackageSchema = z.object({
   aliases: z.array(z.string()).default([]),
   categorySlug: z.string().trim().min(2),
   businessModel: z.enum(['COLLABORATION', 'FRANCHISE']).default('FRANCHISE'),
-  diagnosticBrand: z.literal('PATHLINE Diagnostics').default('PATHLINE Diagnostics'),
+  diagnosticBrand: z.string().trim().min(1,'Diagnostic brand is required').max(160),
+  categoryId:z.string().refine(mongoose.isValidObjectId).optional(),
   performingLaboratoryIds: z.array(z.string().refine(mongoose.isValidObjectId)).optional(),
   laboratoryName: z.string().min(2).default('PATHLINE Diagnostics'),
-  mrpPaise: z.coerce.number().int().min(100),
-  pricePaise: z.coerce.number().int().min(100),
+  mrpPaise: z.coerce.number().int().min(100).max(900000000000),
+  pricePaise: z.coerce.number().int().min(100).max(900000000000),
+  specialDiscountPercent:z.number().min(0).max(100).refine(n=>Math.abs(n*100-Math.round(n*100))<1e-8).optional(),
   b2bCostPaise: z.coerce.number().int().min(0).optional(),
   isRecommended: z.boolean().optional(),
   coveredPincodes: z.array(z.string()).optional(),
@@ -2126,7 +2149,7 @@ adminRouter.post(
       const body = upsertPackageSchema.parse(req.body);
       if(!body.packageCode||body.businessModel!=='FRANCHISE')throw new AppError('Central package code required',400,'INVALID_PACKAGE')
       if(body.b2bCostPaise!==undefined&&!hasPermission(req,'finance.view'))throw new AppError('Finance permission required',403,'FORBIDDEN');
-      await validateListing(body)
+      const ownership=await validateListing(req,body);
       if (body.mrpPaise > 0 && body.pricePaise > body.mrpPaise) {
         throw new AppError('Bundle selling price cannot exceed official package MRP.', 400, 'INVALID_PRICING');
       }
@@ -2175,7 +2198,9 @@ adminRouter.post(
 
       const created = await HealthPackageModel.create({
         ...body,
-        diagnosticBrand: body.diagnosticBrand || 'PATHLINE Diagnostics',
+        prePromoPricePaise:body.pricePaise,
+        pricePaise:packagePrice(body.pricePaise,body.specialDiscountPercent??0),
+        ...ownership,
         performingLaboratoryIds: (body.performingLaboratoryIds ?? []).map(
           (id) => new mongoose.Types.ObjectId(id),
         ),
@@ -2235,10 +2260,11 @@ adminRouter.patch(
       const prevPrice = existing.pricePaise;
       const prevVersion = existing.configurationVersion ?? 1;
       if(body.b2bCostPaise!==undefined&&!hasPermission(req,'finance.view'))throw new AppError('Finance permission required',403,'FORBIDDEN');
-      await validateListing({...existing.toObject(),...body})
+      Object.assign(existing,await validateListing(req,{...existing.toObject(),...body,categoryId:body.categoryId,
+        ...('includedTestIds' in body && body.includedTestIds!==undefined ? {includedTestsConfig:[]} : {})}));
       if(body.packageCode&&await HealthPackageModel.exists({packageCode:body.packageCode,_id:{$ne:existing._id}}))throw new AppError('Package code already exists',409,'DUPLICATE_PACKAGE_CODE')
       const nextPkgMrp = body.mrpPaise ?? existing.mrpPaise;
-      const nextPkgPrice = body.pricePaise ?? existing.pricePaise;
+      const nextPkgPrice = body.pricePaise ?? existing.prePromoPricePaise ?? existing.pricePaise;
       if (nextPkgMrp > 0 && nextPkgPrice > nextPkgMrp) {
         throw new AppError('Bundle selling price cannot exceed official package MRP.', 400, 'INVALID_PRICING');
       }
@@ -2259,7 +2285,11 @@ adminRouter.patch(
       }
       if (body.laboratoryName !== undefined) existing.laboratoryName = body.laboratoryName;
       if (body.mrpPaise !== undefined) existing.mrpPaise = body.mrpPaise;
-      if (body.pricePaise !== undefined) existing.pricePaise = body.pricePaise;
+      if(body.pricePaise!==undefined||body.specialDiscountPercent!==undefined){
+        existing.prePromoPricePaise=nextPkgPrice;
+        existing.specialDiscountPercent=body.specialDiscountPercent??existing.specialDiscountPercent??0;
+        existing.pricePaise=packagePrice(nextPkgPrice,existing.specialDiscountPercent);
+      }
       if (body.b2bCostPaise !== undefined) existing.b2bCostPaise = body.b2bCostPaise;
       if (body.isRecommended !== undefined) existing.isRecommended = body.isRecommended;
       if (body.coveredPincodes !== undefined) existing.coveredPincodes = body.coveredPincodes;

@@ -60,6 +60,7 @@ interface BackendCategory {
 }
 
 interface BackendTest {
+  diagnosticBrand?:string;
   isFixture?: boolean;
   isDevSeed?: boolean;
   isPublished?: boolean;
@@ -105,6 +106,7 @@ interface BackendTest {
 }
 
 interface BackendPackage {
+  diagnosticBrand?:string;
   _id: string;
   packageCode?: string;
   slug: string;
@@ -361,6 +363,7 @@ function mapTest(t: BackendTest): DiagnosticTest {
     mrpPaise: t.mrpPaise,
     pricePaise: t.pricePaise,
     labId: t.laboratoryName,
+    diagnosticBrand: t.diagnosticBrand,
     labName: t.laboratoryName,
     description: t.shortDescription || t.aboutTest || `${t.name} (${t.code}) processed by ${t.laboratoryName}.`,
     contentReviewStatus: t.contentReviewStatus,
@@ -451,6 +454,7 @@ function mapPackage(p: BackendPackage): HealthPackage {
     mrpPaise: p.mrpPaise,
     pricePaise: p.pricePaise,
     labId: p.laboratoryName,
+    diagnosticBrand: p.diagnosticBrand,
     labName: p.laboratoryName,
     imageUrl: wellnessImg,
   };

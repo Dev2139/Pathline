@@ -1,3 +1,6 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { supportsListing } from '../../utils/listingCoverage.js';
 import { BookingModel } from '../../models/Operations.js';
 import { it, describe, expect, beforeAll, afterAll } from 'vitest';
 import mongoose from 'mongoose';
@@ -6,7 +9,8 @@ import request from 'supertest';
 import { createApp } from '../../app.js';
 import { env } from '../../config/env.js';
 import { UserModel } from '../../models/User.js';
-import { StateModel, CityModel } from '../../models/Location.js';
+import { LaboratoryModel } from '../../models/Partner.js';
+import { StateModel, CityModel, ServiceAreaModel } from '../../models/Location.js';
 import { validatePlatformSlabBoundaries } from './adminCatalogUpgrade.routes.js';
 import { sanitizeCatalogHtml } from '../../utils/catalogHelpers.js';
 import { randomUUID } from 'node:crypto';
@@ -36,7 +40,8 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)('isolated catalogue API', () => 
     cityId = '';
   beforeAll(async () => {
     const uri = process.env.PATHLINE_TEST_MONGO!;
-    if (!/^mongodb:\/\/127\.0\.0\.1:\d+(?:\/pathline_test_\d+(?:\?replicaSet=rsTest)?)?$/.test(uri)) throw Error('Local test server required');
+    if (!/^mongodb:\/\/127\.0\.0\.1:\d+(?:\/pathline_test_\d+(?:\?replicaSet=rsTest)?)?$/.test(uri))
+      throw Error('Local test server required');
     await mongoose.connect(uri, { dbName: 'pathline_test_' + randomUUID() });
     const state = 'Uttarakhand';
     await StateModel.create({ name: state, code: 'UK' });
@@ -64,6 +69,8 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)('isolated catalogue API', () => 
             userId: String(user._id),
             portalScope: 'admin',
             fullName: user.fullName,
+            assignedStates: [state],
+            permissions,
             role: user.role,
           },
           env.JWT_ACCESS_SECRET,
@@ -172,6 +179,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)('isolated catalogue API', () => 
     const item = {
       name: 'Integration Profile',
       categorySlug: category.slug,
+      diagnosticBrand: '  Example Diagnostics  ',
       code: 'INT01',
       parameterCount: 1,
       parameters: [{ name: 'Measurement' }],
@@ -183,7 +191,87 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)('isolated catalogue API', () => 
       aboutTest: '<b>Clinical</b><script>x</script>',
     };
     const test = (await post(tests, item).expect(201)).body.data;
+    expect(test).toMatchObject({
+      diagnosticBrand: 'Example Diagnostics',
+      categoryId: category._id,
+      catalogueState: lab.state,
+    });
+    await post(tests, { ...item, diagnosticBrand: '   ' }).expect(400);
     await post(tests, item).expect(409);
+    const coverage = (await get('catalogue/coverage')).body.data;
+    expect(coverage.states).toEqual([lab.state]);
+    expect(coverage.labs.map((l: { _id: string }) => l._id)).toEqual([branch._id]);
+    await StateModel.create({ name: 'Maharashtra', code: 'MH' });
+    const other = await UserModel.create({
+      fullName: 'Second Admin',
+      role: 'STATE_ADMIN',
+      portalScope: 'admin',
+      assignedStates: ['MH'],
+      permissions: ['*'],
+      status: 'ACTIVE',
+    });
+    const token =
+      'Bearer ' +
+      jwt.sign(
+        {
+          userId: String(other._id),
+          portalScope: 'admin',
+          role: other.role,
+          assignedStates: [lab.state],
+        },
+        env.JWT_ACCESS_SECRET,
+        { expiresIn: '5m' },
+      );
+    const otherCoverage = await api
+      .get(root + 'catalogue/coverage?state=' + lab.state)
+      .set('Authorization', token)
+      .expect(200);
+    expect(otherCoverage.body.data).toMatchObject({ states: ['Maharashtra'], labs: [], areas: [] });
+    await api
+      .patch(root + tests + '/' + test._id)
+      .set('Authorization', token)
+      .send({ diagnosticBrand: 'Other' })
+      .expect(403);
+    await api
+      .get(root + tests + '/' + test._id)
+      .set('Authorization', token)
+      .expect(403);
+
+    const mh = {
+      state: 'Maharashtra',
+      city: 'Pune',
+      district: 'Pune',
+      pincodes: ['411001', '411002'],
+      isActive: true,
+      verificationStatus: 'APPROVED',
+      businessModel: 'FRANCHISE',
+    };
+    await LaboratoryModel.collection.insertOne({ ...mh, name: 'Second State Branch' });
+    await ServiceAreaModel.create([
+      {
+        state: mh.state,
+        cityName: mh.city,
+        pincode: '411001',
+        locality: 'Centre',
+        isServiceable: true,
+      },
+      {
+        state: mh.state,
+        cityName: mh.city,
+        pincode: '411002',
+        locality: 'Outer',
+        isServiceable: false,
+      },
+    ]);
+    const fresh = (
+      await api
+        .get(root + 'catalogue/coverage')
+        .set('Authorization', token)
+        .expect(200)
+    ).body.data;
+    expect(fresh.labs).toMatchObject([{ name: 'Second State Branch', pincodes: ['411001'] }]);
+    expect(fresh.areas).toMatchObject([{ pincode: '411001', state: mh.state }]);
+    expect((await get('catalogue/coverage')).body.data.labs).toHaveLength(1);
     await patch(tests + '/' + test._id, { pricePaise: 9000 }).expect(200);
     expect((await get(tests + '/' + test._id)).body.data).toMatchObject({
       pricePaise: 8100,
@@ -193,6 +281,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)('isolated catalogue API', () => 
       name: 'Integration Bundle',
       packageCode: 'INTPK',
       categorySlug: category.slug,
+      diagnosticBrand: '  Example Diagnostics  ',
       pricePaise: 7000,
       mrpPaise: 10000,
       b2bCostPaise: 5000,
@@ -267,6 +356,92 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)('isolated catalogue API', () => 
     const publicPkg = await api.get('/api/v1/catalog/packages/' + pkg.slug).expect(200);
     expect(publicPkg.text).not.toContain('b2bCostPaise');
     await api
+      .get(root + packages + '/' + pkg._id)
+      .set('Authorization', token)
+      .expect(403);
+    await patch(packages + '/' + pkg._id, { specialDiscountPercent: 101 }).expect(400);
+    await patch(packages + '/' + pkg._id, {
+      pricePaise: 99900,
+      mrpPaise: 250000,
+      specialDiscountPercent: 10,
+      diagnosticBrand: '  Updated Brand ',
+      coveredPincodes: [pin.pincode],
+    }).expect(200);
+    await patch(tests + '/' + test._id, { pricePaise: 8500 }).expect(200);
+    expect((await get(packages + '/' + pkg._id)).body.data).toMatchObject({
+      prePromoPricePaise: 99900,
+      pricePaise: 89910,
+      specialDiscountPercent: 10,
+      diagnosticBrand: 'Updated Brand',
+      coveredPincodes: [pin.pincode],
+    });
+    expect(
+      (await api.get('/api/v1/catalog/packages/' + pkg.slug).expect(200)).body.data,
+    ).toMatchObject({ pricePaise: 89910, diagnosticBrand: 'Updated Brand' });
+
+    if (process.env.PATHLINE_BROWSER === '1') {
+      const server = createApp().listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      try {
+        const address = server.address();
+        if (!address || typeof address === 'string') throw Error('Expected local server');
+        const child = spawn(
+          process.execPath,
+          ['scripts/check-catalogue.mjs', String(address.port), test._id, pkg._id],
+          {
+            cwd: '../customer',
+            windowsHide: true,
+            stdio: ['pipe', 'inherit', 'inherit'],
+          },
+        );
+        child.stdin!.end(auth.slice(7));
+        expect((await once(child, 'exit'))[0]).toBe(0);
+      } finally {
+        server.close();
+      }
+    }
+    const library = (
+      await post('catalogue/parameters', {
+        names: 'Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta',
+      }).expect(201)
+    ).body.data.created;
+    const params = library.map((r: { name: string; _id: string }) => ({
+      name: r.name,
+      clinicalParameterId: r._id,
+    }));
+    await patch(tests + '/' + test._id, { parameters: params.slice(0, 5) }).expect(200);
+    expect((await get(tests + '/' + test._id)).body.data).toMatchObject({ parameterCount: 5 });
+    await patch(tests + '/' + test._id, { parameters: [params[0], params[0]] }).expect(400);
+    const otherTest = (
+      await post(tests, {
+        ...item,
+        name: 'Second profile',
+        code: 'INT02',
+        parameters: params.slice(3),
+        pricePaise: 2000,
+      }).expect(201)
+    ).body.data;
+    await patch(packages + '/' + pkg._id, { includedTestIds: [test._id, otherTest._id] }).expect(
+      200,
+    );
+    expect((await get(packages + '/' + pkg._id)).body.data).toMatchObject({
+      testCount: 2,
+      parameterCount: 7,
+      pricePaise: 89910,
+      prePromoPricePaise: 99900,
+      specialDiscountPercent: 10,
+    });
+    await patch(packages + '/' + pkg._id, { includedTestIds: [test._id] }).expect(200);
+    expect((await get(packages + '/' + pkg._id)).body.data).toMatchObject({
+      testCount: 1,
+      parameterCount: 5,
+      pricePaise: 89910,
+    });
+    await api
+      .delete(root + tests + '/' + otherTest._id)
+      .set('Authorization', auth)
+      .expect(200);
+    await api
       .delete(root + cats + '/' + category._id + '?mode=archive')
       .set('Authorization', auth)
       .expect(200);
@@ -282,4 +457,19 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)('isolated catalogue API', () => 
         .expect(200);
     expect((await get('territories')).body.data.areas[0].status).toBe('INACTIVE');
   });
+});
+
+it('requires one eligible branch and a common PIN across all active components', () => {
+  const pkg = { includedTestIds: ['a', 'b'] };
+  const lab = { _id: 'west', state: 'West', pincodes: ['100001', '100002'] };
+  const tests = new Map([
+    ['a', { coveredPincodes: ['100001'], performingLaboratoryIds: ['west'] }],
+    ['b', { coveredPincodes: ['100001', '100002'], performingLaboratoryIds: ['west'] }],
+  ]);
+  expect(supportsListing(pkg, lab, '100001', tests)).toBe(true);
+  expect(supportsListing(pkg, lab, '100002', tests)).toBe(false);
+  tests.get('b')!.performingLaboratoryIds = ['east'];
+  expect(supportsListing(pkg, lab, '100001', tests)).toBe(false);
+  tests.delete('a');
+  expect(supportsListing(pkg, lab, '100001', tests)).toBe(false);
 });

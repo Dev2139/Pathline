@@ -3,6 +3,7 @@ import { discountPercent, formatInr, formatTurnaround } from './format';
 
 describe('Customer portal formatting helpers', () => {
   it('formats paise into INR currency', () => {
+    expect(formatInr(89910)).toContain('899.10');
     expect(formatInr(29900)).toContain('299');
   });
 

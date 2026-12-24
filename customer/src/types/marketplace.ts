@@ -156,6 +156,7 @@ export interface DiagnosticTest {
   mrpPaise: number;
   pricePaise: number;
   labId: string;
+  diagnosticBrand?:string;
   labName: string;
   description: string;
   contentReviewStatus?: 'DRAFT' | 'PENDING_REVIEW' | 'REVIEWED';
@@ -317,6 +318,7 @@ export interface HealthPackage {
   mrpPaise: number;
   pricePaise: number;
   labId: string;
+  diagnosticBrand?:string;
   labName: string;
   imageUrl?: string;
 }

@@ -1,40 +1,40 @@
 import React, { useMemo, useState } from 'react';
 import { CheckSquare, MapPin, Search, ShieldCheck, X } from 'lucide-react';
-import type { StateTerritoriesData } from '../../services/adminApi.js';
 
 export const FranchiseCoverageFields: React.FC<{
-  areas: StateTerritoriesData['areas'];
+  areas: Array<{
+    pincode: string;
+    locality: string;
+    cityName: string;
+    district?: string;
+    isActive: boolean;
+  }>;
+  status: React.ReactNode;
   selectedPincodes: string[];
   eligibleFranchisePinSet: Set<string>;
   onChange: (nextPincodes: string[]) => void;
   disabled?: boolean;
-}> = ({
-  areas,
-  selectedPincodes,
-  eligibleFranchisePinSet,
-  onChange,
-  disabled = false,
-}) => {
+}> = ({ areas, status, selectedPincodes, eligibleFranchisePinSet, onChange, disabled = false }) => {
   const [search, setSearch] = useState('');
   const [districtFilter, setDistrictFilter] = useState('ALL');
 
-  const eligibleAreas = useMemo(
-    () =>
-      areas.filter(
-        (a) =>
-          a.isActive &&
-          a.status==='ACTIVE' && eligibleFranchisePinSet.has(a.pincode),
-      ),
-    [areas, eligibleFranchisePinSet],
-  );
-
+  const eligibleAreas = useMemo(() => {
+    const byPin = new Map<string, (typeof areas)[number]>();
+    for (const area of areas) {
+      if (!area.isActive || !eligibleFranchisePinSet.has(area.pincode)) continue;
+      const prior = byPin.get(area.pincode);
+      byPin.set(area.pincode, {
+        ...area,
+        locality: [...new Set([prior?.locality, area.locality].filter(Boolean))].join(', '),
+      });
+    }
+    return [...byPin.values()].sort((a, b) => a.pincode.localeCompare(b.pincode));
+  }, [areas, eligibleFranchisePinSet]);
   const districts = useMemo(
     () =>
       Array.from(
         new Set(
-          eligibleAreas
-            .map((a) => a.district || a.cityName)
-            .filter((d): d is string => Boolean(d)),
+          eligibleAreas.map((a) => a.district || a.cityName).filter((d): d is string => Boolean(d)),
         ),
       ).sort((a, b) => a.localeCompare(b)),
     [eligibleAreas],
@@ -57,8 +57,11 @@ export const FranchiseCoverageFields: React.FC<{
 
   const selectedSet = useMemo(() => new Set(selectedPincodes), [selectedPincodes]);
   const effectiveInheritedCount =
-    selectedPincodes.length > 0 ? selectedPincodes.length : new Set(eligibleAreas.map(a=>a.pincode)).size;
+    selectedPincodes.length > 0
+      ? selectedPincodes.filter((pin) => eligibleFranchisePinSet.has(pin)).length
+      : new Set(eligibleAreas.map((a) => a.pincode)).size;
 
+  if (status) return <>{status}</>;
   const togglePin = (pin: string) => {
     if (disabled) return;
     if (selectedSet.has(pin)) {
@@ -78,8 +81,8 @@ export const FranchiseCoverageFields: React.FC<{
           </h3>
           <p className="mt-0.5 text-[11px] text-[#667085]">
             {selectedPincodes.length === 0
-              ? `Inheriting all ${eligibleAreas.length} eligible Uttarakhand franchise PIN zone(s) automatically.`
-              : `Restricted to ${selectedPincodes.length} selected eligible Uttarakhand PIN code(s).`}
+              ? `Inheriting all ${eligibleAreas.length} eligible franchise PIN zone(s) automatically.`
+              : `Restricted to ${selectedPincodes.length} selected eligible PIN code(s).`}
           </p>
         </div>
         <span className="inline-flex items-center gap-1 rounded-full border border-[#BBF7D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#047857]">
@@ -97,11 +100,13 @@ export const FranchiseCoverageFields: React.FC<{
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search PIN or locality..."
+                aria-label="Search serviceable PIN codes"
+                placeholder="Search PIN, locality, city or district..."
                 className="h-9 w-full rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] pl-8 pr-2.5 text-xs focus:border-[#FFCC00] focus:bg-white focus:outline-none"
               />
             </div>
             <select
+              aria-label="Filter PIN codes by district"
               value={districtFilter}
               onChange={(e) => setDistrictFilter(e.target.value)}
               className="h-9 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 text-xs font-medium text-[#101828] focus:border-[#FFCC00] focus:bg-white focus:outline-none"
@@ -116,19 +121,13 @@ export const FranchiseCoverageFields: React.FC<{
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() =>
-                  onChange(
-                    Array.from(
-                      new Set([...selectedPincodes, ...filteredAreas.map((a) => a.pincode)]),
-                    ),
-                  )
-                }
+                onClick={() => onChange(eligibleAreas.map((a) => a.pincode))}
                 className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 font-bold text-[#946200] hover:bg-[#FFF4C2]"
               >
-                <CheckSquare className="h-3 w-3" /> Select All Eligible ({filteredAreas.length})
+                <CheckSquare className="h-3 w-3" /> Select All Eligible ({eligibleAreas.length})
               </button>
               {selectedPincodes.length > 0 ? (
                 <button
@@ -136,7 +135,7 @@ export const FranchiseCoverageFields: React.FC<{
                   onClick={() => onChange([])}
                   className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EC] bg-white px-2.5 py-1 font-semibold text-[#475467] hover:bg-[#F8FAFC]"
                 >
-                  <X className="h-3 w-3" /> Clear (Inherit All)
+                  <X className="h-3 w-3" /> Clear selection (inherit all)
                 </button>
               ) : null}
             </div>
@@ -152,19 +151,19 @@ export const FranchiseCoverageFields: React.FC<{
       <div className="max-h-56 divide-y divide-[#F1F5F9] overflow-y-auto rounded-xl border border-[#E4E7EC] bg-[#FAFAFA]">
         {eligibleAreas.length === 0 ? (
           <p className="p-4 text-center text-xs text-[#B45309]">
-            No active Uttarakhand franchise laboratories currently cover serviceable PIN codes.
+            No eligible PIN codes. Check Partner Labs, Service PIN Zones and included test coverage.
             Assign verified PINs to an active franchise first so this item becomes bookable.
           </p>
         ) : filteredAreas.length === 0 ? (
           <p className="p-4 text-center text-xs text-[#667085]">
-            No eligible Uttarakhand PIN codes match your filter.
+            No eligible PIN codes match your filter.
           </p>
         ) : (
           filteredAreas.map((area) => {
             const checked = selectedSet.has(area.pincode);
             return (
               <label
-                key={area._id}
+                key={area.pincode}
                 className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-xs transition ${
                   checked ? 'bg-[#FFFBEB]' : 'hover:bg-white'
                 }`}

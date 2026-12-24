@@ -678,6 +678,7 @@ export const TestDetailsPage: React.FC = () => {
                     ) : null}
                   </div>
                   <p className="text-xs text-[#475467]">
+                    {test.diagnosticBrand && <span className="block font-semibold text-[#101828]">{test.diagnosticBrand}</span>}
                     Selected Lab: <strong className="text-[#101828]">{displayLabName}</strong>
                   </p>
                   <div className="space-y-1.5 pt-2 text-xs text-[#475467]">

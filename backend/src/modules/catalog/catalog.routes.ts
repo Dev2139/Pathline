@@ -1,3 +1,4 @@
+import {loadComponents,supportsListing} from '../../utils/listingCoverage.js';
 import { env } from '../../config/env.js';
 import {mappedHomeFee} from '../../utils/franchiseCatalogue.js';
 import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
@@ -97,7 +98,7 @@ function buildParameterPayload(test: Pick<ITest, 'name' | 'sampleType' | 'parame
 }
 
 async function resolveTestOfferings(
-  test: Pick<ITest, 'performingLaboratoryIds'|'coveredPincodes'|'_id' | 'laboratoryId' | 'laboratoryName' | 'businessModel' | 'mrpPaise' | 'pricePaise' | 'sampleType' | 'fastingRequired' | 'fastingHours' | 'preparation' | 'reportTurnaroundHours' | 'homeCollectionAvailable' | 'labVisitAvailable' | 'collectionChargesPaise'>,
+  test: Pick<ITest, 'catalogueState'|'performingLaboratoryIds'|'coveredPincodes'|'_id' | 'laboratoryId' | 'laboratoryName' | 'businessModel' | 'mrpPaise' | 'pricePaise' | 'sampleType' | 'fastingRequired' | 'fastingHours' | 'preparation' | 'reportTurnaroundHours' | 'homeCollectionAvailable' | 'labVisitAvailable' | 'collectionChargesPaise'>,
   location?: { city?: string; pincode?: string },
 ) {
   const pinBlocked =
@@ -107,12 +108,12 @@ async function resolveTestOfferings(
     !test.coveredPincodes.includes(location.pincode);
   const matchingLabs = pinBlocked
     ? []
-    : await findEligibleFranchiseLabs({
+    : (await findEligibleFranchiseLabs({
         labIds: env.TEST_UNIVERSAL_AREA_AVAILABILITY ? undefined : test.performingLaboratoryIds,
         city: location?.city,
         pincode: location?.pincode,
-        limit: 20,
-      });
+        limit: 0,
+      })).filter(l=>env.TEST_UNIVERSAL_AREA_AVAILABILITY||supportsListing(test,l,location?.pincode,new Map()));
 
   const available =
     matchingLabs.length > 0 && Number.isSafeInteger(test.pricePaise) && test.pricePaise >= 100;
@@ -606,13 +607,6 @@ async function getPlatformSupportSettings() {
   };
 }
 
-function isFranchisePackage(pkg: Pick<IHealthPackage, 'businessModel' | 'laboratoryName'>): boolean {
-  return (
-    pkg.businessModel === 'FRANCHISE' ||
-    /franchise\s+network/i.test(pkg.laboratoryName)
-  );
-}
-
 async function findMatchingLabsForPackage(
   _pkg: Pick<IHealthPackage, 'performingLaboratoryIds'|'coveredPincodes'|'businessModel' | 'laboratoryName'>,
   location?: { city?: string; pincode?: string },
@@ -625,12 +619,15 @@ async function findMatchingLabsForPackage(
   ) {
     return [];
   }
-  return findEligibleFranchiseLabs({
+  const labs=await findEligibleFranchiseLabs({
     labIds: env.TEST_UNIVERSAL_AREA_AVAILABILITY ? undefined : _pkg.performingLaboratoryIds,
     city: location?.city,
     pincode: location?.pincode,
-    limit: 50,
+    limit: 0,
   });
+  if(env.TEST_UNIVERSAL_AREA_AVAILABILITY)return labs;
+  const tests=await loadComponents([_pkg]);
+  return labs.filter(l=>supportsListing(_pkg,l,location?.pincode,tests));
 }
 
 async function findPackageByIdOrSlug(idOrSlug: string) {
@@ -843,9 +840,10 @@ async function queryFilteredLocationPackages(opts: {
     const labsInLocation = await findEligibleFranchiseLabs({
       city: opts.city,
       pincode: opts.pincode,
-      limit: 50,
+      limit: 0,
     });
-    packages=packages.filter(p=>(!opts.pincode||!p.coveredPincodes?.length||p.coveredPincodes.includes(opts.pincode))&&labsInLocation.some(l=>!p.performingLaboratoryIds?.length||p.performingLaboratoryIds.map(String).includes(String(l._id))))
+    const components=await loadComponents(packages);
+    packages=packages.filter(p=>labsInLocation.some(l=>supportsListing(p,l,opts.pincode,components)));
   }
 
   if (opts.audience && opts.audience !== 'all' && opts.audience !== 'ALL') {
