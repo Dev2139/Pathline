@@ -462,6 +462,10 @@ export interface SavedAddress {
 }
 
 export interface CustomerBooking {
+  locality?: string;
+  packageName?: string;
+  updatedAt?: string;
+  statusHistory?: Array<{ to: string; timestamp: string }>;
   requiresCollectionOtp?: boolean;
   collectionMethod?: 'HOME' | 'LAB_VISIT';
   id: string;

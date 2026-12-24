@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileText,
@@ -77,15 +77,15 @@ export function QuickAccess({
         aria-label="Quick Access"
         className="hero-quick-access z-10 rounded-2xl border border-amber-200/80 bg-white/95 shadow-[0_5px_20px_rgba(40,50,68,0.10)]"
       >
-        <div className="qa-list-container grid h-full grid-cols-4 divide-x divide-amber-100 md:grid-cols-1 md:grid-rows-4 md:divide-x-0 md:divide-y">
-          {items.map((item, index) => {
+        <div className="grid h-full grid-cols-4 divide-x divide-amber-100 md:grid-cols-1 md:grid-rows-4 md:divide-x-0 md:divide-y">
+          {items.map((item) => {
             const Icon = item.icon;
-            const style = { '--qa-delay': `${index * 1.2}s` } as CSSProperties;
+
             const tileClasses =
               'group flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-center transition-colors hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500 md:first:rounded-t-2xl md:last:rounded-b-2xl';
             const inner = (
               <>
-                <span className="animate-qa-icon flex items-center justify-center rounded-full">
+                <span className="flex items-center justify-center rounded-full">
                   <Icon
                     className="size-6 text-[#AD7900] lg:size-7"
                     strokeWidth={2.4}
@@ -99,7 +99,7 @@ export function QuickAccess({
             );
 
             return item.to ? (
-              <Link key={item.label} to={item.to} style={style} className={tileClasses}>
+              <Link key={item.label} to={item.to} className={tileClasses}>
                 {inner}
               </Link>
             ) : (
@@ -107,7 +107,7 @@ export function QuickAccess({
                 key={item.label}
                 type="button"
                 onClick={() => onCollectionOpenChange(true)}
-                style={style}
+
                 className={tileClasses}
               >
                 {inner}

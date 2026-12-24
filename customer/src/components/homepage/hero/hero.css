@@ -1,126 +1,105 @@
-/* Keep the image and its percentage-based links in the same 1717 x 916 grid cell. */
 .home-hero {
-  --art-ratio: calc(1717 / 916);
   --available: calc(
     100dvh - var(--home-header, 0px) - var(--home-bottom, 0px) - var(--home-notice, 0px)
   );
-  --rail: clamp(98px, 8vw, 124px);
-  --inset: clamp(10px, 1.5vw, 28px);
-  background: #edf3f6;
 }
-
-.hero-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-position: center;
-  background-size: cover;
-  filter: blur(72px);
-  clip-path: inset(0);
-  opacity: 0.44;
-}
-
 .hero-stage {
-  display: grid;
-  margin-inline: auto;
-  width: 100%;
-}
-
-.hero-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: center;
-  padding: 8px 0;
-}
-
-.hero-action {
+  overflow: hidden;
   display: grid;
   place-items: center;
+  background: #f4f8fc;
+  /* Keep the printed badges inside the crop on shallow screens. */
+  height: min(35.96vw, max(32vw, var(--available)));
 }
-
+.hero-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2091/752;
+  grid-area: 1/1;
+  align-self: center;
+}
+.hero-action {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: 10%;
+}
+.hero-action .action-label {
+  opacity: 0;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+}
+.hero-actions.failed {
+  position: absolute;
+  inset: 0;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px;
+  font-size: 14px;
+}
+.failed .hero-action {
+  position: static;
+  width: auto;
+  height: auto;
+  background: #ffcc00;
+  padding: 6px;
+}
+.failed .action-label {
+  opacity: 1;
+}
+.hero-dots {
+  position: absolute;
+  bottom: 1%;
+  left: 50%;
+  transform: translateX(-50%);
+}
 .hero-quick-access {
-  margin: 0 8px;
-  height: 76px;
+  overflow: hidden;
+  border-color: #e9c462;
+  height: 78px;
 }
-
 @media (min-width: 768px) {
-  .home-hero {
-    --side: calc(var(--rail) + 2 * var(--inset));
-    --art-width: calc((var(--available) - 28px) * var(--art-ratio));
-    padding-left: clamp(0px, 100% - var(--side) - var(--art-width), var(--side));
-    padding-right: var(--side);
-  }
-
   .hero-stage {
-    max-width: var(--art-width);
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
   }
-
-  .hero-stage > [aria-roledescription='slide'],
-  .hero-actions {
-    grid-area: 1 / 1;
-  }
-
-  .hero-actions {
-    position: relative;
-    display: block;
-    padding: 0;
-    pointer-events: none;
-  }
-
-  .hero-action {
-    position: absolute;
-    left: var(--x);
-    width: var(--w);
-    top: calc(var(--y) * 1%);
-    height: 8%;
-    pointer-events: auto;
-    transition: background-color 160ms;
-  }
-
-  .hero-action:hover {
-    background: rgb(255 255 255 / 14%);
-  }
-
   .hero-quick-access {
     position: absolute;
-    margin: auto 0;
-    inset: 12px var(--inset) 12px auto;
-    width: var(--rail);
-    height: min(100% - 24px, 39dvh, 400px);
+    right: 0.65%;
+    width: min(9%, 116px);
+    top: 50%;
+    transform: translateY(-50%);
+    height: min(94%, 380px);
+  }
+  .hero-quick-access .font-heading {
+    font-size: clamp(10px, 0.88vw, 12px);
   }
 }
-
+@media (max-width: 900px) {
+  .hero-quick-access svg {
+    width: 20px;
+    height: 20px;
+  }
+}
 @media (max-width: 767px) {
   .hero-stage {
-    --hero-enter-offset: 2px;
-    container-type: inline-size;
-    max-width: clamp(212px, (var(--available) - var(--controls, 192px)) * var(--art-ratio), 100%);
-  }
-  .hero-actions {
-    min-height: 82px;
-  }
-  .hero-action::before {
-    /* Keep the buttons in the original artwork clickable as well. */
-    content: '';
-    position: absolute;
-    left: var(--x);
-    top: calc(var(--y) * 1cqw / var(--art-ratio));
-    width: var(--w);
-    height: calc(8cqw / var(--art-ratio));
+    height: auto;
+    padding-bottom: 30px;
+    background: white;
   }
   .hero-action {
-    min-height: 40px;
-    padding: 4px 10px;
-    font-size: 12px;
-    font-weight: 700;
-    background: #123859;
-    color: white;
+    height: 24%;
+    transform: translateY(-29%);
+  }
+  .hero-dots {
+    bottom: 0;
   }
 }
-
-/* The privacy notice and callback both use fixed positioning on the homepage. */
 body:has(.home-callback) [aria-label='Cookie Consent'] {
   bottom: calc(var(--home-bottom) + 6px);
 }
@@ -152,42 +131,42 @@ body:has(.home-callback) [aria-label='Cookie Consent'] {
   }
 }
 
-@media (min-width: 1024px) and (max-width: 1279px) {
-  body:has(.home-callback) [aria-label='Cookie Consent'] > div {
-    flex-direction: column;
-    gap: 6px;
-  }
-}
-@media (max-width: 767px) and (max-height: 780px) {
-  .home-hero {
-    --controls: 148px;
-  }
-  .hero-actions {
-    min-height: 48px;
-    padding: 4px 0;
-    flex-wrap: nowrap;
-  }
-  .hero-actions p {
-    display: none;
-  }
-  .hero-action {
-    font-size: 11px;
-    padding-inline: 5px;
-    text-align: center;
-    line-height: 1.15;
-  }
-  .hero-quick-access {
-    height: 64px;
-  }
-}
-
-/* Reserve the portion of the first screen occupied by the fixed controls. */
 @media (min-width: 1024px) {
-  .home-hero {
-    margin-bottom: calc(var(--home-bottom) + var(--home-notice));
+  body:has(.home-callback) [aria-label='Cookie Consent'] {
+    padding: 8px;
+    max-width: min(1200px, 100% - 200px);
+  }
+  body:has(.home-callback) [aria-label='Cookie Consent'] > div > div:first-child {
+    max-height: 58px;
+    overflow: auto;
+  }
+  body:has(.home-callback) [data-testid='floating-contact-widget'] {
+    bottom: 12px;
+    right: 10px;
   }
 }
-
+/* Put the two fixed panels side by side on shallow, wide displays. */
+@media (min-width: 1500px) and (min-aspect-ratio: 2/1) {
+  body:has([aria-label='Cookie Consent']) .home-callback {
+    left: 55%;
+    right: 94px;
+  }
+  body:has(.home-callback) [aria-label='Cookie Consent'] {
+    bottom: 0;
+    right: 46%;
+    left: 4px;
+    padding: 5px;
+  }
+  body:has(.home-callback) [aria-label='Cookie Consent'] > div > div:first-child {
+    max-height: 50px;
+  }
+  .home-callback > div {
+    padding: 8px;
+  }
+  .home-hero {
+    --available: calc(100dvh - var(--home-header) - var(--home-bottom));
+  }
+}
 /* On short phones put the collapsed contact control beside the callback. */
 @media (max-width: 1023px) and (max-height: 780px) {
   body:has(.home-callback) [data-testid='floating-contact-widget'] {
@@ -198,98 +177,5 @@ body:has(.home-callback) [aria-label='Cookie Consent'] {
     padding-right: 82px;
     gap: 4px;
     padding-left: 8px;
-  }
-}
-
-/* A compact two-column layout leaves room for consent on short phones. */
-@media (max-width: 767px) and (max-height: 670px) {
-  .hero-action {
-    padding: 2px;
-    line-height: 1.1;
-  }
-  .hero-quick-access {
-    height: 60px;
-  }
-
-  body:has([aria-label='Cookie Consent']) .home-hero {
-    --compact-width: min(100% - 136px, (var(--available) - 40px) * var(--art-ratio));
-  }
-  body:has([aria-label='Cookie Consent']) .hero-stage {
-    width: var(--compact-width);
-    margin: 0;
-  }
-  body:has([aria-label='Cookie Consent']) .hero-actions {
-    min-height: 40px;
-    padding: 0;
-    gap: 2px;
-  }
-  body:has([aria-label='Cookie Consent']) .hero-dots {
-    position: absolute;
-    left: calc(100% + 4px);
-    bottom: 4px;
-    padding: 0;
-  }
-  body:has([aria-label='Cookie Consent']) .hero-quick-access {
-    position: absolute;
-    inset: 0 2px 40px calc(var(--compact-width) + 2px);
-    height: auto;
-    margin: 0;
-  }
-  body:has([aria-label='Cookie Consent']) .qa-list-container {
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: repeat(2, 1fr);
-  }
-  body:has([aria-label='Cookie Consent']) .qa-list-container > * {
-    gap: 0;
-    padding: 0;
-  }
-  body:has([aria-label='Cookie Consent']) .qa-list-container > :nth-child(n + 3) {
-    border-top: 1px solid #fef3c7;
-  }
-  body:has([aria-label='Cookie Consent']) .qa-list-container svg {
-    width: 18px;
-    height: 18px;
-  }
-}
-
-@media (min-width: 768px) and (max-height: 620px) {
-  .home-hero {
-    --available: calc(100dvh - var(--home-header) - var(--home-bottom));
-    --art-width: calc((var(--available) - 28px) * var(--art-ratio));
-    --side: 0px;
-    display: flex;
-    align-items: center;
-    justify-content: space-evenly;
-    padding-inline: 0;
-  }
-  .hero-stage {
-    margin: 0;
-    min-width: 0;
-  }
-  .hero-dots > div {
-    gap: 0;
-  }
-  .hero-quick-access {
-    position: static;
-    width: min(48vw, 340px);
-    height: 64px;
-    margin: 0;
-  }
-  .hero-quick-access > div {
-    grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: 1fr;
-  }
-  .hero-quick-access > div > * + * {
-    border-top: 0;
-    border-left: 1px solid #fef3c7;
-  }
-  body:has([aria-label='Cookie Consent']) .home-hero {
-    padding-left: 38%;
-  }
-  body:has(.home-callback) [aria-label='Cookie Consent'] {
-    margin: 0;
-    width: 35%;
-    max-height: max(72px, 100dvh - var(--home-header) - var(--home-bottom) - 12px);
-    overflow-y: auto;
   }
 }

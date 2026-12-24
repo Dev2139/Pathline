@@ -84,7 +84,7 @@ export const FloatingContactWidget: React.FC = () => {
   const user = useAuthStore((s) => s.user);
   const consentCtx = useOptionalCookieConsent();
 
-  const [expanded, setExpanded] = useState<boolean>(() => readInitialExpandedState());
+  const [expanded, setExpanded] = useState<boolean>(() => pathname === '/' || pathname.startsWith('/track/') ? false : readInitialExpandedState());
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   const widgetRef = useRef<HTMLDivElement>(null);

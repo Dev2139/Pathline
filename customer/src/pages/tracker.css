@@ -1,0 +1,220 @@
+.tracker {
+  max-width: 1190px;
+  margin: auto;
+  padding: 24px 24px 110px;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 18px;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.tracker > div {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tracker section {
+  background: white;
+  border: 1px solid #e1e7ed;
+  box-shadow: 0 3px 12px #10234306;
+  border-radius: 18px;
+  padding: 20px;
+}
+.tracker .summary {
+  grid-column: 1/-1;
+}
+.tracker h1,
+.tracker h2,
+.tracker b {
+  color: #101828;
+}
+.tracker h2,
+.tracker .summary span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.tracker h2 {
+  font-size: 16px;
+  font-weight: 750;
+  margin-bottom: 9px;
+}
+.tracker h2 svg,
+.tracker .summary span svg {
+  color: #976500;
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.tracker svg {
+  flex-shrink: 0;
+}
+.tracker small {
+  display: block;
+  margin-top: 5px;
+  color: #526176;
+  font-size: 12px;
+}
+.tracker .badge,
+.tracker .current,
+.tracker li.active {
+  background: #fffae5;
+  border-color: #ffe48a;
+}
+.tracker .badge {
+  border-radius: 24px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: #785200;
+}
+.tracker .current h2 {
+  font-size: 19px;
+}
+.tracker .security,
+.tracker .success {
+  background: #ecfdf5;
+  border-color: #bcf1db;
+  color: #076049;
+}
+.tracker .security svg,
+.tracker .success svg {
+  color: #047857;
+}
+.tracker .issue,
+.tracker li.issue {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #992033;
+}
+.tracker li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: relative;
+  padding: 9px 10px;
+  min-height: 52px;
+  color: #64748b;
+  border-radius: 12px;
+}
+.tracker li:not(:last-child):before {
+  content: '';
+  position: absolute;
+  left: 25px;
+  top: 50%;
+  height: 100%;
+  border-left: 2px dashed #dbe2ea;
+  z-index: 1;
+}
+.tracker li.done:before {
+  border-left: 2px solid #16a372;
+}
+.tracker li i {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: #f1f5f9;
+  border: 2px solid white;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.tracker li svg {
+  width: 16px;
+  height: 16px;
+}
+.tracker .done,
+.tracker .active {
+  color: #172638;
+}
+.tracker .done i {
+  background: #078458;
+  color: white;
+}
+.tracker li.active i {
+  background: #ffcc00;
+}
+.tracker li.issue i {
+  background: #fecdd3;
+}
+.tracker li p {
+  font-size: 13px;
+  color: #475569;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tracker .active:not(.issue) i {
+    animation: tracking-ring 2.5s ease-out infinite;
+  }
+}
+@keyframes tracking-ring {
+  from {
+    box-shadow: 0 0 0 0 #ffc40088;
+  }
+  to {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+@media (max-width: 900px) {
+  .tracker {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 12px 140px;
+    gap: 12px;
+  }
+  .tracker > div {
+    display: contents;
+  }
+  .tracker section {
+    padding: 15px;
+    order: 4;
+  }
+  .tracker .summary {
+    order: 0;
+  }
+  .tracker .current {
+    order: 1;
+  }
+  .tracker .professional {
+    order: 2;
+  }
+  .tracker .timeline {
+    order: 3;
+  }
+  .tracker .current h2 {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 1023px) {
+  body:has(.tracker) [aria-label='Cookie Consent'] {
+    padding: 10px;
+  }
+  body:has(.tracker) [aria-label='Cookie Consent'] > div {
+    gap: 8px;
+  }
+  body:has(.tracker) [aria-label='Cookie Consent'] > div > div:first-child {
+    max-height: 86px;
+    overflow: auto;
+  }
+  body:has(.tracker) [aria-label='Cookie Consent'] > div > div:last-child {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  body:has(.tracker) [aria-label='Cookie Consent'] button {
+    padding-inline: 2px;
+  }
+  .tracker .summary button:last-child {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .tracker li {
+    padding-right: 50px;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1380px) {
+  .tracker {
+    padding-right: 104px;
+  }
+}

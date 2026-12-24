@@ -1,44 +1,198 @@
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { bookingProgress } from './bookingProgress';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { io } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { CheckCircle2, Clock, MapPin, ShieldCheck, UserCheck } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
-import { EmptyState, LoadingSkeleton, StatusBadge } from '../components/ui/Primitives';
+import { EmptyState, LoadingSkeleton } from '../components/ui/Primitives';
 import { customerApiClient, marketplaceService } from '../services/marketplaceService';
 
-const stages = [
-  ['CONFIRMED','Booking confirmed'],
-  ['AGENT_ASSIGNMENT_PENDING','Awaiting collection professional'],
-  ['AGENT_ASSIGNED','Collection professional assigned'],
-  ['AGENT_EN_ROUTE','On the way'],
-  ['AGENT_ARRIVED','Arrived'],
-  ['PATIENT_VERIFIED','Patient verified'],
-  ['SAMPLE_COLLECTED','Sample collected'],
-  ['SAMPLE_IN_TRANSIT','Sample in transit'],
-  ['SAMPLE_RECEIVED','Received by laboratory'],
-  ['SAMPLE_ACCEPTED','Sample accepted'],
-  ['PROCESSING','Testing in progress'],
-  ['REPORT_UNDER_REVIEW','Report under review'],
-  ['REPORT_APPROVED','Report approved'],
-  ['REPORT_PUBLISHED','Report available'],
-  ['COMPLETED','Completed'],
-] as const;
+import { formatInr } from '../utils/format';
+import { useAuthStore } from '../stores/authStore';
+import type { CustomerBooking } from '../types/marketplace';
+import {
+  CalendarDays,
+  Building2,
+  Hash,
+  Copy,
+  RefreshCw,
+  Truck,
+  FlaskConical,
+  TestTube,
+  FileCheck,
+  ClipboardList,
+  MessageSquare,
+  Microscope,
+  FileSearch,
+  AlertCircle,
+  Check,
+  PackageCheck,
+  type LucideIcon,
+} from 'lucide-react';
+import './tracker.css';
 
-export const TrackBookingPage: React.FC = () => {
-  const { id = '' } = useParams<{ id: string }>();
-  const { data: booking, isLoading } = useQuery({
-    queryKey: ['booking', id],
-    staleTime: 15_000,
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      if (status && ['COMPLETED', 'CANCELLED', 'REPORT_PUBLISHED'].includes(status)) {
-        return false;
-      }
-      return 30_000;
-    },
-    queryFn: () => marketplaceService.getBookingById(id),
+type Status = CustomerBooking['status'];
+const stages: Record<Status, [string, LucideIcon, string]> = {
+  DRAFT: ['Booking started', ClipboardList, 'Finish your booking to confirm the appointment.'],
+  PENDING_PAYMENT: ['Payment pending', Clock, 'We’re waiting for payment confirmation.'],
+  PAYMENT_FAILED: ['Payment unsuccessful', AlertCircle, 'Check payment details in My Bookings.'],
+  CONFIRMED: ['Booking confirmed', CheckCircle2, 'Your appointment is confirmed.'],
+  AGENT_ASSIGNMENT_PENDING: [
+    'Awaiting collection professional',
+    Clock,
+    'We’re arranging a professional for your scheduled visit.',
+  ],
+  AGENT_ASSIGNED: [
+    'Collection professional assigned',
+    UserCheck,
+    'Your collection professional will visit during the scheduled window.',
+  ],
+  AGENT_EN_ROUTE: [
+    'On the way',
+    Truck,
+    'Your collection professional is travelling to your address.',
+  ],
+  AGENT_ARRIVED: [
+    'Professional arrived',
+    MapPin,
+    'Please confirm the professional’s identity before verification.',
+  ],
+  PATIENT_VERIFIED: ['Patient verified', ShieldCheck, 'Identity verification is complete.'],
+  SAMPLE_COLLECTED: ['Sample collected', TestTube, 'Your sample has been collected for testing.'],
+  SAMPLE_IN_TRANSIT: ['Sample in transit', Truck, 'Your sample is on its way to the laboratory.'],
+  SAMPLE_RECEIVED: [
+    'Received by laboratory',
+    Building2,
+    'The laboratory has received your sample.',
+  ],
+  SAMPLE_ACCEPTED: ['Sample accepted', PackageCheck, 'Your sample has been accepted for testing.'],
+  PROCESSING: ['Laboratory testing', Microscope, 'The laboratory is analysing your sample.'],
+  REPORT_UNDER_REVIEW: ['Report under review', FileSearch, 'Your results are being reviewed.'],
+  REPORT_APPROVED: [
+    'Report approved',
+    FileCheck,
+    'Your report is approved and awaiting publication.',
+  ],
+  REPORT_PUBLISHED: ['Report available', FileCheck, 'Your report is available in My Reports.'],
+  COMPLETED: ['Completed', CheckCircle2, 'Your booking is complete.'],
+  CANCELLED: ['Booking cancelled', AlertCircle, 'This appointment has been cancelled.'],
+  RESCHEDULED: [
+    'Booking rescheduled',
+    CalendarDays,
+    'Please check your updated appointment below.',
+  ],
+  ASSIGNMENT_FAILED: [
+    'Assignment unsuccessful',
+    AlertCircle,
+    'A professional could not be assigned. Contact support for help.',
+  ],
+  COLLECTION_FAILED: [
+    'Collection unsuccessful',
+    AlertCircle,
+    'Contact support to arrange another visit.',
+  ],
+  SAMPLE_REJECTED: ['Sample rejected', AlertCircle, 'The laboratory could not accept your sample.'],
+  RECOLLECTION_REQUIRED: [
+    'New sample required',
+    TestTube,
+    'Please contact support to arrange another collection.',
+  ],
+};
+function date(value?: string, time = true) {
+  if (!value || !Number.isFinite(Date.parse(value))) return '';
+  return new Date(value).toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+    ...(time ? { hour: 'numeric', minute: '2-digit', hour12: true } : {}),
   });
+}
+function slot(value: string) {
+  return value
+    .split(/\s*[-\u2013\u2014]\s*/)
+    .map((part) =>
+      part.replace(
+        /^(\d{1,2}):(\d{2})$/,
+        (_, hour, min) => (+hour % 12 || 12) + ':' + min + (+hour >= 12 ? ' PM' : ' AM'),
+      ),
+    )
+    .join(' – ');
+}
+function Notifications({ sms }: { sms: CustomerBooking['smsLifecycle'] }) {
+  const entries = Object.entries({
+    'Booking confirmed': sms?.confirmationSentAt,
+    'Professional assigned': sms?.assignmentSentAt,
+    'Booking rescheduled': sms?.rescheduledSentAt,
+    'Booking cancelled': sms?.cancellationSentAt,
+    'Report ready': sms?.reportDeliveredSentAt,
+    'Appointment reminder': sms?.lastReminderAt,
+  })
+    .filter(([, at]) => date(at))
+    .sort((a, b) => Date.parse(b[1]!) - Date.parse(a[1]!))
+    .map(([title, at]) => (
+      <div key={title} className="mt-2">
+        <b>{title}</b>
+        <small>SMS · PATHLI · Dispatched · {date(at)}</small>
+      </div>
+    ));
+  return (
+    <section>
+      <h2>
+        <MessageSquare />
+        Notification history
+      </h2>
+      {entries[0] ?? 'No SMS updates recorded yet.'}
+      {entries.length > 1 && (
+        <details>
+          <summary className="cursor-pointer py-2 font-semibold">
+            Earlier updates ({entries.length - 1})
+          </summary>
+          {entries.slice(1)}
+        </details>
+      )}
+    </section>
+  );
+}
+export function TrackBookingPage({ socket }: { socket?: Socket }) {
+  const { id = '' } = useParams();
+  const user = useAuthStore((s) => s.user?.id);
+  return <Tracker key={id + user} id={id} user={user} socket={socket} />;
+}
+function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Socket }) {
+  const [connected, setConnected] = useState(Boolean(socket?.connected));
+  const [copy, setCopy] = useState('');
+  const {
+    data: booking,
+    isLoading,
+    isFetching,
+    isPaused,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['booking', id, user],
+    queryFn: () => marketplaceService.getBookingById(id),
+    staleTime: 15000,
+    retry: (count, error) =>
+      count < 1 && ![400, 401, 403, 404, 410].includes((error as { status?: number }).status ?? 0),
+    refetchInterval: (q) =>
+      [400, 401, 403, 404, 410].includes(
+        (q.state.error as { status?: number } | null)?.status ?? 0,
+      ) ||
+      !q.state.data ||
+      ['COMPLETED', 'CANCELLED'].includes(q.state.data.status)
+        ? false
+        : 30000,
+  });
+  useEffect(() => {
+    const sync = () => setConnected(Boolean(socket?.connected));
+    sync();
+    socket?.on('connect', sync).on('disconnect', sync);
+    return () => {
+      socket?.off('connect', sync).off('disconnect', sync);
+    };
+  }, [socket]);
   const [pin, setPin] = useState('');
   useEffect(() => {
     setPin('');
@@ -57,35 +211,34 @@ export const TrackBookingPage: React.FC = () => {
 
   useEffect(() => {
     setAgentLocation(null);
-    if (!booking?.bookingNumber || booking.collectionMethod === 'LAB_VISIT' || booking.status !== 'AGENT_EN_ROUTE') return;
-    const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
-    const apiBase =
-      import.meta.env.DEV
-        ? (configuredApiBaseUrl || 'http://localhost:5000/api/v1')
-        : !configuredApiBaseUrl || /pathlinebackend\.vercel\.app/i.test(configuredApiBaseUrl)
-          ? window.location.origin
-          : configuredApiBaseUrl;
-    const socketUrl = apiBase.replace(/\/api\/v1\/?$/, '');
-    if (!socketUrl.startsWith('http') || socketUrl.includes('.vercel.app')) return undefined;
-    const socket = io(socketUrl, { transports: ['polling', 'websocket'], withCredentials: true });
-    socket.on(
-      'location:updated',
-      (payload: { bookingNumber?: string | null; lat: number; lng: number; agentName: string; updatedAt: string }) => {
-        if (payload.bookingNumber === booking.bookingNumber) {
-          setAgentLocation({
-            lat: payload.lat,
-            lng: payload.lng,
-            agentName: payload.agentName,
-            updatedAt: payload.updatedAt,
-          });
-        }
-      },
-    );
-    return () => {
-      socket.disconnect();
+    if (
+      !booking?.bookingNumber ||
+      booking.collectionMethod === 'LAB_VISIT' ||
+      booking.status !== 'AGENT_EN_ROUTE'
+    )
+      return;
+    if (!socket) return;
+    const receive = (payload: {
+      bookingNumber?: string | null;
+      lat: number;
+      lng: number;
+      agentName: string;
+      updatedAt: string;
+    }) => {
+      if (payload.bookingNumber === booking.bookingNumber) {
+        setAgentLocation({
+          lat: payload.lat,
+          lng: payload.lng,
+          agentName: payload.agentName,
+          updatedAt: payload.updatedAt,
+        });
+      }
     };
-  }, [booking?.bookingNumber, booking?.collectionMethod, booking?.status]);
-
+    socket.on('location:updated', receive);
+    return () => {
+      socket.off('location:updated', receive);
+    };
+  }, [socket, booking?.bookingNumber, booking?.collectionMethod, booking?.status]);
   if (isLoading) {
     return (
       <MainLayout>
@@ -96,111 +249,258 @@ export const TrackBookingPage: React.FC = () => {
     );
   }
 
-  if (!booking) {
+  const code = (error as { status?: number } | null)?.status;
+  const denied = code === 401 || code === 403;
+  const missing = code === 404 || code === 400 || code === 410;
+  const refresh = (
+    <button
+      disabled={isFetching}
+      onClick={() => void refetch({ cancelRefetch: false })}
+      className="inline-flex items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm font-semibold"
+    >
+      <RefreshCw size={15} className={isFetching ? 'motion-safe:animate-spin' : ''} />
+      Refresh
+    </button>
+  );
+  if (!booking || denied || missing)
     return (
       <MainLayout>
-        <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-8 lg:px-16">
-          <EmptyState title="Booking not found" description="Check your booking reference ID." />
+        <div className="mx-auto max-w-xl p-6 text-center">
+          <EmptyState
+            title={
+              denied
+                ? 'Sign in to track your booking'
+                : missing
+                  ? 'Booking not found'
+                  : 'Unable to refresh tracking'
+            }
+            description={
+              denied
+                ? 'Use the account that made this booking.'
+                : missing
+                  ? 'This link may be invalid or expired. Check your booking reference.'
+                  : 'Check your connection and try again.'
+            }
+          />
+          {denied || missing ? (
+            <Link
+              className="font-bold underline"
+              to={
+                denied
+                  ? '/login?redirect=' + encodeURIComponent('/track/' + id)
+                  : '/account/bookings'
+              }
+            >
+              {denied ? 'Sign in' : 'My bookings'}
+            </Link>
+          ) : (
+            refresh
+          )}
         </div>
       </MainLayout>
     );
-  }
-
+  const { status, agentName, bookingNumber } = booking;
   const visit = booking.collectionMethod === 'LAB_VISIT';
-  const timeline = stages.filter(([key]) => !visit || (!key.startsWith('AGENT_') && key !== 'SAMPLE_IN_TRANSIT'));
-  const activeStageIndex = timeline.findIndex(([key]) => key === booking.status);
-
+  const { index, timeline, success, ready, issue, next, completed, timestamps } =
+    bookingProgress(booking);
+  const [title, Icon, description] = stages[status];
+  const day = date(booking.appointmentDate, false);
+  const windowLabel = slot(booking.appointmentSlot);
+  const updated = date(booking.updatedAt ?? timestamps.get(status));
+  const offline = error || isPaused;
+  const tone = issue ? 'issue' : ready ? 'success' : '';
   return (
     <MainLayout>
-      <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 lg:px-16">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E7EC] pb-5">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#A16207]">
-              Live Booking Tracker
-            </p>
-            <h1 className="mt-1 text-2xl font-extrabold text-[#101828] sm:text-3xl">
-              {booking.bookingNumber}
-            </h1>
-            <p className="mt-1 text-sm text-[#667085]">
-              {booking.labName} • {booking.appointmentDate} ({booking.appointmentSlot})
-            </p>
-          </div>
-          <StatusBadge tone="yellow">{booking.status.replace(/_/g, ' ')}</StatusBadge>
-        </div>
-
-        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 lg:col-span-7">
-            <h2 className="text-lg font-bold text-[#101828]">Collection & Lab Timeline</h2>
-            <ol className="mt-6 space-y-5">
-              {timeline.map(([, stage], idx) => {
-                const done = idx < activeStageIndex;
-                const active = idx === activeStageIndex;
-                return (
-                  <li key={stage} className="flex items-start gap-3.5">
-                    <span
-                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                        done
-                          ? 'bg-[#DCFCE7] text-[#15803D]'
-                          : active
-                            ? 'bg-[#FFCC00] text-[#101828] ring-4 ring-[#FFF4C2]'
-                            : 'bg-[#F8FAFC] text-[#667085] border border-[#E4E7EC]'
-                      }`}
-                    >
-                      {done ? <CheckCircle2 className="h-4 w-4" /> : idx + 1}
-                    </span>
-                    <div>
-                      <p
-                        className={`text-sm font-semibold ${
-                          done || active ? 'text-[#101828]' : 'text-[#667085]'
-                        }`}
-                      >
-                        {stage}
-                      </p>
-                      {active && booking.agentEta ? (
-                        <p className="text-xs font-medium text-[#A16207]">
-                          ETA: {booking.agentEta}
-                        </p>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-
-          <div className="space-y-5 lg:col-span-5">
-            <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
-              <h2 className="flex items-center gap-2 text-base font-bold text-[#101828]">
-                <UserCheck className="h-5 w-5 text-[#A16207]" />
-                {visit ? 'Laboratory visit' : 'Collection Professional'}
+      <div className="bg-slate-50">
+        <div className="tracker">
+          <section className="summary">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-yellow-800">
+                  Live Booking Tracker
+                </p>
+                <h1 className="flex items-center gap-2 text-lg font-extrabold sm:text-2xl">
+                  <Hash size={20} />
+                  {bookingNumber}
+                  <button
+                    aria-label="Copy booking reference"
+                    className="rounded-lg bg-slate-100 p-2"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(bookingNumber);
+                        setCopy('Copied');
+                      } catch {
+                        setCopy('Select the reference to copy it manually.');
+                      }
+                    }}
+                  >
+                    <Copy size={16} />
+                  </button>
+                </h1>
+                <span role="status">{copy}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <b className={'badge ' + tone}>{title}</b>
+                {refresh}
+              </div>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+              <span>
+                <Building2 />
+                {booking.labName}
+              </span>
+              <span>
+                <CalendarDays />
+                {day}
+              </span>
+              <span>
+                <Clock />
+                {windowLabel}
+              </span>
+            </div>
+            <small role="status">
+              {offline
+                ? 'Connection interrupted · Showing saved information'
+                : connected
+                  ? '● Live connection'
+                  : socket
+                    ? 'Reconnecting · Periodic updates'
+                    : success || status === 'CANCELLED'
+                      ? 'Tracking ended'
+                      : 'Periodic updates'}
+              {updated && ' · Last updated ' + updated}
+            </small>
+          </section>
+          <div className="track-left">
+            <section aria-live="polite" className={'current ' + tone}>
+              <h2>
+                <Icon />
+                {title}
               </h2>
-              <p className="mt-3 text-sm font-semibold text-[#101828]">
-                {visit ? booking.labName : booking.agentName ?? 'Assignment in progress'}
-              </p>
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-[#667085]">
-                <Clock className="h-3.5 w-3.5" />
-                {booking.appointmentDate} {booking.appointmentSlot}
-              </p>
+              {description}
+              {next && (
+                <p className="mt-2">
+                  <b>Next step</b> · {stages[next][0]}
+                </p>
+              )}
+              <small>
+                {day} · {windowLabel}
+                {status === 'AGENT_EN_ROUTE' && booking.agentEta && ' · ETA ' + booking.agentEta}
+              </small>
+              {timestamps.has(status) && (
+                <small>Status updated {date(timestamps.get(status))}</small>
+              )}
+              {ready && (
+                <Link
+                  to="/account/reports"
+                  className="mt-3 inline-block rounded-xl bg-[#ffcc00] px-4 py-2 font-bold text-slate-900"
+                >
+                  View reports
+                </Link>
+              )}
+            </section>
+            <section className="timeline">
+              <h2>
+                <ClipboardList />
+                Collection &amp; Lab Timeline
+              </h2>
+              <div className="mb-3 flex items-center gap-3 text-xs">
+                <progress
+                  className="h-2 min-w-0 flex-1 accent-emerald-600"
+                  value={completed}
+                  max={timeline.length}
+                />
+                {completed} of {timeline.length} {index < 0 ? 'recorded ' : ''}stages complete
+              </div>
+              <ol>
+                {timeline.map((key, i) => {
+                  const [label, Symbol, detail] = stages[key];
+                  const done = i < completed;
+                  const active = key === status;
+                  return (
+                    <li
+                      key={key}
+                      aria-current={active ? 'step' : undefined}
+                      className={done ? 'done' : active ? 'active ' + tone : ''}
+                    >
+                      <i>{done ? <Check /> : <Symbol />}</i>
+                      <div>
+                        <strong>{label}</strong>
+                        {active && <p>{detail}</p>}
+                        {(done || active) && timestamps.has(key) && (
+                          <small>{date(timestamps.get(key))}</small>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          </div>
+          <div className="track-right">
+            <section className="professional">
+              <h2>
+                {visit ? <Building2 /> : <UserCheck />}
+                {visit ? 'Laboratory visit' : 'Collection professional'}
+              </h2>
+              {visit ? (
+                <b>{booking.labName}</b>
+              ) : agentName ? (
+                <div className="flex items-center gap-3">
+                  <b className="grid size-11 shrink-0 place-items-center rounded-full bg-amber-100 text-yellow-900">
+                    {agentName
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((word) => word[0])
+                      .join('')
+                      .toUpperCase()}
+                  </b>
+                  <div>
+                    <b>{agentName}</b>
+                    <small>Assigned collection professional</small>
+                  </div>
+                </div>
+              ) : issue || ready || index >= 6 ? (
+                'No professional listed.'
+              ) : (
+                'Your professional’s details will appear here once assigned.'
+              )}
+              <small>
+                {day} · {windowLabel}
+              </small>
               {!visit && !booking.requiresCollectionOtp && booking.status === 'AGENT_ARRIVED' && (
-                <button type="button" className="mt-3 rounded-xl bg-[#FFC700] px-4 py-2 font-semibold"
+                <button
+                  type="button"
+                  className="mt-3 rounded-xl bg-[#FFC700] px-4 py-2 font-semibold"
                   onClick={async () => {
-                    if (pin) { setPin(''); return; }
+                    if (pin) {
+                      setPin('');
+                      return;
+                    }
                     try {
-                      const result = await customerApiClient.post<{pin:string}>('/customer/collection-pin/reveal');
+                      const result = await customerApiClient.post<{ pin: string }>(
+                        '/customer/collection-pin/reveal',
+                      );
                       setPin(result.pin);
-                    } catch { setPin('Unable to load PIN. Tap to clear.'); }
-                  }}>{pin || 'Reveal collection PIN'}</button>
+                    } catch {
+                      setPin('Unable to load PIN. Tap to clear.');
+                    }
+                  }}
+                >
+                  {pin || 'Reveal collection PIN'}
+                </button>
               )}
               {agentLocation && (
                 <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E7EC]">
                   <div className="flex items-center justify-between bg-[#F8F9FB] px-3 py-2 text-[11px] font-semibold text-[#101828]">
-                    <span>Live Location ({agentLocation.agentName})</span>
+                    <span>Last reported location ({agentLocation.agentName})</span>
                     <span className="text-[#15803D]">
                       Updated {new Date(agentLocation.updatedAt).toLocaleTimeString('en-IN')}
                     </span>
                   </div>
                   <iframe
-                    title="Collection Agent Live Location"
+                    title="Collection Agent Last reported location"
                     src={`https://www.openstreetmap.org/export/embed.html?bbox=${agentLocation.lng - 0.012},${
                       agentLocation.lat - 0.012
                     },${agentLocation.lng + 0.012},${agentLocation.lat + 0.012}&layer=mapnik&marker=${
@@ -211,49 +511,66 @@ export const TrackBookingPage: React.FC = () => {
                   />
                 </div>
               )}
-            </div>
-
-            <div className="rounded-2xl border border-[#E4E7EC] bg-[#FFF9E5] p-6">
-              <h3 className="flex items-center gap-2 text-base font-bold text-[#101828]">
-                <MapPin className="h-5 w-5 text-[#A16207]" />
-                {visit ? 'Laboratory' : 'Collection Address'}
-              </h3>
-              <p className="mt-2 text-sm text-[#344054]">{visit ? booking.labName : booking.addressLabel}</p>
-              <p className="mt-3 flex items-center gap-1.5 text-xs text-[#15803D]">
-                <ShieldCheck className="h-4 w-4" />
-                {visit
-                  ? 'Check in at the laboratory.'
-                  : booking.requiresCollectionOtp
-                    ? 'When the agent arrives, check your registered mobile for a six-digit OTP. Share it only after sample collection.'
-                    : 'Share your pickup OTP or collection PIN only after sample collection.'}
-              </p>
-              {booking.smsLifecycle ? (
-                <div className="mt-3 space-y-1 border-t border-[#FDE68A] pt-3 text-[11px] text-[#475467]">
-                  <p className="font-bold text-[#101828]">SMS Updates (Sender: PATHLI)</p>
-                  <p>
-                    Booking Confirmation:{' '}
-                    {booking.smsLifecycle.confirmationSentAt
-                      ? `Sent ${new Date(booking.smsLifecycle.confirmationSentAt).toLocaleString('en-IN')}`
-                      : 'Pending / In-App'}
-                  </p>
-                  {booking.smsLifecycle.rescheduledSentAt ? (
-                    <p>
-                      Reschedule Alert:{' '}
-                      {new Date(booking.smsLifecycle.rescheduledSentAt).toLocaleString('en-IN')}
-                    </p>
-                  ) : null}
-                  {booking.smsLifecycle.reportDeliveredSentAt ? (
-                    <p className="font-semibold text-[#15803D]">
-                      Report Ready SMS:{' '}
-                      {new Date(booking.smsLifecycle.reportDeliveredSentAt).toLocaleString('en-IN')}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
+            </section>
+            {!visit && (
+              <>
+                <section>
+                  <h2>
+                    <MapPin />
+                    Collection address
+                  </h2>
+                  <address className="not-italic">
+                    {booking.addressLabel || 'Address unavailable'}
+                    {booking.locality && <div>{booking.locality}</div>}
+                  </address>
+                  <small>
+                    {day} · {windowLabel}
+                  </small>
+                </section>
+                <section className="security">
+                  <h2>
+                    <ShieldCheck />
+                    OTP verification
+                  </h2>
+                  {booking.pickupOtpVerifiedAt
+                    ? 'Pickup verified ' + date(booking.pickupOtpVerifiedAt)
+                    : status === 'CANCELLED'
+                      ? 'This booking is cancelled. Do not share a code.'
+                      : booking.requiresCollectionOtp
+                        ? 'When your professional marks arrival, we send a pickup OTP to your registered mobile.'
+                        : 'Your professional can request a pickup OTP at arrival or verify your collection PIN.'}
+                  {!booking.pickupOtpVerifiedAt &&
+                    status !== 'CANCELLED' &&
+                    ' Share it only after sample collection, in person with your assigned professional. Never share it over a call or message.'}
+                </section>
+              </>
+            )}
+            <Notifications sms={booking.smsLifecycle} />
+            <section>
+              <h2>
+                <FlaskConical />
+                Booking details
+              </h2>
+              {booking.packageName && <p>{booking.packageName}</p>}
+              <b>Tests ({booking.items.length})</b>
+              <p>{booking.items.map((item) => item.name).join(', ')}</p>
+              <div className="my-2 border-y py-2">
+                <b>{formatInr(booking.totalPaise)}</b>{' '}
+                {booking.paymentStatus && ' · Payment ' + booking.paymentStatus.toLowerCase()}
+              </div>
+              {visit ? 'Laboratory visit' : 'Home collection'} · {day} · {windowLabel}
+              <small>Booked {date(booking.createdAt)}</small>
+              {!ready && !issue && <small>Report not yet available</small>}
+              <Link
+                to={'/account/bookings/' + booking.id}
+                className="mt-2 inline-block font-bold underline"
+              >
+                Booking details
+              </Link>
+            </section>
           </div>
         </div>
       </div>
     </MainLayout>
   );
-};
+}

@@ -10,11 +10,11 @@ import './hero.css';
 import { CarouselIndicators } from './CarouselIndicators';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/authStore';
-import { HeroSlide } from './HeroSlide';
+
 import { HERO_SLIDES } from './heroSlidesConfig';
 import { QuickAccess } from './QuickAccess';
 
-const AUTOPLAY_INTERVAL_MS = 4500;
+const AUTOPLAY_INTERVAL_MS = 5500;
 
 export function HeroCarousel() {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -23,6 +23,9 @@ export function HeroCarousel() {
   const [interacting, setInteracting] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
   const [collectionOpen, setCollectionOpen] = useState(false);
+  const [loaded, setLoaded] = useState<Record<number, boolean>>({});
+  const [hover, setHover] = useState(false);
+  const swiped = useRef(false);
   const swipeStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -46,13 +49,15 @@ export function HeroCarousel() {
     setActiveIndex((idx) => (idx + delta + HERO_SLIDES.length) % HERO_SLIDES.length);
 
   useEffect(() => {
-    if (reducedMotion || userPaused || interacting || !tabVisible || collectionOpen) return;
+    if (hover || reducedMotion || userPaused || interacting || !tabVisible || collectionOpen)
+      return;
     const timer = window.setInterval(() => stepSlide(1), AUTOPLAY_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [reducedMotion, userPaused, interacting, tabVisible, collectionOpen]);
+  }, [hover, activeIndex, reducedMotion, userPaused, interacting, tabVisible, collectionOpen]);
 
   const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    swiped.current = false;
     swipeStartX.current = event.clientX;
     setInteracting(true);
   };
@@ -63,6 +68,7 @@ export function HeroCarousel() {
     swipeStartX.current = null;
     setInteracting(false);
     if (Math.abs(delta) > 45) {
+      swiped.current = true;
       stepSlide(delta < 0 ? 1 : -1);
     }
   };
@@ -87,21 +93,33 @@ export function HeroCarousel() {
   };
 
   const signedIn = useAuthStore((s) => s.isAuthenticated && !!s.user);
-  const currentSlide = HERO_SLIDES[activeIndex] ?? HERO_SLIDES[0];
+  // Keep both artwork and hotspots on the last ready slide while a request is pending.
+  const [previous, setPrevious] = useState(0);
+  const shown = loaded[activeIndex] === undefined ? previous : activeIndex;
+  useEffect(() => {
+    setPrevious(shown);
+  }, [shown]);
+  const currentSlide = HERO_SLIDES[shown] ?? HERO_SLIDES[0];
 
   return (
     <div className="home-hero relative isolate w-full">
-      <div
-        aria-hidden="true"
-        className="hero-backdrop"
-        style={{ backgroundImage: 'url(' + currentSlide.image.src + ')' }}
-      />
       <section
         role="region"
         aria-roledescription="carousel"
         aria-label="Pathline Diagnostics highlights"
         aria-keyshortcuts="ArrowLeft ArrowRight Space"
         tabIndex={0}
+        onPointerEnter={(e) => setHover(e.pointerType === 'mouse')}
+        onPointerLeave={() => {
+          setHover(false);
+          handlePointerCancel();
+        }}
+        onClickCapture={(e) => {
+          if (swiped.current && e.detail) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
@@ -112,28 +130,47 @@ export function HeroCarousel() {
         className="hero-stage relative outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC400]"
         style={{ touchAction: 'pan-y' }}
       >
-        <div
-          key={currentSlide.id}
-          role="group"
-          aria-roledescription="slide"
-          aria-label={`${activeIndex + 1} of ${HERO_SLIDES.length}`}
-          className="animate-hero-slide-enter relative aspect-[1717/916] w-full"
-        >
-          <HeroSlide slide={currentSlide} prioritizeImage={activeIndex === 0} />
-        </div>
-        <div className="hero-actions">
-          <p className="w-full text-center font-heading text-sm font-bold text-slate-900 md:hidden">
-            {currentSlide.image.alt.split('.')[0]}
-          </p>
-          {'actions' in currentSlide &&
-            currentSlide.actions?.map(({ label, left, top, width }) => {
+        <div className="hero-art">
+          {HERO_SLIDES.map(({ image, id }, i) => (
+            <img
+              key={id}
+              src={image.src}
+              alt={image.alt}
+              draggable={false}
+              srcSet={
+                image.src.replace('/upload/', '/upload/w_960,c_limit/') +
+                ' 960w, ' +
+                image.src +
+                ' 2091w'
+              }
+              sizes="(max-width: 600px) 100vw, 2091px"
+              loading="eager"
+              {...{ fetchpriority: i === 0 ? 'high' : 'low' }}
+              aria-hidden={shown !== i}
+              onLoad={() => setLoaded((old) => ({ ...old, [i]: true }))}
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (img.srcset) {
+                  img.removeAttribute('srcset');
+                  img.src = image.src;
+                } else setLoaded((old) => ({ ...old, [i]: false }));
+              }}
+              className={
+                'absolute inset-0 w-full h-full object-cover motion-safe:transition-opacity motion-safe:duration-500 ' +
+                (i === shown && loaded[i] !== false ? 'opacity-100' : 'opacity-0')
+              }
+            />
+          ))}
+          <div className={loaded[shown] === false ? 'hero-actions failed' : 'hero-actions'}>
+            {loaded[shown] === false && <strong>{currentSlide.image.alt}</strong>}
+            {currentSlide.actions?.map(({ label, left, top, width }) => {
               const props = {
                 'aria-label': label,
                 className:
                   'hero-action rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500',
-                style: { '--x': left + '%', '--y': top, '--w': width + '%' } as CSSProperties,
+                style: { '--x': left + '%', '--y': top + '%', '--w': width + '%' } as CSSProperties,
               };
-              if (label === 'Book Home Collection') {
+              if (label.endsWith('Home Collection')) {
                 return (
                   <button
                     key={label}
@@ -141,7 +178,7 @@ export function HeroCarousel() {
                     {...props}
                     onClick={() => setCollectionOpen(true)}
                   >
-                    <span className="md:sr-only">{label}</span>
+                    <span className="action-label">{label}</span>
                   </button>
                 );
               }
@@ -155,18 +192,14 @@ export function HeroCarousel() {
                     : '/packages';
               return (
                 <Link key={label} {...props} to={to}>
-                  <span className="md:sr-only">{label}</span>
+                  <span className="action-label">{label}</span>
                 </Link>
               );
             })}
+          </div>
         </div>
-
         <div className="hero-dots mx-auto w-fit rounded-full bg-white/80 px-2">
-          <CarouselIndicators
-            slides={HERO_SLIDES}
-            activeIndex={activeIndex}
-            onSelect={setActiveIndex}
-          />
+          <CarouselIndicators slides={HERO_SLIDES} activeIndex={shown} onSelect={setActiveIndex} />
         </div>
 
         <span className="sr-only">

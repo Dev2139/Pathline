@@ -171,6 +171,7 @@ export function App() {
   const setSession = useAuthStore((state) => state.setSession);
   const logout = useAuthStore((state) => state.logout);
   const accessToken = useAuthStore((state) => state.accessToken);
+  const [trackingSocket, setTrackingSocket] = React.useState<ReturnType<typeof io>>();
   const hasStoredUser = useAuthStore((state) => Boolean(state.user));
 
   useEffect(() => {
@@ -249,6 +250,7 @@ export function App() {
     const socketUrl = apiBaseUrl.replace(/\/api\/v1\/?$/, '');
     if (!socketUrl.startsWith('http') || socketUrl.includes('.vercel.app')) return undefined;
     const socket = io(socketUrl, { withCredentials: true });
+    setTrackingSocket(socket);
     socket.on('catalog:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['tests'] });
       void queryClient.invalidateQueries({ queryKey: ['test'] });
@@ -320,7 +322,7 @@ export function App() {
               <Route path="/booking/:draftId" element={<BookingFlowPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/booking-success/:id" element={<BookingSuccessPage />} />
-              <Route path="/track/:id" element={<TrackBookingPage />} />
+              <Route path="/track/:id" element={<TrackBookingPage socket={trackingSocket} />} />
               <Route path="/prescription/upload" element={<PrescriptionUploadPage />} />
 
               <Route path="/account" element={<AccountOverviewPage />} />

@@ -25,19 +25,19 @@ describe('HeroCarousel & HERO_SLIDES', () => {
     );
 
     expect(html).toContain('Pathline Diagnostics highlights');
-    expect(html).toContain('aspect-[1717/916] w-full');
-    expect(html).toContain('aria-label="Explore Packages"');
+    expect(html).toContain('hero-art');
+    expect(html).toContain('aria-label="Book a Test"');
     expect(html).not.toContain('Chat on WhatsApp');
     expect(HERO_SLIDES.map((slide) => slide.id)).toEqual([
-      'world-class-diagnostics',
+      'advanced-diagnostics',
       'doorstep-care',
       'pathline-lab',
+      'world-class-diagnostics',
       'precision-testing',
-      'advanced-diagnostics',
     ]);
     expect(html).toContain('hero-quick-access');
     expect(html).toContain('md:divide-y');
-    expect(html).toContain('object-contain');
+    expect(html).not.toContain('hero-backdrop');
     expect(html).toContain(HERO_SLIDES[0].image.src);
     expect(html).toContain('loading="eager"');
     expect(html.indexOf('</section>')).toBeLessThan(html.indexOf('aria-label="Quick Access"'));
@@ -46,7 +46,7 @@ describe('HeroCarousel & HERO_SLIDES', () => {
     expect(html).toContain('My Reports');
     expect(html).toContain('Nearby Labs');
     expect(html).toContain('role="tab"');
-    expect(html).toContain('animate-qa-icon');
+    expect(html).toContain('fetchpriority="high"');
     expect(html).not.toContain('Previous hero banner');
     expect(html).not.toContain('Next hero banner');
   });

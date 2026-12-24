@@ -187,6 +187,12 @@ interface BackendLab {
 }
 
 interface BackendBooking {
+  city?: string;
+  state?: string;
+  pincode?: string;
+  packageSnapshot?: { name?: string };
+  updatedAt?: string;
+  statusHistory?: Array<{ to: string; timestamp: string }>;
   dedicatedAgentUserId?: string;
   collectionMethod?: 'HOME' | 'LAB_VISIT';
   _id: string;
@@ -478,9 +484,15 @@ function mapBooking(b: BackendBooking): CustomerBooking {
     patientName: b.patientName,
     labName: b.laboratoryName,
     addressLabel: b.addressSummary,
+    locality: [b.city, b.state, b.pincode]
+      .filter((part) => part && !b.addressSummary?.toLowerCase().includes(part.toLowerCase()))
+      .join(', '),
+    packageName: b.packageSnapshot?.name,
     items: b.testsSummary.map((name) => ({ name, pricePaise: b.totalPaise })),
     totalPaise: b.totalPaise,
     collectionMethod: b.collectionMethod,
+    updatedAt: b.updatedAt,
+    statusHistory: b.statusHistory?.map(({ to, timestamp }) => ({ to, timestamp })),
     requiresCollectionOtp: Boolean(b.dedicatedAgentUserId),
     agentName: b.assignedAgentName,
     pickupOtpVerifiedAt: b.pickupOtpVerifiedAt,
