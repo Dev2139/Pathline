@@ -120,8 +120,9 @@ export const RoleWorkspacePortal: React.FC<{
     if (expectedScope === 'super-admin') {
       return clean.replace(/^\//, '') || 'super-admin/dashboard';
     }
-    const prefixRegex = new RegExp(`^/${expectedScope}/(?:[^/]+/)?`);
-    const rest = clean.replace(prefixRegex, '');
+    const urlPrefix = expectedScope === 'agent' ? 'collection' : expectedScope;
+    const prefixRegex = new RegExp(`^/${urlPrefix}/(?:[^/]+/)?`, 'i');
+    const rest = clean.replace(prefixRegex, '').replace(/^\/+/, '');
     if (expectedScope === 'admin' && ['analytics','control-tower'].includes(rest)) return 'dashboard';
     return rest || 'dashboard';
   }, [expectedScope, location.pathname]);
@@ -422,7 +423,27 @@ export const RoleWorkspacePortal: React.FC<{
               label: expectedScope === 'admin' ? 'Admin' : portalSubtitle,
               onClick: () => navigate(`${basePrefix}/dashboard`),
             },
-            { label: normalizedSection.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) },
+            {
+              label:
+                expectedScope === 'agent'
+                  ? ({
+                      dashboard: 'Dashboard',
+                      assignments: 'Patient Queue',
+                      'register-order': 'Register & Book Order',
+                      earnings: 'Earnings & Payouts',
+                      awards: 'Awards & 3-Tier Milestones',
+                      documents: 'SOP Documents',
+                      profile: 'Profile & Coverage PINs',
+                      faq: 'FAQ Guide',
+                      support: 'Live Support Desk',
+                      notifications: 'Notifications',
+                      history: 'Completed History',
+                      routes: 'Route Planner',
+                      samples: 'Sample Custody',
+                      handover: 'Lab Handover',
+                    }[normalizedSection.split('/')[0] ?? 'dashboard'] ?? 'Dashboard')
+                  : normalizedSection.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+            },
           ];
 
   const dedicatedOrigin = getPortalOrigin(expectedScope);

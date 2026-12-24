@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -16,23 +16,81 @@ import { useAgentSocket } from '../hooks/useAgentSocket';
 import { useBackgroundLocation } from '../hooks/useBackgroundLocation';
 import { agentPortalService, formatInr } from '../services/agentPortalService';
 import type { AgentAvailability } from '../types/agent';
-import { AgentAwardsView } from '../components/agent/AgentAwardsView';
 import { AgentDashboardView } from '../components/agent/AgentDashboardView';
-import { AgentFaqView, SopDocumentsView } from '../components/agent/AgentDocumentsFaqView';
-import { AgentEarningsView } from '../components/agent/AgentEarningsView';
-import { AgentProfileView } from '../components/agent/AgentProfileView';
-import { AgentRoutePlannerView } from '../components/agent/AgentRoutePlannerView';
 import {
-  AgentNotificationsView,
   AgentSupportDeskModal,
-  AgentSupportDeskView,
 } from '../components/agent/AgentSupportAndNotifications';
 import { AgentFloatingSupport } from '../components/agent/AgentSupportActions';
-import { AssignmentExecutionView } from '../components/agent/AssignmentExecutionView';
-import { LabHandoverView } from '../components/agent/LabHandoverView';
-import { PatientQueueView } from '../components/agent/PatientQueueView';
-import { RegisterBookOrderView } from '../components/agent/RegisterBookOrderView';
-import { SampleCustodyView } from '../components/agent/SampleCustodyView';
+
+const AgentAwardsView = lazy(() =>
+  import('../components/agent/AgentAwardsView').then((m) => ({ default: m.AgentAwardsView })),
+);
+const AgentFaqView = lazy(() =>
+  import('../components/agent/AgentDocumentsFaqView').then((m) => ({ default: m.AgentFaqView })),
+);
+const SopDocumentsView = lazy(() =>
+  import('../components/agent/AgentDocumentsFaqView').then((m) => ({
+    default: m.SopDocumentsView,
+  })),
+);
+const AgentEarningsView = lazy(() =>
+  import('../components/agent/AgentEarningsView').then((m) => ({ default: m.AgentEarningsView })),
+);
+const AgentProfileView = lazy(() =>
+  import('../components/agent/AgentProfileView').then((m) => ({ default: m.AgentProfileView })),
+);
+const AgentRoutePlannerView = lazy(() =>
+  import('../components/agent/AgentRoutePlannerView').then((m) => ({
+    default: m.AgentRoutePlannerView,
+  })),
+);
+const AgentNotificationsView = lazy(() =>
+  import('../components/agent/AgentSupportAndNotifications').then((m) => ({
+    default: m.AgentNotificationsView,
+  })),
+);
+const AgentSupportDeskView = lazy(() =>
+  import('../components/agent/AgentSupportAndNotifications').then((m) => ({
+    default: m.AgentSupportDeskView,
+  })),
+);
+const AssignmentExecutionView = lazy(() =>
+  import('../components/agent/AssignmentExecutionView').then((m) => ({
+    default: m.AssignmentExecutionView,
+  })),
+);
+const LabHandoverView = lazy(() =>
+  import('../components/agent/LabHandoverView').then((m) => ({ default: m.LabHandoverView })),
+);
+const PatientQueueView = lazy(() =>
+  import('../components/agent/PatientQueueView').then((m) => ({ default: m.PatientQueueView })),
+);
+const RegisterBookOrderView = lazy(() =>
+  import('../components/agent/RegisterBookOrderView').then((m) => ({
+    default: m.RegisterBookOrderView,
+  })),
+);
+const SampleCustodyView = lazy(() =>
+  import('../components/agent/SampleCustodyView').then((m) => ({ default: m.SampleCustodyView })),
+);
+
+const AgentSectionSkeleton: React.FC = () => (
+  <div className="space-y-4 animate-pulse" role="status" aria-label="Loading section">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {[1, 2, 3, 4].map((i) => (
+        <div key={i} className="h-24 rounded-2xl border border-[#E4E7EC] bg-white p-4">
+          <div className="h-3 w-24 rounded bg-[#F2F4F7]" />
+          <div className="mt-3 h-7 w-16 rounded bg-[#E4E7EC]" />
+        </div>
+      ))}
+    </div>
+    <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 space-y-3">
+      <div className="h-5 w-48 rounded bg-[#E4E7EC]" />
+      <div className="h-12 w-full rounded-xl bg-[#F8FAFC]" />
+      <div className="h-12 w-full rounded-xl bg-[#F8FAFC]" />
+    </div>
+  </div>
+);
 
 export function CollectionAgentPortal({
   basePrefix,
@@ -618,7 +676,9 @@ export function CollectionAgentPortal({
 
   return (
     <div className="pb-20 lg:pb-0">
-      {renderSection()}
+      <Suspense fallback={<AgentSectionSkeleton />}>
+        {renderSection()}
+      </Suspense>
 
       <AgentSupportDeskModal
         open={Boolean(supportModalOpen)}

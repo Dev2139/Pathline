@@ -329,7 +329,7 @@ agentRouter.get('/dashboard', async (req, res, next) => {
         walletBalancePaise: wallet.walletBalancePaise,
       },
       summary: {
-        todayTarget: runtimeConfig.dailyCollectionTarget,
+        todayTarget: todayAssigned.length,
         todayAssigned: todayAssigned.length,
         todayCompleted: todayCompleted.length,
         pending: pendingList.length,
