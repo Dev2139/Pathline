@@ -54,6 +54,7 @@ const envSchema = z
       .default(defaultsToLiveSms ? 'false' : 'true')
       .transform((value) => value === 'true'),
     LAB_DROP_OTP_TEST_MODE: z.enum(['true','false']).default('false').transform(value => value === 'true'),
+    LAB_DROP_OTP_TEST_ALL_LABS: z.enum(['true','false']).default('false').transform(value => value === 'true'),
     LAB_DROP_OTP_TEST_MOBILE: z.string().trim().default(''),
     SMS_TEST_ALLOWED_PHONES: z.string().default(''),
     BHASH_USERNAME: z.string().trim().default('PathlineTran'),

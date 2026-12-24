@@ -3,7 +3,8 @@ import { env } from '../../config/env.js';
 import type { IBooking, ISample } from '../../models/Operations.js';
 
 export function usesTestReceiver(booking: { isInternalTest?: boolean }) {
-  return env.LAB_DROP_OTP_TEST_MODE && booking.isInternalTest === true;
+  const allLabs = env.LAB_DROP_OTP_TEST_ALL_LABS && env.NODE_ENV !== 'production';
+  return env.LAB_DROP_OTP_TEST_MODE && (booking.isInternalTest === true || allLabs);
 }
 
 // A verified receipt belongs to one collection, even if a specimen record is reused.
