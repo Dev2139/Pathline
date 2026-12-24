@@ -234,7 +234,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { key: 'rewards', label: 'Rewards, Wallets & Gifts', icon: Award },
       { key: 'activity-logs', label: 'Activity & Audit Logs', icon: Activity },
       { key: 'troubleshooting', label: 'Field Troubleshooting', icon: BookOpen },
-      { key: 'reports', label: 'Upload Reports (PDF)', icon: FileText },
+      { key: 'reports', label: 'Report Status & Delivery', icon: FileText },
       { key: 'samples', label: 'Sample Custody', icon: FlaskConical },
       { key: 'support', label: 'Patient Grievances & Queries', icon: HelpCircle },
       { key: 'inquiries', label: 'Support & Inquiries', icon: Headphones },
@@ -290,7 +290,7 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
         { key: 'super/rewards', label: 'Rewards, Wallets & Gifts', icon: Award },
         { key: 'super/audit-logs', label: 'Activity & Audit Logs', icon: Activity },
         { key: 'super/troubleshooting', label: 'Field Troubleshooting', icon: BookOpen },
-        { key: 'super/reports-quality', label: 'Upload Reports (PDF)', icon: FileText },
+        { key: 'super/reports-quality', label: 'Report Status & Delivery', icon: FileText },
         {
           key: 'super-admin/grievances',
           label: 'Patient Grievances & Queries',

@@ -101,6 +101,9 @@ export function useBookings() {
   const account = useAuthStore((s) => s.user?.id);
   return useQuery({
     queryKey: ['bookings', account],
+    refetchInterval: query => query.state.data?.some(
+      booking => !['CANCELLED', 'COMPLETED'].includes(booking.status),
+    ) ? 30_000 : false,
     gcTime: 0,
     staleTime: 25_000,
     queryFn: () => marketplaceService.getBookings(),

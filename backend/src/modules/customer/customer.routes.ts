@@ -8,9 +8,9 @@ import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { routeCollection, notifyCollectionTeam } from '../../services/dedicatedCollection.js';
 import { HealthPackageModel, TestModel } from '../../models/Catalogue.js';
-import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
+import { BookingModel, MedicalReportModel, SampleModel } from '../../models/Operations.js';
 import { SupportTicketModel } from '../../models/Finance.js';
-import { LaboratoryModel } from '../../models/Partner.js';
+import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { CityModel, ServiceAreaModel } from '../../models/Location.js';
 import {
   BookingPatientModel,
@@ -1385,7 +1385,29 @@ customerRouter.get('/bookings/:id', async (req, res, next) => {
       ],
     }).lean();
     if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
-    sendSuccess(req, res, booking);
+    const travelling = booking.collectionMethod !== 'LAB_VISIT' && booking.status === 'AGENT_EN_ROUTE';
+    const [agent, samples] = await Promise.all([
+      travelling && booking.assignedAgentId
+        ? CollectionAgentModel.findOne({ _id: booking.assignedAgentId, approvalStatus: 'APPROVED' })
+            .select('fullName lastLocation').lean()
+        : null,
+      SampleModel.find({ bookingId: booking._id, bookingNumber: booking.bookingNumber })
+        .select('-_id sampleCode sampleType status collectedAt receivedAt updatedAt')
+        .sort({ createdAt: -1 }).lean(),
+    ]);
+    const point = agent?.lastLocation;
+    const age = Date.now() - (point?.updatedAt?.getTime() ?? 0);
+    const agentLocation = point && point.bookingNumber === booking.bookingNumber &&
+      age >= 0 && age < 120_000 && Number.isFinite(point.lat) && Number.isFinite(point.lng)
+      ? { lat: point.lat, lng: point.lng, updatedAt: point.updatedAt }
+      : undefined;
+    res.setHeader('Cache-Control', 'private, no-store');
+    sendSuccess(req, res, {
+      ...booking,
+      assignedAgentName: agent?.fullName || booking.assignedAgentName,
+      agentLocation,
+      samples,
+    });
   } catch (err) {
     next(err);
   }

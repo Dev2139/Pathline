@@ -5,12 +5,15 @@ import { CheckCircle2, MapPin } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { EmptyState, LoadingSkeleton, YellowButton } from '../components/ui/Primitives';
 import { marketplaceService } from '../services/marketplaceService';
+import { useAuthStore } from '../stores/authStore';
 
 export const BookingSuccessPage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const account = useAuthStore(s => s.user?.id);
   const { data: booking, isLoading } = useQuery({
-    queryKey: ['booking', id],
+    queryKey: ['booking', id, account],
+    gcTime: 0,
     queryFn: () => marketplaceService.getBookingById(id),
     enabled: Boolean(id),
   });

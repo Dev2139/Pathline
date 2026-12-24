@@ -267,6 +267,7 @@ export function App() {
       void queryClient.invalidateQueries({ queryKey: ['sa', 'settings'] });
     });
     socket.on('booking:updated', () => {
+      void queryClient.invalidateQueries({ queryKey: ['reports'] });
       void queryClient.invalidateQueries({ queryKey: ['bookings'] });
       void queryClient.invalidateQueries({ queryKey: ['booking'] });
       void queryClient.invalidateQueries({ queryKey: ['lab'] });

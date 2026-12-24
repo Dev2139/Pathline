@@ -46,7 +46,7 @@ export const LAB_TAB_TITLES: Record<LabNavTab, string> = {
   processing: 'Test Processing',
   results: 'Result Entry',
   approvals: 'Clinical Report Approvals',
-  published: 'Published Reports',
+  published: 'Reports & PDF Upload',
   quality: 'Quality Control & CAPA',
   sla: 'SLA & Escalations',
   analytics: 'Laboratory Analytics',
@@ -259,7 +259,7 @@ export function buildLabNavGroups(role: string | undefined, badges?: LabNavBadge
         ...(canRoleAccessLabSection(role, 'approvals')
           ? [{ key: 'approvals', label: 'Report Approvals', icon: ClipboardCheck, badge: badges?.approvals || undefined }]
           : []),
-        { key: 'published', label: 'Published Reports', icon: FileCheck2 },
+        { key: 'published', label: 'Reports & PDF Upload', icon: FileCheck2 },
       ],
     },
     {

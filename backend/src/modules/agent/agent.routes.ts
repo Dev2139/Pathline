@@ -1220,19 +1220,12 @@ agentRouter.post('/heartbeat', async (req, res, next) => {
       lastSeenAt: now,
     };
     if (typeof body.lat === 'number' && typeof body.lng === 'number') {
-      $set.lastLocation = {
-        lat: body.lat,
-        lng: body.lng,
-        accuracyMeters: body.accuracyMeters,
-        updatedAt: now,
-      };
+      // Heartbeats can repeat cached coordinates. Only /location records a fresh booking fix.
       $set.dispatchLocation = {
         type: 'Point',
         coordinates: [body.lng, body.lat],
         updatedAt: now,
       };
-    } else {
-      $set['lastLocation.updatedAt'] = now;
     }
     await CollectionAgentModel.findByIdAndUpdate(principal.agentId, { $set });
     sendSuccess(req, res, { heartbeatAt: now.toISOString() });
@@ -1629,7 +1622,7 @@ agentRouter.post('/location', async (req, res, next) => {
           updatedAt: new Date(updatedAt),
         },
       },
-    }).catch(() => null);
+    });
 
     emitSyncEvent(
       'location:updated',

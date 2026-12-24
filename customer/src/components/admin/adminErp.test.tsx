@@ -171,7 +171,7 @@ describe('Admin & Super Admin ERP navigation & views', () => {
       'All Activity &amp; Audit Logs',
     );
     expect(renderInPortal(<AdminPortalWorkspace routePath="super-admin/reports" />)).toContain(
-      'Upload Reports (PDF)',
+      'Report Status &amp; Delivery',
     );
 
     expect(renderInPortal(<AdminPortalWorkspace routePath="super-admin/website-sliders" />)).toContain(

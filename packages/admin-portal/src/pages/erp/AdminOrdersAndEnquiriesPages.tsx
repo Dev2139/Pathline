@@ -1431,6 +1431,7 @@ export const ReportVaultErpPage: React.FC = () => {
   const { data: reports = [], isLoading } = useQuery({
     queryKey: ['admin', 'reports'],
     queryFn: adminApi.getReports,
+    refetchInterval: 30_000,
   });
 
   const resendMutation = useMutation({
@@ -1460,10 +1461,11 @@ export const ReportVaultErpPage: React.FC = () => {
         <div>
           <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#101828]">
             <FileText className="h-6 w-6 text-[#047857]" />
-            Upload Reports (PDF)
+            Report Status &amp; Delivery
           </h1>
           <p className="text-xs text-[#667085]">
-            Monitor lab report publication versions and trigger patient SMS/App delivery notifications (PHI payload protected).
+            The assigned lab accepts the sample and uploads the PDF. A lab owner or signatory
+            approves and publishes it. Track progress here and resend published report alerts.
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-xs font-bold text-[#047857]">

@@ -169,6 +169,9 @@ export function CollectionAgentPortal({
     },
   });
 
+  const travellingBooking = assignmentsQ.data?.find(
+    assignment => assignment.isAssignedToMe && assignment.status === 'AGENT_EN_ROUTE',
+  )?.bookingNumber;
   const gps = useBackgroundLocation(
     agentId,
     availability,
@@ -178,12 +181,22 @@ export function CollectionAgentPortal({
           lat: pt.lat,
           lng: pt.lng,
           accuracyMeters: pt.accuracy,
-          bookingNumber: dashboardQ.data?.nextAssignment?.bookingNumber,
+          bookingNumber: travellingBooking,
         })
         .catch(() => undefined);
     },
     () => undefined,
   );
+
+  useEffect(() => {
+    if (!travellingBooking || availability !== 'ONLINE') return;
+    gps.refreshNow();
+    // A stationary device may not trigger watchPosition again before the fix expires.
+    const timer = window.setInterval(() => {
+      if (!document.hidden) gps.refreshNow();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [travellingBooking, availability, gps.refreshNow]);
 
   const heartbeat = useAgentHeartbeat(
     agentId,

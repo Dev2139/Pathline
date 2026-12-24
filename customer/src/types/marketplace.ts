@@ -462,6 +462,15 @@ export interface SavedAddress {
 }
 
 export interface CustomerBooking {
+  agentLocation?: { lat: number; lng: number; updatedAt: string };
+  samples?: Array<{
+    sampleCode: string;
+    sampleType: string;
+    status: 'LABEL_GENERATED' | 'COLLECTED' | 'IN_TRANSIT' | 'RECEIVED' | 'ACCEPTED' | 'REJECTED';
+    collectedAt?: string;
+    receivedAt?: string;
+    updatedAt?: string;
+  }>;
   locality?: string;
   packageName?: string;
   updatedAt?: string;

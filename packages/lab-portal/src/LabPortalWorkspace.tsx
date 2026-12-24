@@ -42,12 +42,14 @@ export const LabPortalWorkspace: React.FC<{ activeTab: LabNavTab }> = ({ activeT
   const samplesQ = useQuery({
     queryKey: ['lab', 'samples', staff.laboratoryId ?? staff.id],
     queryFn: () => api.getSamples(),
+    refetchInterval: 30_000,
     enabled: canSamples && activeTab === 'samples',
   });
 
   const reportsQ = useQuery({
     queryKey: ['lab', 'reports', staff.laboratoryId ?? staff.id],
     queryFn: () => api.getReports(),
+    refetchInterval: 30_000,
     enabled: ['processing', 'results', 'approvals', 'published'].includes(activeTab),
   });
 

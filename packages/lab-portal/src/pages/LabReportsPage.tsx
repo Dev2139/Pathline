@@ -18,6 +18,7 @@ import { Button, SideDrawer } from '@pathline/shared-ui';
 import { useLabPortal } from '../context/LabPortalContext.js';
 import type { LabPrintReportResponse, LabReportDetailed } from '../services/labApi.js';
 import {
+  canRoleAccessLabSection,
   canRoleSignReports,
   formatIstDateTime,
   formatLabStatus,
@@ -305,7 +306,9 @@ export const LabReportsPage: React.FC<{
   loading: boolean;
   onRefresh: () => void;
 }> = ({ reports, loading, onRefresh }) => {
-  const { api } = useLabPortal();
+  const { api, staff } = useLabPortal();
+  const canUpload = canRoleAccessLabSection(staff.role, 'results');
+  const canPublish = canRoleSignReports(staff.role);
   const [confirmReport, setConfirmReport] = useState<LabReportDetailed | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
@@ -345,7 +348,7 @@ export const LabReportsPage: React.FC<{
         contentBase64: base64,
         isCorrection: report.status === 'PUBLISHED',
       });
-      toast.success(`Uploaded ${file.name} securely.`);
+      toast.success('Uploaded for review. A lab owner or signatory can now open Report Approvals.');
       onRefresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to upload report file');
@@ -384,10 +387,11 @@ export const LabReportsPage: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-xl font-extrabold text-[#101828]">
-            Published Reports &amp; Controlled Amendments
+            Reports &amp; PDF Upload
           </h1>
           <p className="text-xs text-[#667085]">
-            Access encrypted patient PDFs, print A4 diagnostic reports, and manage versioned amendments.
+            Match the booking number and test before uploading. A lab owner or signatory
+            must review and publish the report before the customer can download it.
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={onRefresh}>
@@ -429,7 +433,7 @@ export const LabReportsPage: React.FC<{
                   <Printer className="h-3.5 w-3.5" /> A4 Report View
                 </button>
 
-                <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-xs font-semibold text-[#101828] hover:border-[#FFCC00]">
+                {canUpload && <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3 text-xs font-semibold text-[#101828] hover:border-[#FFCC00]">
                   <Upload className="h-3.5 w-3.5 text-[#A16207]" />
                   <span>{uploadingId === r._id ? 'Uploading...' : 'Upload PDF'}</span>
                   <input
@@ -442,7 +446,7 @@ export const LabReportsPage: React.FC<{
                       if (f) void handleFileUpload(r, f);
                     }}
                   />
-                </label>
+                </label>}
 
                 {r.originalFileName ? (
                   <button
@@ -485,7 +489,7 @@ export const LabReportsPage: React.FC<{
                       Amend v{(r.version ?? 1) + 1}
                     </button>
                   </>
-                ) : (
+                ) : canPublish && ['AWAITING_CLINICAL_REVIEW', 'APPROVED'].includes(r.status) ? (
                   <button
                     type="button"
                     onClick={() => setConfirmReport(r)}
@@ -493,7 +497,7 @@ export const LabReportsPage: React.FC<{
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" /> Publish
                   </button>
-                )}
+                ) : null}
               </div>
             </div>
           ))}

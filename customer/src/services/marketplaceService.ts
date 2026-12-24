@@ -187,6 +187,8 @@ interface BackendLab {
 }
 
 interface BackendBooking {
+  agentLocation?: CustomerBooking['agentLocation'];
+  samples?: CustomerBooking['samples'];
   city?: string;
   state?: string;
   pincode?: string;
@@ -495,6 +497,8 @@ function mapBooking(b: BackendBooking): CustomerBooking {
     statusHistory: b.statusHistory?.map(({ to, timestamp }) => ({ to, timestamp })),
     requiresCollectionOtp: Boolean(b.dedicatedAgentUserId),
     agentName: b.assignedAgentName,
+    agentLocation: b.agentLocation,
+    samples: b.samples,
     pickupOtpVerifiedAt: b.pickupOtpVerifiedAt,
     dropoffOtpVerifiedAt: b.dropoffOtpVerifiedAt,
     smsLifecycle: b.smsLifecycle,

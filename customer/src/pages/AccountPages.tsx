@@ -178,10 +178,14 @@ export const AccountBookingsPage: React.FC = () => {
 };
 
 export const AccountBookingDetailsPage: React.FC = () => {
+  const account = useAuthStore(s => s.user?.id);
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: booking } = useQuery({
-    queryKey: ['booking', id],
+    queryKey: ['booking', id, account],
+    gcTime: 0,
+    refetchInterval: query => query.state.data && !['CANCELLED', 'COMPLETED'].includes(query.state.data.status)
+      ? 30_000 : false,
     queryFn: () => marketplaceService.getBookingById(id),
   });
 

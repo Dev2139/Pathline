@@ -266,8 +266,17 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         else if (dispatch)
           await post(admin, 'admin/bookings/' + id + '/assign', { agentId: agent }).expect(200);
         else await post(collector, assignment + '/accept').expect(200);
-        for (const nextStatus of ['AGENT_EN_ROUTE', 'AGENT_ARRIVED'])
-          await post(collector, assignment + '/status', { nextStatus }).expect(200);
+        await post(collector, assignment + '/status', { nextStatus: 'AGENT_EN_ROUTE' }).expect(200);
+        const track = 'customer/bookings/' + id;
+        const point = { lat: 30.32, lng: 78.03 };
+        await post(collector, 'agent/location', { ...point, bookingNumber: 'other' }).expect(200);
+        expect((await get(customer, track).expect(200)).body.data.agentLocation).toBeUndefined();
+        await post(collector, 'agent/location', { ...point, bookingNumber: booking.bookingNumber }).expect(200);
+        await post(collector, 'agent/heartbeat', point).expect(200);
+        expect((await get(customer, track).expect(200)).body.data.agentLocation).toMatchObject(point);
+        await get(outsider, track).expect(404);
+        await post(collector, assignment + '/status', { nextStatus: 'AGENT_ARRIVED' }).expect(200);
+        expect((await get(customer, track).expect(200)).body.data.agentLocation).toBeUndefined();
         await post(collector, assignment + '/status', { nextStatus: 'PATIENT_VERIFIED' }).expect(
           400,
         );
@@ -308,6 +317,9 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
           nextStatus: 'SAMPLE_IN_TRANSIT',
         });
         expect(transit.status, transit.body.error?.message).toBe(200);
+        const tracked = (await get(customer, track).expect(200)).body.data.samples[0];
+        expect(tracked.status).toBe('IN_TRANSIT');
+        expect(tracked).not.toHaveProperty('custodyEvents');
       }
       const sample = await SampleModel.findOne({ bookingId: id }).orFail();
       const custody = 'laboratory/samples/' + sample._id + '/custody';
@@ -332,6 +344,8 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       }
       for (const action of dispatch ? ['ACCEPT'] : ['RECEIVE', 'ACCEPT'])
         await post(laboratory, custody, { action }).expect(200);
+      const accepted = (await get(customer, 'customer/bookings/' + id).expect(200)).body.data.samples[0];
+      expect(accepted).toMatchObject({ sampleCode: sample.sampleCode, status: 'ACCEPTED' });
       if (method === 'HOME')
         expect((await EarningTransactionModel.findOne({ bookingId: id }).orFail()).totalPaise).toBe(
           4000,

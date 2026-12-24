@@ -173,17 +173,18 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
   } = useQuery({
     queryKey: ['booking', id, user],
     queryFn: () => marketplaceService.getBookingById(id),
-    staleTime: 15000,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
     retry: (count, error) =>
       count < 1 && ![400, 401, 403, 404, 410].includes((error as { status?: number }).status ?? 0),
     refetchInterval: (q) =>
       [400, 401, 403, 404, 410].includes(
         (q.state.error as { status?: number } | null)?.status ?? 0,
       ) ||
-      !q.state.data ||
-      ['COMPLETED', 'CANCELLED'].includes(q.state.data.status)
+      ['COMPLETED', 'CANCELLED'].includes(q.state.data?.status ?? '')
         ? false
-        : 30000,
+        : q.state.data?.status === 'AGENT_EN_ROUTE' ? 10_000 : 30_000,
   });
   useEffect(() => {
     const sync = () => setConnected(Boolean(socket?.connected));
@@ -202,43 +203,6 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
     const timeout = window.setTimeout(() => setPin(''), 30000);
     return () => window.clearTimeout(timeout);
   }, [pin]);
-  const [agentLocation, setAgentLocation] = useState<{
-    lat: number;
-    lng: number;
-    agentName: string;
-    updatedAt: string;
-  } | null>(null);
-
-  useEffect(() => {
-    setAgentLocation(null);
-    if (
-      !booking?.bookingNumber ||
-      booking.collectionMethod === 'LAB_VISIT' ||
-      booking.status !== 'AGENT_EN_ROUTE'
-    )
-      return;
-    if (!socket) return;
-    const receive = (payload: {
-      bookingNumber?: string | null;
-      lat: number;
-      lng: number;
-      agentName: string;
-      updatedAt: string;
-    }) => {
-      if (payload.bookingNumber === booking.bookingNumber) {
-        setAgentLocation({
-          lat: payload.lat,
-          lng: payload.lng,
-          agentName: payload.agentName,
-          updatedAt: payload.updatedAt,
-        });
-      }
-    };
-    socket.on('location:updated', receive);
-    return () => {
-      socket.off('location:updated', receive);
-    };
-  }, [socket, booking?.bookingNumber, booking?.collectionMethod, booking?.status]);
   if (isLoading) {
     return (
       <MainLayout>
@@ -301,6 +265,10 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
     );
   const { status, agentName, bookingNumber } = booking;
   const visit = booking.collectionMethod === 'LAB_VISIT';
+  const travelling = !visit && status === 'AGENT_EN_ROUTE';
+  const agentLocation = travelling && !error && !isPaused && booking.agentLocation &&
+    Date.now() - Date.parse(booking.agentLocation.updatedAt) < 120_000
+    ? booking.agentLocation : undefined;
   const { index, timeline, success, ready, issue, next, completed, timestamps } =
     bookingProgress(booking);
   const [title, Icon, description] = stages[status];
@@ -399,6 +367,25 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
                 </Link>
               )}
             </section>
+            {!!booking.samples?.length && (
+              <section aria-live="polite">
+                <h2><TestTube /> Sample tracking</h2>
+                {booking.samples.map(sample => (
+                  <div key={sample.sampleCode} className="border-t border-slate-100 py-3">
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <strong>{sample.sampleType}</strong>
+                      <b className={sample.status === 'REJECTED' ? 'text-red-700' : 'text-teal-700'}>
+                        {sample.status.replace(/_/g, ' ')}
+                      </b>
+                    </div>
+                    <small>Sample ID {sample.sampleCode}</small>
+                    {sample.collectedAt && <small>Collected {date(sample.collectedAt)}</small>}
+                    {sample.receivedAt && <small>Received at {booking.labName} {date(sample.receivedAt)}</small>}
+                    {sample.updatedAt && <small>Last updated {date(sample.updatedAt)}</small>}
+                  </div>
+                ))}
+              </section>
+            )}
             <section className="timeline">
               <h2>
                 <ClipboardList />
@@ -491,15 +478,19 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
                   {pin || 'Reveal collection PIN'}
                 </button>
               )}
+              {travelling && !agentLocation && (
+                <small>Waiting for a recent GPS update from your collection professional.</small>
+              )}
               {agentLocation && (
                 <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E7EC]">
                   <div className="flex items-center justify-between bg-[#F8F9FB] px-3 py-2 text-[11px] font-semibold text-[#101828]">
-                    <span>Last reported location ({agentLocation.agentName})</span>
+                    <span>Last reported location</span>
                     <span className="text-[#15803D]">
                       Updated {new Date(agentLocation.updatedAt).toLocaleTimeString('en-IN')}
                     </span>
                   </div>
                   <iframe
+                    referrerPolicy="no-referrer"
                     title="Collection Agent Last reported location"
                     src={`https://www.openstreetmap.org/export/embed.html?bbox=${agentLocation.lng - 0.012},${
                       agentLocation.lat - 0.012
