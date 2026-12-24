@@ -216,6 +216,8 @@ export const env: EnvConfig = envSchema.parse({
       'COLLECTION_PIN_ENCRYPTION_KEY',
       'OTP_TEST_CODE',
       'SMS_PROVIDER',
+      'BHASH_USERNAME',
+      'BHASH_SENDER_ID',
       'BHASH_PASSWORD',
       'BHASH_PRIORITY',
       'BHASH_SMS_TYPE',

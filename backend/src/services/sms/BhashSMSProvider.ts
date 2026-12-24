@@ -1,3 +1,4 @@
+import { APPROVED_BHASH_TEMPLATE_IDS } from './SMSTemplateRegistry.js';
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import {
@@ -75,12 +76,12 @@ export function parseBhashSendResponse(rawBody: string): {
       accepted: false,
       permanentFailure: true,
       errorCode: 'BHASH_PROVIDER_REJECTED',
-      errorMessage: trimmed.slice(0, 140),
+      errorMessage: 'Unexpected or rejected BHASH response.',
     };
   }
 
   // BHASH commonly returns "S.<msgid>" or numeric/alphanumeric message ID or "OK <id>"
-  const sPrefix = /^S\.([A-Za-z0-9_-]+)/i.exec(trimmed);
+  const sPrefix = /^S\.([A-Za-z0-9_-]+)$/i.exec(trimmed);
   if (sPrefix?.[1]) {
     return {
       accepted: true,
@@ -95,11 +96,11 @@ export function parseBhashSendResponse(rawBody: string): {
       permanentFailure: false,
     };
   }
-  if (/^ok/i.test(trimmed)) {
+  if (/^ok[:\s]+[A-Za-z0-9_.-]+$/i.test(trimmed)) {
     const idMatch = trimmed.split(/[:\s]+/).slice(1).join('');
     return {
       accepted: true,
-      providerMessageId: idMatch || `BHASH-${Date.now()}`,
+      providerMessageId: idMatch,
       permanentFailure: false,
     };
   }
@@ -108,7 +109,7 @@ export function parseBhashSendResponse(rawBody: string): {
     accepted: false,
     permanentFailure: false,
     errorCode: 'BHASH_UNRECOGNIZED_RESPONSE',
-    errorMessage: trimmed.slice(0, 140),
+    errorMessage: 'Unexpected or rejected BHASH response.',
   };
 }
 
@@ -133,7 +134,7 @@ export function mapBhashDlrStatus(rawBody: string): {
   ) {
     return { internalStatus: 'FAILED', isTerminal: true, errorCode: 'DLR_UNDELIVERED' };
   }
-  if (/\bdeliv(?:ered|rd)?\b/.test(lower) || lower === 'delivered' || lower === 'ok') {
+  if (/^deliv(?:ered|rd)$/.test(lower)) {
     return { internalStatus: 'DELIVERED', isTerminal: true };
   }
   if (lower.includes('submit') || lower.includes('sent') || lower.includes('wait') || lower.includes('pending')) {
@@ -193,19 +194,19 @@ export class BhashSMSProvider implements SMSProvider {
       };
     }
 
-    if (!input.dltTemplateId?.trim()) {
+    if (input.senderId !== 'PATHLI' || !input.dltTemplateId || input.dltTemplateId !== APPROVED_BHASH_TEMPLATE_IDS[input.templateKey]) {
       return {
         accepted: false,
         simulated: false,
         provider: 'BHASH',
         permanentFailure: true,
-        errorCode: 'DLT_TEMPLATE_ID_MISSING',
-        errorMessage: `Missing DLT template ID for ${input.templateKey}.`,
+        errorCode: 'DLT_MAPPING_INVALID',
+        errorMessage: `Invalid sender or DLT template ID for ${input.templateKey}.`,
       };
     }
 
     const apiUrl = env.BHASH_SMS_API_URL.trim();
-    if (mode === 'PRODUCTION_LIVE' && !isHttpsUrl(apiUrl)) {
+    if (!isHttpsUrl(apiUrl)) {
       return {
         accepted: false,
         simulated: false,
@@ -222,7 +223,7 @@ export class BhashSMSProvider implements SMSProvider {
     const params = new URLSearchParams({
       user: env.BHASH_USERNAME.trim(),
       pass: env.BHASH_PASSWORD ?? '',
-      sender: input.senderId || env.BHASH_SENDER_ID || 'PATHLI',
+      sender: input.senderId,
       phone: phone10,
       text: normalizedTextForQuery,
       priority: env.BHASH_PRIORITY || 'ndnd',
@@ -235,7 +236,7 @@ export class BhashSMSProvider implements SMSProvider {
 
       const response = await fetch(target.toString(), {
         method: 'GET',
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        redirect: 'error', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       const bodyText = await response.text();
       if (!response.ok) {
@@ -267,7 +268,7 @@ export class BhashSMSProvider implements SMSProvider {
         simulated: false,
         provider: 'BHASH',
         providerMessageId: parsed.providerMessageId,
-        rawStatus: parsed.accepted ? 'API_ACCEPTED' : bodyText.trim().slice(0, 80),
+        rawStatus: parsed.accepted ? 'API_ACCEPTED' : parsed.errorCode,
         permanentFailure: parsed.permanentFailure,
         errorCode: parsed.errorCode,
         errorMessage: parsed.errorMessage,
@@ -314,7 +315,7 @@ export class BhashSMSProvider implements SMSProvider {
       };
     }
     const urlStr = env.BHASH_BALANCE_API_URL.trim();
-    if (mode === 'PRODUCTION_LIVE' && !isHttpsUrl(urlStr)) {
+    if (!isHttpsUrl(urlStr)) {
       return {
         available: false,
         simulated: false,
@@ -329,7 +330,7 @@ export class BhashSMSProvider implements SMSProvider {
         user: env.BHASH_USERNAME.trim(),
         pass: env.BHASH_PASSWORD ?? '',
       }).toString();
-      const res = await fetch(target.toString(), { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      const res = await fetch(target.toString(), { redirect: 'error', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       const raw = (await res.text()).trim();
       const numMatch = /(\d+(?:\.\d+)?)/.exec(raw);
       if (!res.ok || !numMatch) {
@@ -345,7 +346,6 @@ export class BhashSMSProvider implements SMSProvider {
         available: true,
         simulated: false,
         credits: Number(numMatch[1]),
-        rawResponse: raw.slice(0, 64),
         checkedAt,
       };
     } catch {
@@ -375,7 +375,7 @@ export class BhashSMSProvider implements SMSProvider {
       };
     }
     const urlStr = env.BHASH_SENDER_IDS_API_URL.trim();
-    if (mode === 'PRODUCTION_LIVE' && !isHttpsUrl(urlStr)) {
+    if (!isHttpsUrl(urlStr)) {
       return {
         available: false,
         simulated: false,
@@ -392,7 +392,7 @@ export class BhashSMSProvider implements SMSProvider {
         user: env.BHASH_USERNAME.trim(),
         pass: env.BHASH_PASSWORD ?? '',
       }).toString();
-      const res = await fetch(target.toString(), { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      const res = await fetch(target.toString(), { redirect: 'error', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       const raw = (await res.text()).trim();
       const senderIds = raw
         .split(/[\s,;|\r\n]+/)
@@ -446,7 +446,7 @@ export class BhashSMSProvider implements SMSProvider {
         errorMessage: 'BHASH_DELIVERY_REPORT_API_URL is not configured.',
       };
     }
-    if (mode === 'PRODUCTION_LIVE' && !isHttpsUrl(urlStr)) {
+    if (!isHttpsUrl(urlStr)) {
       return {
         queried: false,
         simulated: false,
@@ -462,17 +462,17 @@ export class BhashSMSProvider implements SMSProvider {
       target.search = new URLSearchParams({
         user: env.BHASH_USERNAME.trim(),
         msgid: input.providerMessageId,
-        phone: input.phone10,
+        ...(input.phone10 ? { phone: input.phone10 } : {}),
         msgtype: input.msgtype || (env.BHASH_PRIORITY === 'dnd' ? 'dnd' : 'ndnd'),
       }).toString();
-      const res = await fetch(target.toString(), { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      const res = await fetch(target.toString(), { redirect: 'error', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       const raw = (await res.text()).trim();
-      const mapped = mapBhashDlrStatus(raw);
+      const mapped = mapBhashDlrStatus(res.ok ? raw : '');
       return {
         queried: res.ok,
         simulated: false,
         internalStatus: mapped.internalStatus,
-        rawStatus: raw.slice(0, 120),
+        rawStatus: res.ok ? mapped.internalStatus : 'DLR_HTTP_ERROR',
         isTerminal: mapped.isTerminal,
         deliveredAt: mapped.internalStatus === 'DELIVERED' ? new Date() : undefined,
         errorCode: mapped.errorCode,

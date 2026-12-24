@@ -174,10 +174,6 @@ export class OTPService {
       );
     }
 
-    if (b.dedicatedAgentUserId) {
-      throw new AppError('Handover does not require an OTP.', 410, 'DROPOFF_OTP_DISABLED');
-    }
-
     // Look up authorized receiving staff user at the target laboratory, fallback to laboratory contactPersonMobile / contactPhone
     const lab = b.laboratoryId
       ? await LaboratoryModel.findById(b.laboratoryId)
@@ -275,12 +271,6 @@ export class OTPService {
       );
     }
 
-    // Revoke previous pending OTP challenges for the same booking & purpose
-    await WorkflowOtpChallengeModel.updateMany(
-      { bookingId: booking._id, purpose: input.purpose, status: 'PENDING' },
-      { $set: { status: 'REVOKED', revokedReason: 'REPLACED_BY_NEW_CHALLENGE' } },
-    );
-
     const templateKey = input.purpose === 'SAMPLE_PICKUP' ? 'SAMPLE_PICK_OTP' : 'SAMPLE_DROP_OTP';
     const template = await SMSTemplateRegistry.getMerged(templateKey);
     const otp = generateNumericOtp(env.OTP_LENGTH);
@@ -340,16 +330,22 @@ export class OTPService {
       isTestDispatch: providerRes.simulated || env.SMS_TEST_MODE,
     });
 
-    if (booking.dedicatedAgentUserId && providerRes.simulated) {
+    if (providerRes.simulated) {
       throw new AppError('SMS delivery is unavailable. Contact operations before continuing.', 503, 'SMS_UNAVAILABLE');
     }
     if (!providerRes.accepted) {
       throw new AppError(
         providerRes.errorMessage || 'Failed to dispatch OTP SMS via provider.',
-        502,
+        providerRes.errorCode === 'SMS_CONFIG_INCOMPLETE' ? 503 : 502,
         providerRes.errorCode || 'SMS_DISPATCH_FAILED',
       );
     }
+
+    // Revoke previous pending OTP challenges for the same booking & purpose
+    await WorkflowOtpChallengeModel.updateMany(
+      { bookingId: booking._id, purpose: input.purpose, status: 'PENDING' },
+      { $set: { status: 'REVOKED', revokedReason: 'REPLACED_BY_NEW_CHALLENGE' } },
+    );
 
     const challenge = await WorkflowOtpChallengeModel.create({
       challengeId,

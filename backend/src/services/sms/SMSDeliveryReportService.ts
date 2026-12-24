@@ -49,6 +49,10 @@ export class SMSDeliveryReportService {
       phone10,
     });
 
+    // A missing endpoint or disabled transport is not a carrier lookup.
+    if (dlr.simulated || dlr.errorCode === 'DLR_URL_NOT_CONFIGURED' || dlr.rawStatus === 'INSECURE_DLR_URL') {
+      return { found: true, status: record.status, dlrRawStatus: dlr.rawStatus, errorMessage: dlr.errorMessage };
+    }
     record.dlrCheckCount += 1;
     record.dlrLastCheckedAt = new Date();
     record.dlrRawStatus = dlr.rawStatus;

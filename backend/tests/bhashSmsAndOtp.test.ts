@@ -37,6 +37,7 @@ import { SMSDeliveryReportService } from '../src/services/sms/SMSDeliveryReportS
 import { SMSNotificationService } from '../src/services/sms/SMSNotificationService.js';
 import {
   APPROVED_BHASH_TEMPLATE_IDS,
+  APPROVED_BHASH_TEMPLATE_CONTENTS,
   SMSTemplateRegistry,
 } from '../src/services/sms/SMSTemplateRegistry.js';
 import { SMSTemplateRenderer } from '../src/services/sms/SMSTemplateRenderer.js';
@@ -50,6 +51,7 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
     expect(normalizeIndianMobile10('+91 9876543210')).toBe('9876543210');
     expect(normalizeIndianMobile10('09876543210')).toBe('9876543210');
     expect(normalizeIndianMobile10('0000000000')).toBeNull();
+    expect(normalizeIndianMobile10('test9876543210')).toBeNull();
     expect(normalizeIndianMobile10('12345')).toBeNull();
     expect(maskIndianMobile('9876543210')).toBe('+91-98****3210');
 
@@ -77,6 +79,7 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
     for (const tpl of all) {
       expect(typeof tpl.dltTemplateId).toBe('string');
       expect(tpl.dltTemplateId).toBe(APPROVED_BHASH_TEMPLATE_IDS[tpl.key]);
+      expect(tpl.approvedContent).toBe(APPROVED_BHASH_TEMPLATE_CONTENTS[tpl.key]);
       expect(tpl.bhashApproved).toBe(true);
     }
 
@@ -206,18 +209,43 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
     ).toThrow(/10-digit Indian phone number/);
   });
 
-  it('prevents double URL-encoding for %27 apostrophes when calling BHASH HTTP endpoint', async () => {
-    vi.spyOn(env, 'SMS_ENABLED', 'get' as never).mockReturnValue(true as never);
-    // Test URLSearchParams single-encoding behavior directly via text normalization check
-    const rawText =
-      'Dear Asha, your reports for booking PL-100 are under processing. We%27ll notify you when ready. Visit www.pathline.in';
-    const normalized = rawText.replace(/%27/gi, "'");
-    const encodedOnce = new URLSearchParams({ text: normalized }).toString();
-    expect(encodedOnce).toContain('We%27ll');
-    expect(encodedOnce).not.toContain('We%2527ll');
+  it('enforces restricted routing and encodes the documented BHASH query once', async () => {
+    const settings = {
+      SMS_ENABLED: true, SMS_TEST_MODE: true, SMS_TEST_ALLOWED_PHONES: '9000000012',
+      BHASH_SMS_API_URL: 'https://gateway.invalid/api/sendmsg.php',
+      BHASH_PASSWORD: 'fixture&value', DLT_PE_ID: 'fixture',
+    };
+    const original = { ...env };
+    try {
+      Object.assign(env, settings);
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('S.fixture'));
+      const request = {
+        phone10: '+91 9000000012', senderId: 'PATHLI', text: 'We%27ll & +',
+        templateKey: 'REPORT_REMINDER' as const, idempotencyKey: 'test',
+        dltTemplateId: APPROVED_BHASH_TEMPLATE_IDS.REPORT_REMINDER,
+      };
+      for (const change of [{ senderId: 'OTHER' }, { phone10: '9000000013' }, { dltTemplateId: '0' }]) {
+        expect((await bhashSmsProvider.sendSms({ ...request, ...change })).accepted).toBe(false);
+      }
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect((await bhashSmsProvider.sendSms(request)).accepted).toBe(true);
+      const [url, options] = fetchSpy.mock.calls[0];
+      const query = new URL(String(url)).searchParams;
+      expect(options?.redirect).toBe('error');
+      expect([...query.keys()]).toEqual(['user', 'pass', 'sender', 'phone', 'text', 'priority', 'stype']);
+      expect(query.get('phone')).toBe('9000000012');
+      expect(query.get('sender')).toBe('PATHLI');
+      expect(query.get('text')).toBe("We'll & +");
+    } finally {
+      Object.assign(env, original);
+      if (!('BHASH_PASSWORD' in original)) delete env.BHASH_PASSWORD;
+    }
   });
 
   it('parses BHASH gateway send and delivery report responses accurately (including UNDELIVERED before delivered check)', () => {
+    expect(mapBhashDlrStatus('OK').isTerminal).toBe(false);
+    expect(parseBhashSendResponse('OK').accepted).toBe(false);
+    expect(parseBhashSendResponse('S.id extra').accepted).toBe(false);
     expect(parseBhashSendResponse('S.9876543210')).toEqual({
       accepted: true,
       providerMessageId: 'S.9876543210',
@@ -395,8 +423,8 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
       capturedOtpText = req.text;
       return {
         accepted: true,
-        simulated: true,
-        provider: 'BHASH_TEST_ADAPTER',
+        simulated: false,
+        provider: 'BHASH',
         providerMessageId: 'SIM.111',
       };
     });
@@ -420,6 +448,16 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
         return doc as never;
       },
     );
+
+    vi.mocked(bhashSmsProvider.sendSms).mockResolvedValueOnce({
+      provider: 'BHASH', accepted: false, simulated: false, errorCode: 'SMS_CONFIG_INCOMPLETE',
+    });
+    await expect(OTPService.sendOrResendChallenge({
+      purpose: 'SAMPLE_PICKUP', bookingId: String(bookingId), actorId: String(agentId),
+      actorRole: 'COLLECTION_AGENT',
+    })).rejects.toMatchObject({ code: 'SMS_CONFIG_INCOMPLETE' });
+    expect(WorkflowOtpChallengeModel.create).not.toHaveBeenCalled();
+    expect(WorkflowOtpChallengeModel.updateMany).not.toHaveBeenCalled();
 
     const sent = await OTPService.sendOrResendChallenge({
       purpose: 'SAMPLE_PICKUP',
@@ -503,6 +541,7 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
     ).rejects.toMatchObject({ code: 'OTP_ALREADY_CONSUMED' });
 
     const labUserId = new mongoose.Types.ObjectId();
+    Object.assign(bookingDoc, { dedicatedAgentUserId: agentId });
     bookingDoc.status = 'SAMPLE_IN_TRANSIT';
     vi.spyOn(LaboratoryModel, 'findById').mockReturnValue({
       select: () => ({

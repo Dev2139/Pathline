@@ -337,7 +337,13 @@ describe('Collection Agent ERP UI Modules', () => {
         onSubmitHandover={async () => undefined}
       />,
     );
-    expect(handoverOtpHtml).not.toContain('Laboratory Sample Drop OTP Verification');
+    const dedicated = renderToStaticMarkup(
+      <LabHandoverView
+        assignments={[{ ...mockAssignments[0]!, status: 'SAMPLE_IN_TRANSIT', requiresCollectionOtp: true }]}
+        onSubmitHandover={async () => undefined}
+      />,
+    );
+    expect(dedicated).toContain('Send Drop OTP');
     expect(handoverOtpHtml).not.toContain('Send Drop OTP');
   });
 

@@ -148,16 +148,16 @@ agentClinicalRouter.post('/assignments/:id/collect', async (req, res, next) => {
     const principal = getAgentPrincipal(req);
     const body = collectSampleSchema.parse(req.body);
 
-    const booking = await BookingModel.findById(req.params.id);
-    if (!booking) throw new AppError('Assignment not found', 404, 'NOT_FOUND');
-    if (String(booking.assignedAgentId ?? '') !== principal.agentId) {
+    const initialBooking = await BookingModel.findById(req.params.id);
+    if (!initialBooking) throw new AppError('Assignment not found', 404, 'NOT_FOUND');
+    if (String(initialBooking.assignedAgentId ?? '') !== principal.agentId) {
       throw new AppError('Not assigned to this agent', 403, 'FORBIDDEN');
     }
 
     if (
-      !booking.pinVerifiedAt ||
-      String(booking.pinVerifiedByAgentId ?? '') !== principal.agentId ||
-      (booking.status !== 'PATIENT_VERIFIED' && booking.status !== 'SAMPLE_COLLECTED')
+      !initialBooking.pinVerifiedAt ||
+      String(initialBooking.pinVerifiedByAgentId ?? '') !== principal.agentId ||
+      (initialBooking.status !== 'PATIENT_VERIFIED' && initialBooking.status !== 'SAMPLE_COLLECTED')
     ) {
       throw new AppError(
         'Patient PIN verification is required before collection can be recorded.',
@@ -166,17 +166,17 @@ agentClinicalRouter.post('/assignments/:id/collect', async (req, res, next) => {
       );
     }
 
-    if (booking.dedicatedAgentUserId && (!booking.pickupOtpVerifiedAt ||
-        String(booking.pickupOtpVerifiedByAgentId) !== principal.agentId)) {
+    if (initialBooking.dedicatedAgentUserId && (!initialBooking.pickupOtpVerifiedAt ||
+        String(initialBooking.pickupOtpVerifiedByAgentId) !== principal.agentId)) {
       throw new AppError('Verify the pickup OTP first.', 409, 'PICKUP_OTP_REQUIRED');
     }
     const cleanBarcode =
       body.barcode?.trim().toUpperCase() ||
-      `BAR-${booking.bookingNumber.slice(-6)}-${Date.now().toString().slice(-4)}`;
+      `BAR-${initialBooking.bookingNumber.slice(-6)}-${Date.now().toString().slice(-4)}`;
 
     const duplicateBarcode = await SampleModel.exists({
       barcode: cleanBarcode,
-      bookingId: { $ne: booking._id },
+      bookingId: { $ne: initialBooking._id },
     });
     if (duplicateBarcode) {
       throw new AppError(
@@ -192,7 +192,16 @@ agentClinicalRouter.post('/assignments/:id/collect', async (req, res, next) => {
     const nextSampleStatus = body.startTransit ? 'IN_TRANSIT' : 'COLLECTED';
     const now = new Date();
 
-    const savedSample = await mongoose.connection.transaction(async (session) => {
+    const { booking, savedSample } = await mongoose.connection.transaction(async (session) => {
+      // A MongoDB transaction retry must not reuse an already mutated booking.
+      const booking = await BookingModel.findOne({
+        _id: initialBooking._id,
+        status: initialBooking.status,
+        assignedAgentId: principal.agentId,
+        pickupOtpVerifiedAt: initialBooking.pickupOtpVerifiedAt ?? null,
+        dropoffOtpVerifiedAt: initialBooking.dropoffOtpVerifiedAt ?? null,
+      }).session(session);
+      if (!booking) throw new AppError('Assignment changed. Refresh before continuing.', 409, 'ASSIGNMENT_CHANGED');
       const sample = await SampleModel.findOneAndUpdate(
         { bookingId: booking._id, status: { $in: ['LABEL_GENERATED', 'COLLECTED', 'IN_TRANSIT'] } },
         {
@@ -241,7 +250,7 @@ agentClinicalRouter.post('/assignments/:id/collect', async (req, res, next) => {
         booking.status = nextBookingStatus;
         await booking.save({ session });
       }
-      return sample;
+      return { booking, savedSample: sample };
     });
 
     if (booking.customerId) {
@@ -286,13 +295,13 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
     const principal = getAgentPrincipal(req);
     const body = labHandoverSchema.parse(req.body);
 
-    const booking = await BookingModel.findById(req.params.id);
-    if (!booking) throw new AppError('Assignment not found', 404, 'NOT_FOUND');
-    if (String(booking.assignedAgentId ?? '') !== principal.agentId) {
+    const initialBooking = await BookingModel.findById(req.params.id);
+    if (!initialBooking) throw new AppError('Assignment not found', 404, 'NOT_FOUND');
+    if (String(initialBooking.assignedAgentId ?? '') !== principal.agentId) {
       throw new AppError('Not assigned to this agent', 403, 'FORBIDDEN');
     }
 
-    if (!['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(booking.status)) {
+    if (!['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(initialBooking.status)) {
       throw new AppError(
         'Formal Lab Handover requires specimen status to be Collected or In Transit.',
         409,
@@ -301,7 +310,19 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
     }
 
     const now = new Date();
-    const updatedSample = await mongoose.connection.transaction(async (session) => {
+    if (initialBooking.dedicatedAgentUserId && !initialBooking.dropoffOtpVerifiedAt) {
+      throw new AppError('Verify the laboratory receiver OTP before handover.', 409, 'DROP_OTP_REQUIRED');
+    }
+    const { booking, updatedSample } = await mongoose.connection.transaction(async (session) => {
+      // A MongoDB transaction retry must not reuse an already mutated booking.
+      const booking = await BookingModel.findOne({
+        _id: initialBooking._id,
+        status: initialBooking.status,
+        assignedAgentId: principal.agentId,
+        pickupOtpVerifiedAt: initialBooking.pickupOtpVerifiedAt ?? null,
+        dropoffOtpVerifiedAt: initialBooking.dropoffOtpVerifiedAt ?? null,
+      }).session(session);
+      if (!booking) throw new AppError('Assignment changed. Refresh before continuing.', 409, 'ASSIGNMENT_CHANGED');
       const sample = await SampleModel.findOne({ bookingId: booking._id }).session(session);
       if (!sample) {
         throw new AppError(
@@ -354,7 +375,7 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
         { session },
       );
 
-      return sample;
+      return { booking, updatedSample: sample };
     });
 
     await dispatchNotification({

@@ -26,7 +26,9 @@ export interface SmsConfigValidationSummary {
 }
 
 export function normalizeIndianMobile10(input: string): string | null {
-  const digits = String(input ?? '').replace(/\D/g, '');
+  const raw = String(input ?? '').trim();
+  if (!/^(?:\+91[ -]?)?[\d -]+$/.test(raw)) return null;
+  const digits = raw.replace(/\D/g, '');
   if (digits.length === 10 && /^[6-9]\d{9}$/.test(digits)) {
     return digits;
   }
@@ -75,18 +77,7 @@ export function isHttpsUrl(value: string | undefined): boolean {
   if (!value) return false;
   try {
     const u = new URL(value.trim());
-    return u.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
-export function isSafeProviderEndpoint(value: string | undefined, requireHttps: boolean): boolean {
-  if (!value?.trim()) return false;
-  try {
-    const u = new URL(value.trim());
-    if (requireHttps) return u.protocol === 'https:';
-    return u.protocol === 'https:' || u.protocol === 'http:';
+    return u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash;
   } catch {
     return false;
   }
@@ -102,11 +93,10 @@ export class SMSConfigurationValidator {
     const hasPassword = Boolean(env.BHASH_PASSWORD?.trim());
     const senderId = env.BHASH_SENDER_ID?.trim() || 'PATHLI';
     const dltPeIdConfigured = Boolean(env.DLT_PE_ID?.trim());
-    const requireHttps = operatingMode === 'PRODUCTION_LIVE' || env.NODE_ENV === 'production';
     const smsApiHttpsConfigured = isHttpsUrl(env.BHASH_SMS_API_URL);
-    const balanceApiConfigured = isSafeProviderEndpoint(env.BHASH_BALANCE_API_URL, requireHttps);
-    const dlrApiConfigured = isSafeProviderEndpoint(env.BHASH_DELIVERY_REPORT_API_URL, requireHttps);
-    const senderIdsApiConfigured = isSafeProviderEndpoint(env.BHASH_SENDER_IDS_API_URL, requireHttps);
+    const balanceApiConfigured = isHttpsUrl(env.BHASH_BALANCE_API_URL);
+    const dlrApiConfigured = isHttpsUrl(env.BHASH_DELIVERY_REPORT_API_URL);
+    const senderIdsApiConfigured = isHttpsUrl(env.BHASH_SENDER_IDS_API_URL);
     const allowedTestPhones = getAllowedTestPhones();
 
     if (!env.SMS_ENABLED) {
@@ -119,9 +109,9 @@ export class SMSConfigurationValidator {
       blockingIssues.push(`BHASH_SENDER_ID must be PATHLI (received "${senderId}").`);
     }
 
-    if (!hasUsername || !hasPassword) {
-      blockingIssues.push('BHASH_USERNAME or BHASH_PASSWORD is missing.');
-    }
+    if (env.SMS_PROVIDER !== 'bhash') blockingIssues.push('SMS_PROVIDER must be bhash.');
+    if (!hasUsername) blockingIssues.push('BHASH_USERNAME is missing.');
+    if (!hasPassword) blockingIssues.push('BHASH_PASSWORD is missing.');
 
     if (!dltPeIdConfigured) {
       blockingIssues.push('DLT_PE_ID is missing (Principal Entity ID required for live DLT submission).');
@@ -130,12 +120,7 @@ export class SMSConfigurationValidator {
     if (!env.BHASH_SMS_API_URL?.trim()) {
       blockingIssues.push('BHASH_SMS_API_URL is not configured.');
     } else if (!smsApiHttpsConfigured) {
-      const msg = 'BHASH_SMS_API_URL must use a verified https:// endpoint before live production SMS.';
-      if (requireHttps) {
-        blockingIssues.push(msg);
-      } else {
-        warnings.push(msg);
-      }
+      blockingIssues.push('BHASH_SMS_API_URL must use a verified HTTPS endpoint.');
     }
 
     if (!env.BHASH_PRIORITY) {
@@ -205,7 +190,7 @@ export class SMSConfigurationValidator {
           reason: 'Recipient mobile number is not in SMS_TEST_ALLOWED_PHONES for staging mode.',
         };
       }
-      if (!summary.hasUsername || !summary.hasPassword || !env.BHASH_SMS_API_URL) {
+      if (summary.blockingIssues.length) {
         return {
           allowed: false,
           reason: summary.blockingIssues[0] ?? 'BHASH credentials or SMS URL missing.',

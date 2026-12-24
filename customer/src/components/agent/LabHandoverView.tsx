@@ -2,6 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Eraser, Printer, ShieldCheck } from 'lucide-react';
 import { SPECIMEN_CONDITIONS, type SpecimenCondition } from '@pathline/shared-types';
 import { EnterpriseBadge } from '@pathline/shared-ui';
+import { WorkflowOtpBox } from './WorkflowOtpBox';
+import { agentPortalService } from '../../services/agentPortalService';
 import type { AgentAssignmentDto } from '../../types/agent';
 
 interface LabHandoverViewProps {
@@ -44,6 +46,10 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
   const [selectedBookingId, setSelectedBookingId] = useState<string>(readyList[0]?._id ?? '');
   const activeBooking =
     readyList.find((r) => r._id === selectedBookingId) ?? readyList[0] ?? null;
+
+  const [verifiedDrops, setVerifiedDrops] = useState<Record<string, string>>({});
+  const verifiedAt = activeBooking?.dropoffOtpVerifiedAt || verifiedDrops[activeBooking?._id ?? ''];
+  const needsVerification = activeBooking?.requiresCollectionOtp && !verifiedAt;
 
   const [receiverName, setReceiverName] = useState('');
   const [receiverStaffId, setReceiverStaffId] = useState('');
@@ -96,7 +102,7 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeBooking || !sealIntact) return;
+    if (!activeBooking || needsVerification || !sealIntact) return;
     const signatureDataUrl =
       hasSignature && canvasRef.current
         ? canvasRef.current.toDataURL('image/png')
@@ -173,6 +179,27 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
             ))}
           </div>
 
+          {activeBooking?.requiresCollectionOtp && (
+            <WorkflowOtpBox
+              key={activeBooking._id}
+              activeOtp={activeBooking.activeOtp}
+              title="Laboratory receipt OTP"
+              subtitle="Ask the authorized receiver for the code only after the lab receives the sample."
+              sendLabel="Send Drop OTP"
+              verifyLabel="Verify Drop OTP"
+              verifiedAt={verifiedAt}
+              disabled={busy}
+              onSendOtp={() => agentPortalService.sendSampleDropOtp(activeBooking._id)}
+              onResendOtp={() => agentPortalService.resendSampleDropOtp(activeBooking._id)}
+              onVerifyOtp={async (otp) => {
+                const result = await agentPortalService.verifySampleDropOtp(activeBooking._id, otp);
+                if (result.verified) {
+                  setVerifiedDrops((prev) => ({ ...prev, [activeBooking._id]: result.verifiedAt }));
+                }
+                return result;
+              }}
+            />
+          )}
           {activeBooking ? (
             <form
               onSubmit={handleSubmit}
@@ -297,7 +324,7 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
 
               <button
                 type="submit"
-                disabled={busy || !sealIntact || receiverName.trim().length < 2}
+                disabled={busy || needsVerification || !sealIntact || receiverName.trim().length < 2}
                 className="w-full rounded-xl bg-[#101828] py-3 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] disabled:opacity-50"
               >
                 ✓ Complete Chain-of-Custody Handover

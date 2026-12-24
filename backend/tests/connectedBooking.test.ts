@@ -180,7 +180,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
         availability: 'ONLINE',
         activeAssignments: 0,
       });
-      laboratory = await staff('laboratory', 'LAB_OWNER', { laboratoryId: lab });
+      laboratory = await staff('laboratory', 'LAB_OWNER', { laboratoryId: lab, phone: '9000000012' });
       wrongLab = await staff('laboratory', 'LAB_OWNER', { laboratoryId: otherLab });
       collector = await staff('agent', 'COLLECTION_AGENT', {
         agentId: agent,
@@ -293,8 +293,17 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       await post(laboratory, custody, { action: 'ACCEPT' }).expect(409);
       if (dispatch) {
         if (dedicated) {
-          await post(collector, 'otp/sample-drop/send', { bookingId: id }).expect(410);
-          expect(messages).toHaveLength(2);
+          await post(collector, assignment + '/handover', {
+            receiverName: 'Test Receiver', sealIntact: true, coldChainConfirmed: true,
+          }).expect(409);
+          const drop = 'otp/sample-drop/';
+          await post(collector, drop + 'send', { bookingId: id }).expect(200);
+          expect(messages).toHaveLength(3);
+          expect(messages[2].phone10).toBe('9000000012');
+          await post(collector, drop + 'resend', { bookingId: id }).expect(429);
+          const otp = messages[2].text.match(/\b\d{6}\b/)![0];
+          await post(collector, drop + 'verify', { bookingId: id, otp }).expect(200);
+          await post(collector, drop + 'verify', { bookingId: id, otp }).expect(409);
         }
         await post(collector, assignment + '/handover', {
           receiverName: 'Test Receiver',
