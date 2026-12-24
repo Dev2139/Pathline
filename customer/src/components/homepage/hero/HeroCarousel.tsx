@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { CarouselIndicators } from './CarouselIndicators';
-import { HeroBackground } from './HeroBackground';
+import { Link } from 'react-router-dom';
+import { useAuthStore } from '../../../stores/authStore';
 import { HeroSlide } from './HeroSlide';
 import { HERO_SLIDES } from './heroSlidesConfig';
 import { QuickAccess } from './QuickAccess';
@@ -77,56 +78,79 @@ export function HeroCarousel() {
     }
   };
 
+  const signedIn = useAuthStore((s) => s.isAuthenticated && !!s.user);
   const currentSlide = HERO_SLIDES[activeIndex] ?? HERO_SLIDES[0];
 
   return (
-    <div className="relative w-full overflow-hidden bg-[#FBF7EE]">
-      <HeroBackground />
-
-      <div className="relative z-10 mx-auto grid max-w-[1400px] grid-cols-1 gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_132px] lg:gap-5 lg:px-10">
-        <section
-          role="region"
-          aria-roledescription="carousel"
-          aria-label="Pathline Diagnostics highlights"
-          aria-keyshortcuts="ArrowLeft ArrowRight Space"
-          tabIndex={0}
-          onPointerDown={handlePointerDown}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerCancel}
-          onKeyDown={handleKeyDown}
-          className="relative overflow-hidden rounded-2xl bg-[#FFFCF2] shadow-[0_8px_28px_rgba(184,128,0,0.16)] outline-none focus-visible:ring-2 focus-visible:ring-[#FFC400] lg:h-[480px]"
-          style={{ touchAction: 'pan-y' }}
+    <div className="relative w-full bg-[#FBF7EE]">
+      <section
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Pathline Diagnostics highlights"
+        aria-keyshortcuts="ArrowLeft ArrowRight Space"
+        tabIndex={0}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onKeyDown={handleKeyDown}
+        onFocusCapture={(event) => {
+          if (event.target.matches(':focus-visible')) setUserPaused(true);
+        }}
+        className="relative aspect-video w-full overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC400]"
+        style={{ touchAction: 'pan-y' }}
+      >
+        <div
+          key={currentSlide.id}
+          role="group"
+          aria-roledescription="slide"
+          aria-label={`${activeIndex + 1} of ${HERO_SLIDES.length}`}
+          className="animate-hero-slide-enter relative h-full"
         >
-          <div
-            key={currentSlide.id}
-            role="group"
-            aria-roledescription="slide"
-            aria-label={`${activeIndex + 1} of ${HERO_SLIDES.length}`}
-            className="animate-hero-slide-enter lg:h-full"
-          >
-            <HeroSlide slide={currentSlide} prioritizeImage={activeIndex === 0} />
-          </div>
+          <HeroSlide slide={currentSlide} prioritizeImage={activeIndex === 0} />
+          {'actions' in currentSlide &&
+            currentSlide.actions?.map(({ label, left, top, width }) => {
+              const props = {
+                'aria-label': label,
+                className:
+                  'absolute rounded-full hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500',
+                style: { left: left + '%', top: top + '%', width: width + '%', height: '8%' },
+              };
+              if (label === 'Book Home Collection') {
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    {...props}
+                    onClick={() => setCollectionOpen(true)}
+                  />
+                );
+              }
+              const to =
+                label === 'Download Reports'
+                  ? signedIn
+                    ? '/account/reports'
+                    : '/login?redirect=%2Faccount%2Freports'
+                  : label === 'Book a Test'
+                    ? '/tests'
+                    : '/packages';
+              return <Link key={label} {...props} to={to} />;
+            })}
+        </div>
 
-          <div className="absolute bottom-3 left-5 rounded-full bg-white/80 px-2">
-            <CarouselIndicators
-              slides={HERO_SLIDES}
-              activeIndex={activeIndex}
-              onSelect={setActiveIndex}
-            />
-          </div>
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-full bg-white/80 px-2 sm:bottom-3">
+          <CarouselIndicators
+            slides={HERO_SLIDES}
+            activeIndex={activeIndex}
+            onSelect={setActiveIndex}
+          />
+        </div>
 
-          <span className="sr-only">
-            Use Left or Right arrow keys to change slides, or press Space to pause automatic
-            rotation.
-          </span>
-        </section>
+        <span className="sr-only">
+          Use Left or Right arrow keys to change slides, or press Space to pause automatic rotation.
+        </span>
+      </section>
 
-        {/* Stationary shortcuts, outside the slider (right on desktop, below on tablet/mobile) */}
-        <QuickAccess
-          collectionOpen={collectionOpen}
-          onCollectionOpenChange={setCollectionOpen}
-        />
-      </div>
+      <QuickAccess collectionOpen={collectionOpen} onCollectionOpenChange={setCollectionOpen} />
     </div>
   );
 }

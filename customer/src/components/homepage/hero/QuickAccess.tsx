@@ -69,21 +69,29 @@ export function QuickAccess({
 
   return (
     <>
-      <aside ref={anchorRef} aria-label="Quick Access">
-        <div className="qa-list-container grid h-full grid-cols-4 gap-2 lg:grid-cols-1 lg:gap-3">
+      <aside
+        ref={anchorRef}
+        aria-label="Quick Access"
+        className="absolute right-1 top-1/2 z-10 -translate-y-1/2 bg-transparent sm:right-3 lg:right-5"
+      >
+        <div className="qa-list-container grid grid-cols-1 gap-0.5 sm:gap-2 lg:gap-4">
           {items.map((item, index) => {
             const Icon = item.icon;
             const tileClasses =
-              'group flex flex-col items-center justify-center gap-2 rounded-2xl border border-[#F3DC9A] bg-white px-1 py-3 text-center shadow-[0_4px_14px_rgba(184,128,0,0.10)] transition hover:border-[#F97316] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]';
+              'group flex size-10 flex-col items-center justify-center gap-1 rounded-xl bg-transparent text-center transition hover:bg-white/40 focus-visible:ring-2 focus-visible:ring-amber-700 sm:size-12 lg:h-24 lg:w-24';
             const inner = (
               <>
                 <span
                   style={{ '--qa-delay': `${index * 1.2}s` } as CSSProperties}
-                  className="animate-qa-icon flex h-12 w-12 items-center justify-center rounded-full bg-[#FFF4C2]"
+                  className="animate-qa-icon flex size-9 items-center justify-center rounded-full bg-transparent drop-shadow-[0_0_3px_white] lg:size-12"
                 >
-                  <Icon className="h-6 w-6 text-[#B88000]" strokeWidth={1.85} aria-hidden="true" />
+                  <Icon
+                    className="size-6 text-[#AD7900] lg:size-8"
+                    strokeWidth={2.4}
+                    aria-hidden="true"
+                  />
                 </span>
-                <span className="font-heading text-[11px] font-bold leading-tight text-[#111827] sm:text-[13px]">
+                <span className="sr-only font-heading text-xs font-bold leading-tight text-slate-950 [text-shadow:0_0_3px_white,0_0_6px_white,0_0_9px_white] lg:not-sr-only">
                   {item.label}
                 </span>
               </>
@@ -107,9 +115,7 @@ export function QuickAccess({
         </div>
       </aside>
 
-      {collectionOpen ? (
-        <CollectionQuery close={() => onCollectionOpenChange(false)} />
-      ) : null}
+      {collectionOpen ? <CollectionQuery close={() => onCollectionOpenChange(false)} /> : null}
 
       {/* Docked quick-action rail (desktop, shown once hero scrolls out of view) */}
       <nav

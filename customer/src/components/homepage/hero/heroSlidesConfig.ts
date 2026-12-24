@@ -1,21 +1,6 @@
-import {
-  Activity,
-  BarChart3,
-  Clock,
-  Droplets,
-  FlaskConical,
-  HeartPulse,
-  Home,
-  ShieldCheck,
-  TestTube,
-  type LucideIcon,
-} from 'lucide-react';
-import wellnessImg from '../../../assets/images/health-package-wellness.jpg';
+import type { LucideIcon } from 'lucide-react';
 
-export type HeroLayoutVariant =
-  | 'preventive-checklist'
-  | 'monitoring'
-  | 'progress-icons';
+export type HeroLayoutVariant = 'preventive-checklist' | 'monitoring' | 'progress-icons';
 
 export interface HeroFeatureHighlight {
   label: string;
@@ -48,6 +33,13 @@ export interface HeroContentSlide {
 
 /** Slide with no text: the image fills the whole slider. */
 export interface HeroImageOnlySlide {
+  // Coordinates follow the printed buttons on the original 16:9 artwork.
+  actions?: Array<{
+    label: 'Book a Test' | 'Download Reports' | 'Book Home Collection' | 'Explore Packages';
+    left: number;
+    top: number;
+    width: number;
+  }>;
   id: string;
   image: HeroSlideImageConfig;
 }
@@ -56,81 +48,56 @@ export type HeroSlideConfig = HeroContentSlide | HeroImageOnlySlide;
 
 export const HERO_SLIDES: [HeroSlideConfig, ...HeroSlideConfig[]] = [
   {
-    id: 'preventive-screening',
-    layoutVariant: 'preventive-checklist',
-    headingLines: ['Test, Don’t Guess', 'Your Health'],
-    highlightedText: 'Your Health',
-    description:
-      'Get accurate, reliable, and timely diagnostic tests for a healthier, more informed you.',
+    id: 'advanced-diagnostics',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto,w_1600,c_limit/v1797924504/WhatsApp_Image_2026-12-21_at_6.48.36_PM_2.webp',
-      alt: 'Laboratory technician operating diagnostic analyzer with blood sample tubes',
-      objectPosition: '50% 22%',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1798089703/WhatsApp_Image_2026-12-23_at_11.06.13_PM_5.webp',
+      alt: 'Advanced diagnostics for accurate care. Book a test or download reports.',
+      objectPosition: 'center',
     },
-    checklistTests: [
-      'HbA1c (Diabetes)',
-      'Glucose Fasting',
-      'PP (Post Prandial)',
-      'Vitamin D 25 Hydroxy',
-      'Vitamin B12 (Cyanocobalamin)',
-      'Uric Acid',
-    ],
-    features: [
-      { label: 'Doorstep Sample Pickup', icon: Home },
-      { label: 'NABL-Aligned Lab Process', icon: ShieldCheck },
-      { label: 'Reports in 12 Hours', icon: Clock },
+    actions: [
+      { label: 'Book a Test', left: 5, top: 68, width: 12 },
+      { label: 'Download Reports', left: 18, top: 68, width: 16 },
     ],
   },
   {
-    id: 'health-monitoring',
-    layoutVariant: 'monitoring',
-    headingLines: ['Monitor Your Health', 'Journey with Confidence'],
-    highlightedText: 'Confidence',
-    description:
-      'Track key health markers, spot trends, and make informed decisions for a healthier tomorrow.',
+    id: 'world-class-diagnostics',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto,w_1600,c_limit/v1797924506/WhatsApp_Image_2026-12-21_at_6.48.35_PM.webp',
-      alt: 'Laboratory technicians working together with diagnostic equipment and microscopes',
-      objectPosition: '50% 25%',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1798089700/WhatsApp_Image_2026-12-23_at_11.12.55_PM.webp',
+      alt: 'World-class diagnostics, right where you need it. Explore health packages.',
+      objectPosition: 'center',
     },
-    features: [
-      { label: 'Compare Reports', icon: BarChart3 },
-      { label: 'Track Health Trends', icon: Activity },
-      { label: 'Make Informed Decisions', icon: ShieldCheck },
-    ],
-    testInfo: 'HbA1c · Ferritin · Iron Studies · ESR · CRP · Digital Reports',
+    actions: [{ label: 'Explore Packages', left: 5, top: 79, width: 19 }],
   },
   {
-    id: 'health-progress',
-    layoutVariant: 'progress-icons',
-    headingLines: ['Track Your Health', 'Progress Over Time'],
-    highlightedText: 'Progress Over Time',
-    description:
-      'Monitor key health parameters, spot trends, and make informed decisions with reliable lab reports.',
+    id: 'pathline-lab',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/f_auto,q_auto,w_1600,c_limit/v1797924505/WhatsApp_Image_2026-12-21_at_6.48.37_PM_1.webp',
-      alt: 'Female laboratory technician examining a clinical sample through a microscope',
-      objectPosition: '50% 20%',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1798089699/WhatsApp_Image_2026-12-23_at_11.06.13_PM_2.webp',
+      alt: 'Pathline Diagnostic Lab team processing samples in the laboratory.',
+      objectPosition: 'center',
     },
-    features: [
-      { label: 'Compare Reports', icon: ShieldCheck },
-      { label: 'View Health Trends', icon: ShieldCheck },
-      { label: 'Informed Decisions', icon: ShieldCheck },
-    ],
-    testCategories: [
-      { label: 'HbA1c', icon: Droplets },
-      { label: 'Ferritin', icon: Activity },
-      { label: 'Iron Studies', icon: FlaskConical },
-      { label: 'ESR', icon: TestTube },
-      { label: 'CRP', icon: HeartPulse },
+  },
+  {
+    id: 'doorstep-care',
+    image: {
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1798089699/WhatsApp_Image_2026-12-23_at_11.06.13_PM_3.webp',
+      alt: 'Healthcare at your doorstep. Book home collection or view health packages.',
+      objectPosition: 'center',
+    },
+    actions: [
+      { label: 'Book Home Collection', left: 5, top: 69, width: 20 },
+      { label: 'Explore Packages', left: 26, top: 69, width: 17 },
     ],
   },
   {
-    id: 'wellness-photo',
+    id: 'precision-testing',
     image: {
-      src: wellnessImg,
-      alt: 'Couple enjoying a healthy morning at home',
-      objectPosition: '50% 40%',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1798089699/WhatsApp_Image_2026-12-23_at_11.06.13_PM_4.webp',
+      alt: 'Precision testing. Trusted results. Book home collection or explore packages.',
+      objectPosition: 'center',
     },
+    actions: [
+      { label: 'Book Home Collection', left: 5, top: 68, width: 18 },
+      { label: 'Explore Packages', left: 24, top: 68, width: 16 },
+    ],
   },
 ];

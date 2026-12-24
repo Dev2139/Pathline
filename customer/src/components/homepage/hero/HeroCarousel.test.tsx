@@ -3,45 +3,18 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { HeroCarousel } from './HeroCarousel';
 import { HeroSlide } from './HeroSlide';
-import { HERO_SLIDES, type HeroContentSlide } from './heroSlidesConfig';
-
-const CONTENT_SLIDES = HERO_SLIDES.filter((s): s is HeroContentSlide => 'headingLines' in s);
-const IMAGE_ONLY_SLIDES = HERO_SLIDES.filter((s) => !('headingLines' in s));
+import { HERO_SLIDES } from './heroSlidesConfig';
 
 describe('HeroCarousel & HERO_SLIDES', () => {
-  it('configures three content banners and one image-only banner with unique images', () => {
-    expect(HERO_SLIDES).toHaveLength(4);
-    expect(IMAGE_ONLY_SLIDES).toHaveLength(1);
-    expect(CONTENT_SLIDES.map((s) => s.id)).toEqual([
-      'preventive-screening',
-      'health-monitoring',
-      'health-progress',
-    ]);
-
-    const uniqueImages = new Set(HERO_SLIDES.map((s) => s.image.src));
-    expect(uniqueImages.size).toBe(HERO_SLIDES.length);
-    for (const slide of CONTENT_SLIDES) {
-      expect(slide.image.src.endsWith('.webp')).toBe(true);
+  it('uses five unique full-width Cloudinary banners in order', () => {
+    expect(HERO_SLIDES).toHaveLength(5);
+    expect(new Set(HERO_SLIDES.map((slide) => slide.image.src)).size).toBe(5);
+    for (const slide of HERO_SLIDES) {
+      expect(slide.image.src).toMatch(
+        /^https:\/\/res[.]cloudinary[.]com\/urzka7oz\/image\/upload\/.*[.]webp$/,
+      );
+      expect(slide).not.toHaveProperty('headingLines');
     }
-
-    expect(CONTENT_SLIDES[0]!.checklistTests).toEqual([
-      'HbA1c (Diabetes)',
-      'Glucose Fasting',
-      'PP (Post Prandial)',
-      'Vitamin D 25 Hydroxy',
-      'Vitamin B12 (Cyanocobalamin)',
-      'Uric Acid',
-    ]);
-    expect(CONTENT_SLIDES[1]!.testInfo).toBe(
-      'HbA1c · Ferritin · Iron Studies · ESR · CRP · Digital Reports',
-    );
-    expect(CONTENT_SLIDES[2]!.testCategories?.map((c) => c.label)).toEqual([
-      'HbA1c',
-      'Ferritin',
-      'Iron Studies',
-      'ESR',
-      'CRP',
-    ]);
   });
 
   it('renders the carousel with stationary Quick Access outside it, and indicators', () => {
@@ -52,10 +25,10 @@ describe('HeroCarousel & HERO_SLIDES', () => {
     );
 
     expect(html).toContain('Pathline Diagnostics highlights');
-    expect(html).toContain('Test, Don’t Guess');
-    expect(html).toContain('Your Health');
-    expect(html).toContain('HbA1c (Diabetes)');
-    expect(html).toContain('Reports in 12 Hours');
+    expect(html).toContain('aspect-video w-full');
+    expect(html).toContain('aria-label="Book a Test"');
+    expect(html).toContain('aria-label="Download Reports"');
+    expect(html).toContain('absolute right-1 top-1/2');
     expect(html).toContain(HERO_SLIDES[0].image.src);
     expect(html).toContain('loading="eager"');
     expect(html.indexOf('</section>')).toBeLessThan(html.indexOf('aria-label="Quick Access"'));
@@ -69,26 +42,11 @@ describe('HeroCarousel & HERO_SLIDES', () => {
     expect(html).not.toContain('Next hero banner');
   });
 
-  it('renders the remaining content banners with deferred loading', () => {
-    for (const slide of CONTENT_SLIDES.slice(1)) {
-      const html = renderToStaticMarkup(<HeroSlide slide={slide} prioritizeImage={false} />).replace(
-        /&amp;/g,
-        '&',
-      );
-      expect(html).toContain(slide.highlightedText);
-      expect(html).toContain(slide.description);
-      expect(html).toContain(slide.image.src);
-      expect(html).toContain('loading="lazy"');
-      for (const feat of slide.features) {
-        expect(html).toContain(feat.label);
-      }
-    }
-  });
-
   it('renders image-only banners without any text content', () => {
-    for (const slide of IMAGE_ONLY_SLIDES) {
+    for (const slide of HERO_SLIDES) {
       const html = renderToStaticMarkup(<HeroSlide slide={slide} prioritizeImage={false} />);
       expect(html).toContain(slide.image.src);
+      expect(html).toContain('loading="lazy"');
       expect(html).not.toContain('<h1');
       expect(html).not.toContain('<p');
     }

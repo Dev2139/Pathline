@@ -12,7 +12,7 @@ export function HeroSlide({
   const image = <HeroImage image={slide.image} prioritizeLoad={prioritizeImage} />;
 
   if (!('headingLines' in slide)) {
-    return <div className="h-[240px] sm:h-[340px] lg:h-full">{image}</div>;
+    return <div className="h-full">{image}</div>;
   }
 
   // Desktop split: 24% content, 76% image.
