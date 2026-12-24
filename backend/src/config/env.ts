@@ -112,6 +112,9 @@ const envSchema = z
     DLT_TEMPLATE_BOOKING_CANCELLATION: z.string().trim().default('1777179751631838603'),
     DLT_TEMPLATE_COLLECTION_RESCHEDULED: z.string().trim().default('1777179751641225286'),
     DLT_TEMPLATE_SAMPLE_DROP_OTP: z.string().trim().default('1777179748968523192'),
+    DLT_TEMPLATE_SIGNUP_OTP: z.string().trim().default('1777179803123926550'),
+    DLT_TEMPLATE_SIGNIN_OTP: z.string().trim().default('1777179803129637106'),
+    DLT_TEMPLATE_FORGOT_PASSWORD_OTP: z.string().trim().default('1777179803134834373'),
     DLT_CONTENT_PHLEBO_ASSIGNMENT: z
       .string()
       .trim()
@@ -159,6 +162,24 @@ const envSchema = z
       .trim()
       .default(
         'Dear {#alp#}, your Sample receiving OTP is {{1}} Share it with the assigned phlebo only after sample receipt. Visit www.pathline.in',
+      ),
+    DLT_CONTENT_SIGNUP_OTP: z
+      .string()
+      .trim()
+      .default(
+        'Dear User, Your OTP for registration on PATHLINE DIAGNOSTIC LAB is {{1}}. This OTP is valid for 5 minutes. Visit www.pathline.in',
+      ),
+    DLT_CONTENT_SIGNIN_OTP: z
+      .string()
+      .trim()
+      .default(
+        'Your login OTP is {{1}}. Valid for 5 minutes. Visit www.pathline.in',
+      ),
+    DLT_CONTENT_FORGOT_PASSWORD_OTP: z
+      .string()
+      .trim()
+      .default(
+        'Dear User, Your OTP to reset your Pathline Diagnostic Lab account password is {{1}}. This OTP is valid for 5 minutes. visit www.pathline.in',
       ),
     OTP_HASH_SECRET: z.string().min(32).optional(),
     OTP_LENGTH: z.coerce.number().int().min(4).max(8).default(6),

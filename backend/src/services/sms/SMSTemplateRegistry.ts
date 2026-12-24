@@ -15,6 +15,9 @@ export const APPROVED_BHASH_TEMPLATE_IDS: Record<DltTemplateKey, string> = {
   REPORT_REMINDER: '1777179757674843182',
   BOOKING_CONFIRMATION: '1777179757720002951',
   PHLEBO_ASSIGNMENT: '1777179757761302504',
+  SIGNUP_OTP: '1777179803123926550',
+  SIGNIN_OTP: '1777179803129637106',
+  FORGOT_PASSWORD_OTP: '1777179803134834373',
 };
 
 // Exact BHASH Manage Templates displayed content (do not silently alter approved text)
@@ -35,6 +38,12 @@ export const APPROVED_BHASH_TEMPLATE_CONTENTS: Record<DltTemplateKey, string> = 
     'Dear {#alp#}, your booking {#alp#} for {#alp#} is confirmed. Amount: Rs. {{1}}. Thanks for choosing us. Visit us www.pathline.in',
   PHLEBO_ASSIGNMENT:
     'Dear {{#alp#}, new sample collection assigned. Booking ID: {#alp#} Patient: {#alp#} Mobile: {#cbn#} Pickup Address: {#alp#} Pickup Time: {#alp#} Drop Location: {#alp#} Lab Address: {#alp#} Lab Contact: {#cbn#} Visit us on www.pathline.in',
+  SIGNUP_OTP:
+    'Dear User, Your OTP for registration on PATHLINE DIAGNOSTIC LAB is {{1}}. This OTP is valid for 5 minutes. Visit www.pathline.in',
+  SIGNIN_OTP:
+    'Your login OTP is {{1}}. Valid for 5 minutes. Visit www.pathline.in',
+  FORGOT_PASSWORD_OTP:
+    'Dear User, Your OTP to reset your Pathline Diagnostic Lab account password is {{1}}. This OTP is valid for 5 minutes. visit www.pathline.in',
 };
 
 function computeMappingStatus(templateId: string, content: string): DltMappingStatus {
@@ -246,6 +255,63 @@ export function buildEnvTemplateDefinitions(): Record<DltTemplateKey, SmsTemplat
           description: 'Authorized sample receiver name',
         },
         { name: 'otpCode', type: 'NUM', maxLength: 6, required: true, description: 'Generated 6-digit sample drop OTP' },
+      ],
+    },
+    {
+      key: 'SIGNUP_OTP',
+      dltTemplateName: 'SIGNUP OTP',
+      dltTemplateId: String(
+        env.DLT_TEMPLATE_SIGNUP_OTP || APPROVED_BHASH_TEMPLATE_IDS.SIGNUP_OTP,
+      ),
+      approvedContent:
+        env.DLT_CONTENT_SIGNUP_OTP || APPROVED_BHASH_TEMPLATE_CONTENTS.SIGNUP_OTP,
+      bhashApproved: true,
+      discrepancyNotes: [],
+      senderId: env.BHASH_SENDER_ID || 'PATHLI',
+      category: 'Health',
+      templateType: 'Service Implicit',
+      recipientRole: 'PATIENT',
+      businessEvent: 'Patient registration OTP verification',
+      variables: [
+        { name: 'otpCode', type: 'NUM', maxLength: 6, required: true, description: 'Generated 6-digit signup OTP' },
+      ],
+    },
+    {
+      key: 'SIGNIN_OTP',
+      dltTemplateName: 'SIGN IN OTP',
+      dltTemplateId: String(
+        env.DLT_TEMPLATE_SIGNIN_OTP || APPROVED_BHASH_TEMPLATE_IDS.SIGNIN_OTP,
+      ),
+      approvedContent:
+        env.DLT_CONTENT_SIGNIN_OTP || APPROVED_BHASH_TEMPLATE_CONTENTS.SIGNIN_OTP,
+      bhashApproved: true,
+      discrepancyNotes: [],
+      senderId: env.BHASH_SENDER_ID || 'PATHLI',
+      category: 'Health',
+      templateType: 'Service Implicit',
+      recipientRole: 'PATIENT',
+      businessEvent: 'User sign-in OTP verification',
+      variables: [
+        { name: 'otpCode', type: 'NUM', maxLength: 6, required: true, description: 'Generated 6-digit login OTP' },
+      ],
+    },
+    {
+      key: 'FORGOT_PASSWORD_OTP',
+      dltTemplateName: 'FORGET/RESET PASSWORD',
+      dltTemplateId: String(
+        env.DLT_TEMPLATE_FORGOT_PASSWORD_OTP || APPROVED_BHASH_TEMPLATE_IDS.FORGOT_PASSWORD_OTP,
+      ),
+      approvedContent:
+        env.DLT_CONTENT_FORGOT_PASSWORD_OTP || APPROVED_BHASH_TEMPLATE_CONTENTS.FORGOT_PASSWORD_OTP,
+      bhashApproved: true,
+      discrepancyNotes: [],
+      senderId: env.BHASH_SENDER_ID || 'PATHLI',
+      category: 'Health',
+      templateType: 'Service Implicit',
+      recipientRole: 'PATIENT',
+      businessEvent: 'Forgot/reset password OTP verification',
+      variables: [
+        { name: 'otpCode', type: 'NUM', maxLength: 6, required: true, description: 'Generated 6-digit password reset OTP' },
       ],
     },
   ];

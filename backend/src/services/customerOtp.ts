@@ -1,9 +1,12 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import crypto, { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { OtpLimitModel, OtpChallengeModel } from '../models/CustomerBooking.js';
-import { smartping } from './smartping.js';
+import type { DltTemplateKey } from '../models/SmsNotification.js';
+import { bhashSmsProvider } from './sms/BhashSMSProvider.js';
+import { SMSTemplateRegistry } from './sms/SMSTemplateRegistry.js';
+import { SMSTemplateRenderer } from './sms/SMSTemplateRenderer.js';
 
 export const mobile = z
   .string()
@@ -11,7 +14,13 @@ export const mobile = z
   .transform((value) => value.replace(/[ ()-]/g, '').replace(/^(?:\+91|91|0)(?=\d{10}$)/, ''))
   .pipe(z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid Indian mobile number.'));
 export const otpCode = z.string().regex(/^\d{6}$/);
-type Purpose = 'login' | 'register';
+type Purpose = 'login' | 'register' | 'reset';
+
+const PURPOSE_TEMPLATE_KEY: Record<Purpose, DltTemplateKey> = {
+  register: 'SIGNUP_OTP',
+  login: 'SIGNIN_OTP',
+  reset: 'FORGOT_PASSWORD_OTP',
+};
 
 function digest(phone: string, purpose: Purpose, sentAt: Date, code: string) {
   if (!env.OTP_HASH_SECRET && !['test', 'development'].includes(env.NODE_ENV)) {
@@ -93,13 +102,23 @@ export async function requestOtp(phone: string, purpose: Purpose) {
     'OTP_DELIVERY_FAILED',
   );
   try {
-    const result = await smartping.submit({
-      phone,
-      purpose,
-      code,
-      signal: AbortSignal.timeout(8000),
+    const templateKey = PURPOSE_TEMPLATE_KEY[purpose];
+    const template = await SMSTemplateRegistry.getMerged(templateKey);
+    const rendered = SMSTemplateRenderer.render(
+      template,
+      { otpCode: code },
+      { allowTestSimulationWithoutDltMapping: !env.SMS_ENABLED },
+    );
+    const result = await bhashSmsProvider.sendSms({
+      phone10: phone,
+      text: rendered.renderedText,
+      senderId: rendered.senderId,
+      dltTemplateId: rendered.dltTemplateId || undefined,
+      templateKey,
+      idempotencyKey: `auth-otp:${purpose}:${phone}:${crypto.randomUUID()}`,
+      isTest: !env.SMS_ENABLED || env.SMS_TEST_MODE,
     });
-    if (!result.accepted) throw failed;
+    if (!result.accepted && !result.simulated) throw failed;
   } catch (error) {
     if (error instanceof AppError && error.code === 'OTP_PROVIDER_NOT_CONFIGURED') throw error;
     throw failed;

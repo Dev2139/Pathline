@@ -8,7 +8,10 @@ export type DltTemplateKey =
   | 'REPORT_DELIVERY'
   | 'BOOKING_CANCELLATION'
   | 'COLLECTION_RESCHEDULED'
-  | 'SAMPLE_DROP_OTP';
+  | 'SAMPLE_DROP_OTP'
+  | 'SIGNUP_OTP'
+  | 'SIGNIN_OTP'
+  | 'FORGOT_PASSWORD_OTP';
 
 export type DltMappingStatus =
   | 'PENDING_ACTIVATION'
@@ -62,6 +65,9 @@ const smsTemplateSchema = new Schema<ISmsTemplate>(
         'BOOKING_CANCELLATION',
         'COLLECTION_RESCHEDULED',
         'SAMPLE_DROP_OTP',
+        'SIGNUP_OTP',
+        'SIGNIN_OTP',
+        'FORGOT_PASSWORD_OTP',
       ],
     },
     dltTemplateName: { type: String, required: true, trim: true },

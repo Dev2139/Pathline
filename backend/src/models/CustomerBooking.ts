@@ -181,7 +181,7 @@ export const OtpLimitModel = mongoose.model('OtpLimit', otpLimitSchema);
 
 export interface IOtpChallenge extends Document {
   phone: string;
-  purpose: 'login' | 'register';
+  purpose: 'login' | 'register' | 'reset';
   validUntil: Date;
   accepted: boolean;
   codeHash: string;
@@ -195,7 +195,7 @@ export interface IOtpChallenge extends Document {
 const otpChallengeSchema = new Schema<IOtpChallenge>(
   {
     phone: { type: String, required: true, unique: true, index: true },
-    purpose: { type: String, enum: ['login', 'register'], required: true },
+    purpose: { type: String, enum: ['login', 'register', 'reset'], required: true },
     validUntil: { type: Date, required: true },
     accepted: { type: Boolean, default: false },
     codeHash: { type: String, required: true },

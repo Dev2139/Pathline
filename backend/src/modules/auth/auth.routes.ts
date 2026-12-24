@@ -1032,7 +1032,7 @@ authRouter.post('/pkce/token', authAttemptRateLimit, async (req, res, next) => {
 // =========================================================================
 
 const requestOtpSchema = z.object({
-  phone: mobile, purpose: z.enum(['login', 'register']).default('login'),
+  phone: mobile, purpose: z.enum(['login', 'register', 'reset']).default('login'),
 });
 
 authRouter.post(['/send-otp', '/resend-otp'], otpRateLimit, async (req, res, next) => {
@@ -1042,6 +1042,51 @@ authRouter.post(['/send-otp', '/resend-otp'], otpRateLimit, async (req, res, nex
     sendSuccess(req, res, await requestOtp(phone, purpose));
   } catch (error) {
     next(error);
+  }
+});
+
+authRouter.post('/forgot-password/verify-otp-reset', otpVerificationRateLimit, async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        phone: mobile,
+        code: otpCode,
+        newPassword: z.string().min(8, 'Password must be at least 8 characters.').max(128),
+      })
+      .strict()
+      .parse(req.body);
+
+    await limitOtpIp(req.ip, 'verify');
+    await consumeOtp(body.phone, 'reset', body.code);
+
+    const user = await UserModel.findOne({ phone: body.phone });
+    if (!user || user.status === 'SUSPENDED' || user.status === 'DISABLED') {
+      throw new AppError('Account not found or ineligible for password reset.', 404, 'ACCOUNT_NOT_FOUND');
+    }
+
+    user.passwordHash = await argon2.hash(body.newPassword);
+    user.failedLoginAttempts = 0;
+    user.lockedUntil = undefined;
+    if (user.status === 'PENDING_ACTIVATION' || user.status === 'INVITED') {
+      user.status = 'ACTIVE';
+    }
+    await user.save();
+
+    await revokeAllUserSessions(String(user._id));
+
+    await recordAuditLog(req, {
+      action: 'PASSWORD_RESET_OTP_COMPLETED',
+      resourceType: 'User',
+      resourceId: String(user._id),
+      summary: 'User password reset via SMS OTP and existing sessions revoked',
+    });
+
+    sendSuccess(req, res, {
+      reset: true,
+      message: 'Your password has been updated. Sign in with your new password.',
+    });
+  } catch (err) {
+    next(err);
   }
 });
 
