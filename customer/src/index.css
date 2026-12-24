@@ -63,25 +63,23 @@
 }
 
 @keyframes qaIconFloat {
-  0%,
-  24%,
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(255, 196, 0, 0);
-  }
-  12% {
-    transform: scale(1.12);
-    box-shadow: 0 0 0 6px rgba(255, 196, 0, 0.18);
-  }
+  0%, 22%, 100% { transform: translateY(0) scale(1); }
+  9% { transform: translateY(-2px) scale(1.12); }
+  15% { transform: scale(0.96); }
 }
 
-.animate-qa-icon {
-  animation: qaIconFloat 4.8s ease-in-out infinite;
-  animation-delay: var(--qa-delay, 0s);
+@keyframes qaButtonHint {
+  0%, 22%, 100% { background-color: transparent; }
+  10% { background-color: #fff2bc; }
 }
 
-.qa-list-container:hover .animate-qa-icon {
-  animation-play-state: paused;
+@media (prefers-reduced-motion: no-preference) {
+  .qa-list-container:not(:hover):not(:focus-within) > * {
+    animation: qaButtonHint 4.8s ease-in-out var(--qa-delay) infinite;
+  }
+  .qa-list-container:not(:hover):not(:focus-within) .animate-qa-icon {
+    animation: qaIconFloat 4.8s ease-in-out var(--qa-delay) infinite;
+  }
 }
 
 /* Glowy golden-yellow hover aura for yellow-accented interactive boxes, buttons, and links */

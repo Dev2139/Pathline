@@ -5,9 +5,11 @@ import {
   FlaskConical,
   HousePlus,
   MapPin,
+  MessageCircle,
   ShoppingCart,
   type LucideIcon,
 } from 'lucide-react';
+import { buildWhatsappContactUrl } from '../../../config/brand';
 import { useAuthStore } from '../../../stores/authStore';
 import { useCartStore } from '../../../stores/cartStore';
 import { CollectionQuery } from '../CollectionQuery';
@@ -31,7 +33,7 @@ export function QuickAccess({
   const [docked, setDocked] = useState(false);
 
   useEffect(() => {
-    const el = anchorRef.current;
+    const el = anchorRef.current?.closest('.home-hero');
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry) setDocked(!entry.isIntersecting && entry.boundingClientRect.top < 0);
@@ -62,6 +64,7 @@ export function QuickAccess({
     },
   ];
 
+  const whatsappUrl = docked ? buildWhatsappContactUrl() : null;
   const railItems = [
     { label: 'My Cart', icon: ShoppingCart, to: '/cart', badge: cartCount },
     ...items.map((item) => ({ ...item, badge: 0 })),
@@ -77,14 +80,12 @@ export function QuickAccess({
         <div className="qa-list-container grid h-full grid-cols-4 divide-x divide-amber-100 md:grid-cols-1 md:grid-rows-4 md:divide-x-0 md:divide-y">
           {items.map((item, index) => {
             const Icon = item.icon;
+            const style = { '--qa-delay': `${index * 1.2}s` } as CSSProperties;
             const tileClasses =
               'group flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-center transition-colors hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500 md:first:rounded-t-2xl md:last:rounded-b-2xl';
             const inner = (
               <>
-                <span
-                  style={{ '--qa-delay': `${index * 1.2}s` } as CSSProperties}
-                  className="animate-qa-icon flex items-center justify-center rounded-full"
-                >
+                <span className="animate-qa-icon flex items-center justify-center rounded-full">
                   <Icon
                     className="size-6 text-[#AD7900] lg:size-7"
                     strokeWidth={2.4}
@@ -98,7 +99,7 @@ export function QuickAccess({
             );
 
             return item.to ? (
-              <Link key={item.label} to={item.to} className={tileClasses}>
+              <Link key={item.label} to={item.to} style={style} className={tileClasses}>
                 {inner}
               </Link>
             ) : (
@@ -106,6 +107,7 @@ export function QuickAccess({
                 key={item.label}
                 type="button"
                 onClick={() => onCollectionOpenChange(true)}
+                style={style}
                 className={tileClasses}
               >
                 {inner}
@@ -165,6 +167,20 @@ export function QuickAccess({
             </button>
           );
         })}
+        {whatsappUrl && (
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Chat on WhatsApp"
+            className="group relative flex size-12 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-600 hover:text-white focus-visible:ring-2 focus-visible:ring-green-600"
+          >
+            <MessageCircle aria-hidden="true" className="size-6" />
+            <span className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+              Chat on WhatsApp
+            </span>
+          </a>
+        )}
       </nav>
     </>
   );

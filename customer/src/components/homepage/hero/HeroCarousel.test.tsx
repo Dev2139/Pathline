@@ -25,9 +25,16 @@ describe('HeroCarousel & HERO_SLIDES', () => {
     );
 
     expect(html).toContain('Pathline Diagnostics highlights');
-    expect(html).toContain('aspect-video w-full');
-    expect(html).toContain('aria-label="Book a Test"');
-    expect(html).toContain('aria-label="Download Reports"');
+    expect(html).toContain('aspect-[1717/916] w-full');
+    expect(html).toContain('aria-label="Explore Packages"');
+    expect(html).not.toContain('Chat on WhatsApp');
+    expect(HERO_SLIDES.map((slide) => slide.id)).toEqual([
+      'world-class-diagnostics',
+      'doorstep-care',
+      'pathline-lab',
+      'precision-testing',
+      'advanced-diagnostics',
+    ]);
     expect(html).toContain('hero-quick-access');
     expect(html).toContain('md:divide-y');
     expect(html).toContain('object-contain');

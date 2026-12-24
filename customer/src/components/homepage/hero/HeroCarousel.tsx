@@ -117,7 +117,7 @@ export function HeroCarousel() {
           role="group"
           aria-roledescription="slide"
           aria-label={`${activeIndex + 1} of ${HERO_SLIDES.length}`}
-          className="animate-hero-slide-enter relative aspect-video w-full"
+          className="animate-hero-slide-enter relative aspect-[1717/916] w-full"
         >
           <HeroSlide slide={currentSlide} prioritizeImage={activeIndex === 0} />
         </div>

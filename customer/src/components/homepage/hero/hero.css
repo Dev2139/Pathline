@@ -1,5 +1,6 @@
-/* Keep the image and its percentage-based links in the same 16:9 grid cell. */
+/* Keep the image and its percentage-based links in the same 1717 x 916 grid cell. */
 .home-hero {
+  --art-ratio: calc(1717 / 916);
   --available: calc(
     100dvh - var(--home-header, 0px) - var(--home-bottom, 0px) - var(--home-notice, 0px)
   );
@@ -46,7 +47,7 @@
 @media (min-width: 768px) {
   .home-hero {
     --side: calc(var(--rail) + 2 * var(--inset));
-    --art-width: calc((var(--available) - 28px) * 16 / 9);
+    --art-width: calc((var(--available) - 28px) * var(--art-ratio));
     padding-left: clamp(0px, 100% - var(--side) - var(--art-width), var(--side));
     padding-right: var(--side);
   }
@@ -95,7 +96,7 @@
   .hero-stage {
     --hero-enter-offset: 2px;
     container-type: inline-size;
-    max-width: clamp(212px, (var(--available) - var(--controls, 192px)) * 16 / 9, 100%);
+    max-width: clamp(212px, (var(--available) - var(--controls, 192px)) * var(--art-ratio), 100%);
   }
   .hero-actions {
     min-height: 82px;
@@ -105,9 +106,9 @@
     content: '';
     position: absolute;
     left: var(--x);
-    top: calc(var(--y) * 0.5625cqw);
+    top: calc(var(--y) * 1cqw / var(--art-ratio));
     width: var(--w);
-    height: 4.5cqw;
+    height: calc(8cqw / var(--art-ratio));
   }
   .hero-action {
     min-height: 40px;
@@ -211,7 +212,7 @@ body:has(.home-callback) [aria-label='Cookie Consent'] {
   }
 
   body:has([aria-label='Cookie Consent']) .home-hero {
-    --compact-width: min(100% - 136px, (var(--available) - 40px) * 16 / 9);
+    --compact-width: min(100% - 136px, (var(--available) - 40px) * var(--art-ratio));
   }
   body:has([aria-label='Cookie Consent']) .hero-stage {
     width: var(--compact-width);
@@ -254,7 +255,7 @@ body:has(.home-callback) [aria-label='Cookie Consent'] {
 @media (min-width: 768px) and (max-height: 620px) {
   .home-hero {
     --available: calc(100dvh - var(--home-header) - var(--home-bottom));
-    --art-width: calc((var(--available) - 28px) * 16 / 9);
+    --art-width: calc((var(--available) - 28px) * var(--art-ratio));
     --side: 0px;
     display: flex;
     align-items: center;
