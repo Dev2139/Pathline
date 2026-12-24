@@ -11,7 +11,6 @@ import {
   CreditCard,
   FilePlus2,
   FileText,
-  FlaskConical,
   FolderKanban,
   Globe2,
   Headphones,
@@ -234,18 +233,14 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { key: 'activity-logs', label: 'Activity & Audit Logs', icon: Activity },
       { key: 'troubleshooting', label: 'Field Troubleshooting', icon: BookOpen },
       { key: 'reports', label: 'Report Status & Delivery', icon: FileText },
-      { key: 'samples', label: 'Sample Custody', icon: FlaskConical },
       { key: 'support', label: 'Patient Grievances & Queries', icon: HelpCircle },
       { key: 'inquiries', label: 'Support & Inquiries', icon: Headphones },
     ],
   },
   {
-    label: 'USERS & FINANCE',
+    label: 'USERS',
     items: [
       { key: 'patients', label: 'Registered Patients', icon: Users },
-      { key: 'finance', label: 'Transactions & Payments', icon: CreditCard },
-      { key: 'settlements', label: 'Lab Settlements', icon: Wallet },
-      { key: 'sms-gateway', label: 'BHASH SMS & DLT', icon: MessageSquare },
     ],
   },
 ];
@@ -329,7 +324,6 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
         },
         { key: 'super/roles', label: 'Roles & Permissions', icon: KeyRound },
         { key: 'super-admin/system-health', label: 'System Health', icon: Server },
-        { key: 'super/sms-gateway', label: 'BHASH SMS & DLT', icon: MessageSquare },
         { key: 'super/settings', label: 'Platform Settings', icon: Settings },
       ],
     },
@@ -346,7 +340,7 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
     {label:'Website and CMS',items:[entry('website-sliders','Hero and homepage',Images),entry('studio','Pages, banners and SEO',Newspaper),entry('media','Media library',Images),...group('', ['blogs','support-settings']).items]},
     {label:'Legal and Compliance',items:[entry('policies','Policies and agreements',Scale),entry('training','SOP and training',BookOpen),entry('compliance','Acceptance register',UserCheck)]},
     {label:'Finance and Accounts',items:[entry('ledger','Financial ledger',CreditCard),...group('', ['payouts','reconciliation','rewards']).items]},
-    {label:'Communication Centre',items:[entry('delivery','Delivery and OTP activity',MessageSquare),...group('', ['sms-gateway']).items]},
+    {label:'Communication Centre',items:[entry('delivery','Delivery and OTP activity',MessageSquare)]},
     group('Administration and Security',['admins','roles','audit-logs','system-health','settings','security'])
   ];
 }

@@ -1708,6 +1708,8 @@ export const ReportVaultErpPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
+  const [uploadDrawerOpen, setUploadDrawerOpen] = useState(false);
+  const [amendReport, setAmendReport] = useState<ReportMetadataRecord | null>(null);
   const PAGE_SIZE = 15;
 
   const { data: reports = [], isLoading } = useQuery({
@@ -1754,9 +1756,18 @@ export const ReportVaultErpPage: React.FC = () => {
             Track laboratory PDF results published to patient accounts, verify versions, and resend SMS delivery alerts.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-xs font-bold text-[#047857]">
-          <ShieldCheck className="h-4 w-4" /> PHI Encryption Guard Active
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-xs font-bold text-[#047857]">
+            <ShieldCheck className="h-4 w-4" /> PHI Guard Active
+          </span>
+          <Button
+            size="sm"
+            className="bg-[#047857] font-bold text-white hover:bg-[#065F46]"
+            onClick={() => setUploadDrawerOpen(true)}
+          >
+            <Plus className="mr-1.5 h-4 w-4" /> Upload New Report PDF
+          </Button>
+        </div>
       </div>
 
       {/* Search & Total Count Bar */}
@@ -1886,7 +1897,27 @@ export const ReportVaultErpPage: React.FC = () => {
                       </EnterpriseBadge>
                     </td>
                     <td className="p-4 text-right">
-                      <div className="inline-flex items-center gap-1.5">
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            toast.info(
+                              `Report ${r.reportNumber} PDF is encrypted in the lab vault. Use the Lab Portal to download verified PHI files.`,
+                            )
+                          }
+                          className="border-[#E4E7EC] text-[#344054]"
+                        >
+                          <Download className="mr-1 h-3 w-3" /> Download
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setAmendReport(r)}
+                          className="border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] hover:bg-[#FEF3C7]"
+                        >
+                          Amend
+                        </Button>
                         <Button
                           size="sm"
                           variant="outline"
@@ -1932,6 +1963,70 @@ export const ReportVaultErpPage: React.FC = () => {
           </div>
         ) : null}
       </div>
+
+      {/* Upload New Report PDF SideDrawer */}
+      <SideDrawer
+        open={uploadDrawerOpen}
+        onClose={() => setUploadDrawerOpen(false)}
+        title="Upload New Report PDF"
+      >
+        <div className="space-y-4 text-xs">
+          <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-[#065F46]">
+            <p className="font-bold">PHI-Protected Clinical Publishing Workflow</p>
+            <p className="mt-1">
+              Finalized laboratory PDFs are uploaded, digitally signed, and published by the
+              assigned Partner Lab signatory to maintain chain-of-custody compliance.
+            </p>
+          </div>
+          <p className="text-[#475467]">
+            Once a partner lab uploads and approves a report in the Lab Portal, it automatically
+            appears here under <strong>Released Medical Reports</strong> with version tracking and
+            SMS delivery controls.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="w-full"
+            onClick={() => setUploadDrawerOpen(false)}
+          >
+            Close
+          </Button>
+        </div>
+      </SideDrawer>
+
+      {/* Amend Report SideDrawer */}
+      <SideDrawer
+        open={Boolean(amendReport)}
+        onClose={() => setAmendReport(null)}
+        title={`Amend Report — ${amendReport?.reportNumber ?? ''}`}
+      >
+        {amendReport ? (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-4 space-y-1">
+              <p className="font-bold text-[#101828]">{amendReport.testName}</p>
+              <p className="font-mono text-[#1D4ED8]">{amendReport.bookingNumber}</p>
+              <p className="text-[#475467]">
+                Lab: <strong>{amendReport.laboratoryName}</strong> • Current Version:{' '}
+                <strong>v{amendReport.version}</strong>
+              </p>
+            </div>
+            <p className="text-[#475467]">
+              To preserve medical audit integrity, amendments must be issued as a new signed
+              version (v{amendReport.version + 1}) by the laboratory signatory in the Lab Portal.
+            </p>
+            <Button
+              size="sm"
+              className="w-full bg-[#047857] font-bold text-white"
+              onClick={() => {
+                resendMutation.mutate(amendReport._id);
+                setAmendReport(null);
+              }}
+            >
+              Queue Patient SMS Alert for Current Version
+            </Button>
+          </div>
+        ) : null}
+      </SideDrawer>
     </div>
   );
 };

@@ -511,22 +511,35 @@ export const TechniciansErpPage: React.FC = () => {
         onClose={() => setEditAgent(null)}
         title={`Edit Phlebotomist — ${editAgent?.fullName ?? ''}`}
       >
-        <div className="space-y-3 text-xs">
+        <div className="space-y-4 text-xs">
+          <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3">
+            <p className="font-bold text-[#101828]">{editAgent?.fullName}</p>
+            <p className="text-[11px] text-[#667085]">
+              {editAgent?.agentType} • {editAgent?.approvalStatus} • {editAgent?.availability}
+            </p>
+          </div>
+
           <div>
-            <label className="block font-semibold text-[#344054]">Full Name</label>
+            <label className="block font-semibold text-[#344054]">Full Name *</label>
             <input
               value={editForm.fullName}
               onChange={(e) => setEditForm((f) => ({ ...f, fullName: e.target.value }))}
-              className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+              placeholder="Enter full name"
+              className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 focus:border-[#FFCC00] focus:outline-none"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block font-semibold text-[#344054]">Mobile (10 digits)</label>
+              <label className="block font-semibold text-[#344054]">Mobile (10 digits) *</label>
               <input
                 value={editForm.phone}
-                onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
-                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 font-mono"
+                maxLength={10}
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, phone: e.target.value.replace(/\D/g, '') }))
+                }
+                placeholder="10-digit mobile"
+                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 font-mono focus:border-[#FFCC00] focus:outline-none"
               />
             </div>
             <div>
@@ -534,56 +547,87 @@ export const TechniciansErpPage: React.FC = () => {
               <input
                 value={editForm.qualification}
                 onChange={(e) => setEditForm((f) => ({ ...f, qualification: e.target.value }))}
-                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+                placeholder="e.g. DMLT / B.Sc MLT"
+                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 focus:border-[#FFCC00] focus:outline-none"
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block font-semibold text-[#344054]">City</label>
+              <label className="block font-semibold text-[#344054]">City *</label>
               <input
                 value={editForm.city}
                 onChange={(e) => setEditForm((f) => ({ ...f, city: e.target.value }))}
-                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+                placeholder="e.g. Ahmedabad"
+                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 focus:border-[#FFCC00] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#344054]">Dispatch Zone</label>
+              <label className="block font-semibold text-[#344054]">Dispatch Zone *</label>
               <input
                 value={editForm.zone}
                 onChange={(e) => setEditForm((f) => ({ ...f, zone: e.target.value }))}
-                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+                placeholder="e.g. Ahmedabad Central"
+                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 focus:border-[#FFCC00] focus:outline-none"
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="block font-semibold text-[#344054]">Employee Code</label>
               <input
                 value={editForm.employeeCode}
                 onChange={(e) => setEditForm((f) => ({ ...f, employeeCode: e.target.value }))}
-                placeholder="PHL-DEL-01"
-                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
+                placeholder="e.g. PHL-GJ-001"
+                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 font-mono focus:border-[#FFCC00] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#344054]">Vehicle Reg Number</label>
-              <input
-                value={editForm.vehicleNumber}
-                onChange={(e) => setEditForm((f) => ({ ...f, vehicleNumber: e.target.value }))}
-                placeholder="DL-04-XX-1234"
-                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3"
-              />
+              <label className="block font-semibold text-[#344054]">Vehicle Type</label>
+              <select
+                value={editForm.vehicleType}
+                onChange={(e) => setEditForm((f) => ({ ...f, vehicleType: e.target.value }))}
+                className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] bg-white px-3 focus:border-[#FFCC00] focus:outline-none"
+              >
+                <option value="Two-Wheeler">Two-Wheeler</option>
+                <option value="Four-Wheeler">Four-Wheeler</option>
+                <option value="Bicycle">Bicycle</option>
+                <option value="Public Transit">Public Transit</option>
+              </select>
             </div>
           </div>
-          <Button
-            size="sm"
-            className="w-full bg-[#FFCC00] font-bold text-[#101828]"
-            disabled={!editForm.fullName.trim() || updateDetailsMutation.isPending}
-            onClick={() => updateDetailsMutation.mutate()}
-          >
-            {updateDetailsMutation.isPending ? 'Saving...' : 'Save Phlebotomist Profile'}
-          </Button>
+
+          <div>
+            <label className="block font-semibold text-[#344054]">Vehicle Reg Number</label>
+            <input
+              value={editForm.vehicleNumber}
+              onChange={(e) => setEditForm((f) => ({ ...f, vehicleNumber: e.target.value.toUpperCase() }))}
+              placeholder="e.g. GJ-01-XX-1234"
+              className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 font-mono uppercase focus:border-[#FFCC00] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 pt-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="flex-1"
+              onClick={() => setEditAgent(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              className="flex-1 font-bold"
+              disabled={!editForm.fullName.trim() || editForm.phone.length !== 10 || updateDetailsMutation.isPending}
+              onClick={() => updateDetailsMutation.mutate()}
+            >
+              {updateDetailsMutation.isPending ? 'Saving...' : 'Save Phlebotomist Profile'}
+            </Button>
+          </div>
         </div>
       </SideDrawer>
 

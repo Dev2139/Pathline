@@ -5,9 +5,6 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage.js';
 const AdminSmsGatewayPage = lazy(() =>
   import('./pages/AdminSmsGatewayPage.js').then((m) => ({ default: m.AdminSmsGatewayPage })),
 );
-const AdminGenericListView = lazy(() =>
-  import('./pages/AdminOperationsPages.js').then((m) => ({ default: m.AdminGenericListView })),
-);
 const CollectionApplicationsPage = lazy(() =>
   import('./pages/CollectionApplicationsPage.js').then((m) => ({
     default: m.CollectionApplicationsPage,
@@ -30,9 +27,6 @@ const StateLaboratoryDetailPage = lazy(() =>
   import('./pages/StateAdminWorkspacePages.js').then((m) => ({
     default: m.StateLaboratoryDetailPage,
   })),
-);
-const StateSettlementsPage = lazy(() =>
-  import('./pages/StateAdminWorkspacePages.js').then((m) => ({ default: m.StateSettlementsPage })),
 );
 const SuperAdminCatalogGovernancePage = lazy(() =>
   import('./pages/SuperAdminCatalogGovernancePage.js').then((m) => ({
@@ -520,22 +514,14 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       return <FieldTroubleshootingErpPage />;
     case 'reports':
       return <ReportVaultErpPage />;
-    case 'samples':
-      return <AdminGenericListView section="samples" />;
     case 'support':
       return <InquiriesAndComplaintsErpPage mode="COMPLAINTS" />;
     case 'inquiries':
       return <InquiriesAndComplaintsErpPage mode="INQUIRIES" />;
     case 'patients':
       return <PatientsDirectoryErpPage />;
-    case 'settlements':
-      return <StateSettlementsPage />;
-    case 'finance':
-      return <AdminGenericListView section="finance" />;
     case 'escalations':
       return <EscalationsAndExtrasView mode="escalations" />;
-    case 'sms-gateway':
-      return <AdminSmsGatewayPage />;
     default:
       return <AdminDashboardPage onNavigate={onNavigate} />;
   }
