@@ -311,11 +311,11 @@ export const Header: React.FC = () => {
                 My Bookings
               </button>
 
-              {/* 5. My Reports (Prominent Yellow CTA) */}
+              {/* 5. My Reports */}
               <button
                 type="button"
                 onClick={() => handleProtectedNav('/account/reports')}
-                className="ml-1 inline-flex items-center gap-1.5 rounded-xl bg-[#FFC700] px-4 py-2 text-xs font-bold text-[#101828] shadow-xs transition hover:bg-[#FFB800]"
+                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold text-[#101828] transition hover:bg-[#FFF5CC]/60"
               >
                 <FileText className="h-3.5 w-3.5" />
                 <span>My Reports</span>

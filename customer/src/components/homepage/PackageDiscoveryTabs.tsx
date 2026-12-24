@@ -59,7 +59,7 @@ export function PackageDiscoveryTabs({
   return (
     <div className="bg-white">
       {/* Header + Location */}
-      <div className="flex flex-col items-center text-center">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="max-w-3xl">
           <h2 className="font-heading text-[24px] font-extrabold leading-tight tracking-tight text-[#101828] sm:text-[32px]">
             Popular Health Checkup Packages
@@ -67,7 +67,7 @@ export function PackageDiscoveryTabs({
           <p className="mt-1.5 text-sm text-[#667085]">
             Explore health checkup packages available in your area.
           </p>
-          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-[#344054]">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium text-[#344054]">
             <MapPin className="h-3.5 w-3.5 text-[#B8860B]" />
             <span>
               {cityName
@@ -84,6 +84,9 @@ export function PackageDiscoveryTabs({
             </button>
           </div>
         </div>
+        <Link to="/packages" className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#101828] px-5 text-xs font-bold text-white transition hover:bg-[#1D2939] sm:text-sm">
+          View All Health Packages <ArrowRight className="h-4 w-4 text-[#FFC700]" />
+        </Link>
       </div>
 
       {/* Add-to-Cart Compact Confirmation Banner */}
@@ -203,14 +206,6 @@ export function PackageDiscoveryTabs({
         </div>
       )}
 
-      <div className="mt-4 flex justify-center">
-        <Link
-          to="/packages"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#101828] px-6 text-sm font-bold text-white transition hover:bg-[#1D2939]"
-        >
-          View All Health Packages <ArrowRight className="h-4 w-4 text-[#FFC700]" />
-        </Link>
-      </div>
     </div>
   );
 }

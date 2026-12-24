@@ -219,10 +219,10 @@ export const PopularTestsSection: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#F2F4F7] pt-3.5">
+                  <div className="mt-4 grid grid-cols-[auto_1fr] gap-2.5 border-t border-[#F2F4F7] pt-3.5">
                     <Link
                       to={`/tests/${test.slug}`}
-                      className="inline-flex h-9 items-center justify-center rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-bold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF9E5]"
+                      className="inline-flex h-9 items-center px-1 text-xs font-semibold text-[#475467] underline-offset-2 hover:text-[#101828] hover:underline"
                     >
                       Know More
                     </Link>

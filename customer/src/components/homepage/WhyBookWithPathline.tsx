@@ -70,13 +70,7 @@ export const WhyBookWithPathline: React.FC = () => (
       <div className="mx-auto max-w-2xl text-center">
         <h2 className="font-heading text-[26px] font-extrabold leading-[1.12] tracking-tight text-[#101828] sm:text-[34px]">
           Why Book Tests With{' '}
-          <span className="relative isolate inline-block">
-            Pathline?
-            <span
-              aria-hidden="true"
-              className="absolute -bottom-0.5 left-0 -z-10 h-3.5 w-full rounded-full bg-[#FFC700]/75 sm:h-4"
-            />
-          </span>
+          <span className="font-extrabold">Pathline?</span>
         </h2>
         <p className="mt-2 text-[14px] leading-relaxed text-[#475467] sm:text-[15px]">
           Calibrated systems, verified sample tracking, and trained professionals from doorstep pickup to digital report.

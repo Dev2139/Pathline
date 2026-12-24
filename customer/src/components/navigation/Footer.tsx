@@ -26,19 +26,19 @@ export const Footer: React.FC = () => {
               </p>
               <p className="flex items-center gap-2">
                 <Mail className="h-4 w-4 shrink-0 text-[#A16207]" />
-                <a href={`mailto:${BRAND.supportEmail}`} className="hover:text-[#A16207]">
+                <a href={`mailto:${BRAND.supportEmail}`} className="lowercase hover:text-[#A16207]">
                   {BRAND.supportEmail}
                 </a>
               </p>
               <p className="flex items-center gap-2">
                 <Mail className="h-4 w-4 shrink-0 text-[#A16207]" />
-                <a href={`mailto:${BRAND.csEmail}`} className="hover:text-[#A16207]">
+                <a href={`mailto:${BRAND.csEmail}`} className="lowercase hover:text-[#A16207]">
                   {BRAND.csEmail}
                 </a>
               </p>
               <p className="flex items-center gap-2">
                 <Mail className="h-4 w-4 shrink-0 text-[#A16207]" />
-                <a href={`mailto:${BRAND.grievanceEmail}`} className="hover:text-[#A16207]">
+                <a href={`mailto:${BRAND.grievanceEmail}`} className="lowercase hover:text-[#A16207]">
                   {BRAND.grievanceEmail}
                 </a>
               </p>

@@ -33,7 +33,7 @@ export function HowPathlineWorks() {
                   }`}
                 >
                   <JourneyStepIndicator stepNumber={step.stepNumber} label={step.label} />
-                  <div className="mt-3.5 w-full flex-1">
+                  <div className="mt-1.5 w-full flex-1">
                     <JourneyStepCard step={step} variant="desktop" />
                   </div>
                 </li>

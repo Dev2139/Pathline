@@ -85,7 +85,7 @@ export function HomePage() {
                   viewAllLabel="View all packages"
                   viewAllHref="/packages"
                 >
-                  {lifeStageCards.map((cat) => {
+                  {lifeStageCards.map((cat, index) => {
                     const matching = safePackages.filter((p) => p.categorySlug === cat.slug);
                     const minPrice =
                       matching.length > 0
@@ -93,6 +93,7 @@ export function HomePage() {
                         : undefined;
                     return (
                       <LifeStageBannerCard
+                        index={index}
                         key={cat.id}
                         category={cat}
                         matchingPackagesCount={matching.length}

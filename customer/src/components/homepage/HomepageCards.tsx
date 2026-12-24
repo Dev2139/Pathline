@@ -202,6 +202,7 @@ export function CommercialPackageCard({ pkg }: { pkg: HealthPackage }) {
 }
 
 export function LifeStageBannerCard({
+  index,
   category,
   matchingPackagesCount,
   startingPricePaise,
@@ -232,6 +233,11 @@ export function LifeStageBannerCard({
       {/* White content area */}
       <div className="flex flex-1 flex-col justify-between p-5">
         <div>
+          {index === 0 && (
+            <span className="mr-2 inline-block rounded-full bg-[#FFC700] px-3 py-0.5 text-[11px] font-bold text-[#111827]">
+              Recommended
+            </span>
+          )}
           {category.ageRangeLabel ? (
             <span className="inline-block rounded-full bg-[#FEF3C7] px-3 py-0.5 text-[11px] font-bold text-[#A16207]">
               {category.ageRangeLabel}
@@ -273,7 +279,11 @@ export function LifeStageBannerCard({
 
           <Link
             to={`/packages?category=${encodeURIComponent(category.slug)}`}
-            className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[#111827] text-sm font-bold text-white transition-colors hover:bg-[#FACC15] hover:text-[#111827]"
+            className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[10px] text-sm font-bold transition-colors ${
+              index === 0
+                ? "bg-[#111827] text-white hover:bg-[#FACC15] hover:text-[#111827]"
+                : "border border-[#111827] text-[#111827] hover:border-[#FACC15] hover:bg-[#FFF9E5]"
+            }`}
           >
             <span>Explore Packages</span>
             <ArrowRight className="h-4 w-4" />
