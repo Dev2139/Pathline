@@ -3,8 +3,12 @@ import { env } from '../../config/env.js';
 import type { IBooking, ISample } from '../../models/Operations.js';
 
 export function usesTestReceiver(booking: { isInternalTest?: boolean }) {
-  const allLabs = env.LAB_DROP_OTP_TEST_ALL_LABS && env.NODE_ENV !== 'production';
-  return env.LAB_DROP_OTP_TEST_MODE && (booking.isInternalTest === true || allLabs);
+  if (!env.LAB_DROP_OTP_TEST_MODE) return false;
+  const until = env.LAB_DROP_OTP_TEST_UNTIL;
+  if (until && Date.now() >= Date.parse(until)) return false;
+  if (booking.isInternalTest === true) return true;
+  // Production builds require an explicit, time-limited test window.
+  return env.LAB_DROP_OTP_TEST_ALL_LABS && (env.NODE_ENV !== 'production' || !!until);
 }
 
 // A verified receipt belongs to one collection, even if a specimen record is reused.

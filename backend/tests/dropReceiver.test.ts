@@ -1,11 +1,15 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { LaboratoryModel } from '../src/models/Partner.js';
+import { UserModel } from '../src/models/User.js';
+import { OTPService } from '../src/services/sms/OTPService.js';
 import { env } from '../src/config/env.js';
 import { usesTestReceiver } from '../src/services/sms/dropContext.js';
 
-it('limits all-lab routing to explicit non-production test runs', () => {
+it('requires an expiry for all-lab routing on production builds', () => {
   const original = { ...env };
   try {
     env.NODE_ENV = 'staging';
+    env.LAB_DROP_OTP_TEST_UNTIL = '';
     env.LAB_DROP_OTP_TEST_MODE = true;
     env.LAB_DROP_OTP_TEST_ALL_LABS = true;
     expect(usesTestReceiver({})).toBe(true);
@@ -21,5 +25,32 @@ it('limits all-lab routing to explicit non-production test runs', () => {
     expect(usesTestReceiver({ isInternalTest: true })).toBe(true);
   } finally {
     Object.assign(env, original);
+  }
+});
+
+it('routes a lab without a phone during the test window and restores the 422 after expiry', async () => {
+  const original = { ...env };
+  const lookup = (row: unknown) => ({ select: () => ({ lean: async () => row }) });
+  vi.spyOn(LaboratoryModel, 'findById').mockReturnValue(lookup({ name: 'Lab' }) as never);
+  vi.spyOn(UserModel, 'findOne').mockReturnValue(lookup(null) as never);
+  const resolve = () => OTPService['resolveAuthorizedRecipient']({
+    purpose: 'SAMPLE_DROPOFF',
+    actorId: 'collector',
+    booking: { assignedAgentId: 'collector', status: 'SAMPLE_IN_TRANSIT', laboratoryId: 'lab' },
+  });
+  try {
+    Object.assign(env, {
+      NODE_ENV: 'production',
+      LAB_DROP_OTP_TEST_MODE: true,
+      LAB_DROP_OTP_TEST_ALL_LABS: true,
+      LAB_DROP_OTP_TEST_MOBILE: '+919000000055',
+      LAB_DROP_OTP_TEST_UNTIL: new Date(Date.now() + 60000).toISOString(),
+    });
+    await expect(resolve()).resolves.toMatchObject({ phone10: '9000000055', testReceiver: true });
+    env.LAB_DROP_OTP_TEST_UNTIL = new Date(0).toISOString();
+    await expect(resolve()).rejects.toThrow(/Authorized laboratory receiver mobile/);
+  } finally {
+    Object.assign(env, original);
+    vi.restoreAllMocks();
   }
 });
