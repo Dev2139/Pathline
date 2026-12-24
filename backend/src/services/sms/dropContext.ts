@@ -1,0 +1,43 @@
+import { createHash } from 'node:crypto';
+import { env } from '../../config/env.js';
+import type { IBooking, ISample } from '../../models/Operations.js';
+
+export function usesTestReceiver(booking: { isInternalTest?: boolean }) {
+  return env.LAB_DROP_OTP_TEST_MODE && booking.isInternalTest === true;
+}
+
+// A verified receipt belongs to one collection, even if a specimen record is reused.
+export function dropBinding(
+  booking: Pick<IBooking, '_id' | 'assignedAgentId' | 'laboratoryId' | 'isInternalTest'>,
+  sample:
+    | Pick<
+        ISample,
+        '_id' | 'barcode' | 'collectedAt' | 'laboratoryId' | 'collectedByAgentId' | 'status'
+      >
+    | null
+    | undefined,
+) {
+  if (
+    !sample ||
+    !booking.laboratoryId ||
+    !booking.assignedAgentId ||
+    !['COLLECTED', 'IN_TRANSIT'].includes(sample.status) ||
+    (sample.laboratoryId && String(sample.laboratoryId) !== String(booking.laboratoryId)) ||
+    String(sample.collectedByAgentId) !== String(booking.assignedAgentId)
+  )
+    return undefined;
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        booking._id,
+        booking.assignedAgentId,
+        booking.laboratoryId,
+        sample._id,
+        sample.barcode,
+        sample.collectedAt,
+        booking.isInternalTest === true,
+        usesTestReceiver(booking),
+      ]),
+    )
+    .digest('hex');
+}

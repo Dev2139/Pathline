@@ -1,3 +1,4 @@
+import { dropBinding } from '../../services/sms/dropContext.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
@@ -310,7 +311,7 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
     }
 
     const now = new Date();
-    if (initialBooking.dedicatedAgentUserId && !initialBooking.dropoffOtpVerifiedAt) {
+    if (!initialBooking.dropoffOtpVerifiedAt || !initialBooking.dropoffOtpBinding) {
       throw new AppError('Verify the laboratory receiver OTP before handover.', 409, 'DROP_OTP_REQUIRED');
     }
     const { booking, updatedSample } = await mongoose.connection.transaction(async (session) => {
@@ -332,6 +333,10 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
         );
       }
 
+      if (!booking.dropoffOtpBinding || dropBinding(booking,sample) !== booking.dropoffOtpBinding ||
+          !sample.dropoffOtpVerifiedAt || sample.dropoffOtpVerifiedAt.getTime() !== booking.dropoffOtpVerifiedAt?.getTime()) {
+        throw new AppError('Verify this sample with the destination laboratory before handover.',409,'DROP_OTP_REQUIRED');
+      }
       sample.status = 'RECEIVED';
       sample.receivedAt = now;
       sample.condition = body.specimenCondition;

@@ -344,7 +344,7 @@ describe('Collection Agent ERP UI Modules', () => {
       />,
     );
     expect(dedicated).toContain('Send Drop OTP');
-    expect(handoverOtpHtml).not.toContain('Send Drop OTP');
+    expect(handoverOtpHtml).toContain('Send Drop OTP');
   });
 
   it('renders Collection Agent modern EnterpriseShell and half-width profile drawer actions', () => {

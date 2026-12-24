@@ -224,6 +224,8 @@ export interface IWorkflowOtpChallenge extends Document {
   verifiedAt?: Date;
   consumedAt?: Date;
   revokedReason?: string;
+  testReceiver?: boolean;
+  dropBinding?: string;
   authorizedActorId: mongoose.Types.ObjectId;
   authorizedActorRole: string;
   smsNotificationId?: string;
@@ -260,6 +262,8 @@ const workflowOtpChallengeSchema = new Schema<IWorkflowOtpChallenge>(
     verifiedAt: { type: Date },
     consumedAt: { type: Date },
     revokedReason: { type: String },
+    testReceiver: Boolean,
+    dropBinding: String,
     authorizedActorId: { type: Schema.Types.ObjectId, required: true, index: true },
     authorizedActorRole: { type: String, required: true },
     smsNotificationId: { type: String },

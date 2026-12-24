@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { bhashSmsProvider } from '../src/services/sms/BhashSMSProvider.js';
+import { vi, afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
@@ -148,6 +149,15 @@ describe('E2E Cross-Portal Booking-to-Report Lifecycle & Partner Applications', 
     expect(pinRes.status, JSON.stringify(pinRes.body)).toBe(200);
     await advanceAgent('SAMPLE_COLLECTED');
     await advanceAgent('SAMPLE_IN_TRANSIT');
+    let code = '';
+    const provider = vi.spyOn(bhashSmsProvider,'sendSms').mockImplementation(async input=>{
+      code = input.text.match(/\b\d{6}\b/)?.[0] ?? '';
+      return {accepted:true,simulated:false,provider:'BHASH'};
+    });
+    try {
+      await request(app).post('/api/v1/otp/sample-drop/send').set('Authorization','Bearer '+agentToken).send({bookingId}).expect(200);
+      await request(app).post('/api/v1/otp/sample-drop/verify').set('Authorization','Bearer '+agentToken).send({bookingId,otp:code}).expect(200);
+    } finally { provider.mockRestore(); }
     const handoverRes = await request(app)
       .post(`/api/v1/agent/assignments/${bookingId}/handover`)
       .set('Authorization', `Bearer ${agentToken}`)

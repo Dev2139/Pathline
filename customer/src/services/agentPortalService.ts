@@ -96,9 +96,9 @@ export const agentPortalService = {
       bookingId,
       sampleId,
     }),
-  verifySampleDropOtp: (bookingId: string, otp: string) =>
+  verifySampleDropOtp: (bookingId: string, otp: string, sampleId?: string) =>
     agentApiClient.post<WorkflowOtpVerifyResultDto>('/otp/sample-drop/verify', {
-      bookingId,
+      bookingId, sampleId,
       otp,
     }),
   updateStatus: (id: string, payload: { nextStatus: string; barcode?: string; notes?: string }) =>

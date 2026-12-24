@@ -1,3 +1,4 @@
+import { dropReceiverSchema } from './dropReceiver.js';
 import {validateBranch} from './catalogueChecks.js';
 import { Router, type Request, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
@@ -561,6 +562,7 @@ adminErpExtRouter.patch(
           brandName: z.string().trim().optional(),
           laboratoryCode:z.string().trim().min(2).toUpperCase().optional(),
           city:z.string().min(2).optional(),state:z.string().min(2).optional(),district:z.string().optional(),zoneTerritory:z.string().optional(),
+          dropReceiver: dropReceiverSchema.optional(),
           contactPersonName:z.string().trim().optional(),contactPersonMobile:z.string().trim().optional(),contactPersonDesignation:z.string().trim().optional(),
           logoUrl:z.string().max(1900000).regex(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
           accreditationStatus:z.enum(['NABL','ISO_15189','CAP','PENDING_VERIFICATION','NOT_ACCREDITED']).optional(),
@@ -605,7 +607,7 @@ adminErpExtRouter.patch(
         action: 'UPDATE_LABORATORY_DETAILS',
         resourceType: 'Laboratory',
         resourceId: String(lab._id),
-        summary: `Updated laboratory details for ${lab.name}`,
+        summary: `Updated laboratory details for ${lab.name}${body.dropReceiver ? ` (drop receiver ${body.dropReceiver.active ? "active" : "inactive"})` : ""}`,
       });
       emitSyncEvent('catalog:updated', { type: 'lab', id: String(lab._id) });
       sendSuccess(req, res, lab);

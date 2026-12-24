@@ -567,6 +567,12 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
     vi.spyOn(WorkflowOtpChallengeModel, 'findOne').mockReturnValue({
       sort: () => Promise.resolve(null),
     } as never);
+    const specimen = {_id:new mongoose.Types.ObjectId(), laboratoryId:labId, collectedByAgentId:agentId,
+      status:'IN_TRANSIT',custodyEvents:[],save:vi.fn()};
+    vi.spyOn(SampleModel,'findOne').mockReturnValue({
+      select:()=>({lean:async()=>specimen}),session:async()=>specimen,
+    } as never);
+    vi.spyOn(mongoose.connection,'transaction').mockImplementation(async callback=>callback({} as never));
     const dropSent = await OTPService.sendOrResendChallenge({
       purpose: 'SAMPLE_DROPOFF',
       bookingId: String(bookingId),
@@ -577,7 +583,7 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
     expect(dropSent.authorizedRecipientName).toBe('Dr. Meera Accession');
 
     const dropCode = /(\d{6})/.exec(capturedOtpText)![1]!;
-    const sampleUpdateSpy = vi.spyOn(SampleModel, 'updateMany').mockResolvedValue({ modifiedCount: 1 } as never);
+
     vi.spyOn(WorkflowOtpChallengeModel, 'findOne').mockReturnValue({
       sort: () => Promise.resolve(createdChallenge),
     } as never);
@@ -596,7 +602,7 @@ describe('BHASH SMS & DLT Gateway Integration (All 8 Approved Templates)', () =>
       actorRole: 'COLLECTION_AGENT',
     });
     expect(dropVerified.verified).toBe(true);
-    expect(sampleUpdateSpy).toHaveBeenCalled();
+    expect(specimen.save).toHaveBeenCalled();
   });
 
   it('connects all 6 non-OTP workflows to authoritative DB variables and enforces processing-only reminders', async () => {

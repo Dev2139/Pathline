@@ -53,6 +53,8 @@ const envSchema = z
       .enum(['true', 'false'])
       .default(defaultsToLiveSms ? 'false' : 'true')
       .transform((value) => value === 'true'),
+    LAB_DROP_OTP_TEST_MODE: z.enum(['true','false']).default('false').transform(value => value === 'true'),
+    LAB_DROP_OTP_TEST_MOBILE: z.string().trim().default(''),
     SMS_TEST_ALLOWED_PHONES: z.string().default(''),
     BHASH_USERNAME: z.string().trim().default('PathlineTran'),
     BHASH_PASSWORD: z.string().optional(),
@@ -158,6 +160,9 @@ const envSchema = z
       ),
   })
   .superRefine((config, context) => {
+    if (config.LAB_DROP_OTP_TEST_MODE && !/^\+91[6-9]\d{9}$/.test(config.LAB_DROP_OTP_TEST_MOBILE)) {
+      context.addIssue({code:z.ZodIssueCode.custom,path:['LAB_DROP_OTP_TEST_MOBILE'],message:'Configure an authorized Indian E.164 test receiver.'});
+    }
     if (config.MONGO_MIN_POOL_SIZE > config.MONGO_MAX_POOL_SIZE) {
       context.addIssue({
         code: z.ZodIssueCode.custom,

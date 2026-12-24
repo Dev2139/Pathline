@@ -292,19 +292,17 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       const custody = 'laboratory/samples/' + sample._id + '/custody';
       await post(laboratory, custody, { action: 'ACCEPT' }).expect(409);
       if (dispatch) {
-        if (dedicated) {
-          await post(collector, assignment + '/handover', {
-            receiverName: 'Test Receiver', sealIntact: true, coldChainConfirmed: true,
-          }).expect(409);
-          const drop = 'otp/sample-drop/';
-          await post(collector, drop + 'send', { bookingId: id }).expect(200);
-          expect(messages).toHaveLength(3);
-          expect(messages[2].phone10).toBe('9000000012');
-          await post(collector, drop + 'resend', { bookingId: id }).expect(429);
-          const otp = messages[2].text.match(/\b\d{6}\b/)![0];
-          await post(collector, drop + 'verify', { bookingId: id, otp }).expect(200);
-          await post(collector, drop + 'verify', { bookingId: id, otp }).expect(409);
-        }
+        const drop = 'otp/sample-drop/';
+        await post(collector, assignment + '/handover', {
+          receiverName: 'Test Receiver', sealIntact: true, coldChainConfirmed: true,
+        }).expect(409);
+        const sent = await post(collector, drop + 'send', { bookingId: id }).expect(200);
+        expect(sent.body.data).not.toHaveProperty('otp');
+        expect(messages.at(-1)?.phone10).toBe('9000000012');
+        await post(collector, drop + 'resend', { bookingId: id }).expect(429);
+        const otp = messages.at(-1)!.text.match(/\b\d{6}\b/)![0];
+        await post(collector, drop + 'verify', { bookingId: id, otp }).expect(200);
+        await post(collector, drop + 'verify', { bookingId: id, otp }).expect(409);
         await post(collector, assignment + '/handover', {
           receiverName: 'Test Receiver',
           sealIntact: true,
@@ -343,6 +341,53 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       expect(pdf.body).toEqual(file);
       expect((await get(customer, 'customer/bookings/' + id)).body.data.status).toBe('COMPLETED');
     }
+    it('scopes the test desk to internal bookings and binds codes to the assigned specimen', async () => {
+      const settings = {LAB_DROP_OTP_TEST_MODE: env.LAB_DROP_OTP_TEST_MODE, LAB_DROP_OTP_TEST_MOBILE: env.LAB_DROP_OTP_TEST_MOBILE};
+      const receiver = '9000000055';
+      const stranger = await staff('agent','COLLECTION_AGENT',{agentId:new mongoose.Types.ObjectId(),city});
+      try {
+        Object.assign(env,{LAB_DROP_OTP_TEST_MODE:true, LAB_DROP_OTP_TEST_MOBILE:'+91'+receiver});
+        for (const destination of [lab,otherLab]) {
+          const booking = await BookingModel.create({
+            bookingNumber:'DROP-'+String(destination), customerName:'Internal Test',patientName:'Internal Test',customerPhoneMasked:'Masked',
+            ...region, addressSummary:'Test area', laboratoryId:destination,laboratoryName:'Test Lab',
+            assignedAgentId:agent, appointmentDate:'2099-01-01',appointmentSlot:'10:00-11:00',testsSummary:['Fixture'],
+            totalPaise:1000,status:'SAMPLE_IN_TRANSIT',paymentStatus:'PAID',isInternalTest:true,
+          });
+          const sample = await SampleModel.create({bookingId:booking._id,bookingNumber:booking.bookingNumber,
+            sampleCode:'T-'+String(destination),sampleType:'Tube',laboratoryId:destination,laboratoryName:'Test Lab',
+            collectedByAgentId:agent,currentCustodyHolder:'Test Staff',status:'IN_TRANSIT'});
+          const payload={bookingId:String(booking._id),sampleId:String(sample._id)};
+          const drop='otp/sample-drop/';
+          await post(stranger,drop+'send',payload).expect(403);
+          const response=await post(collector,drop+'send',payload).expect(200);
+          expect(response.body.data.testReceiver).toBe(true);
+          expect(messages.at(-1)?.phone10).toBe(receiver);
+          expect(messages.at(-1)?.text).toMatch(/^Dear Test Receiver, your Sample receiving OTP is \d{6} Share it with the assigned phlebo only after sample receipt\. Visit www\.pathline\.in$/);
+          const otp=messages.at(-1)!.text.match(/\b\d{6}\b/)![0];
+          expect(JSON.stringify(response.body)).not.toContain(otp);
+          expect(JSON.stringify(response.body)).not.toContain(receiver);
+          await post(stranger,drop+'verify',{...payload,otp}).expect(403);
+          await post(collector,drop+'verify',{...payload,otp,sampleId:String(new mongoose.Types.ObjectId())}).expect(409);
+          await post(collector,drop+'verify',{...payload,otp:otp.split('').map(n=>(Number(n)+1)%10).join('')}).expect(400);
+          await WorkflowOtpChallengeModel.updateOne({bookingId:booking._id},{expiresAt:new Date(0),lastSentAt:new Date(0)});
+          await post(collector,drop+'verify',{...payload,otp}).expect(409);
+          await post(collector,drop+'resend',payload).expect(200);
+          const replacement=messages.at(-1)!.text.match(/\b\d{6}\b/)![0];
+          env.LAB_DROP_OTP_TEST_MODE=false;
+          await post(collector,drop+'verify',{...payload,otp:replacement}).expect(409);
+          env.LAB_DROP_OTP_TEST_MODE=true;
+          await post(collector,drop+'verify',{...payload,otp:replacement}).expect(200);
+          await post(collector,drop+'verify',{...payload,otp:replacement}).expect(409);
+          await BookingModel.deleteOne({_id:booking._id});
+          await SampleModel.deleteOne({_id:sample._id});
+        }
+      } finally {
+        Object.assign(env,settings);
+        messages.length=0;
+      }
+    });
+
     it.each(['HOME', 'LAB_VISIT'])(
       'checks out %s and delivers an authorized file only to its owner',
       async (method) => {

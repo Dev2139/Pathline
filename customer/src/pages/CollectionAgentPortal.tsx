@@ -381,6 +381,7 @@ export function CollectionAgentPortal({
       case 'handover':
         return (
           <LabHandoverView
+            onOtpChanged={() => void assignmentsQ.refetch()}
             assignments={assignmentsQ.data ?? []}
             busy={busyAction}
             onSubmitHandover={(id, payload) =>

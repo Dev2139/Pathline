@@ -1,0 +1,23 @@
+/* Keep the existing workspace controls on screen as the handover pane narrows. */
+body:has(.handover-view) header:has([aria-label="Open navigation"]) {
+  height: auto;
+  min-height: 4rem;
+  padding-block: 0.5rem;
+}
+body:has(.handover-view) header:has([aria-label="Open navigation"]) > div:first-child {
+  min-width: 0;
+  flex: 1 1 0;
+}
+body:has(.handover-view) header:has([aria-label="Open navigation"]) > div:last-child {
+  max-width: calc(100% - 4rem);
+}
+@media (max-width: 480px) {
+  body:has(.handover-view) header:has([aria-label="Open navigation"]) {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+  body:has(.handover-view) header:has([aria-label="Open navigation"]) > div:last-child {
+    max-width: 65%;
+  }
+  .handover-view form button[type="submit"] { padding-inline: 0.75rem; }
+}

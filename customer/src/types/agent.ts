@@ -45,6 +45,7 @@ export interface AgentHandoverDto {
 }
 
 export interface AgentAssignmentSamplePreview {
+  _id?: string;
   barcode?: string;
   containerType?: string;
   condition?: SpecimenCondition;
@@ -78,6 +79,7 @@ export interface AgentAssignmentDto {
   pickupOtpVerifiedAt?: string | null;
   requiresCollectionOtp?: boolean;
   pickupOtpSent?: boolean;
+  testReceiver?: boolean;
   activeOtp?: ActiveWorkflowOtp | null;
   dropoffOtpVerifiedAt?: string | null;
   dropoffOtpVerifiedByName?: string | null;
@@ -87,9 +89,10 @@ export interface AgentAssignmentDto {
 
 export type ActiveWorkflowOtp = Pick<WorkflowOtpChallengeViewDto,
   'authorizedRecipientName' | 'maskedRecipientPhone' | 'expiresAt' | 'resendAvailableAt' |
-  'resendCount' | 'maxResends' | 'failedAttempts' | 'maxAttempts'> & { simulated?: boolean };
+  'resendCount' | 'maxResends' | 'failedAttempts' | 'maxAttempts'> & { simulated?: boolean; testReceiver?: boolean };
 
 export interface WorkflowOtpChallengeViewDto {
+  testReceiver?: boolean;
   challengeId: string;
   purpose: 'SAMPLE_PICKUP' | 'SAMPLE_DROPOFF';
   bookingId: string;

@@ -14,7 +14,8 @@ import {
 } from '../../models/SmsNotification.js';
 import { maskIndianMobile, normalizeIndianMobile10 } from './SMSConfigurationValidator.js';
 import { bhashSmsProvider } from './BhashSMSProvider.js';
-import { SMSTemplateRegistry } from './SMSTemplateRegistry.js';
+import { dropBinding, usesTestReceiver } from './dropContext.js';
+import { APPROVED_BHASH_TEMPLATE_IDS, APPROVED_BHASH_TEMPLATE_CONTENTS, SMSTemplateRegistry } from './SMSTemplateRegistry.js';
 import { SMSTemplateRenderer } from './SMSTemplateRenderer.js';
 import { SmsNotificationRecordModel } from '../../models/SmsNotification.js';
 
@@ -79,6 +80,7 @@ export interface WorkflowOtpChallengeView {
   status: string;
   smsStatus: string;
   simulated: boolean;
+  testReceiver?: boolean;
 }
 
 export class OTPService {
@@ -102,6 +104,7 @@ export class OTPService {
     recipientId?: mongoose.Types.ObjectId;
     recipientName: string;
     phone10: string;
+    testReceiver?: boolean;
   }> {
     const b = input.booking as {
       _id: mongoose.Types.ObjectId;
@@ -115,6 +118,7 @@ export class OTPService {
       customerPhoneMasked?: string;
       laboratoryId?: mongoose.Types.ObjectId;
       laboratoryName?: string;
+      isInternalTest?: boolean;
     };
 
     if (b.status === 'CANCELLED' || b.status === 'COMPLETED') {
@@ -166,7 +170,7 @@ export class OTPService {
         'UNAUTHORIZED_AGENT',
       );
     }
-    if (!['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT', 'SAMPLE_RECEIVED'].includes(b.status)) {
+    if (!['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(b.status)) {
       throw new AppError(
         `Sample must be collected or in transit before laboratory Drop-Off OTP (current: ${b.status}).`,
         409,
@@ -174,45 +178,53 @@ export class OTPService {
       );
     }
 
-    // Look up authorized receiving staff user at the target laboratory, fallback to laboratory contactPersonMobile / contactPhone
+    // Resolve the destination before considering a test route.
     const lab = b.laboratoryId
       ? await LaboratoryModel.findById(b.laboratoryId)
-          .select('_id name contactPersonName contactPersonMobile contactPhone')
+          .select('_id name contactPersonName contactPersonMobile contactPhone +dropReceiver')
           .lean()
       : null;
 
-    const labReceiverUser = b.laboratoryId
-      ? await UserModel.findOne({
-          laboratoryId: b.laboratoryId,
-          portalScope: 'laboratory',
-          status: 'ACTIVE',
-          role: { $in: ['LAB_RECEPTION', 'LAB_TECHNICIAN', 'LAB_MANAGER', 'LAB_OWNER'] },
-        })
-          .select('_id fullName phone')
-          .lean()
-      : null;
-
-    const rawPhone =
-      labReceiverUser?.phone ?? lab?.contactPersonMobile ?? lab?.contactPhone ?? '';
-    const phone10 = normalizeIndianMobile10(rawPhone);
-    if (!phone10) {
-      throw new AppError(
-        'Authorized laboratory receiver mobile number is not configured for this laboratory.',
-        422,
-        'LAB_RECEIVER_PHONE_MISSING',
-      );
+    if (!lab) throw new AppError('Destination laboratory is missing.',422,'LAB_DESTINATION_MISSING');
+    if (usesTestReceiver(b)) {
+      const phone10 = normalizeIndianMobile10(env.LAB_DROP_OTP_TEST_MOBILE);
+      if (!phone10) throw new AppError('Test receiver configuration is unavailable.',503,'TEST_RECEIVER_INVALID');
+      return {recipientType:'LAB_RECEIVER', recipientName:'Test Receiver',phone10,testReceiver:true};
     }
+
+    // An explicit inactive desk must never fall through to a generic contact.
+    if (lab.dropReceiver) {
+      const phone10 = normalizeIndianMobile10(lab.dropReceiver.mobile);
+      if (!lab.dropReceiver.active || !phone10) throw new AppError('Laboratory receiver is inactive or invalid. Contact the laboratory administrator.',422,'LAB_RECEIVER_INACTIVE');
+      return { recipientType:'LAB_RECEIVER', recipientName:lab.dropReceiver.name, phone10 };
+    }
+    const staff = await UserModel.findOne({
+      laboratoryId: b.laboratoryId, portalScope:'laboratory', status:'ACTIVE',
+      role: { $in: ['LAB_RECEPTION','LAB_TECHNICIAN','LAB_MANAGER','LAB_OWNER'] },
+      phone: { $exists:true, $nin:['',null] },
+    }).select('_id fullName phone').lean();
+    const staffPhone = normalizeIndianMobile10(staff?.phone ?? '');
+    const phone10 = staffPhone || normalizeIndianMobile10(lab.contactPersonMobile ?? '') ||
+      normalizeIndianMobile10(lab.contactPhone ?? '');
+    if (!phone10) throw new AppError('Authorized laboratory receiver mobile number is not configured for this laboratory.',422,'LAB_RECEIVER_PHONE_MISSING');
     return {
-      recipientType: 'LAB_RECEIVER',
-      recipientId: labReceiverUser?._id as mongoose.Types.ObjectId | undefined,
-      recipientName:
-        labReceiverUser?.fullName ??
-        lab?.contactPersonName ??
-        lab?.name ??
-        b.laboratoryName ??
-        'Authorized Lab Receiver',
+      recipientType:'LAB_RECEIVER',
+      recipientId: staffPhone ? staff?._id as mongoose.Types.ObjectId : undefined,
+      recipientName: (staffPhone && staff?.fullName) || lab.contactPersonName || lab.name || 'Authorized Lab Receiver',
       phone10,
     };
+  }
+
+  private static async dropContext(booking: InstanceType<typeof BookingModel>, requestedId?: string) {
+    const sample = await SampleModel.findOne({bookingId:booking._id}).select('_id barcode collectedAt laboratoryId collectedByAgentId status').lean();
+    const binding = dropBinding(booking,sample);
+    if (!sample || !binding || (requestedId !== undefined && String(sample._id)!==requestedId)) {
+      throw new AppError('The sample does not match this laboratory or assignment. Refresh the handover queue.',409,'DROP_SAMPLE_MISMATCH');
+    }
+    if (booking.dropoffOtpVerifiedAt && booking.dropoffOtpBinding === binding) {
+      throw new AppError('Laboratory receipt already verified.',409,'DROP_ALREADY_VERIFIED');
+    }
+    return { sampleId: sample._id, binding };
   }
 
   static async sendOrResendChallenge(input: SendWorkflowOtpInput): Promise<WorkflowOtpChallengeView> {
@@ -225,9 +237,7 @@ export class OTPService {
       throw new AppError('Booking not found.', 404, 'BOOKING_NOT_FOUND');
     }
 
-    if (booking.dedicatedAgentUserId && (input.purpose === 'SAMPLE_PICKUP'
-      ? booking.status !== 'AGENT_ARRIVED' || booking.pickupOtpVerifiedAt
-      : !['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(booking.status) || booking.dropoffOtpVerifiedAt)) {
+    if (booking.dedicatedAgentUserId && input.purpose === 'SAMPLE_PICKUP' && (booking.status !== 'AGENT_ARRIVED' || booking.pickupOtpVerifiedAt)) {
       throw new AppError('This verification stage is closed.', 409, 'INVALID_STAGE');
     }
     const resolved = await this.resolveAuthorizedRecipient({
@@ -237,6 +247,8 @@ export class OTPService {
     });
 
     const now = new Date();
+    const drop = input.purpose === 'SAMPLE_DROPOFF' ? await this.dropContext(booking,input.sampleId) : undefined;
+    const sampleId = drop?.sampleId ?? (input.sampleId ? new mongoose.Types.ObjectId(input.sampleId) : undefined);
     const existingPending = await WorkflowOtpChallengeModel.findOne({
       bookingId: booking._id,
       purpose: input.purpose,
@@ -273,7 +285,12 @@ export class OTPService {
 
     const templateKey = input.purpose === 'SAMPLE_PICKUP' ? 'SAMPLE_PICK_OTP' : 'SAMPLE_DROP_OTP';
     const template = await SMSTemplateRegistry.getMerged(templateKey);
-    const otp = generateNumericOtp(env.OTP_LENGTH);
+    if (drop && (template.approvedContent !== APPROVED_BHASH_TEMPLATE_CONTENTS.SAMPLE_DROP_OTP ||
+      template.dltTemplateId !== APPROVED_BHASH_TEMPLATE_IDS.SAMPLE_DROP_OTP || template.senderId !== 'PATHLI' ||
+      (env.SMS_ENABLED && (env.DLT_PE_ID !== '1701179706981815201' || env.BHASH_SMS_TYPE !== 'normal')))) {
+      throw new AppError('Laboratory receipt SMS configuration does not match the approved template.',503,'DROP_TEMPLATE_INVALID');
+    }
+    const otp = generateNumericOtp(drop ? 6 : env.OTP_LENGTH);
     const challengeId = `OTP-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
     const expiresAt = new Date(now.getTime() + env.OTP_EXPIRY_SECONDS * 1000);
 
@@ -314,7 +331,7 @@ export class OTPService {
       businessEventId: challengeId,
       bookingId: booking._id,
       bookingNumber: booking.bookingNumber,
-      sampleId: input.sampleId ? new mongoose.Types.ObjectId(input.sampleId) : undefined,
+      sampleId,
       templateKey,
       recipientRole: resolved.recipientType === 'PATIENT' ? 'PATIENT' : 'LAB_RECEIVER',
       maskedRecipient: maskIndianMobile(resolved.phone10),
@@ -327,7 +344,7 @@ export class OTPService {
       sanitizedErrorCode: providerRes.errorCode,
       sanitizedErrorMessage: providerRes.errorMessage,
       sentAt: now,
-      isTestDispatch: providerRes.simulated || env.SMS_TEST_MODE,
+      isTestDispatch: resolved.testReceiver || providerRes.simulated || env.SMS_TEST_MODE,
     });
 
     if (providerRes.simulated) {
@@ -351,8 +368,10 @@ export class OTPService {
       challengeId,
       bookingId: booking._id,
       bookingNumber: booking.bookingNumber,
-      sampleId: input.sampleId ? new mongoose.Types.ObjectId(input.sampleId) : undefined,
+      sampleId,
       purpose: input.purpose,
+      dropBinding: drop?.binding,
+      testReceiver: resolved.testReceiver,
       authorizedRecipientType: resolved.recipientType,
       authorizedRecipientId: resolved.recipientId,
       authorizedRecipientName: resolved.recipientName,
@@ -397,6 +416,7 @@ export class OTPService {
       maxAttempts: challenge.maxAttempts,
       status: challenge.status,
       smsStatus,
+      testReceiver: resolved.testReceiver,
       simulated: providerRes.simulated,
     };
   }
@@ -409,6 +429,7 @@ export class OTPService {
     actorRole: string;
     actorName?: string;
     sampleBarcode?: string;
+    sampleId?: string;
   }): Promise<{
     verified: boolean;
     challengeId: string;
@@ -422,9 +443,10 @@ export class OTPService {
       throw new AppError('Invalid booking reference.', 400, 'INVALID_BOOKING_ID');
     }
 
+    const length = input.purpose === 'SAMPLE_DROPOFF' ? 6 : env.OTP_LENGTH;
     const cleanOtp = String(input.otp ?? '').trim();
-    if (!new RegExp(`^\\d{${env.OTP_LENGTH}}$`).test(cleanOtp)) {
-      throw new AppError(`Enter a valid ${env.OTP_LENGTH}-digit numeric OTP.`, 400, 'INVALID_OTP_FORMAT');
+    if (!new RegExp(`^\\d{${length}}$`).test(cleanOtp)) {
+      throw new AppError(`Enter a valid ${length}-digit numeric OTP.`, 400, 'INVALID_OTP_FORMAT');
     }
 
     const booking = await BookingModel.findById(input.bookingId);
@@ -458,15 +480,20 @@ export class OTPService {
     if (String(challenge.authorizedActorId) !== String(input.actorId)) {
       throw new AppError('OTP challenge belongs to a different authorized agent.', 403, 'OTP_ACTOR_MISMATCH');
     }
-    if (booking.dedicatedAgentUserId) {
+    const drop = input.purpose === 'SAMPLE_DROPOFF' ? await this.dropContext(booking,input.sampleId) : undefined;
+    if (drop && (challenge.dropBinding !== drop.binding || String(challenge.sampleId)!==String(drop.sampleId))) {
+      throw new AppError('This code belongs to another handover. Request a new code.',409,'DROP_CONTEXT_CHANGED');
+    }
+    if (booking.dedicatedAgentUserId || drop) {
       const recipient = await this.resolveAuthorizedRecipient({ purpose: input.purpose, booking, actorId: input.actorId });
       if (String(challenge.authorizedRecipientId) !== String(recipient.recipientId) ||
           challenge.recipientPhoneHash !== hashPhoneReference(recipient.phone10) ||
           (input.purpose === 'SAMPLE_PICKUP' ? booking.status !== 'AGENT_ARRIVED' || booking.pickupOtpVerifiedAt
-            : !['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(booking.status) || booking.dropoffOtpVerifiedAt)) {
+            : !['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(booking.status))) {
         throw new AppError('OTP no longer matches this collection.', 409, 'OTP_NO_LONGER_VALID');
       }
-      booking.$where = { status: booking.status, assignedAgentId: booking.assignedAgentId };
+      booking.$where = { status: booking.status, assignedAgentId: booking.assignedAgentId,
+        ...(drop ? { laboratoryId:booking.laboratoryId, isInternalTest:booking.isInternalTest ? true : {$ne:true}, dropoffOtpVerifiedAt:booking.dropoffOtpVerifiedAt ?? null } : {}) };
     }
 
     const now = new Date();
@@ -554,32 +581,24 @@ export class OTPService {
       }
       await booking.save();
     } else {
-      // SAMPLE_DROPOFF -> marks booking and sample dropoff OTP verified atomically
-      booking.dropoffOtpVerifiedAt = now;
-      booking.dropoffOtpVerifiedByUserId = consumed.authorizedRecipientId;
-      booking.dropoffOtpVerifiedByName = consumed.authorizedRecipientName;
-      await booking.save();
-
-      await SampleModel.updateMany(
-        { bookingId: booking._id },
-        {
-          $set: {
-            dropoffOtpVerifiedAt: now,
-            dropoffOtpVerifiedByUserId: consumed.authorizedRecipientId,
-            dropoffOtpVerifiedByName: consumed.authorizedRecipientName,
-            currentCustodyHolder: `${consumed.authorizedRecipientName} (OTP Verified Drop)`,
-          },
-          $push: {
-            custodyEvents: {
-              eventType: 'SAMPLE_DROP_OTP_VERIFIED',
-              actorName: consumed.authorizedRecipientName,
-              actorRole: 'LAB_RECEIVER',
-              notes: `Verified via 6-digit Sample Drop OTP (${consumed.challengeId})`,
-              timestamp: now,
-            },
-          },
-        },
-      );
+      if (!drop) throw new AppError('Missing sample binding.',409,'DROP_SAMPLE_MISMATCH');
+      await mongoose.connection.transaction(async session => {
+        const sample = await SampleModel.findOne({_id:drop.sampleId,bookingId:booking._id}).session(session);
+        if (!sample || dropBinding(booking,sample)!==drop.binding) throw new AppError('Sample changed. Refresh before continuing.',409,'DROP_CONTEXT_CHANGED');
+        booking.dropoffOtpVerifiedAt = now;
+        booking.dropoffOtpBinding = drop.binding;
+        booking.dropoffOtpVerifiedByUserId = consumed.authorizedRecipientId;
+        booking.dropoffOtpVerifiedByName = consumed.authorizedRecipientName;
+        await booking.save({session});
+        sample.dropoffOtpVerifiedAt = now;
+        sample.dropoffOtpVerifiedByUserId = consumed.authorizedRecipientId;
+        sample.dropoffOtpVerifiedByName = consumed.authorizedRecipientName;
+        sample.custodyEvents.push({
+          eventType:'SAMPLE_DROP_OTP_VERIFIED',actorName:consumed.authorizedRecipientName,
+          actorRole:'LAB_RECEIVER',notes:'Verified laboratory receipt ('+consumed.challengeId+')',timestamp:now
+        });
+        await sample.save({session});
+      });
     }
 
     return {

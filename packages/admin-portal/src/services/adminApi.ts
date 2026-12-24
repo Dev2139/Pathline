@@ -62,6 +62,7 @@ export interface MatchingPhlebotomist {
 }
 
 export interface LabPerformanceRow {
+  dropReceiver?: { name:string; mobile:string; staffId:string; designation:string; active:boolean };
   _id: string;
   name: string;
   brandName?: string;

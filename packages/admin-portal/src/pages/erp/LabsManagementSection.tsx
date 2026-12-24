@@ -41,6 +41,7 @@ const ACCREDITATION_LABELS: Record<string, string> = {
 };
 
 type LabFormState = {
+  dropReceiver?: LabPerformanceRow['dropReceiver'];
   brandName: string;
   name: string;
   laboratoryCode: string;
@@ -194,6 +195,7 @@ export const LabsErpPage: React.FC = () => {
       ),
       contactEmail: lab.contactEmail || '',
       contactPhone: lab.contactPhone || '',
+      dropReceiver: lab.dropReceiver,
       contactPersonName: lab.contactPersonName || '',
       contactPersonMobile: lab.contactPersonMobile || '',
       contactPersonDesignation: lab.contactPersonDesignation || '',
@@ -293,6 +295,7 @@ export const LabsErpPage: React.FC = () => {
         pincodes: Array.from(new Set([form.primaryPincode.trim(), ...form.pincodes])),
         contactEmail: form.contactEmail.trim() || '',
         contactPhone: form.contactPhone.trim() || undefined,
+        dropReceiver: form.dropReceiver,
         contactPersonName: form.contactPersonName.trim() || undefined,
         contactPersonMobile: form.contactPersonMobile.trim() || undefined,
         contactPersonDesignation: form.contactPersonDesignation.trim() || undefined,
@@ -840,6 +843,25 @@ export const LabsErpPage: React.FC = () => {
                   className="h-9 w-full rounded-lg border border-[#E4E7EC] px-3 text-xs focus:border-[#FFCC00] focus:outline-none"
                 />
               </div>
+              <fieldset className="col-span-full rounded-xl border border-slate-200 p-3">
+                <legend className="px-1 font-bold">Laboratory receipt OTP</legend>
+                {!form.dropReceiver ? <button type="button" className="rounded-lg bg-slate-900 p-2 text-white"
+                  onClick={()=>setForm({...form,dropReceiver:{name:'',mobile:'',staffId:'',designation:'',active:true}})}>Configure authorized receiver</button> :
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {(['name','mobile','staffId','designation'] as const).map(field=>
+                      <label key={field} className="font-semibold">
+                        {{name:'Authorized Receiver Name',mobile:'Authorized Receiver Mobile Number',staffId:'Receiver Staff ID or Desk Code',designation:'Receiver Designation'}[field]}
+                        <input required type={field==='mobile'?'tel':'text'} maxLength={{name:30,mobile:13,staffId:40,designation:80}[field]}
+                          value={form.dropReceiver![field]} className="mt-1 h-10 w-full rounded-lg border px-3"
+                          onChange={e=>setForm({...form,dropReceiver:{...form.dropReceiver!,[field]:e.target.value}})}/>
+                      </label>)}
+                    <label className="col-span-full flex items-center gap-2"><input type="checkbox" checked={form.dropReceiver.active}
+                      onChange={e=>setForm({...form,dropReceiver:{...form.dropReceiver!,active:e.target.checked}})}/>
+                      Receiver {form.dropReceiver.active?'active':'inactive'} (inactive blocks laboratory OTPs)
+                    </label>
+                    {!editingLab?.dropReceiver && <button type="button" onClick={()=>setForm({...form,dropReceiver:undefined})}>Use existing laboratory contact</button>}
+                  </div>}
+              </fieldset>
               <div>
                 <label className="mb-1 block font-semibold text-[#334155]">
                   Laboratory Logo (PNG / JPG / WebP)

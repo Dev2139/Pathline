@@ -1,3 +1,4 @@
+import { dropReceiverSchema } from './dropReceiver.js';
 import {validateBranch,validateListing,network} from './catalogueChecks.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
@@ -395,7 +396,7 @@ adminRouter.get(
       try {
         const rFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query));
         const [labs, bookingStats, activeTestsTotal, activePackagesTotal] = await Promise.all([
-          LaboratoryModel.find({$and:[rFilter,{businessModel:'FRANCHISE',state:{$in:await buildActiveStateRegexList()}}]}).lean(),
+          LaboratoryModel.find({$and:[rFilter,{businessModel:'FRANCHISE',state:{$in:await buildActiveStateRegexList()}}]}).select(hasPermission(req,'laboratories.manage') ? '+dropReceiver' : '').lean(),
           BookingModel.aggregate([
             { $match: rFilter },
             {
@@ -452,6 +453,7 @@ adminRouter.get(
             contactEmail: lab.contactEmail,
             contactPhone: lab.contactPhone,
             contactPersonName: lab.contactPersonName,
+            dropReceiver: lab.dropReceiver,
             contactPersonMobile: lab.contactPersonMobile,
             contactPersonDesignation: lab.contactPersonDesignation,
             verificationStatus: lab.verificationStatus,
@@ -1015,6 +1017,7 @@ adminRouter.post(
           pincodes: z.array(z.string().regex(/^[1-9]\d{5}$/)).default([]),
           contactEmail: z.string().email().optional().or(z.literal('')),
           contactPhone: z.string().trim().min(8).max(16).optional(),
+          dropReceiver: dropReceiverSchema.optional(),
           contactPersonName: z.string().trim().optional(),
           contactPersonMobile: z.string().trim().optional(),
           contactPersonDesignation: z.string().trim().optional(),
@@ -1115,7 +1118,7 @@ adminRouter.post(
         action: 'ADMIN_CREATE_LABORATORY',
         resourceType: 'Laboratory',
         resourceId: String(created._id),
-        summary: `Registered franchise laboratory ${created.name} (${labCode || created.slug}) in ${created.city}, ${created.state}`,
+        summary: `${body.dropReceiver ? "Configured drop receiver. " : ""}Registered franchise laboratory ${created.name} (${labCode || created.slug}) in ${created.city}, ${created.state}`,
       });
       emitSyncEvent('catalog:updated', { type: 'lab', id: String(created._id) });
       sendSuccess(req, res, created, 201);

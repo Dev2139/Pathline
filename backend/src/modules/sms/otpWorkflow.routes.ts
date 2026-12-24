@@ -38,6 +38,7 @@ const bookingIdBodySchema = z.object({
 });
 
 const verifyOtpBodySchema = z.object({
+  sampleId: z.string().optional(),
   bookingId: z.string().min(12),
   otp: z.string().regex(/^\d{4,8}$/, 'Enter a valid numeric OTP'),
 });
@@ -208,6 +209,7 @@ otpWorkflowRouter.post(
       const data = await OTPService.verifyChallenge({
         purpose: 'SAMPLE_DROPOFF',
         bookingId: body.bookingId,
+        sampleId: body.sampleId,
         otp: body.otp,
         actorId: principal.agentId,
         actorRole: 'COLLECTION_AGENT',

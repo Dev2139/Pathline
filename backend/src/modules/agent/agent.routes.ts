@@ -1,3 +1,4 @@
+import { dropBinding, usesTestReceiver } from '../../services/sms/dropContext.js';
 import {ServiceAreaModel} from '../../models/Location.js';
 import { Router, type NextFunction, type Request, type Response, type Router as RouterType } from 'express';
 import argon2 from 'argon2';
@@ -462,7 +463,7 @@ agentRouter.get('/assignments', async (req, res, next) => {
       ],
     })
       .select(
-        'dedicatedAgentUserId bookingNumber status city pincode appointmentDate appointmentSlot laboratoryName laboratoryId testsSummary addressSummary patientName customerPhoneMasked collectionLocation totalPaise paymentStatus paymentCollectionMode paymentCollectionRef leadSource assignedAgentId createdByAgentId pinVerifiedAt pickupOtpVerifiedAt dropoffOtpVerifiedAt dropoffOtpVerifiedByName handover.receiverName handover.receiverStaffId handover.sealIntact handover.coldChainConfirmed handover.specimenCondition handover.notes handover.handedOverAt',
+        'isInternalTest dropoffOtpBinding dedicatedAgentUserId bookingNumber status city pincode appointmentDate appointmentSlot laboratoryName laboratoryId testsSummary addressSummary patientName customerPhoneMasked collectionLocation totalPaise paymentStatus paymentCollectionMode paymentCollectionRef leadSource assignedAgentId createdByAgentId pinVerifiedAt pickupOtpVerifiedAt dropoffOtpVerifiedAt dropoffOtpVerifiedByName handover.receiverName handover.receiverStaffId handover.sealIntact handover.coldChainConfirmed handover.specimenCondition handover.notes handover.handedOverAt',
       )
       .sort({ appointmentDate: -1, createdAt: -1 })
       .limit(120)
@@ -472,15 +473,15 @@ agentRouter.get('/assignments', async (req, res, next) => {
     const samples = await SampleModel.find({
       bookingId: { $in: bookings.map((b) => b._id) },
     })
-      .select('bookingId barcode containerType condition status')
+      .select('bookingId barcode containerType condition status laboratoryId collectedByAgentId collectedAt dropoffOtpVerifiedAt')
       .lean();
     const sampleByBooking = new Map(samples.map((s) => [String(s.bookingId), s]));
-    const activeIds = bookings.filter(b => b.dedicatedAgentUserId &&
+    const activeIds = bookings.filter(b => (b.dedicatedAgentUserId || b.status !== 'AGENT_ARRIVED') &&
       ['AGENT_ARRIVED', 'SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(b.status)).map(b => b._id);
     const challenges = activeIds.length ? await WorkflowOtpChallengeModel.find({
       bookingId: { $in: activeIds }, authorizedActorId: principal.agentId,
       status: 'PENDING', expiresAt: { $gt: new Date() },
-    }).select('bookingId purpose authorizedRecipientName maskedRecipientPhone lastSentAt expiresAt resendCount maxResends failedAttempts maxAttempts')
+    }).select('bookingId testReceiver purpose authorizedRecipientName maskedRecipientPhone lastSentAt expiresAt resendCount maxResends failedAttempts maxAttempts')
       .sort({ createdAt: -1 }).lean() : [];
 
     // Hide full address & patient contact before assignment acceptance or for lead-only orders assigned elsewhere
@@ -497,6 +498,9 @@ agentRouter.get('/assignments', async (req, res, next) => {
           c.purpose === (b.status === 'AGENT_ARRIVED' ? 'SAMPLE_PICKUP' : 'SAMPLE_DROPOFF'));
         const hidePii = isPendingOffer || !isAssignedToMe;
         const sample = sampleByBooking.get(String(b._id));
+        const awaitingDrop = ['SAMPLE_COLLECTED','SAMPLE_IN_TRANSIT'].includes(b.status);
+        const validReceipt = !awaitingDrop || (b.dropoffOtpBinding && b.dropoffOtpBinding === dropBinding(b,sample) &&
+          sample?.dropoffOtpVerifiedAt?.getTime() === b.dropoffOtpVerifiedAt?.getTime());
         const expectedEarningPaise = getBookingExpectedRatePaise(b.leadSource, runtimeConfig);
         return {
           _id: b._id,
@@ -525,11 +529,13 @@ agentRouter.get('/assignments', async (req, res, next) => {
           isLeadGeneratedByMe: String(b.createdByAgentId ?? '') === principal.agentId,
           pinVerifiedAt: b.pinVerifiedAt ?? null,
           pickupOtpVerifiedAt: b.pickupOtpVerifiedAt ?? null,
-          dropoffOtpVerifiedAt: b.dropoffOtpVerifiedAt ?? null,
+          testReceiver: isAssignedToMe && awaitingDrop && usesTestReceiver(b),
+          dropoffOtpVerifiedAt: validReceipt ? b.dropoffOtpVerifiedAt ?? null : null,
           dropoffOtpVerifiedByName: b.dropoffOtpVerifiedByName ?? null,
           handover: b.handover ?? null,
           sample: sample
             ? {
+                _id: sample._id,
                 barcode: sample.barcode,
                 containerType: sample.containerType,
                 condition: sample.condition,

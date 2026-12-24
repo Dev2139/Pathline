@@ -43,6 +43,7 @@ export interface ILaboratory extends Document {
   contactEmail?: string;
   contactPhone?: string;
   contactPersonName?: string;
+  dropReceiver?: { name: string; mobile: string; staffId: string; designation: string; active: boolean };
   contactPersonMobile?: string;
   contactPersonDesignation?: string;
   registrationNumber?: string;
@@ -115,6 +116,16 @@ const laboratorySchema = new Schema<ILaboratory>(
     contactEmail: { type: String, lowercase: true, trim: true },
     contactPhone: { type: String, trim: true },
     contactPersonName: { type: String, trim: true },
+    dropReceiver: {
+      type: new Schema({
+        name: {type:String,required:true,maxlength:30},
+        mobile: {type:String,required:true,match:/^\+91[6-9]\d{9}$/},
+        staffId: {type:String,required:true,maxlength:40},
+        designation: {type:String,required:true,maxlength:80},
+        active: {type:Boolean,required:true}
+      },{_id:false}),
+      select:false
+    },
     contactPersonMobile: { type: String, trim: true },
     contactPersonDesignation: { type: String, trim: true },
     registrationNumber: { type: String, trim: true },

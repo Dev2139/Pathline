@@ -1,3 +1,4 @@
+import './handover.css';
 import React, { useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Eraser, Printer, ShieldCheck } from 'lucide-react';
 import { SPECIMEN_CONDITIONS, type SpecimenCondition } from '@pathline/shared-types';
@@ -21,17 +22,21 @@ interface LabHandoverViewProps {
     },
   ) => Promise<void>;
   busy?: boolean;
+  onOtpChanged?: () => void;
 }
 
 export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
   assignments,
+  onOtpChanged,
   onSubmitHandover,
   busy,
 }) => {
   const readyList = useMemo(
     () =>
-      assignments.filter((a) =>
-        ['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(a.status),
+      assignments.filter(
+        (a) =>
+          a.isAssignedToMe !== false &&
+          ['SAMPLE_COLLECTED', 'SAMPLE_IN_TRANSIT'].includes(a.status),
       ),
     [assignments],
   );
@@ -44,86 +49,10 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
   );
 
   const [selectedBookingId, setSelectedBookingId] = useState<string>(readyList[0]?._id ?? '');
-  const activeBooking =
-    readyList.find((r) => r._id === selectedBookingId) ?? readyList[0] ?? null;
-
-  const [verifiedDrops, setVerifiedDrops] = useState<Record<string, string>>({});
-  const verifiedAt = activeBooking?.dropoffOtpVerifiedAt || verifiedDrops[activeBooking?._id ?? ''];
-  const needsVerification = activeBooking?.requiresCollectionOtp && !verifiedAt;
-
-  const [receiverName, setReceiverName] = useState('');
-  const [receiverStaffId, setReceiverStaffId] = useState('');
-  const [sealIntact, setSealIntact] = useState(true);
-  const [coldChainConfirmed, setColdChainConfirmed] = useState(true);
-  const [specimenCondition, setSpecimenCondition] = useState<SpecimenCondition>('GOOD');
-  const [notes, setNotes] = useState('');
-  const [hasSignature, setHasSignature] = useState(false);
-
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const drawingRef = useRef(false);
-
-  const startDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#101828';
-    ctx.beginPath();
-    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
-    drawingRef.current = true;
-    setHasSignature(true);
-  };
-
-  const moveDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
-    ctx.stroke();
-  };
-
-  const endDraw = () => {
-    drawingRef.current = false;
-  };
-
-  const clearSignature = () => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (canvas && ctx) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-    setHasSignature(false);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeBooking || needsVerification || !sealIntact) return;
-    const signatureDataUrl =
-      hasSignature && canvasRef.current
-        ? canvasRef.current.toDataURL('image/png')
-        : undefined;
-    await onSubmitHandover(activeBooking._id, {
-      receiverName: receiverName.trim(),
-      receiverStaffId: receiverStaffId.trim() || undefined,
-      sealIntact: true,
-      coldChainConfirmed,
-      specimenCondition,
-      signatureDataUrl,
-      notes: notes.trim() || undefined,
-    });
-    setReceiverName('');
-    setReceiverStaffId('');
-    setNotes('');
-    clearSignature();
-  };
+  const activeBooking = readyList.find((r) => r._id === selectedBookingId) ?? readyList[0] ?? null;
 
   return (
-    <div className="space-y-6">
+    <div className="handover-view min-w-0 space-y-6 [overflow-wrap:anywhere] [&_button]:min-h-11 [&_select]:min-h-11 [&_input:not([type=checkbox])]:min-h-11">
       <div>
         <h2 className="flex items-center gap-2 font-heading text-xl font-extrabold text-[#101828]">
           <ShieldCheck className="h-5 w-5 text-[#0F766E]" /> Formal Laboratory Handover (Chain of
@@ -147,8 +76,8 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-3 lg:col-span-5">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,5fr)]">
+          <div className="min-w-0 space-y-3">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#667085]">
               Ready for Drop-Off ({readyList.length})
             </h3>
@@ -156,6 +85,8 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
               <button
                 key={item._id}
                 type="button"
+                aria-pressed={activeBooking?._id === item._id}
+                disabled={busy}
                 onClick={() => setSelectedBookingId(item._id)}
                 className={`w-full rounded-2xl border p-4 text-left transition ${
                   activeBooking?._id === item._id
@@ -163,7 +94,7 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
                     : 'border-[#E4E7EC] bg-white hover:border-[#FFCC00]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-xs font-bold text-[#101828]">
                     {item.bookingNumber}
                   </span>
@@ -179,158 +110,20 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
             ))}
           </div>
 
-          {activeBooking?.requiresCollectionOtp && (
-            <WorkflowOtpBox
-              key={activeBooking._id}
-              activeOtp={activeBooking.activeOtp}
-              title="Laboratory receipt OTP"
-              subtitle="Ask the authorized receiver for the code only after the lab receives the sample."
-              sendLabel="Send Drop OTP"
-              verifyLabel="Verify Drop OTP"
-              verifiedAt={verifiedAt}
-              disabled={busy}
-              onSendOtp={() => agentPortalService.sendSampleDropOtp(activeBooking._id)}
-              onResendOtp={() => agentPortalService.resendSampleDropOtp(activeBooking._id)}
-              onVerifyOtp={async (otp) => {
-                const result = await agentPortalService.verifySampleDropOtp(activeBooking._id, otp);
-                if (result.verified) {
-                  setVerifiedDrops((prev) => ({ ...prev, [activeBooking._id]: result.verifiedAt }));
-                }
-                return result;
-              }}
+          {activeBooking && (
+            <HandoverDetails
+              key={[
+                activeBooking._id,
+                activeBooking.sample?._id,
+                activeBooking.sample?.barcode,
+                activeBooking.testReceiver,
+              ].join(':')}
+              activeBooking={activeBooking}
+              busy={busy}
+              onOtpChanged={onOtpChanged}
+              onSubmitHandover={onSubmitHandover}
             />
           )}
-          {activeBooking ? (
-            <form
-              onSubmit={handleSubmit}
-              className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm lg:col-span-7"
-            >
-              <div className="border-b border-[#E4E7EC] pb-3">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0F766E]">
-                  Signing Handover For #{activeBooking.bookingNumber}
-                </span>
-                <h3 className="text-lg font-extrabold text-[#101828]">
-                  {activeBooking.laboratoryName}
-                </h3>
-                <p className="text-xs text-[#667085]">
-                  Barcode: {activeBooking.sample?.barcode || 'Recorded on sample'} • Patient:{' '}
-                  {activeBooking.patientName}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-[#344054]">
-                    Lab Receiver Staff Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    minLength={2}
-                    value={receiverName}
-                    onChange={(e) => setReceiverName(e.target.value)}
-                    placeholder="e.g. Suresh Verma (Accession Desk)"
-                    className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-[#344054]">
-                    Receiver Staff ID / Desk Code
-                  </label>
-                  <input
-                    type="text"
-                    value={receiverStaffId}
-                    onChange={(e) => setReceiverStaffId(e.target.value)}
-                    placeholder="e.g. LAB-REC-104"
-                    className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex items-center gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs font-semibold text-[#101828]">
-                  <input
-                    type="checkbox"
-                    checked={sealIntact}
-                    onChange={(e) => setSealIntact(e.target.checked)}
-                    className="h-4 w-4 accent-[#0F766E]"
-                  />
-                  Tamper Seal &amp; Barcode Intact *
-                </label>
-
-                <label className="flex items-center gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs font-semibold text-[#101828]">
-                  <input
-                    type="checkbox"
-                    checked={coldChainConfirmed}
-                    onChange={(e) => setColdChainConfirmed(e.target.checked)}
-                    className="h-4 w-4 accent-[#0F766E]"
-                  />
-                  Cold Chain Maintained (2°C–8°C)
-                </label>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#344054]">
-                  Specimen Condition at Drop-Off
-                </label>
-                <select
-                  value={specimenCondition}
-                  onChange={(e) => setSpecimenCondition(e.target.value as SpecimenCondition)}
-                  className="w-full rounded-xl border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-semibold text-[#101828]"
-                >
-                  {SPECIMEN_CONDITIONS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs font-bold text-[#344054]">
-                    Receiver / CoC Digital Signature (Optional)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={clearSignature}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#667085] hover:text-[#101828]"
-                  >
-                    <Eraser className="h-3 w-3" /> Clear
-                  </button>
-                </div>
-                <canvas
-                  ref={canvasRef}
-                  width={480}
-                  height={120}
-                  onPointerDown={startDraw}
-                  onPointerMove={moveDraw}
-                  onPointerUp={endDraw}
-                  onPointerLeave={endDraw}
-                  className="h-28 w-full touch-none rounded-xl border border-dashed border-[#94A3B8] bg-[#F8FAFC]"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#344054]">Handover Notes</label>
-                <input
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Transit duration, pouch number, or accessory tube remarks"
-                  className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={busy || needsVerification || !sealIntact || receiverName.trim().length < 2}
-                className="w-full rounded-xl bg-[#101828] py-3 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] disabled:opacity-50"
-              >
-                ✓ Complete Chain-of-Custody Handover
-              </button>
-            </form>
-          ) : null}
         </div>
       )}
 
@@ -356,8 +149,8 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
                 className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
               >
                 <div>
-                  <span className="font-mono font-bold text-[#101828]">{item.bookingNumber}</span>{' '}
-                  • <span className="font-semibold">{item.laboratoryName}</span>
+                  <span className="font-mono font-bold text-[#101828]">{item.bookingNumber}</span> •{' '}
+                  <span className="font-semibold">{item.laboratoryName}</span>
                   {item.handover ? (
                     <span className="text-[#475467]">
                       {' '}
@@ -379,3 +172,268 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
     </div>
   );
 };
+
+function HandoverDetails({
+  activeBooking,
+  busy,
+  onSubmitHandover,
+  onOtpChanged,
+}: Omit<LabHandoverViewProps, 'assignments'> & { activeBooking: AgentAssignmentDto }) {
+  const [verified, setVerified] = useState<string>();
+  const verifiedAt = activeBooking.dropoffOtpVerifiedAt || verified;
+  const needsVerification = !verifiedAt;
+  const sampleId = activeBooking.sample?._id;
+  const [receiverName, setReceiverName] = useState('');
+  const [receiverStaffId, setReceiverStaffId] = useState('');
+  const [sealIntact, setSealIntact] = useState(true);
+  const [coldChainConfirmed, setColdChainConfirmed] = useState(true);
+  const [specimenCondition, setSpecimenCondition] = useState<SpecimenCondition>('GOOD');
+  const [notes, setNotes] = useState('');
+  const [hasSignature, setHasSignature] = useState(false);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+
+  const startDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#101828';
+    ctx.beginPath();
+    ctx.moveTo(
+      ((e.clientX - rect.left) * canvas.width) / rect.width,
+      ((e.clientY - rect.top) * canvas.height) / rect.height,
+    );
+    drawingRef.current = true;
+    setHasSignature(true);
+  };
+
+  const moveDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawingRef.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    ctx.lineTo(
+      ((e.clientX - rect.left) * canvas.width) / rect.width,
+      ((e.clientY - rect.top) * canvas.height) / rect.height,
+    );
+    ctx.stroke();
+  };
+
+  const endDraw = () => {
+    drawingRef.current = false;
+  };
+
+  const clearSignature = () => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (canvas && ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    setHasSignature(false);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeBooking || needsVerification || !sealIntact) return;
+    const signatureDataUrl =
+      hasSignature && canvasRef.current ? canvasRef.current.toDataURL('image/png') : undefined;
+    await onSubmitHandover(activeBooking._id, {
+      receiverName: receiverName.trim(),
+      receiverStaffId: receiverStaffId.trim() || undefined,
+      sealIntact: true,
+      coldChainConfirmed,
+      specimenCondition,
+      signatureDataUrl,
+      notes: notes.trim() || undefined,
+    });
+    setReceiverName('');
+    setReceiverStaffId('');
+    setNotes('');
+    clearSignature();
+  };
+
+  return (
+    <div className="min-w-0 space-y-4">
+      <div className="rounded-2xl border border-teal-100 bg-teal-50 p-4">
+        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0F766E]">
+          Selected sample #{activeBooking.bookingNumber}
+        </span>
+        <h3 className="text-lg font-extrabold text-[#101828]">{activeBooking.laboratoryName}</h3>
+        <p className="text-xs text-[#667085]">
+          Barcode: {activeBooking.sample?.barcode || 'Recorded on sample'} • Patient:{' '}
+          {activeBooking.patientName}
+        </p>
+      </div>
+
+      <WorkflowOtpBox
+        key={activeBooking._id}
+        activeOtp={activeBooking.activeOtp}
+        testReceiver={activeBooking.testReceiver}
+        onChanged={onOtpChanged}
+        verifiedByName={activeBooking.dropoffOtpVerifiedByName}
+        title="Laboratory receipt OTP"
+        subtitle="Ask the authorized receiver for the code only after the lab receives the sample."
+        sendLabel="Send Drop OTP"
+        verifyLabel="Verify Drop OTP"
+        verifiedAt={verifiedAt}
+        disabled={busy}
+        onSendOtp={() => agentPortalService.sendSampleDropOtp(activeBooking._id, sampleId)}
+        onResendOtp={() => agentPortalService.resendSampleDropOtp(activeBooking._id, sampleId)}
+        onVerifyOtp={async (otp) => {
+          const result = await agentPortalService.verifySampleDropOtp(
+            activeBooking._id,
+            otp,
+            sampleId,
+          );
+          if (result.verified) {
+            setVerified(result.verifiedAt);
+          }
+          return result;
+        }}
+      />
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-white p-4 sm:p-5 shadow-sm min-w-0"
+      >
+        <h3 className="flex items-center gap-2 font-bold text-slate-900">
+          <ClipboardCheck className="size-5 text-teal-700" />
+          Chain-of-custody checklist
+        </h3>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="handover-receiverName"
+              className="mb-1 block text-xs font-bold text-[#344054]"
+            >
+              Lab Receiver Staff Name *
+            </label>
+            <input
+              type="text"
+              required
+              minLength={2}
+              id="handover-receiverName"
+              value={receiverName}
+              onChange={(e) => setReceiverName(e.target.value)}
+              placeholder="e.g. Suresh Verma (Accession Desk)"
+              className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="handover-receiverStaffId"
+              className="mb-1 block text-xs font-bold text-[#344054]"
+            >
+              Receiver Staff ID / Desk Code
+            </label>
+            <input
+              type="text"
+              id="handover-receiverStaffId"
+              value={receiverStaffId}
+              onChange={(e) => setReceiverStaffId(e.target.value)}
+              placeholder="e.g. LAB-REC-104"
+              className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="flex items-center gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs font-semibold text-[#101828]">
+            <input
+              type="checkbox"
+              checked={sealIntact}
+              onChange={(e) => setSealIntact(e.target.checked)}
+              className="h-4 w-4 accent-[#0F766E]"
+            />
+            Tamper Seal &amp; Barcode Intact *
+          </label>
+
+          <label className="flex items-center gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs font-semibold text-[#101828]">
+            <input
+              type="checkbox"
+              checked={coldChainConfirmed}
+              onChange={(e) => setColdChainConfirmed(e.target.checked)}
+              className="h-4 w-4 accent-[#0F766E]"
+            />
+            Cold Chain Maintained (2°C–8°C)
+          </label>
+        </div>
+
+        <div>
+          <label
+            htmlFor="handover-specimenCondition"
+            className="mb-1 block text-xs font-bold text-[#344054]"
+          >
+            Specimen Condition at Drop-Off
+          </label>
+          <select
+            id="handover-specimenCondition"
+            value={specimenCondition}
+            onChange={(e) => setSpecimenCondition(e.target.value as SpecimenCondition)}
+            className="w-full rounded-xl border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-semibold text-[#101828]"
+          >
+            {SPECIMEN_CONDITIONS.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <label className="text-xs font-bold text-[#344054]">
+              Receiver / CoC Digital Signature (Optional)
+            </label>
+            <button
+              type="button"
+              onClick={clearSignature}
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#667085] hover:text-[#101828]"
+            >
+              <Eraser className="h-3 w-3" /> Clear
+            </button>
+          </div>
+          <canvas
+            aria-label="Receiver signature"
+            ref={canvasRef}
+            width={480}
+            height={120}
+            onPointerDown={startDraw}
+            onPointerMove={moveDraw}
+            onPointerUp={endDraw}
+            onPointerCancel={endDraw}
+            onPointerLeave={endDraw}
+            className="h-28 w-full touch-none rounded-xl border border-dashed border-[#94A3B8] bg-[#F8FAFC]"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="handover-notes" className="mb-1 block text-xs font-bold text-[#344054]">
+            Handover Notes
+          </label>
+          <input
+            type="text"
+            id="handover-notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Transit duration, pouch number, or accessory tube remarks"
+            className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={busy || needsVerification || !sealIntact || receiverName.trim().length < 2}
+          className="w-full rounded-xl bg-[#101828] py-3 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] disabled:opacity-50"
+        >
+          ✓ Complete Chain-of-Custody Handover
+        </button>
+      </form>
+    </div>
+  );
+}

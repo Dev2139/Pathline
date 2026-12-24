@@ -61,6 +61,7 @@ export interface IBooking extends Document {
   pinVerifiedByAgentId?: mongoose.Types.ObjectId;
   pickupOtpVerifiedAt?: Date;
   pickupOtpVerifiedByAgentId?: mongoose.Types.ObjectId;
+  dropoffOtpBinding?: string;
   dropoffOtpVerifiedAt?: Date;
   dropoffOtpVerifiedByUserId?: mongoose.Types.ObjectId;
   dropoffOtpVerifiedByName?: string;
@@ -178,6 +179,7 @@ const bookingSchema = new Schema<IBooking>(
     pinVerifiedByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent', index: true },
     pickupOtpVerifiedAt: { type: Date },
     pickupOtpVerifiedByAgentId: { type: Schema.Types.ObjectId, ref: 'CollectionAgent' },
+    dropoffOtpBinding: String,
     dropoffOtpVerifiedAt: { type: Date },
     dropoffOtpVerifiedByUserId: { type: Schema.Types.ObjectId, ref: 'User' },
     dropoffOtpVerifiedByName: { type: String },
