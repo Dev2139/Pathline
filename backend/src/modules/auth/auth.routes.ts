@@ -277,6 +277,42 @@ authRouter.post('/login', authAttemptRateLimit, async (req, res, next) => {
       throw authError;
     }
 
+    // Mandatory 2-step SMS OTP for EVERY role when live BHASH SMS is active
+    if (env.SMS_ENABLED && !env.SMS_TEST_MODE) {
+      let targetPhone = normalizePhone(user.phone ?? '') || normalizePhone(String((user as { testContactPhone?: string }).testContactPhone ?? ''));
+      if (!targetPhone && user.collectionAgentId) {
+        const agentDoc = await CollectionAgentModel.findById(user.collectionAgentId).select('phone').lean();
+        targetPhone = normalizePhone(agentDoc?.phone ?? '');
+      }
+      if (!targetPhone && user.laboratoryId) {
+        const labDoc = await LaboratoryModel.findById(user.laboratoryId).select('contactPersonMobile contactPhone').lean();
+        targetPhone = normalizePhone(labDoc?.contactPersonMobile ?? labDoc?.contactPhone ?? '');
+      }
+      if (targetPhone && /^[6-9]\d{9}$/.test(targetPhone)) {
+        await limitOtpIp(req.ip, 'send');
+        await requestOtp(targetPhone, 'login');
+        const mfaToken = jwt.sign(
+          {
+            userId: String(user._id),
+            portalScope: user.portalScope,
+            stage: 'sms_otp_pending',
+            phone10: targetPhone,
+            rememberMe: parsed.rememberMe,
+          },
+          env.JWT_ACCESS_SECRET,
+          { expiresIn: '5m', audience: user.portalScope },
+        );
+        const maskedHint = `+91 ${targetPhone.slice(0, 2)}••••${targetPhone.slice(-4)}`;
+        sendSuccess(req, res, {
+          mfaRequired: true,
+          challengeType: 'SMS_OTP',
+          mfaToken,
+          maskedHint,
+        });
+        return;
+      }
+    }
+
     if (shouldChallengeMfa(user)) {
       const mfaToken = jwt.sign(
         {
@@ -326,10 +362,11 @@ authRouter.post('/verify-mfa', authAttemptRateLimit, async (req, res, next) => {
       userId: string;
       portalScope: PortalAudience;
       stage: string;
+      phone10?: string;
       rememberMe?: boolean;
     };
 
-    if (decoded.stage !== 'mfa_pending') {
+    if (decoded.stage !== 'mfa_pending' && decoded.stage !== 'sms_otp_pending') {
       throw new AppError('Invalid MFA challenge', 401, 'INVALID_MFA');
     }
 
@@ -338,13 +375,21 @@ authRouter.post('/verify-mfa', authAttemptRateLimit, async (req, res, next) => {
       throw new AppError('Account not found or inactive', 401, 'UNAUTHORIZED');
     }
 
-    const approvedTestCode =
-      env.OTP_TEST_MODE &&
-      Boolean(user.phone && approvedOtpTestPhones.has(normalizePhone(user.phone))) &&
-      parsed.code === env.OTP_TEST_CODE;
+    if (decoded.stage === 'sms_otp_pending') {
+      if (!decoded.phone10) {
+        throw new AppError('Invalid SMS OTP challenge. Sign in again.', 401, 'INVALID_MFA');
+      }
+      await limitOtpIp(req.ip, 'verify');
+      await consumeOtp(decoded.phone10, 'login', parsed.code);
+    } else {
+      const approvedTestCode =
+        env.OTP_TEST_MODE &&
+        Boolean(user.phone && approvedOtpTestPhones.has(normalizePhone(user.phone))) &&
+        parsed.code === env.OTP_TEST_CODE;
 
-    if (!verifyTotp(user.mfaSecret, parsed.code) && !approvedTestCode) {
-      throw new AppError('Invalid 6-digit MFA verification code', 401, 'INVALID_MFA_CODE');
+      if (!verifyTotp(user.mfaSecret, parsed.code) && !approvedTestCode) {
+        throw new AppError('Invalid 6-digit MFA verification code', 401, 'INVALID_MFA_CODE');
+      }
     }
 
     const sessionResult = await createAuthenticatedSession({
