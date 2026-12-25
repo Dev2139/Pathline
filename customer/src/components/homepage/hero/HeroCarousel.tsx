@@ -14,7 +14,7 @@ import { useAuthStore } from '../../../stores/authStore';
 import { HERO_SLIDES } from './heroSlidesConfig';
 import { QuickAccess } from './QuickAccess';
 
-const AUTOPLAY_INTERVAL_MS = 5500;
+const AUTOPLAY_INTERVAL_MS = 4500;
 
 export function HeroCarousel() {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -48,12 +48,22 @@ export function HeroCarousel() {
   const stepSlide = (delta: 1 | -1) =>
     setActiveIndex((idx) => (idx + delta + HERO_SLIDES.length) % HERO_SLIDES.length);
 
+  // Preload all hero slide images so transitions never stall waiting for network
   useEffect(() => {
-    if (hover || reducedMotion || userPaused || interacting || !tabVisible || collectionOpen)
+    if (typeof Image === 'undefined') return;
+    HERO_SLIDES.forEach((slide, i) => {
+      const img = new Image();
+      img.onload = () => setLoaded((prev) => (prev[i] ? prev : { ...prev, [i]: true }));
+      img.src = slide.image.src;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (reducedMotion || userPaused || interacting || !tabVisible || collectionOpen)
       return;
     const timer = window.setInterval(() => stepSlide(1), AUTOPLAY_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [hover, activeIndex, reducedMotion, userPaused, interacting, tabVisible, collectionOpen]);
+  }, [reducedMotion, userPaused, interacting, tabVisible, collectionOpen]);
 
   const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;

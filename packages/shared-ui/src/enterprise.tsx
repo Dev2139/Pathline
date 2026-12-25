@@ -727,10 +727,19 @@ export const SideDrawer: React.FC<{
   title: string;
   children: React.ReactNode;
 }> = ({ open, onClose, title, children }) => {
+  React.useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="fixed inset-0 bg-black/45" onClick={onClose} />
+      <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-md" onClick={onClose} />
       <div className="relative z-10 flex h-full w-full max-w-[540px] flex-col bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#E4E7EC] px-6 py-4">
           <h3 className="font-heading text-lg font-bold text-[#101828]">{title}</h3>

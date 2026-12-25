@@ -219,7 +219,7 @@ export const PopularTestsSection: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-[auto_1fr] gap-2.5 border-t border-[#F2F4F7] pt-3.5">
+                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#F2F4F7] pt-3.5">
                     <Link
                       to={`/tests/${test.slug}`}
                       className="inline-flex h-9 items-center px-1 text-xs font-semibold text-[#475467] underline-offset-2 hover:text-[#101828] hover:underline"
@@ -230,7 +230,7 @@ export const PopularTestsSection: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleBookNow(test)}
-                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-3 text-xs font-bold text-[#101828] transition hover:bg-[#FB8B3C]"
+                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-4 text-xs font-bold text-[#101828] transition hover:bg-[#FB8B3C]"
                     >
                       Book Now
                       <ArrowRight className="h-3.5 w-3.5" />

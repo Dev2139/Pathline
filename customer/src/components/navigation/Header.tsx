@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { resolveDashboardPath } from '@pathline/shared-types';
 import { BrandMark } from '../common/BrandMark';
-import { BRAND } from '../../config/brand';
+import { getSupportContactForLocation } from '../../config/brand';
 import { getPortalOrigin } from '../../config/portals';
 import { SearchAutocomplete } from './SearchAutocomplete';
 import { LocationModal } from '../location/LocationModal';
@@ -85,6 +85,7 @@ export const Header: React.FC = () => {
   const route = useLocation();
   useEffect(() => setDesktopMenu(null), [route]);
   const location = useLocationStore(s => s.selectedLocation);
+  const supportContact = getSupportContactForLocation(location?.state);
   const { data: catalogue = [], isLoading: testsLoading } = useTests();
   const tests = catalogue.filter(test => !test.excludeFromMenu);
   const { data: packages = [], isLoading: packagesLoading } = usePackages(location
@@ -204,16 +205,16 @@ export const Header: React.FC = () => {
             </div>
           </div>
 
-          {BRAND.supportTelHref ? (
+          {supportContact.telHref ? (
             <a
-              href={BRAND.supportTelHref}
-              aria-label={`Call support ${BRAND.supportPhone}`}
+              href={supportContact.telHref}
+              aria-label={`Call support ${supportContact.phone}`}
               className="ml-auto flex shrink-0 items-center gap-2 text-[#101828] lg:ml-0"
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white">
                 <Phone className="h-4 w-4" />
               </span>
-              <span className="hidden text-sm font-bold xl:inline">{BRAND.supportPhone}</span>
+              <span className="hidden text-sm font-bold xl:inline">{supportContact.phone}</span>
             </a>
           ) : null}
 
@@ -221,13 +222,12 @@ export const Header: React.FC = () => {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                title={isNonCustomerWorkspace ? `${user.name} · Workspace` : user.name}
+                aria-label={isNonCustomerWorkspace ? `Open workspace (${user.name})` : `Account (${user.name})`}
                 onClick={handleProfileOrWorkspaceClick}
-                className="flex h-10 items-center gap-2 rounded-xl border border-[#E8E3D7] bg-white px-3 text-xs font-semibold text-[#101828] hover:border-[#FFC700] hover:bg-[#FFFCF3]"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8E3D7] bg-white text-[#946200] transition hover:border-[#FFC700] hover:bg-[#FFFCF3]"
               >
-                <User className="h-4 w-4 text-[#946200]" />
-                <span className="hidden sm:inline">
-                  {isNonCustomerWorkspace ? `${user.name} · Workspace` : user.name}
-                </span>
+                <User className="h-4.5 w-4.5" />
               </button>
               <button
                 type="button"
@@ -368,15 +368,6 @@ export const Header: React.FC = () => {
                   </div>
                 ) : null}
               </div>
-
-              {/* Help & Support on far right */}
-              <Link
-                to="/support"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#101828] hover:text-[#946207]"
-              >
-                <HelpCircle className="h-4 w-4 text-[#946200]" />
-                <span>Help & Support</span>
-              </Link>
             </div>
           </div>
         </nav>

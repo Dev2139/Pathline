@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, FileText, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { customerApiClient } from '../../services/marketplaceService';
@@ -59,6 +59,15 @@ export const PrescriptionUploadModal: React.FC<{ close: () => void }> = ({ close
   const [dataUrl, setDataUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  // Lock background scroll while modal is open
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
@@ -126,7 +135,7 @@ export const PrescriptionUploadModal: React.FC<{ close: () => void }> = ({ close
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label="Upload Prescription"

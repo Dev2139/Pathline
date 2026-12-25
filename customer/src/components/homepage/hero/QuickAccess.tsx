@@ -5,13 +5,14 @@ import {
   FileUp,
   HousePlus,
   MapPin,
-  MessageCircle,
   ShoppingCart,
   type LucideIcon,
 } from 'lucide-react';
 import { buildWhatsappContactUrl } from '../../../config/brand';
 import { useAuthStore } from '../../../stores/authStore';
 import { useCartStore } from '../../../stores/cartStore';
+import { useLocationStore } from '../../../stores/locationStore';
+import { WhatsAppIcon } from '../../agent/AgentSupportActions';
 import { CollectionQuery } from '../CollectionQuery';
 import { PrescriptionUploadModal } from '../PrescriptionUploadModal';
 
@@ -31,6 +32,7 @@ export function QuickAccess({
 }) {
   const signedIn = useAuthStore((s) => s.isAuthenticated && !!s.user);
   const cartCount = useCartStore((s) => s.items.length);
+  const selectedState = useLocationStore((s) => s.selectedLocation?.state);
   const anchorRef = useRef<HTMLElement>(null);
   const [docked, setDocked] = useState(false);
   const [rxOpen, setRxOpen] = useState(false);
@@ -68,7 +70,7 @@ export function QuickAccess({
     },
   ];
 
-  const whatsappUrl = docked ? buildWhatsappContactUrl() : null;
+  const whatsappUrl = docked ? buildWhatsappContactUrl(undefined, selectedState) : null;
   const railItems = [
     { label: 'My Cart', icon: ShoppingCart, to: '/cart', badge: cartCount, action: undefined },
     ...items.map((item) => ({ ...item, badge: 0 })),
@@ -187,7 +189,7 @@ export function QuickAccess({
             aria-label="Chat on WhatsApp"
             className="group relative flex size-12 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-600 hover:text-white focus-visible:ring-2 focus-visible:ring-green-600"
           >
-            <MessageCircle aria-hidden="true" className="size-6" />
+            <WhatsAppIcon className="size-6" />
             <span className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
               Chat on WhatsApp
             </span>

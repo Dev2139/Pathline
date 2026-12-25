@@ -58,8 +58,42 @@ export const BRAND: CustomerBrandConfig = {
     'Morning home sample collection slots open from 6:30 AM • Verified partner labs • Digital reports in your private locker',
 };
 
-export function buildWhatsappContactUrl(customMessage?: string): string | null {
-  if (!BRAND.supportWhatsappNumber) return null;
+const TERRITORY_SUPPORT_CONTACTS: Record<
+  string,
+  { phone: string; whatsapp: string }
+> = {
+  uttarakhand: {
+    phone: '+91-8755245919',
+    whatsapp: '918755245919',
+  },
+  gujarat: {
+    phone: '+91-6354236105',
+    whatsapp: '916354236105',
+  },
+  maharashtra: {
+    phone: '+91-8755245919',
+    whatsapp: '918755245919',
+  },
+};
+
+export function getSupportContactForLocation(state?: string | null) {
+  const key = (state ?? '').trim().toLowerCase();
+  const match = key ? TERRITORY_SUPPORT_CONTACTS[key] : undefined;
+  const phone = match?.phone || BRAND.supportPhone;
+  const digits = normalizePhoneDigits(phone);
+  const telHref = digits
+    ? `tel:+${digits.startsWith('91') ? digits : `91${digits}`}`
+    : BRAND.supportTelHref;
+  const waDigits = match?.whatsapp || BRAND.supportWhatsappNumber;
+  const whatsappUrl = waDigits
+    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(BRAND.whatsappDefaultMessage)}`
+    : null;
+  return { phone, telHref, whatsappNumber: waDigits, whatsappUrl };
+}
+
+export function buildWhatsappContactUrl(customMessage?: string, state?: string | null): string | null {
+  const contact = getSupportContactForLocation(state);
+  if (!contact.whatsappNumber) return null;
   const text = encodeURIComponent(customMessage ?? BRAND.whatsappDefaultMessage);
-  return `https://wa.me/${BRAND.supportWhatsappNumber}?text=${text}`;
+  return `https://wa.me/${contact.whatsappNumber}?text=${text}`;
 }
