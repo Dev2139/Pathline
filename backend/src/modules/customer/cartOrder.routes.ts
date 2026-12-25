@@ -179,11 +179,12 @@ async function evaluateCartServerSide(
     Map<string, { testName: string; sourceNames: Set<string> }>
   >();
 
+  const universalCatalog = await isUniversalCatalogEnabled();
   for (const raw of rawItems) {
     const effectiveCity = location?.city || raw.city;
     const effectivePin = location?.pincode || raw.pincode;
     const listing=raw.itemType==='PACKAGE'?pkgMap.get(raw.itemId):testMap.get(raw.itemId)
-    const eligible=(lab:BranchScope)=>env.TEST_UNIVERSAL_AREA_AVAILABILITY||!!listing&&supportsListing(listing,lab,effectivePin,components);
+    const eligible=(lab:BranchScope)=>universalCatalog||!!listing&&supportsListing(listing,lab,effectivePin,components);
     const assignedIds = Array.from(new Set((raw.assignedPatientIds ?? []).filter((id) => patientMap.has(id))));
     const assignedPatients = assignedIds.map((id) => {
       const p = patientMap.get(id)!;
@@ -197,21 +198,23 @@ async function evaluateCartServerSide(
       const labs = rawCityLabs.filter(eligible);
       const offering = resolvePackageOffering(pkg, {
         collectionMethod: raw.collectionMethod === 'LAB_VISIT' ? 'LAB_VISIT' : 'HOME',
-        city: env.TEST_UNIVERSAL_AREA_AVAILABILITY && labs.length === 0 ? undefined : effectiveCity,
+        universal: universalCatalog,
+        city: universalCatalog && labs.length === 0 ? undefined : effectiveCity,
         matchingLabs: labs as never,
       });
       const chosenLab = labs.find(lab => offering.laboratoryId
-        ? String(lab._id) === String(offering.laboratoryId) : lab.name === offering.laboratoryName);
+        ? String(lab._id) === String(offering.laboratoryId) : lab.name === offering.laboratoryName) ?? (universalCatalog ? labs[0] : undefined);
       const tiers = computeMemberPricingTiers(pkg, offering.pricePaise, offering.mrpPaise);
       const maxMembers = Math.max(1, Math.min(4, pkg.maxMembers ?? 4));
       const memberCount = Math.max(1, Math.min(maxMembers, raw.memberCount)) as 1 | 2 | 3 | 4;
       const tier = tiers.find((t) => t.memberCount === memberCount) ?? tiers[0]!;
       const itemGroupDiscount = Math.max(0, offering.pricePaise * memberCount - tier.totalPricePaise);
-      const isAvailable =
-        (effectiveCity || effectivePin ? offering.available : true) &&
-        (raw.collectionMethod === 'LAB_VISIT'
-          ? offering.labVisitAvailable !== false
-          : offering.homeCollectionAvailable !== false);
+      const isAvailable = universalCatalog
+        ? pkg.isActive !== false && pkg.pricePaise >= 100
+        : (effectiveCity || effectivePin ? offering.available : true) &&
+          (raw.collectionMethod === 'LAB_VISIT'
+            ? offering.labVisitAvailable !== false
+            : offering.homeCollectionAvailable !== false);
 
       subtotalPaise += tier.totalPricePaise;
       originalSubtotalPaise += tier.originalPricePaise;
@@ -358,8 +361,12 @@ async function evaluateCartServerSide(
         preparation: test.preparation ?? 'No special preparation required.',
         includedTestNames: [test.name],
         includedTestIds: [String(test._id)],
-        available: (!(effectiveCity || effectivePin) || !!chosenLab) && (raw.collectionMethod === 'LAB_VISIT'
-          ? test.labVisitAvailable !== false : test.homeCollectionAvailable !== false),
+        available: universalCatalog
+          ? test.isActive !== false && test.pricePaise >= 100
+          : (!(effectiveCity || effectivePin) || !!chosenLab) &&
+            (raw.collectionMethod === 'LAB_VISIT'
+              ? test.labVisitAvailable !== false
+              : test.homeCollectionAvailable !== false),
         memberPricingTiers: computeMemberPricingTiers({
           pricePaise: test.pricePaise,
           mrpPaise: test.mrpPaise ?? test.pricePaise,
@@ -823,7 +830,7 @@ cartOrderRouter.get('/collection-slots', async (req, res, next) => {
 
     const activeStates = await buildActiveStateRegexList();
     let lab = null;
-    if (env.TEST_UNIVERSAL_AREA_AVAILABILITY) {
+    if (await isUniversalCatalogEnabled()) {
       lab = await LaboratoryModel.findOne({
         ...(typeof req.query.laboratoryId === 'string' && mongoose.isValidObjectId(req.query.laboratoryId)
           ? { _id: req.query.laboratoryId }
@@ -1033,7 +1040,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     if (evaluated.items.length !== body.items.length || !evaluated.items.length) {
       throw new AppError('Selected items are currently unavailable.', 400, 'CART_EMPTY');
     }
-    if (evaluated.items.some((i) => !i.available)) {
+    if (!universalCatalog && evaluated.items.some((i) => !i.available)) {
       throw new AppError(
         'One or more selected packages are not available in this service area.',
         409,

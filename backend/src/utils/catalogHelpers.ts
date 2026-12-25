@@ -334,6 +334,7 @@ export function resolvePackageOffering(
   options: {
     city?: string;
     collectionMethod?: 'HOME' | 'LAB_VISIT';
+    universal?: boolean;
     matchingLabs: Array<{
       _id: unknown;
       name: string;
@@ -349,20 +350,46 @@ export function resolvePackageOffering(
     row.isActive && (!row.effectiveFrom || +row.effectiveFrom <= now) &&
     (!row.effectiveTo || +row.effectiveTo > now));
   const candidates = options.matchingLabs.map(branch => {
-    const rules = restrictions.filter(row =>
-      row.city.trim().toLowerCase() === (options.city?.trim() || branch.city || '').toLowerCase() &&
-      (!row.state || row.state.trim().toLowerCase() === branch.state?.trim().toLowerCase()) &&
-      (!row.laboratoryId || String(row.laboratoryId) === String(branch._id)));
-    const allowed = rules.every(row => row.availabilityStatus !== 'UNAVAILABLE');
+    const rules = options.universal
+      ? []
+      : restrictions.filter(row =>
+          row.city.trim().toLowerCase() === (options.city?.trim() || branch.city || '').toLowerCase() &&
+          (!row.state || row.state.trim().toLowerCase() === branch.state?.trim().toLowerCase()) &&
+          (!row.laboratoryId || String(row.laboratoryId) === String(branch._id)));
+    const allowed = options.universal || rules.every(row => row.availabilityStatus !== 'UNAVAILABLE');
     return {
       branch,
-      home: allowed && pkg.homeCollection && rules.every(row => row.homeCollectionAvailable !== false),
-      visit: allowed && pkg.labVisitAvailable !== false && rules.every(row => row.labVisitAvailable !== false),
+      home:
+        allowed &&
+        (options.universal ? true : pkg.homeCollection) &&
+        rules.every(row => row.homeCollectionAvailable !== false),
+      visit:
+        allowed &&
+        (options.universal ? true : pkg.labVisitAvailable !== false) &&
+        rules.every(row => row.labVisitAvailable !== false),
     };
   });
   const selected = candidates.find(candidate => options.collectionMethod === 'LAB_VISIT'
     ? candidate.visit : options.collectionMethod === 'HOME' ? candidate.home : candidate.home || candidate.visit);
-  const lab = selected?.branch;
+  const lab = selected?.branch ?? (options.universal ? options.matchingLabs[0] : undefined);
+
+  if (options.universal && !lab) {
+    return {
+      available: pkg.pricePaise >= 100 && pkg.isActive,
+      pricePaise: pkg.pricePaise,
+      mrpPaise: pkg.mrpPaise,
+      collectionChargesPaise: pkg.collectionChargesPaise ?? 0,
+      homeCollectionAvailable: true,
+      labVisitAvailable: true,
+      reportTurnaroundHours: pkg.reportTurnaroundHours,
+      fastingRequired: pkg.fastingRequired,
+      fastingHours: pkg.fastingHours,
+      preparation: pkg.preparation,
+      laboratoryName: pkg.laboratoryName,
+      city: cityQuery,
+      state: undefined,
+    };
+  }
 
   if (cityQuery) {
     if (!lab) {
