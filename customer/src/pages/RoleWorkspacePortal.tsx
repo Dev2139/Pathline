@@ -539,8 +539,8 @@ export const RoleWorkspacePortal: React.FC<{
               alt="Pathline Diagnostics"
               className={
                 isModernWorkspaceShell
-                  ? 'h-7 w-auto max-w-[138px] object-contain'
-                  : 'h-7 w-auto max-w-[138px] rounded-md bg-white px-1.5 py-0.5 object-contain'
+                  ? 'h-9 w-auto max-w-[162px] object-contain'
+                  : 'h-9 w-auto max-w-[162px] rounded-md bg-white px-1.5 py-0.5 object-contain'
               }
             />
           }

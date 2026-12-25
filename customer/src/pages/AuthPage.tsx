@@ -300,7 +300,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
     <div className="flex h-dvh w-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#FACC15] via-[#FDE047] to-[#FFE885] px-3 py-3 sm:px-6 sm:py-4">
       <div className="flex max-h-full w-full max-w-[1040px] flex-col justify-between overflow-y-auto rounded-[24px] bg-white px-5 py-4 shadow-[0_24px_60px_rgba(16,24,40,0.14)] sm:px-8 sm:py-5 lg:px-10 lg:py-6">
         <div className="flex shrink-0 items-center justify-between gap-4">
-          {safeRedirect?.startsWith('/super-admin')?<SuperLogo/>:<BrandMark darkText />}
+          {safeRedirect?.startsWith('/super-admin')?<SuperLogo size="auth"/>:<BrandMark darkText size="auth" />}
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#FFFCF2] px-3 py-1 text-xs font-bold text-[#344054] transition-colors hover:border-[#FACC15] hover:text-[#101828]"

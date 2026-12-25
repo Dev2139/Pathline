@@ -23,10 +23,25 @@ const PHONE_PATTERN = /^[6-9]\d{9}$/;
 export function HomeCallbackBar() {
   const [phone, setPhone] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [footerVisible, setFooterVisible] = useState(false);
 
   const barRef = useRef<HTMLDivElement>(null);
   const consent = useOptionalCookieConsent();
   const noticeVisible = consent?.bannerVisible && !consent.preferencesOpen;
+
+  // Hide sticky callback bar smoothly once the footer enters the viewport
+  useEffect(() => {
+    const footer = document.querySelector('footer');
+    if (!footer || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) setFooterVisible(entry.isIntersecting);
+      },
+      { threshold: 0.01 },
+    );
+    obs.observe(footer);
+    return () => obs.disconnect();
+  }, []);
 
   // The header is sticky and the bottom controls are fixed, outside the hero's flow.
   useLayoutEffect(() => {
@@ -79,7 +94,10 @@ export function HomeCallbackBar() {
     <>
       <div
         ref={barRef}
-        className="home-callback pointer-events-none fixed inset-x-0 bottom-0 z-[34] flex justify-center"
+        aria-hidden={footerVisible || undefined}
+        className={`home-callback pointer-events-none fixed inset-x-0 bottom-0 z-[34] flex justify-center transition-all duration-200 ${
+          footerVisible ? 'translate-y-full opacity-0 invisible' : 'translate-y-0 opacity-100 visible'
+        }`}
       >
         <div className="pointer-events-auto relative flex w-full items-center gap-3 border-t border-[#FDBA74]/60 bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C] px-4 py-2.5 text-white shadow-[0_-10px_30px_rgba(249,115,22,0.24)] lg:max-w-[820px] lg:rounded-t-[20px] lg:border-x lg:px-6 lg:py-3 xl:max-w-[920px]">
           <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFCC00] text-[#101828] shadow-xs sm:flex">
@@ -115,7 +133,7 @@ export function HomeCallbackBar() {
             </div>
             <button
               type="submit"
-              className="h-10 whitespace-nowrap rounded-xl bg-[#FFCC00] px-4 text-[13px] font-extrabold text-[#101828] shadow-sm transition hover:bg-[#FACC15] lg:h-11 lg:rounded-l-none lg:px-6 lg:text-sm"
+              className="h-10 whitespace-nowrap rounded-xl bg-[#047857] px-4 text-[13px] font-extrabold text-white shadow-sm transition hover:bg-[#065F46] active:bg-[#064E3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:h-11 lg:rounded-l-none lg:px-6 lg:text-sm"
             >
               Get a Call Back
             </button>

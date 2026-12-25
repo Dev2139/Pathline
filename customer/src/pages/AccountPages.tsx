@@ -2,14 +2,22 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Activity,
   Bell,
   CalendarCheck,
   Download,
   FileText,
   Lock,
   MapPin,
+  Trash2,
   UserPlus,
 } from 'lucide-react';
+import {
+  clearCalculatorHistory,
+  deleteCalculatorHistoryEntry,
+  getCalculatorHistory,
+  type CalculatorHistoryEntry,
+} from '../lib/calculatorHistory';
 import { toast } from 'sonner';
 import { AccountLayout } from '../layouts/AccountLayout';
 import { EmptyState, StatusBadge, YellowButton } from '../components/ui/Primitives';
@@ -34,9 +42,23 @@ export const AccountOverviewPage: React.FC = () => {
   const user = useAuthStore((s) => s.user);
   const bookingQuery=useBookings();
   const summary=useQuery({queryKey:['bookings','summary',user?.id],queryFn:()=>marketplaceService.getAccountSummary(),gcTime:0,refetchInterval:15000});
+  const [calcHistory, setCalcHistory] = useState<CalculatorHistoryEntry[]>(() =>
+    getCalculatorHistory(user?.id || 'guest'),
+  );
   if(summary.isPending||summary.error)return <AccountStatus title="Your account" query={summary}/>;
   if(bookingQuery.isPending||bookingQuery.error)return <AccountStatus title="Your account" query={bookingQuery}/>;
   const bookings=bookingQuery.data;
+
+  const handleDeleteCalcEntry = (id: string) => {
+    deleteCalculatorHistoryEntry(id, user?.id || 'guest');
+    setCalcHistory(getCalculatorHistory(user?.id || 'guest'));
+  };
+
+  const handleClearCalcHistory = () => {
+    clearCalculatorHistory(user?.id || 'guest');
+    setCalcHistory([]);
+    toast.success('Local calculator history cleared.');
+  };
 
   return (
     <AccountLayout
@@ -75,6 +97,78 @@ export const AccountOverviewPage: React.FC = () => {
             Book a Test
           </YellowButton>
         </div>
+      </div>
+
+      {/* Health Calculators & 7-Day Local History */}
+      <div className="rounded-2xl border border-[#A7F3D0] bg-gradient-to-br from-[#ECFDF5] via-white to-[#F0FDFA] p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#047857] text-white shadow-sm">
+              <Activity className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-base font-extrabold text-[#101828]">Health Calculators</h2>
+              <p className="text-xs text-[#475467]">
+                Your calculator history is saved on this device for up to 7 days. It is not uploaded to Pathline&apos;s servers.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {calcHistory.length > 0 ? (
+              <button
+                type="button"
+                onClick={handleClearCalcHistory}
+                className="inline-flex h-9 items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-semibold text-[#667085] hover:border-[#DC2626] hover:text-[#DC2626]"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Clear History
+              </button>
+            ) : null}
+            <Link
+              to="/health-calculators"
+              className="inline-flex h-10 items-center rounded-xl bg-[#047857] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#065F46] active:bg-[#064E3B]"
+            >
+              Explore Health Calculators
+            </Link>
+          </div>
+        </div>
+
+        {calcHistory.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-dashed border-[#A7F3D0] bg-white/70 px-4 py-3 text-xs text-[#667085]">
+            No recent calculator results saved on this device yet.
+          </p>
+        ) : (
+          <div className="mt-4 space-y-2">
+            {calcHistory.slice(0, 5).map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E4E7EC] bg-white px-4 py-2.5"
+              >
+                <div>
+                  <p className="text-xs font-bold text-[#101828]">{item.name}</p>
+                  <p className="text-[11px] text-[#475467]">
+                    {item.resultSummary} • {new Date(item.timestamp).toLocaleString('en-IN')}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link
+                    to={`/health-calculators/${item.slug}`}
+                    className="text-xs font-bold text-[#047857] hover:underline"
+                  >
+                    Open
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${item.name} history item`}
+                    onClick={() => handleDeleteCalcEntry(item.id)}
+                    className="text-[#98A2B3] hover:text-[#DC2626]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6">

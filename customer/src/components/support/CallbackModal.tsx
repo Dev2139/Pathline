@@ -111,7 +111,7 @@ export const CallbackModal: React.FC<CallbackModalProps> = ({ open, onClose }) =
                 setRefNumber(null);
                 onClose();
               }}
-              className="mt-4 h-10 rounded-xl bg-[#FFC700] px-5 text-xs font-bold text-[#101828]"
+              className="mt-4 h-10 rounded-xl bg-[#047857] px-5 text-xs font-bold text-white transition hover:bg-[#065F46] active:bg-[#064E3B]"
             >
               Done
             </button>
@@ -195,7 +195,7 @@ export const CallbackModal: React.FC<CallbackModalProps> = ({ open, onClose }) =
             <button
               type="submit"
               disabled={submitting}
-              className="h-11 rounded-xl bg-[#FFC700] px-5 text-sm font-bold text-[#101828] hover:bg-[#EAB308] sm:col-span-2"
+              className="h-11 rounded-xl bg-[#047857] px-5 text-sm font-bold text-white transition hover:bg-[#065F46] active:bg-[#064E3B] disabled:bg-[#D1D5DB] sm:col-span-2"
             >
               {submitting ? 'Submitting...' : 'Request Callback'}
             </button>

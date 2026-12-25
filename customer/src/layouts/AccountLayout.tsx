@@ -141,7 +141,7 @@ export const AccountLayout: React.FC<{
           <img
             src={PATHLINE_LOGO_URL}
             alt="Pathline Diagnostics"
-            className="h-7 w-auto max-w-[138px] object-contain"
+            className="h-9 w-auto max-w-[162px] object-contain"
           />
         </Link>
       }

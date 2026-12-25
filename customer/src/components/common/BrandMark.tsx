@@ -10,16 +10,42 @@ export const BRAND_CONFIG = {
 export const PATHLINE_LOGO_URL = BRAND_CONFIG.logoUrl;
 
 export const SUPER_LOGO = BRAND_CONFIG.logoUrl;
-export function SuperLogo(){
- const [failed,setFailed]=React.useState(false);
- return failed?<strong className="text-slate-900">Pathline Diagnostics</strong>:<img src={SUPER_LOGO} alt="Pathline Diagnostics" onError={()=>setFailed(true)} className="h-10 w-auto max-w-full object-contain"/>;
+export function SuperLogo({ size = 'sidebar' }: { size?: 'header' | 'sidebar' | 'auth' | 'footer' }) {
+  const [failed, setFailed] = React.useState(false);
+  const sizeClass =
+    size === 'auth'
+      ? 'h-12 w-auto max-w-[215px] sm:h-14'
+      : size === 'footer'
+        ? 'h-12 w-auto max-w-[205px] sm:h-14'
+        : size === 'header'
+          ? 'h-10 w-auto max-w-[135px] sm:h-12 sm:max-w-[175px]'
+          : 'h-9 w-auto max-w-[160px]';
+  return failed ? (
+    <strong className="text-slate-900">Pathline Diagnostics</strong>
+  ) : (
+    <img
+      src={SUPER_LOGO}
+      alt="Pathline Diagnostics"
+      onError={() => setFailed(true)}
+      className={`${sizeClass} object-contain`}
+    />
+  );
 }
 export const BrandMark: React.FC<{
   darkText?: boolean;
   className?: string;
+  size?: 'header' | 'sidebar' | 'auth' | 'footer';
   onNavigate?: () => void;
-}> = ({ className = '', onNavigate }) => {
+}> = ({ className = '', size = 'header', onNavigate }) => {
   const location = useLocation();
+  const imgSizeClass =
+    size === 'auth'
+      ? 'h-12 w-auto max-w-[180px] sm:h-14 sm:max-w-[215px]'
+      : size === 'footer'
+        ? 'h-12 w-auto max-w-[170px] sm:h-14 sm:max-w-[205px]'
+        : size === 'sidebar'
+          ? 'h-9 w-auto max-w-[160px]'
+          : 'h-10 w-auto max-w-[132px] sm:h-11 sm:max-w-[176px]';
 
   return (
     <Link
@@ -36,7 +62,7 @@ export const BrandMark: React.FC<{
       <img
         src={PATHLINE_LOGO_URL}
         alt="Pathline Diagnostics"
-        className="h-9 w-auto max-w-[140px] object-contain sm:h-10 sm:max-w-[190px]"
+        className={`${imgSizeClass} object-contain`}
       />
     </Link>
   );

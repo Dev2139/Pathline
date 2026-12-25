@@ -18,6 +18,12 @@ import {
 } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { useTests } from '../hooks/useMarketplace';
+import { useAuthStore } from '../stores/authStore';
+import {
+  isHistorySavingEnabled,
+  saveCalculatorHistory,
+  setHistorySavingEnabled,
+} from '../lib/calculatorHistory';
 import { formatInr } from '../utils/format';
 import {
   HEALTH_CALCULATORS,
@@ -68,6 +74,8 @@ const FEVER_RED_FLAGS = [
 ];
 
 function BmiPanel() {
+  const userId = useAuthStore((s) => s.user?.id || 'guest');
+  const [gender, setGender] = useState<'male' | 'female' | null>(null);
   const [unitMode, setUnitMode] = useState<'metric' | 'imperial'>('metric');
   const [weight, setWeight] = useState('');
   const [heightCm, setHeightCm] = useState('');
@@ -75,6 +83,7 @@ function BmiPanel() {
   const [heightIn, setHeightIn] = useState('');
   const [age, setAge] = useState('30');
   const [pregnant, setPregnant] = useState(false);
+  const [saveLocal, setSaveLocal] = useState(() => isHistorySavingEnabled());
   const [output, setOutput] = useState<ReturnType<typeof calculateBmi> | null>(null);
 
   const handleCalc = (e: React.FormEvent) => {
@@ -85,10 +94,21 @@ function BmiPanel() {
       unitMode === 'metric'
         ? Number(heightCm)
         : (Number(heightFt || 0) * 12 + Number(heightIn || 0)) * 2.54;
-    setOutput(calculateBmi({ weightKg, heightCm: hCm, age: Number(age), isPregnant: pregnant }));
+    const computed = calculateBmi({ weightKg, heightCm: hCm, age: Number(age), isPregnant: pregnant });
+    setOutput(computed);
+    if (computed.result && saveLocal) {
+      saveCalculatorHistory({
+        slug: 'bmi',
+        name: 'BMI Calculator',
+        resultSummary: `BMI ${computed.result.bmi} • ${computed.result.indianCategory} (IN) / ${computed.result.whoCategory} (WHO)`,
+        accountScope: userId,
+        formulaVersion: '1.0-who-icmr',
+      });
+    }
   };
 
   const reset = () => {
+    setGender(null);
     setWeight('');
     setHeightCm('');
     setHeightFt('');
@@ -100,7 +120,51 @@ function BmiPanel() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      <form onSubmit={handleCalc} className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-white p-6 lg:col-span-7">
+      <form onSubmit={handleCalc} className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-white p-6 shadow-sm lg:col-span-7">
+        {/* Accessible Gender Selection Radio Group (contextual only; formula unchanged) */}
+        <div>
+          <p className="text-xs font-bold text-[#344054]">Gender (optional context)</p>
+          <div role="radiogroup" aria-label="Gender" className="mt-2 grid grid-cols-2 gap-3">
+            {(
+              [
+                { value: 'male', label: 'Male' },
+                { value: 'female', label: 'Female' },
+              ] as const
+            ).map((opt) => {
+              const selected = gender === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setGender(opt.value)}
+                  className={`flex h-12 items-center justify-between rounded-xl border px-4 text-sm font-bold transition ${
+                    selected
+                      ? 'border-[#059669] bg-[#ECFDF5] text-[#065F46] shadow-sm'
+                      : 'border-[#E4E7EC] bg-white text-[#344054] hover:border-[#059669]/50'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-5 w-5 items-center justify-center rounded-md border ${
+                      selected
+                        ? 'border-[#059669] bg-[#047857] text-white'
+                        : 'border-[#D0D5DD] bg-white'
+                    }`}
+                  >
+                    {selected ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-[11px] text-[#667085]">
+            Standard adult BMI uses weight (kg) ÷ height (m)² regardless of gender.
+          </p>
+        </div>
+
         <div className="inline-flex rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-1">
           {(['metric', 'imperial'] as const).map((mode) => (
             <button
@@ -187,8 +251,20 @@ function BmiPanel() {
           Currently pregnant (adult BMI thresholds do not apply)
         </label>
 
+        <label className="flex items-center gap-2 text-xs font-medium text-[#475467]">
+          <input
+            type="checkbox"
+            checked={saveLocal}
+            onChange={(e) => {
+              setSaveLocal(e.target.checked);
+              setHistorySavingEnabled(e.target.checked);
+            }}
+          />
+          Save result on this device for up to 7 days (not uploaded to Pathline servers)
+        </label>
+
         <div className="flex gap-2.5">
-          <button type="submit" className="h-11 rounded-xl bg-[#FFC700] px-6 text-sm font-bold text-[#101828] hover:bg-[#EAB308]">
+          <button type="submit" className="h-11 rounded-xl bg-[#047857] px-6 text-sm font-bold text-white transition hover:bg-[#065F46] active:bg-[#064E3B]">
             Calculate BMI
           </button>
           <button type="button" onClick={reset} className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#E4E7EC] px-4 text-xs font-semibold text-[#475467]">

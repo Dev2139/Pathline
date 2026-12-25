@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { CanonicalRole, PortalAudience } from '@pathline/shared-types';
+import { clearCalculatorHistory } from '../lib/calculatorHistory';
 
 export interface CustomerUser {
   id: string;
@@ -93,6 +94,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         window.localStorage.removeItem(TOKEN_STORAGE_KEY);
         window.sessionStorage.removeItem(USER_STORAGE_KEY);
         window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+        clearCalculatorHistory();
       } catch {
         // Ignore storage error
       }
