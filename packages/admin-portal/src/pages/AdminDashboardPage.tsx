@@ -41,9 +41,11 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
       : 'All States'
     : user?.assignedStates[0] ?? 'Assigned State';
 
-  const { data: territories,error:areaError,refetch:retryAreas } = useQuery({
-    queryKey: ['admin', 'territories',user.id,selectedStateFilter,selectedCityFilter],
+  const { data: territories, error: areaError, refetch: retryAreas } = useQuery({
+    queryKey: ['admin', 'territories', user.id],
     queryFn: () => adminApi.getTerritories(),
+    staleTime: 5 * 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -98,7 +100,18 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
   }
 
   const { kpis, recentBookings } = data;
-  const availableCities = territories?.cities ?? [];
+  const allAuthorizedCities = territories?.cities ?? [];
+  const availableCities =
+    !isSuperAdmin && user.assignedStates.length > 0
+      ? allAuthorizedCities.filter((c) => {
+          if (selectedStateFilter && selectedStateFilter !== 'ALL') {
+            return c.state.toLowerCase() === selectedStateFilter.toLowerCase();
+          }
+          return true;
+        })
+      : selectedStateFilter && selectedStateFilter !== 'ALL'
+        ? allAuthorizedCities.filter((c) => c.state.toLowerCase() === selectedStateFilter.toLowerCase())
+        : allAuthorizedCities;
 
   const kpiCards = [
     {
@@ -199,20 +212,51 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
               ? `Marketplace aggregator overview: Tests, packages, technician dispatch & lab settlements in ${assignedState}`
               : 'Tests, packages, technician dispatch, and laboratory operations overview'}
           </p>
+          <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#047857]">
+            Viewing: {selectedCityFilter && selectedCityFilter !== 'ALL' ? `${selectedCityFilter}, ` : 'All Authorized Cities • '}{assignedState === 'ALL' ? 'All Assigned States' : assignedState}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {user.assignedStates.length > 1 || isSuperAdmin ? (
+            <select
+              aria-label="Filter by state"
+              value={selectedStateFilter}
+              onChange={(e) => {
+                const nextState = e.target.value;
+                const cityStillValid = allAuthorizedCities.some(
+                  (c) =>
+                    c.name === selectedCityFilter &&
+                    (nextState === 'ALL' || c.state.toLowerCase() === nextState.toLowerCase()),
+                );
+                setRegionFilter(nextState, cityStillValid ? selectedCityFilter : 'ALL');
+              }}
+              className="h-9 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-medium text-[#101828] focus:border-[#059669] focus:outline-none"
+            >
+              <option value="ALL">{isSuperAdmin ? 'All States' : 'All Assigned States'}</option>
+              {(isSuperAdmin
+                ? Array.from(new Set(allAuthorizedCities.map((c) => c.state))).sort()
+                : user.assignedStates
+              ).map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <select
             aria-label="Filter by city"
-            disabled={!territories||!!areaError}
+            disabled={availableCities.length === 0 && !territories}
             value={selectedCityFilter}
             onChange={(e) =>
               setRegionFilter(
-                isSuperAdmin ? selectedStateFilter : user?.assignedStates[0] ?? 'ALL',
+                isSuperAdmin || user.assignedStates.length > 1
+                  ? selectedStateFilter
+                  : (user?.assignedStates[0] ?? 'ALL'),
                 e.target.value,
               )
             }
-            className="h-9 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-medium text-[#101828]"
+            className="h-9 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-medium text-[#101828] focus:border-[#059669] focus:outline-none"
           >
             <option value="ALL">{isSuperAdmin ? `All Cities in ${assignedState}` : 'All Cities'}</option>
             {availableCities.map((c) => (

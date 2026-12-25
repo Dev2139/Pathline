@@ -1090,7 +1090,21 @@ adminRouter.post(
 
       if(!body.primaryPincode||!body.laboratoryCode||!body.address||body.brandName!=='PATHLINE Diagnostics'||!body.laboratoryType)throw new AppError('Brand, code, type, address and primary PIN are required',400,'INVALID_BRANCH')
       await validateBranch(body.state,body.city,body.primaryPincode,allPins)
-      if(body.accreditations.length||!['NOT_ACCREDITED','PENDING_VERIFICATION'].includes(body.accreditationStatus))throw new AppError('Accreditation requires verification',400,'UNVERIFIED')
+      const ALLOWED_ACCREDITATIONS = new Set(['NABL', 'ISO_15189', 'CAP', 'ILAC']);
+      const normalizedAccreditations = Array.from(
+        new Set(
+          body.accreditations
+            .map((a) => a.trim().toUpperCase().replace(/\s+/g, '_'))
+            .filter((a) => ALLOWED_ACCREDITATIONS.has(a)),
+        ),
+      );
+      if (body.accreditations.length !== normalizedAccreditations.length) {
+        throw new AppError(
+          'Invalid accreditation value supplied. Allowed: NABL, ISO_15189, CAP, ILAC.',
+          400,
+          'INVALID_ACCREDITATION',
+        );
+      }
       const labCode = body.laboratoryCode?.trim().toUpperCase();
       if (labCode && (await LaboratoryModel.exists({ laboratoryCode: labCode }))) {
         throw new AppError(`Laboratory code ${labCode} already exists.`, 409, 'DUPLICATE_LAB_CODE');
@@ -1102,10 +1116,10 @@ adminRouter.post(
         : slugBase;
 
       const resolvedAccreditations =
-        body.accreditations.length > 0
-          ? body.accreditations
+        normalizedAccreditations.length > 0
+          ? normalizedAccreditations
           : ['NABL', 'ISO_15189', 'CAP'].includes(body.accreditationStatus)
-            ? [body.accreditationStatus.replace('_', ' ')]
+            ? [body.accreditationStatus]
             : [];
 
       const approved = Boolean(body.activateImmediately);

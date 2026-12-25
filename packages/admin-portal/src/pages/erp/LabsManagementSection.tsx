@@ -25,11 +25,10 @@ const LAB_TYPE_OPTIONS = [
 ] as const;
 
 const ACCREDITATION_OPTIONS = [
-  { value: 'PENDING_VERIFICATION', label: 'Pending Verification' },
-  { value: 'NOT_ACCREDITED', label: 'Not Accredited' },
-  { value: 'NABL', label: 'NABL Accredited (Verified Only)' },
-  { value: 'ISO_15189', label: 'ISO 15189 Certified (Verified Only)' },
-  { value: 'CAP', label: 'CAP Accredited (Verified Only)' },
+  { value: 'NABL', label: 'NABL' },
+  { value: 'ISO_15189', label: 'ISO 15189' },
+  { value: 'CAP', label: 'CAP' },
+  { value: 'ILAC', label: 'ILAC' },
 ] as const;
 
 const INDIA_STATES_AND_UTS = [
@@ -72,12 +71,25 @@ const INDIA_STATES_AND_UTS = [
 ] as const;
 
 const ACCREDITATION_LABELS: Record<string, string> = {
-  NABL: 'NABL Accredited',
+  NABL: 'NABL',
   ISO_15189: 'ISO 15189',
-  CAP: 'CAP Accredited',
-  PENDING_VERIFICATION: 'Pending Verification',
-  NOT_ACCREDITED: 'Not Accredited',
+  CAP: 'CAP',
+  ILAC: 'ILAC',
 };
+
+function normalizeLabAccreditations(list?: string[], legacy?: string): string[] {
+  const allowed = new Set(['NABL', 'ISO_15189', 'CAP', 'ILAC']);
+  const out = new Set<string>();
+  for (const raw of list ?? []) {
+    const key = raw.trim().toUpperCase().replace(/\s+/g, '_');
+    if (allowed.has(key)) out.add(key);
+  }
+  if (out.size === 0 && legacy) {
+    const key = legacy.trim().toUpperCase().replace(/\s+/g, '_');
+    if (allowed.has(key)) out.add(key);
+  }
+  return Array.from(out);
+}
 
 type LabFormState = {
   dropReceiver?: LabPerformanceRow['dropReceiver'];
@@ -85,6 +97,7 @@ type LabFormState = {
   name: string;
   laboratoryCode: string;
   laboratoryType: string;
+  accreditations: string[];
   accreditationStatus: 'NABL' | 'ISO_15189' | 'CAP' | 'PENDING_VERIFICATION' | 'NOT_ACCREDITED';
   address: string;
   state: string;
@@ -108,6 +121,7 @@ function makeEmptyLabForm(defaultState: string): LabFormState {
     name: '',
     laboratoryCode: '',
     laboratoryType: 'Franchise Diagnostic Centre',
+    accreditations: [],
     accreditationStatus: 'PENDING_VERIFICATION',
     address: '',
     state: defaultState,
@@ -222,6 +236,7 @@ export const LabsErpPage: React.FC = () => {
       name: lab.name || '',
       laboratoryCode: lab.laboratoryCode || '',
       laboratoryType: lab.laboratoryType || 'Franchise Diagnostic Centre',
+      accreditations: normalizeLabAccreditations(lab.accreditations, lab.accreditationStatus),
       accreditationStatus: lab.accreditationStatus || 'PENDING_VERIFICATION',
       address: lab.address || lab.branchArea || '',
       state: lab.state || defaultState,
@@ -324,7 +339,10 @@ export const LabsErpPage: React.FC = () => {
         name: form.name.trim(),
         laboratoryCode: form.laboratoryCode.trim().toUpperCase(),
         laboratoryType: form.laboratoryType,
-        accreditationStatus: form.accreditationStatus,
+        accreditations: form.accreditations,
+        accreditationStatus:
+          form.accreditations.find((a) => ['NABL', 'ISO_15189', 'CAP'].includes(a)) ||
+          'PENDING_VERIFICATION',
         address: form.address.trim(),
         branchArea: form.branchArea.trim() || form.address.trim().slice(0, 60),
         state: form.state || defaultState,
@@ -487,9 +505,9 @@ export const LabsErpPage: React.FC = () => {
               ) : (
                 filteredLabs.map((lab) => {
                   const isLive = lab.isActive !== false && lab.verificationStatus === 'APPROVED';
-                  const accKey = lab.accreditationStatus || 'PENDING_VERIFICATION';
-                  const accLabel = ACCREDITATION_LABELS[accKey] || accKey;
-                  const accVerified = ['NABL', 'ISO_15189', 'CAP'].includes(accKey);
+                  const accList = normalizeLabAccreditations(lab.accreditations, lab.accreditationStatus);
+                  const visibleAccs = accList.slice(0, 2);
+                  const extraAccCount = Math.max(0, accList.length - visibleAccs.length);
 
                   return (
                     <tr key={lab._id} className="hover:bg-[#FFFDF5]">
@@ -545,16 +563,29 @@ export const LabsErpPage: React.FC = () => {
                         </p>
                       </td>
                       <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                            accVerified
-                              ? 'bg-[#ECFDF5] text-[#047857]'
-                              : 'bg-[#F1F5F9] text-[#475569]'
-                          }`}
-                        >
-                          {accVerified && <ShieldCheck className="h-3 w-3" />}
-                          {accLabel}
-                        </span>
+                        {accList.length === 0 ? (
+                          <span className="text-[11px] text-[#98A2B3]">—</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1">
+                            {visibleAccs.map((code) => (
+                              <span
+                                key={code}
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10.5px] font-semibold text-[#047857]"
+                              >
+                                <ShieldCheck className="h-3 w-3 shrink-0" />
+                                {ACCREDITATION_LABELS[code] || code}
+                              </span>
+                            ))}
+                            {extraAccCount > 0 ? (
+                              <span
+                                title={accList.map((c) => ACCREDITATION_LABELS[c] || c).join(', ')}
+                                className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10.5px] font-bold text-[#475569]"
+                              >
+                                +{extraAccCount}
+                              </span>
+                            ) : null}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1.5">
@@ -743,26 +774,90 @@ export const LabsErpPage: React.FC = () => {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="mb-1 block font-semibold text-[#334155]">
-                  Accreditation *
+              <div className="sm:col-span-2">
+                <label className="mb-1 flex items-center justify-between font-semibold text-[#334155]">
+                  <span>Accreditations (Optional)</span>
+                  <span className="flex items-center gap-2 text-[10.5px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          accreditations: ACCREDITATION_OPTIONS.map((o) => o.value),
+                        })
+                      }
+                      className="text-[#047857] hover:underline"
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, accreditations: [] })}
+                      className="text-[#64748B] hover:underline"
+                    >
+                      Clear All
+                    </button>
+                  </span>
                 </label>
-                <select
-                  value={form.accreditationStatus}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      accreditationStatus: e.target.value as LabFormState['accreditationStatus'],
-                    })
-                  }
-                  className="h-9 w-full rounded-lg border border-[#E4E7EC] bg-white px-3 text-xs"
-                >
-                  {ACCREDITATION_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="rounded-lg border border-[#E4E7EC] bg-white p-2.5">
+                  {form.accreditations.length > 0 ? (
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      {form.accreditations.map((code) => (
+                        <span
+                          key={code}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#047857]"
+                        >
+                          {ACCREDITATION_LABELS[code] || code}
+                          <button
+                            type="button"
+                            aria-label={`Remove ${ACCREDITATION_LABELS[code] || code}`}
+                            onClick={() =>
+                              setForm({
+                                ...form,
+                                accreditations: form.accreditations.filter((c) => c !== code),
+                              })
+                            }
+                            className="ml-0.5 rounded-full text-[#047857] hover:text-[#DC2626]"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mb-2 text-[11px] text-[#98A2B3]">Select Accreditations</p>
+                  )}
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {ACCREDITATION_OPTIONS.map((opt) => {
+                      const checked = form.accreditations.includes(opt.value);
+                      return (
+                        <label
+                          key={opt.value}
+                          className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                            checked
+                              ? 'border-[#059669] bg-[#ECFDF5] text-[#065F46]'
+                              : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#334155] hover:border-[#059669]/50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setForm({
+                                ...form,
+                                accreditations: checked
+                                  ? form.accreditations.filter((c) => c !== opt.value)
+                                  : [...form.accreditations, opt.value],
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-[#047857]"
+                          />
+                          <span>{opt.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
               <div>
                 <label className="mb-1 block font-semibold text-[#334155]">

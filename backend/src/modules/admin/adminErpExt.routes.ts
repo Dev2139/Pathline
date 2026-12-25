@@ -587,7 +587,20 @@ adminErpExtRouter.patch(
         throw new AppError('Laboratory is outside your assigned regional scope', 403, 'FORBIDDEN_REGION');
       }
 
-      if(body.accreditations||body.accreditationStatus&&body.accreditationStatus!==lab.accreditationStatus&&!['PENDING_VERIFICATION','NOT_ACCREDITED'].includes(body.accreditationStatus))throw new AppError('Accreditation requires verification',400,'UNVERIFIED')
+      const ALLOWED_ACCREDITATIONS = new Set(['NABL', 'ISO_15189', 'CAP', 'ILAC']);
+      if (body.accreditations !== undefined) {
+        const cleaned = Array.from(
+          new Set(
+            body.accreditations
+              .map((a) => a.trim().toUpperCase().replace(/\s+/g, '_'))
+              .filter((a) => ALLOWED_ACCREDITATIONS.has(a)),
+          ),
+        );
+        if (body.accreditations.length !== cleaned.length) {
+          throw new AppError('Invalid accreditation value supplied. Allowed: NABL, ISO_15189, CAP, ILAC.', 400, 'INVALID_ACCREDITATION');
+        }
+        body.accreditations = cleaned;
+      }
       if(body.brandName&&body.brandName!=='PATHLINE Diagnostics')throw new AppError('Invalid brand',400,'INVALID_BRAND')
       const target={...lab.toObject(),...body}
       if(!isResourceInRegion(req.principal,target))throw new AppError('Outside your assigned region',403,'FORBIDDEN_REGION')

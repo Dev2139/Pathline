@@ -849,7 +849,7 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     ),
   getLaboratoryDetail: (id: string) =>
     opts.client.get<StateLaboratoryDetail>(`/admin/laboratories/${encodeURIComponent(id)}/detail`),
-  getTerritories: () => opts.client.get<StateTerritoriesData>(`/admin/territories${regionQueryString()}`),
+  getTerritories: () => opts.client.get<StateTerritoriesData>('/admin/territories'),
   createTerritoryCity: (payload: { name: string; district?: string; state?: string }) =>
     opts.client.post('/admin/territories/city', payload),
   createTerritoryPincode: (payload: { cityId: string; pincode: string; locality: string; district?: string; zoneRegion?:string; isActive?:boolean }) =>
