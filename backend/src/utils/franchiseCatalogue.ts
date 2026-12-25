@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { isUniversalCatalogEnabled } from '../services/catalogAvailabilityService.js';
 import {PricingRuleModel} from '../models/ControlTower.js';
 import { ServiceAreaModel,StateModel } from '../models/Location.js';
 import { LaboratoryModel } from '../models/Partner.js';
@@ -25,7 +26,7 @@ export async function buildActiveStateRegexList(): Promise<RegExp[]> {
 export async function isStateOperational(stateName?: string | null): Promise<boolean> {
   const trimmed = stateName?.trim();
   if (!trimmed) return false;
-  if (env.TEST_UNIVERSAL_AREA_AVAILABILITY) return true;
+  if (await isUniversalCatalogEnabled()) return true;
   const exists = await StateModel.exists({
     name: new RegExp(`^${escapeRegex(trimmed)}$`, 'i'),
     operationalStatus: 'ACTIVE',
@@ -40,7 +41,7 @@ export async function findEligibleFranchiseLabs(location?: {
   labIds?:readonly unknown[];
 }) {
   const activeStateRegexes = await buildActiveStateRegexList();
-  const useUniversalFallback = env.TEST_UNIVERSAL_AREA_AVAILABILITY;
+  const useUniversalFallback = await isUniversalCatalogEnabled();
   if (activeStateRegexes.length === 0 && !useUniversalFallback) return [];
 
   const strictMatchesPin = async () => {

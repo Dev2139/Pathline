@@ -323,6 +323,26 @@ export const SuperAdminPlatformSettingsPage: React.FC = () => {
     queryKey: ['sa', 'flags'],
     queryFn: superAdminApi.getFeatureFlags,
   });
+  const { data: catalogMode } = useQuery({
+    queryKey: ['sa', 'catalog-availability'],
+    queryFn: superAdminApi.getCatalogAvailabilityMode,
+  });
+
+  const catalogModeMut = useMutation({
+    mutationFn: (mode: 'universal' | 'territory_based') =>
+      superAdminApi.setCatalogAvailabilityMode(mode),
+    onSuccess: (res) => {
+      toast.success(
+        res.mode === 'universal'
+          ? 'Universal catalog availability enabled across all locations.'
+          : 'Territory-based catalog availability enabled (lab & PIN coverage enforced).',
+      );
+      void qc.invalidateQueries({ queryKey: ['sa', 'catalog-availability'] });
+      void qc.invalidateQueries({ queryKey: ['sa', 'settings'] });
+    },
+    onError: (err) =>
+      toast.error(err instanceof Error ? err.message : 'Unable to update catalog availability mode'),
+  });
 
   const saveMut = useMutation({
     mutationFn: (payload: { key: string; category: string; value: string; description?: string }) =>
@@ -358,6 +378,82 @@ export const SuperAdminPlatformSettingsPage: React.FC = () => {
           Centralized operational policies, SLAs, commercial splits, notifications & feature flags.
         </p>
       </div>
+
+      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-[#111827]">Catalog Availability Mode</h2>
+            <p className="mt-0.5 text-xs text-[#667085]">
+              Switch between universal access (all active tests &amp; packages visible everywhere)
+              and strict territory-based lab/PIN coverage. Takes effect immediately without
+              redeploying.
+            </p>
+          </div>
+          {catalogMode ? (
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                catalogMode.mode === 'universal'
+                  ? 'bg-[#ECFDF5] text-[#047857]'
+                  : 'bg-[#FEF3C7] text-[#92400E]'
+              }`}
+            >
+              {catalogMode.mode === 'universal' ? 'Universal Active' : 'Territory-Based Active'}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={catalogModeMut.isPending}
+            onClick={() => {
+              if (catalogMode?.mode === 'universal') return;
+              catalogModeMut.mutate('universal');
+            }}
+            className={`rounded-xl border p-4 text-left text-xs transition ${
+              catalogMode?.mode === 'universal'
+                ? 'border-[#047857] bg-[#ECFDF5] ring-1 ring-[#047857]/25'
+                : 'border-[#E5E7EB] bg-white hover:border-[#CBD5E1]'
+            }`}
+          >
+            <p className="font-bold text-[#111827]">Universal (All Locations)</p>
+            <p className="mt-1 text-[#667085]">
+              Every active, published test and health package is available across all states,
+              cities, and PIN codes.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            disabled={catalogModeMut.isPending}
+            onClick={() => {
+              if (catalogMode?.mode === 'territory_based') return;
+              const confirmed = window.confirm(
+                'Switch to Territory-Based availability? Tests and packages without assigned active labs or PIN codes may become hidden for customers.',
+              );
+              if (confirmed) catalogModeMut.mutate('territory_based');
+            }}
+            className={`rounded-xl border p-4 text-left text-xs transition ${
+              catalogMode?.mode === 'territory_based'
+                ? 'border-[#B45309] bg-[#FFFBEB] ring-1 ring-[#B45309]/25'
+                : 'border-[#E5E7EB] bg-white hover:border-[#CBD5E1]'
+            }`}
+          >
+            <p className="font-bold text-[#111827]">Territory-Based (Lab &amp; PIN Coverage)</p>
+            <p className="mt-1 text-[#667085]">
+              Restrict catalog visibility and checkout to active partner laboratories and mapped
+              serviceable PIN codes.
+            </p>
+          </button>
+        </div>
+
+        {catalogMode?.updatedAt ? (
+          <p className="mt-3 text-[11px] text-[#667085]">
+            Last updated (IST): {formatIstDateTime(catalogMode.updatedAt)} · Source:{' '}
+            {catalogMode.source}
+          </p>
+        ) : null}
+      </section>
 
       <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[#E5E7EB] bg-white p-2 shadow-sm">
         {SETTINGS_TABS.map((t) => (

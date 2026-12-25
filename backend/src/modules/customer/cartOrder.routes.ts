@@ -29,6 +29,7 @@ import { dispatchNotification } from '../../services/notificationService.js';
 import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
 import { routeCollection, notifyCollectionTeam } from '../../services/dedicatedCollection.js';
 import { fetchCashfreeOrderStatus, getCashfreeConfig } from '../../services/cashfreeService.js';
+import { isUniversalCatalogEnabled } from '../../services/catalogAvailabilityService.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { resolvePackageOffering } from '../../utils/catalogHelpers.js';
@@ -1015,7 +1016,8 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
             : {}),
         }),
       );
-    if (!env.TEST_UNIVERSAL_AREA_AVAILABILITY && !strictAreaValid) {
+    const universalCatalog = await isUniversalCatalogEnabled();
+    if (!universalCatalog && !strictAreaValid) {
       throw new AppError('Address outside service area.', 409, 'LOCATION_UNAVAILABLE');
     }
     const resolvedState = cityDoc?.state || address.state;

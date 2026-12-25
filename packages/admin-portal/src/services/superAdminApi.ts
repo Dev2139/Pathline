@@ -245,6 +245,18 @@ export function createSuperAdminApi(opts: { client: HttpClientLike; adminApi: Ad
     opts.client.get<
       Array<{ _id: string; key: string; category: string; value: string; description: string }>
     >('/super-admin/settings'),
+  getCatalogAvailabilityMode: () =>
+    opts.client.get<{
+      mode: 'universal' | 'territory_based';
+      source: 'database' | 'env';
+      updatedAt?: string;
+    }>('/super-admin/settings/catalog-availability'),
+  setCatalogAvailabilityMode: (mode: 'universal' | 'territory_based') =>
+    opts.client.patch<{
+      mode: 'universal' | 'territory_based';
+      source: 'database';
+      updatedAt?: string;
+    }>('/super-admin/settings/catalog-availability', { mode }),
   updateSettings: (
     settings: Array<{ key: string; category?: string; value: string; description?: string }>,
   ) => opts.client.patch('/super-admin/settings', { settings }),

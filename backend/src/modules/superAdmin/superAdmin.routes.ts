@@ -27,6 +27,12 @@ import { CityModel, ServiceAreaModel } from '../../models/Location.js';
 import { CouponModel, SettlementModel, TransactionModel } from '../../models/Finance.js';
 import { AuditLogModel, FeatureFlagModel, PlatformSettingModel } from '../../models/Governance.js';
 import {
+  CATALOG_AVAILABILITY_SETTING_KEY,
+  getCatalogAvailabilityMode,
+  invalidateCatalogAvailabilityCache,
+  setCatalogAvailabilityMode,
+} from '../../services/catalogAvailabilityService.js';
+import {
   AccountInvitationModel,
   EntityAssignmentHistoryModel,
 } from '../../models/Identity.js';
@@ -1289,6 +1295,37 @@ superAdminRouter.patch('/feature-flags/:key', requirePermission('settings.manage
   }
 });
 
+superAdminRouter.get('/settings/catalog-availability', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    const result = await getCatalogAvailabilityMode();
+    sendSuccess(req, res, result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+superAdminRouter.patch('/settings/catalog-availability', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    const body = z
+      .object({ mode: z.enum(['universal', 'territory_based']) })
+      .parse(req.body);
+
+    const updated = await setCatalogAvailabilityMode(body.mode);
+
+    await recordAuditLog(req, {
+      action: 'UPDATE_CATALOG_AVAILABILITY_MODE',
+      resourceType: 'PlatformSetting',
+      resourceId: CATALOG_AVAILABILITY_SETTING_KEY,
+      summary: `Switched catalog availability mode to ${body.mode}`,
+    });
+    const { emitSyncEvent } = await import('../../sockets/realtime.js');
+    emitSyncEvent('catalog:updated', { type: 'catalog-availability', mode: body.mode });
+    sendSuccess(req, res, updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
 superAdminRouter.get('/settings', requirePermission('settings.manage'), async (req, res, next) => {
   try {
     const settings = await PlatformSettingModel.find().sort({ category: 1, key: 1 }).lean();
@@ -1326,6 +1363,9 @@ superAdminRouter.patch('/settings', requirePermission('settings.manage'), async 
         },
         { upsert: true, new: true },
       ).lean();
+      if (item.key === CATALOG_AVAILABILITY_SETTING_KEY) {
+        invalidateCatalogAvailabilityCache();
+      }
       updated.push(doc);
     }
 
