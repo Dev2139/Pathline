@@ -240,6 +240,13 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: 'CONTENT & CONFIGURATION',
+    items: [
+      { key: 'support-settings', label: 'Support & WhatsApp Config', icon: Headphones },
+      { key: 'policies', label: 'Policy Pages CMS', icon: Scale },
+    ],
+  },
+  {
     label: 'USERS',
     items: [
       { key: 'patients', label: 'Registered Patients', icon: Users },

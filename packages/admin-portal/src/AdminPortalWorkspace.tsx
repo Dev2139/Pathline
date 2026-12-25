@@ -207,14 +207,14 @@ const PatientsDirectoryErpPage = lazy(() =>
     default: m.PatientsDirectoryErpPage,
   })),
 );
-const PoliciesCmsErpPage = lazy(() =>
-  import('./pages/erp/AdminUsersAndCmsPages.js').then((m) => ({
-    default: m.PoliciesCmsErpPage,
+const PolicyPagesCmsPage = lazy(() =>
+  import('./pages/erp/PolicyPagesCmsPage.js').then((m) => ({
+    default: m.PolicyPagesCmsPage,
   })),
 );
-const SupportSettingsErpPage = lazy(() =>
-  import('./pages/erp/AdminUsersAndCmsPages.js').then((m) => ({
-    default: m.SupportSettingsErpPage,
+const SupportConfigPage = lazy(() =>
+  import('./pages/erp/SupportConfigPage.js').then((m) => ({
+    default: m.SupportConfigPage,
   })),
 );
 const TestimonialsErpPage = lazy(() =>
@@ -425,12 +425,14 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       case 'super-admin/testimonials':
       case 'super/testimonials':
         return <TestimonialsErpPage />;
+      case 'support-settings':
       case 'super-admin/support-settings':
       case 'super/support-settings':
-        return <SupportSettingsErpPage />;
+        return <SupportConfigPage />;
+      case 'policies':
       case 'super-admin/policies':
       case 'super/policies':
-        return <PoliciesCmsErpPage />;
+        return <PolicyPagesCmsPage />;
       case 'super-admin/blogs':
       case 'super/blogs':
         return <HealthBlogsCmsErpPage />;
