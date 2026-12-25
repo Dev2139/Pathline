@@ -926,10 +926,14 @@ export const TestEditorPage: React.FC<{
             </div>
           </div>
           {/* Section 4 — Serviceable PIN Codes */}
-          {!coverage.unavailable && (invalidLabs || invalidPins) && (
-            <p role="alert" className="text-xs text-red-700">
-              Some saved branches or PINs are unavailable. Clear the selection or choose valid
-              coverage.
+          {!coverage.unavailable && invalidLabs && (
+            <p role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#DC2626]">
+              One or more selected laboratories are inactive, unavailable, or outside your authorized territory.
+            </p>
+          )}
+          {!coverage.unavailable && !invalidLabs && invalidPins && (
+            <p role="status" className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">
+              Some selected PIN codes require laboratory coverage mapping in Partner Labs before customers can book in those areas.
             </p>
           )}
           <FranchiseCoverageFields

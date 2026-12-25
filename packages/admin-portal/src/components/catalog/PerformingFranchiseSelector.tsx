@@ -159,8 +159,10 @@ export const PerformingFranchiseSelector: React.FC<{
                       <span className="truncate font-semibold text-[#101828]">{lab.name}</span>
                     </span>
                     <span className="shrink-0 text-[11px] text-[#667085]">
-                      {[lab.city, lab.district, lab.state].filter(Boolean).join(', ')} •{' '}
-                      {(lab.pincodes ?? []).length} PINs
+                      {Array.from(new Set([lab.city, lab.district, lab.state].filter(Boolean))).join(', ')} •{' '}
+                      <span className={(lab.pincodes ?? []).length === 0 ? 'font-semibold text-[#B45309]' : 'font-semibold text-[#047857]'}>
+                        {(lab.pincodes ?? []).length} PINs
+                      </span>
                     </span>
                   </label>
                 );
