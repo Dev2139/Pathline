@@ -112,7 +112,7 @@ export function HeroCarousel() {
   const currentSlide = HERO_SLIDES[shown] ?? HERO_SLIDES[0];
 
   return (
-    <div className="home-hero relative isolate w-full">
+    <div className="home-hero relative w-full">
       <section
         role="region"
         aria-roledescription="carousel"

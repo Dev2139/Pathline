@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
   FileText,
@@ -130,72 +131,77 @@ export function QuickAccess({
       {rxOpen ? <PrescriptionUploadModal close={() => setRxOpen(false)} /> : null}
 
       {/* Docked quick-action rail (desktop, shown once hero scrolls out of view) */}
-      <nav
-        aria-label="Quick links"
-        aria-hidden={!docked || undefined}
-        className={`fixed right-0 top-1/2 z-[33] hidden -translate-y-1/2 flex-col gap-2 rounded-l-2xl border border-r-0 border-[#FFE58A] bg-white/95 p-2 shadow-[0_12px_36px_rgba(17,24,39,0.16)] backdrop-blur transition-all duration-300 lg:flex ${
-          docked ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-full opacity-0'
-        }`}
-      >
-        {railItems.map((item) => {
-          const Icon = item.icon;
-          const tile =
-            'group relative flex h-12 w-12 items-center justify-center rounded-xl border-2 border-dashed border-[#FFE58A] bg-[#FBF7EE] text-[#B88000] transition hover:border-solid hover:border-[#FFC400] hover:bg-[#FFC400] hover:text-[#111827] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC400]';
-          const inner = (
-            <>
-              <Icon className="h-5 w-5" />
-              {item.badge > 0 ? (
-                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
-                  {item.badge}
-                </span>
-              ) : null}
-              <span className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg transition group-hover:opacity-100 group-focus-visible:opacity-100">
-                {item.label}
-              </span>
-            </>
-          );
-          return item.to ? (
-            <Link
-              key={item.label}
-              to={item.to}
-              aria-label={item.label}
-              tabIndex={docked ? undefined : -1}
-              className={tile}
+      {typeof document !== 'undefined'
+        ? createPortal(
+            <nav
+              aria-label="Quick links"
+              aria-hidden={!docked || undefined}
+              className={`fixed right-0 top-1/2 z-[35] hidden -translate-y-1/2 flex-col gap-2 rounded-l-2xl border border-r-0 border-[#FFE58A] bg-white/95 p-2 shadow-[0_12px_36px_rgba(17,24,39,0.16)] backdrop-blur transition-all duration-300 lg:flex ${
+                docked ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-full opacity-0'
+              }`}
             >
-              {inner}
-            </Link>
-          ) : (
-            <button
-              key={item.label}
-              type="button"
-              aria-label={item.label}
-              tabIndex={docked ? undefined : -1}
-              onClick={() =>
-                item.action === 'prescription'
-                  ? setRxOpen(true)
-                  : onCollectionOpenChange(true)
-              }
-              className={tile}
-            >
-              {inner}
-            </button>
-          );
-        })}
-        {whatsappUrl && (
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Chat on WhatsApp"
-            className="group relative flex size-12 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-600 hover:text-white focus-visible:ring-2 focus-visible:ring-green-600"
-          >
-            <WhatsAppIcon className="size-6" />
-            <span className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-              Chat on WhatsApp
-            </span>
-          </a>
-        )}
-      </nav>
+              {railItems.map((item) => {
+                const Icon = item.icon;
+                const tile =
+                  'group relative flex h-12 w-12 items-center justify-center rounded-xl border-2 border-dashed border-[#FFE58A] bg-[#FBF7EE] text-[#B88000] transition hover:border-solid hover:border-[#FFC400] hover:bg-[#FFC400] hover:text-[#111827] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC400]';
+                const inner = (
+                  <>
+                    <Icon className="h-5 w-5" />
+                    {item.badge > 0 ? (
+                      <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
+                        {item.badge}
+                      </span>
+                    ) : null}
+                    <span className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg transition group-hover:opacity-100 group-focus-visible:opacity-100">
+                      {item.label}
+                    </span>
+                  </>
+                );
+                return item.to ? (
+                  <Link
+                    key={item.label}
+                    to={item.to}
+                    aria-label={item.label}
+                    tabIndex={docked ? undefined : -1}
+                    className={tile}
+                  >
+                    {inner}
+                  </Link>
+                ) : (
+                  <button
+                    key={item.label}
+                    type="button"
+                    aria-label={item.label}
+                    tabIndex={docked ? undefined : -1}
+                    onClick={() =>
+                      item.action === 'prescription'
+                        ? setRxOpen(true)
+                        : onCollectionOpenChange(true)
+                    }
+                    className={tile}
+                  >
+                    {inner}
+                  </button>
+                );
+              })}
+              {whatsappUrl && (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Chat on WhatsApp"
+                  className="group relative flex size-12 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-600 hover:text-white focus-visible:ring-2 focus-visible:ring-green-600"
+                >
+                  <WhatsAppIcon className="size-6" />
+                  <span className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                    Chat on WhatsApp
+                  </span>
+                </a>
+              )}
+            </nav>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

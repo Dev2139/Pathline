@@ -1821,7 +1821,6 @@ customerRouter.get('/payment-history',async(req,res,next)=>{
 customerRouter.get('/reviews', async (req, res, next) => {
   try {
     const reviews = await CustomerReviewModel.find({
-      isDevSeed:{$ne:true},
       moderationStatus: 'APPROVED',
       consentToPublicDisplay: true,
     })
