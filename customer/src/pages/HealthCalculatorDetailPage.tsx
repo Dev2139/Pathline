@@ -376,9 +376,38 @@ function LabRangePanel() {
 }
 
 function PollutionPanel() {
+  const [city, setCity] = useState('');
   const [aqi, setAqi] = useState('');
   const [sensitive, setSensitive] = useState(false);
+  const [fetching, setFetching] = useState(false);
+  const [liveMeta, setLiveMeta] = useState<{ provider?: string; city?: string; observedAt?: string; notice?: string } | null>(null);
   const [result, setResult] = useState<ReturnType<typeof assessPollutionExposure>>(null);
+
+  const apiBase = import.meta.env.DEV
+    ? (import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:5000/api/v1')
+    : '/api/v1';
+
+  const handleFetchLive = async () => {
+    if (!city.trim()) return;
+    setFetching(true);
+    setLiveMeta(null);
+    try {
+      const resp = await fetch(`${apiBase}/website/aqi?city=${encodeURIComponent(city.trim())}`);
+      const json = await resp.json();
+      const d = json?.data;
+      if (d?.liveAvailable && typeof d.aqi === 'number') {
+        setAqi(String(d.aqi));
+        setLiveMeta({ provider: d.provider, city: d.city, observedAt: d.observedAt });
+        setResult(assessPollutionExposure(d.aqi, sensitive));
+      } else {
+        setLiveMeta({ notice: d?.reason || 'Live AQI unavailable right now. Enter official CPCB/SAFAR AQI manually.' });
+      }
+    } catch {
+      setLiveMeta({ notice: 'Unable to reach live AQI service. Enter official CPCB/SAFAR AQI manually.' });
+    } finally {
+      setFetching(false);
+    }
+  };
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
@@ -389,11 +418,36 @@ function PollutionPanel() {
         }}
         className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-white p-6 lg:col-span-7"
       >
-        <div className="rounded-xl border border-[#A5F3FC] bg-[#ECFEFF] p-3 text-xs text-[#155E75]">
-          Live AQI feed is currently not connected. Enter the latest official AQI reading from CPCB Sameer or SAFAR India for your city.
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder="Enter Indian city (e.g. Delhi, Ahmedabad, Dehradun)"
+            className="h-11 flex-1 rounded-xl border border-[#E4E7EC] px-3 text-sm"
+          />
+          <button
+            type="button"
+            disabled={fetching || !city.trim()}
+            onClick={() => void handleFetchLive()}
+            className="h-11 rounded-xl bg-[#0E7490] px-4 text-xs font-bold text-white hover:bg-[#155E75] disabled:opacity-50"
+          >
+            {fetching ? 'Checking...' : 'Fetch Live AQI'}
+          </button>
         </div>
+        {liveMeta?.notice ? (
+          <div className="rounded-xl border border-[#A5F3FC] bg-[#ECFEFF] p-3 text-xs text-[#155E75]">
+            {liveMeta.notice}
+          </div>
+        ) : null}
+        {liveMeta?.provider ? (
+          <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3 text-xs text-[#14532D]">
+            Live reading from <strong>{liveMeta.provider}</strong> for <strong>{liveMeta.city}</strong>
+            {liveMeta.observedAt ? ` (${new Date(liveMeta.observedAt).toLocaleString('en-IN')})` : ''}.
+          </div>
+        ) : null}
         <label className="block text-xs font-bold text-[#344054]">
-          Official AQI Reading (0–500+)
+          Official AQI Reading (0–500+, live or manual CPCB/SAFAR entry)
           <input type="number" min={0} max={999} required value={aqi} onChange={(e) => setAqi(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-[#E4E7EC] px-3 text-sm" />
         </label>
         <label className="flex items-center gap-2 text-xs font-medium text-[#344054]">
@@ -404,7 +458,7 @@ function PollutionPanel() {
       </form>
       <div className="rounded-2xl border border-[#E4E7EC] bg-[#ECFEFF]/50 p-6 lg:col-span-5">
         {!result ? (
-          <p className="text-sm text-[#667085]">Enter your city’s official AQI value to see CPCB National Air Quality Index category guidance.</p>
+          <p className="text-sm text-[#667085]">Fetch a live reading or enter your city’s official AQI value to see CPCB National Air Quality Index category guidance.</p>
         ) : (
           <div className={`rounded-xl border p-4 ${TONE_BOX[result.tone]}`}>
             <p className="text-xs font-bold uppercase tracking-wider">CPCB NAQI Category</p>

@@ -10,6 +10,7 @@ import { sendSuccess } from '../../utils/response.js';
 import { superAdminGovernanceExtRouter } from './superAdminGovernanceExt.routes.js';
 import { superAdminCommandExtRouter } from './superAdminCommandExt.routes.js';
 import { superAdminErpExtRouter } from './superAdminErpExt.routes.js';
+import { superAdminCmsAndHealthRouter } from './superAdminCmsAndHealth.routes.js';
 import {
   ACTIVE_LAB_QUERY,
   PRODUCTION_BOOKING_FILTER,
@@ -1373,3 +1374,4 @@ superAdminRouter.use(oversight);
 superAdminRouter.use(superAdminGovernanceExtRouter);
 superAdminRouter.use(superAdminCommandExtRouter);
 superAdminRouter.use(superAdminErpExtRouter);
+superAdminRouter.use(superAdminCmsAndHealthRouter);

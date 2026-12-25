@@ -17,6 +17,10 @@
     "typecheck": "corepack pnpm -r typecheck",
     "lint": "eslint .",
     "test": "corepack pnpm -r test",
+    "perf:audit": "npx --yes @lhci/cli@0.14.x autorun --config=./lighthouserc.json",
+    "perf:mobile": "npx --yes @lhci/cli@0.14.x collect --config=./lighthouserc.json --settings.preset=perf",
+    "perf:desktop": "npx --yes @lhci/cli@0.14.x collect --config=./lighthouserc.json --settings.preset=desktop",
+    "perf:ci": "corepack pnpm --dir customer build && npx --yes @lhci/cli@0.14.x autorun --config=./lighthouserc.json",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css}\""
   },
   "pnpm": {

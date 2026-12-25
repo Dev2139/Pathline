@@ -137,6 +137,41 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Compact Welcome & Eligibility Banner */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#FDE68A] bg-gradient-to-r from-[#FFFCF2] via-[#FFF9E5] to-[#F0FDFA] p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-[#A16207]">
+            Field Operations • {todayDate}
+          </p>
+          <h2 className="mt-0.5 font-heading text-xl font-extrabold text-[#101828]">
+            Welcome, {profile.name}
+          </h2>
+          <p className="mt-0.5 text-xs text-[#475467]">
+            {profile.availability === 'ONLINE'
+              ? profile.dispatchEligible
+                ? 'You are online and eligible to receive live pickup requests in your approved PIN zones.'
+                : `You are online, but dispatch is paused: ${(profile as { eligibilityReason?: string }).eligibilityReason || 'Check KYC approval and assigned coverage PINs with your state admin.'}`
+              : 'You are currently offline. Toggle availability when ready to accept pickups.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigateSection('register-order')}
+            className="inline-flex h-9 items-center rounded-xl bg-[#101828] px-3.5 text-xs font-bold text-[#FFC400] transition hover:bg-[#1D2939]"
+          >
+            + Book Order
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateSection('assignments')}
+            className="inline-flex h-9 items-center rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-xs font-bold text-[#101828] transition hover:border-[#FFC400]"
+          >
+            Patient Queue
+          </button>
+        </div>
+      </div>
+
       {/* 8 Operational KPI Cards (4x2 Desktop Layout) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
@@ -175,14 +210,14 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
           value={formatInr(summary.expectedTodayPaise)}
           hint={`${summary.pending} pending • ${formatInr(summary.baseFeePaise)}/order base`}
           icon={TrendingUp}
-          tone="success"
+          tone="teal"
         />
         <KpiCard
           label="Lifetime Deliveries"
           value={`${summary.lifetimeDeliveries}/${summary.totalAssignedLifetime}`}
           hint="View completed history →"
           icon={PackageCheck}
-          tone="info"
+          tone="indigo"
           onClick={() => onNavigateSection('history')}
         />
         <KpiCard

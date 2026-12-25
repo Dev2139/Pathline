@@ -6,6 +6,8 @@ import {
   JobOpeningModel,
   JobApplicationModel,
 } from '../../models/Website.js';
+import { HealthCalculatorConfigModel } from '../../models/HealthCalculator.js';
+import { lookupLiveAqi } from '../../services/aqiService.js';
 import { LaboratoryModel } from '../../models/Partner.js';
 import { sendSuccess } from '../../utils/response.js';
 import { buildActiveStateRegexList } from '../../utils/franchiseCatalogue.js';
@@ -121,6 +123,36 @@ websiteRouter.post('/contact', async (req, res, next) => {
       { referenceNumber: created.referenceNumber, status: created.status },
       201,
     );
+  } catch (err) {
+    next(err);
+  }
+});
+
+websiteRouter.get('/aqi', async (req, res, next) => {
+  try {
+    const city = typeof req.query.city === 'string' ? req.query.city : undefined;
+    const lat = req.query.lat !== undefined ? Number(req.query.lat) : undefined;
+    const lon = req.query.lon !== undefined ? Number(req.query.lon) : undefined;
+    const data = await lookupLiveAqi({
+      city,
+      lat: Number.isFinite(lat) ? lat : undefined,
+      lon: Number.isFinite(lon) ? lon : undefined,
+    });
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    sendSuccess(req, res, data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+websiteRouter.get('/health-calculators', async (req, res, next) => {
+  try {
+    const configs = await HealthCalculatorConfigModel.find({ isEnabled: true, status: 'PUBLISHED' })
+      .sort({ displayOrder: 1 })
+      .select('-__v')
+      .lean();
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    sendSuccess(req, res, configs);
   } catch (err) {
     next(err);
   }

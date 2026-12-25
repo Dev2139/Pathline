@@ -597,7 +597,7 @@ export const KpiCard: React.FC<{
   value: string | number;
   hint?: string;
   icon: React.ComponentType<{ className?: string }>;
-  tone?: 'yellow' | 'success' | 'info' | 'warning' | 'purple' | 'error';
+  tone?: 'yellow' | 'success' | 'info' | 'warning' | 'purple' | 'error' | 'teal' | 'indigo';
   deltaText?: string | null;
   deltaDirection?: 'up' | 'down' | 'flat';
   sparkline?: number[];
@@ -616,23 +616,39 @@ export const KpiCard: React.FC<{
   onClick,
 }) => {
   const toneClasses = {
-    yellow: 'bg-[#FFF4C2] text-[#A16207]',
-    success: 'bg-[#DCFCE7] text-[#15803D]',
-    info: 'bg-[#DBEAFE] text-[#2563EB]',
-    warning: 'bg-[#FEF3C7] text-[#D97706]',
-    purple: 'bg-[#F3E8FF] text-[#7F56D9]',
-    error: 'bg-[#FEE2E2] text-[#DC2626]',
+    yellow: 'bg-[#FFF3BF] text-[#A16207]',
+    success: 'bg-[#D1FAE5] text-[#047857]',
+    info: 'bg-[#DBEAFE] text-[#1D4ED8]',
+    warning: 'bg-[#FEF3C7] text-[#B45309]',
+    purple: 'bg-[#EDE9FE] text-[#6D28D9]',
+    error: 'bg-[#FFE4E6] text-[#BE123C]',
+    teal: 'bg-[#CCFBF1] text-[#0F766E]',
+    indigo: 'bg-[#E0E7FF] text-[#4338CA]',
+  };
+  const surfaceClasses = {
+    yellow: 'border-[#FDE68A] bg-gradient-to-br from-[#FFFDF2] via-[#FFF9E5] to-white hover:border-[#F59E0B]',
+    success: 'border-[#A7F3D0] bg-gradient-to-br from-[#F0FDF4] via-[#ECFDF5] to-white hover:border-[#10B981]',
+    info: 'border-[#BFDBFE] bg-gradient-to-br from-[#EFF6FF] via-[#F0F9FF] to-white hover:border-[#3B82F6]',
+    warning: 'border-[#FDE68A] bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7]/40 to-white hover:border-[#F59E0B]',
+    purple: 'border-[#DDD6FE] bg-gradient-to-br from-[#F5F3FF] via-[#FAF5FF] to-white hover:border-[#8B5CF6]',
+    error: 'border-[#FECDD3] bg-gradient-to-br from-[#FFF1F2] via-[#FEF2F2] to-white hover:border-[#F43F5E]',
+    teal: 'border-[#99F6E4] bg-gradient-to-br from-[#F0FDFA] via-[#ECFEFF] to-white hover:border-[#14B8A6]',
+    indigo: 'border-[#C7D2FE] bg-gradient-to-br from-[#EEF2FF] via-[#F5F7FF] to-white hover:border-[#6366F1]',
   };
   const sparkStroke =
     tone === 'success'
       ? '#12B76A'
       : tone === 'info'
         ? '#2E90FA'
-        : tone === 'purple'
-          ? '#7F56D9'
-          : tone === 'error'
-            ? '#F04438'
-            : '#FFC107';
+        : tone === 'teal'
+          ? '#0F766E'
+          : tone === 'indigo'
+            ? '#4338CA'
+            : tone === 'purple'
+              ? '#7F56D9'
+              : tone === 'error'
+                ? '#F04438'
+                : '#FFC107';
 
   const sparkPoints = (() => {
     if (!sparkline || sparkline.length < 2) return null;
@@ -656,8 +672,9 @@ export const KpiCard: React.FC<{
       onClick={onClick}
       title={tooltip}
       className={cn(
-        'w-full rounded-2xl border border-[#E4E7EC] bg-white p-5 text-left shadow-sm transition-all',
-        onClick && 'cursor-pointer hover:-translate-y-0.5 hover:border-[#FFC107] hover:shadow-md',
+        'w-full rounded-2xl border p-5 text-left shadow-sm transition-all duration-200',
+        surfaceClasses[tone],
+        onClick && 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md',
       )}
     >
       <div className="flex items-center justify-between gap-2">
