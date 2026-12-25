@@ -178,7 +178,7 @@ export const Header: React.FC = () => {
       toast.error(error instanceof Error ? error.message : 'Unable to sign out.');
       return;
     }
-    navigate('/');
+    navigate('/', { replace: true });
   };
 
   const handleProtectedNav = (targetPath: string) => {
@@ -332,6 +332,27 @@ export const Header: React.FC = () => {
             }`}
           >
             <div className="flex items-center gap-1.5">
+              <NavLink
+                to="/"
+                end
+                aria-label="Home"
+                title="Home"
+                onClick={() => {
+                  if (route.pathname === '/') {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+                className={({ isActive }) =>
+                  `inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
+                    isActive
+                      ? 'bg-[#FFF5CC] text-[#946200] ring-1 ring-[#FFC700]/60'
+                      : 'text-[#101828] hover:bg-[#FFF5CC]/60'
+                  }`
+                }
+              >
+                <Home className="h-4 w-4" />
+              </NavLink>
+
               {(['tests', 'packages'] as const).map(kind => (
                 <div key={kind} className="-my-2 py-2"
                   onMouseEnter={() => setDesktopMenu(kind)}

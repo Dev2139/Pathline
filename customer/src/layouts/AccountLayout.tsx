@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
   CalendarCheck,
@@ -91,7 +91,7 @@ export const AccountLayout: React.FC<{
     try {
       await marketplaceService.logoutCustomer();
       logout();
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Unable to sign out.');
     }
@@ -132,11 +132,18 @@ export const AccountLayout: React.FC<{
       profilePlacement="header"
       profileLabel="Patient Account"
       brandLogo={
-        <img
-          src={PATHLINE_LOGO_URL}
-          alt="Pathline Diagnostics"
-          className="h-7 w-auto max-w-[138px] object-contain"
-        />
+        <Link
+          to="/"
+          aria-label="Go to Pathline Diagnostics homepage"
+          title="Home"
+          className="inline-flex cursor-pointer items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700]"
+        >
+          <img
+            src={PATHLINE_LOGO_URL}
+            alt="Pathline Diagnostics"
+            className="h-7 w-auto max-w-[138px] object-contain"
+          />
+        </Link>
       }
       userName={user.name}
       userRole="Patient Account"

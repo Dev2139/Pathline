@@ -2,7 +2,7 @@ import {Agreements,ReviewQueue} from '../features/admin/Published';
 import {Studio} from '../features/admin/Studio';
 import {Oversight} from '../features/admin/Oversight';
 import React, { useMemo, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -494,7 +494,7 @@ export const RoleWorkspacePortal: React.FC<{
       .catch(() => undefined)
       .finally(() => {
         logout();
-        navigate('/login', { replace: true });
+        navigate('/', { replace: true });
       });
   };
 
@@ -526,16 +526,25 @@ export const RoleWorkspacePortal: React.FC<{
             )
           : undefined
       }
-      brandLogo={expectedScope==='super-admin'?<SuperLogo/>:
-        <img
-          src={PATHLINE_LOGO_URL}
-          alt="Pathline Diagnostics"
-          className={
-            isModernWorkspaceShell
-              ? 'h-7 w-auto max-w-[138px] object-contain'
-              : 'h-7 w-auto max-w-[138px] rounded-md bg-white px-1.5 py-0.5 object-contain'
+      brandLogo={
+        <Link
+          to="/"
+          aria-label="Go to Pathline Diagnostics homepage"
+          title="Home"
+          className="inline-flex cursor-pointer items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700]"
+        >
+          {expectedScope==='super-admin'?<SuperLogo/>:
+            <img
+              src={PATHLINE_LOGO_URL}
+              alt="Pathline Diagnostics"
+              className={
+                isModernWorkspaceShell
+                  ? 'h-7 w-auto max-w-[138px] object-contain'
+                  : 'h-7 w-auto max-w-[138px] rounded-md bg-white px-1.5 py-0.5 object-contain'
+              }
+            />
           }
-        />
+        </Link>
       }
       userName={user.name}
       userRole={
