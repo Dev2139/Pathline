@@ -1,4 +1,11 @@
+import { Suspense, lazy } from 'react';
 import {ManagedHome} from '../features/admin/Published';
+import { SkeletonCalculatorCarousel } from '../components/ui/SkeletonSystem';
+const HealthCalculatorsSection = lazy(() =>
+  import('../components/homepage/HealthCalculatorsSection').then((m) => ({
+    default: m.HealthCalculatorsSection,
+  })),
+);
 import { MainLayout } from '../layouts/MainLayout';
 import { useCategories, usePackages } from '../hooks/useMarketplace';
 import { useLocationStore } from '../stores/locationStore';
@@ -106,6 +113,11 @@ export function HomePage() {
             </div>
           </section>
         ) : null}</>
+
+        {/* 11. Health Calculators (Immediately before How Pathline Works) */}
+        <Suspense fallback={<div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-10"><SkeletonCalculatorCarousel /></div>}>
+          <HealthCalculatorsSection />
+        </Suspense>
 
         {/* 12. 4-Step Health Journey — How Pathline Works */}
         <HowPathlineWorks />

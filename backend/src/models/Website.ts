@@ -77,9 +77,21 @@ export interface IJobOpening extends Document {
   slug: string;
   department: string;
   location: string;
+  city?: string;
+  state?: string;
   employmentType: string;
+  workMode?: 'On-Site' | 'Hybrid' | 'Remote';
   experienceRange: string;
   description: string;
+  overview?: string;
+  responsibilities?: string[];
+  requiredQualifications?: string[];
+  preferredQualifications?: string[];
+  skills?: string[];
+  salaryRange?: string;
+  showSalary?: boolean;
+  applicationDeadline?: Date;
+  status?: 'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED';
   isActive: boolean;
 }
 
@@ -87,15 +99,34 @@ const jobOpeningSchema = new Schema<IJobOpening>(
   {
     title: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true },
-    department: { type: String, required: true },
+    department: { type: String, required: true, index: true },
     location: { type: String, required: true },
-    employmentType: { type: String, default: 'Full-Time' },
+    city: { type: String, trim: true, index: true },
+    state: { type: String, trim: true, index: true },
+    employmentType: { type: String, default: 'Full-Time', index: true },
+    workMode: { type: String, enum: ['On-Site', 'Hybrid', 'Remote'], default: 'On-Site' },
     experienceRange: { type: String, default: '1–3 Years' },
     description: { type: String, required: true },
-    isActive: { type: Boolean, default: true },
+    overview: { type: String },
+    responsibilities: { type: [String], default: [] },
+    requiredQualifications: { type: [String], default: [] },
+    preferredQualifications: { type: [String], default: [] },
+    skills: { type: [String], default: [] },
+    salaryRange: { type: String },
+    showSalary: { type: Boolean, default: false },
+    applicationDeadline: { type: Date },
+    status: {
+      type: String,
+      enum: ['DRAFT', 'PUBLISHED', 'CLOSED', 'ARCHIVED'],
+      default: 'PUBLISHED',
+      index: true,
+    },
+    isActive: { type: Boolean, default: true, index: true },
   },
   { timestamps: true },
 );
+jobOpeningSchema.index({ isActive: 1, status: 1, createdAt: -1 });
+jobOpeningSchema.index({ department: 1, state: 1, isActive: 1 });
 
 export const JobOpeningModel = mongoose.model<IJobOpening>('JobOpening', jobOpeningSchema);
 
@@ -103,35 +134,82 @@ export interface IJobApplication extends Document {
   referenceNumber: string;
   jobSlug?: string;
   jobTitle: string;
+  isGeneralProfile?: boolean;
+  preferredDepartment?: string;
+  preferredLocation?: string;
   fullName: string;
   email: string;
   mobile: string;
   currentCity: string;
+  state?: string;
   qualification: string;
   experience: string;
+  currentOrganization?: string;
+  expectedSalary?: string;
+  noticePeriod?: string;
+  linkedinUrl?: string;
+  resumeUrl?: string;
+  resumePublicId?: string;
+  resumeResourceType?: string;
+  resumeFileName?: string;
   coverLetter?: string;
-  status: 'RECEIVED' | 'UNDER_REVIEW' | 'SHORTLISTED' | 'CLOSED';
+  consentToPrivacy?: boolean;
+  internalNotes?: string;
+  status:
+    | 'RECEIVED'
+    | 'UNDER_REVIEW'
+    | 'SHORTLISTED'
+    | 'INTERVIEW_SCHEDULED'
+    | 'SELECTED'
+    | 'REJECTED'
+    | 'WITHDRAWN'
+    | 'CLOSED';
 }
 
 const jobApplicationSchema = new Schema<IJobApplication>(
   {
     referenceNumber: { type: String, required: true, unique: true },
-    jobSlug: { type: String },
+    jobSlug: { type: String, index: true },
     jobTitle: { type: String, required: true },
+    isGeneralProfile: { type: Boolean, default: false, index: true },
+    preferredDepartment: { type: String },
+    preferredLocation: { type: String },
     fullName: { type: String, required: true, trim: true },
-    email: { type: String, required: true, trim: true },
+    email: { type: String, required: true, trim: true, lowercase: true, index: true },
     mobile: { type: String, required: true, trim: true },
     currentCity: { type: String, required: true },
+    state: { type: String },
     qualification: { type: String, required: true },
     experience: { type: String, required: true },
+    currentOrganization: { type: String },
+    expectedSalary: { type: String },
+    noticePeriod: { type: String },
+    linkedinUrl: { type: String },
+    resumeUrl: { type: String },
+    resumePublicId: { type: String },
+    resumeResourceType: { type: String },
+    resumeFileName: { type: String },
     coverLetter: { type: String },
+    consentToPrivacy: { type: Boolean, default: true },
+    internalNotes: { type: String },
     status: {
       type: String,
-      enum: ['RECEIVED', 'UNDER_REVIEW', 'SHORTLISTED', 'CLOSED'],
+      enum: [
+        'RECEIVED',
+        'UNDER_REVIEW',
+        'SHORTLISTED',
+        'INTERVIEW_SCHEDULED',
+        'SELECTED',
+        'REJECTED',
+        'WITHDRAWN',
+        'CLOSED',
+      ],
       default: 'RECEIVED',
+      index: true,
     },
   },
   { timestamps: true },
 );
+jobApplicationSchema.index({ status: 1, createdAt: -1 });
 
 export const JobApplicationModel = mongoose.model<IJobApplication>('JobApplication', jobApplicationSchema);

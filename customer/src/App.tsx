@@ -22,6 +22,15 @@ const ContactPage = lazy(() =>
 const CareersPage = lazy(() =>
   import('./pages/CareersPage').then((m) => ({ default: m.CareersPage })),
 );
+const JobDetailsPage = lazy(() =>
+  import('./pages/JobDetailsPage').then((m) => ({ default: m.JobDetailsPage })),
+);
+const HealthCalculatorsHubPage = lazy(() =>
+  import('./pages/HealthCalculatorsHubPage').then((m) => ({ default: m.HealthCalculatorsHubPage })),
+);
+const HealthCalculatorDetailPage = lazy(() =>
+  import('./pages/HealthCalculatorDetailPage').then((m) => ({ default: m.HealthCalculatorDetailPage })),
+);
 const TestInformationPage = lazy(() =>
   import('./pages/TestInformationPage').then((m) => ({ default: m.TestInformationPage })),
 );
@@ -450,6 +459,9 @@ export function App() {
               <Route path="/cookie-policy" element={<ManagedPage fallback={<CookiePolicyPage />}/>} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/careers" element={<CareersPage />} />
+              <Route path="/careers/jobs/:slug" element={<JobDetailsPage />} />
+              <Route path="/health-calculators" element={<HealthCalculatorsHubPage />} />
+              <Route path="/health-calculators/:slug" element={<HealthCalculatorDetailPage />} />
               <Route path="/test-information" element={<TestInformationPage />} />
               <Route path="/package-information" element={<PackageInformationPage />} />
               <Route path="*" element={<HomePage />} />

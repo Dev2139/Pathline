@@ -192,7 +192,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
             {isSuperAdmin ? 'Control Tower • National' : 'Control Tower'}
           </span>
           <h1 className="mt-1 font-heading text-2xl font-extrabold text-[#101828]">
-            Pathline Diagnostics Control Tower
+            {isSuperAdmin ? 'Pathline Diagnostics Control Tower' : 'Pathline Diagnostic Control Tower'}
           </h1>
           <p className="text-xs text-[#667085]">
             {isSuperAdmin
