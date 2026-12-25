@@ -1,15 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
   ArrowLeft,
   ArrowRight,
-  ChevronRight,
   Droplets,
   FlaskConical,
   HeartPulse,
-  Pause,
-  Play,
   Scale,
   Sun,
   Thermometer,
@@ -39,7 +35,6 @@ export const HealthCalculatorsSection: React.FC = () => {
   const [inViewport, setInViewport] = useState(true);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [userPaused, setUserPaused] = useState(false);
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -72,7 +67,7 @@ export const HealthCalculatorsSection: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!inViewport || hovered || focused || userPaused) return;
+    if (!inViewport || hovered || focused) return;
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
@@ -96,7 +91,7 @@ export const HealthCalculatorsSection: React.FC = () => {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [inViewport, hovered, focused, userPaused]);
+  }, [inViewport, hovered, focused]);
 
   const scrollByCard = (dir: -1 | 1) => {
     const el = railRef.current;
@@ -113,17 +108,14 @@ export const HealthCalculatorsSection: React.FC = () => {
     <section
       ref={sectionRef}
       aria-labelledby="health-calculators-heading"
-      className="bg-white py-6 lg:py-8"
+      className="bg-white py-2 lg:py-3"
     >
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF4C2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#A16207]">
-              <Activity className="h-3.5 w-3.5" /> Free Wellness Tools
-            </span>
             <h2
               id="health-calculators-heading"
-              className="mt-2 font-heading text-[26px] font-extrabold tracking-tight text-[#101828] sm:text-[32px]"
+              className="font-heading text-[26px] font-extrabold tracking-tight text-[#101828] sm:text-[32px]"
             >
               Health Calculators
             </h2>
@@ -133,20 +125,6 @@ export const HealthCalculatorsSection: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
-            <Link
-              to="/health-calculators"
-              className="mr-1 inline-flex items-center gap-1 rounded-full border border-[#059669]/30 bg-[#ECFDF5] px-4 py-2 text-xs font-bold text-[#047857] transition hover:bg-[#047857] hover:text-white"
-            >
-              View All <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
-            <button
-              type="button"
-              aria-label={userPaused ? 'Play automatic carousel scroll' : 'Pause automatic carousel scroll'}
-              onClick={() => setUserPaused((p) => !p)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition hover:border-[#059669] hover:bg-[#ECFDF5] hover:text-[#047857]"
-            >
-              {userPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-            </button>
             <button
               type="button"
               aria-label="Scroll calculators left"
@@ -167,7 +145,7 @@ export const HealthCalculatorsSection: React.FC = () => {
         </div>
 
         <div
-          className="relative mt-5"
+          className="relative mt-3"
           onPointerEnter={(e) => {
             if (e.pointerType === 'mouse') setHovered(true);
           }}

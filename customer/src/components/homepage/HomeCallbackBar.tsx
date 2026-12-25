@@ -59,8 +59,8 @@ export function HomeCallbackBar() {
       const noticeHeight = notice?.getBoundingClientRect().height ?? 0;
       const bottom = navHeight + barHeight;
       bar.style.bottom = navHeight + 'px';
-      body.style.paddingBottom = barHeight + 'px';
-      body.style.setProperty('--home-bottom', bottom + 'px');
+      body.style.paddingBottom = footerVisible ? '0px' : barHeight + 'px';
+      body.style.setProperty('--home-bottom', footerVisible ? navHeight + 'px' : bottom + 'px');
       body.style.setProperty('--home-header', (header?.getBoundingClientRect().height ?? 0) + 'px');
       body.style.setProperty('--home-notice', noticeHeight ? noticeHeight + 12 + 'px' : '0px');
     };
@@ -86,7 +86,7 @@ export function HomeCallbackBar() {
       for (const key of ['--home-bottom', '--home-header', '--home-notice'])
         body.style.removeProperty(key);
     };
-  }, [noticeVisible]);
+  }, [noticeVisible, footerVisible]);
 
   const openModal = () => setModalOpen(true);
 

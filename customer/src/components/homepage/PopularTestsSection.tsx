@@ -108,10 +108,10 @@ export const PopularTestsSection: React.FC = () => {
           </div>
           <Link
             to="/tests"
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#101828] px-5 text-xs font-bold text-white transition hover:bg-[#1D2939] sm:text-sm"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#047857] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-[#065F46] active:bg-[#064E3B] sm:text-sm"
           >
             <span>View All Tests</span>
-            <ArrowRight className="h-4 w-4 text-[#FFC700]" />
+            <ArrowRight className="h-4 w-4 text-white" />
           </Link>
         </div>
 

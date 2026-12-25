@@ -36,6 +36,7 @@ export function QuickAccess({
   const selectedState = useLocationStore((s) => s.selectedLocation?.state);
   const anchorRef = useRef<HTMLElement>(null);
   const [docked, setDocked] = useState(false);
+  const [footerVisible, setFooterVisible] = useState(false);
   const [rxOpen, setRxOpen] = useState(false);
 
   useEffect(() => {
@@ -47,6 +48,22 @@ export function QuickAccess({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  // Hide docked quick-action rail when the footer becomes visible
+  useEffect(() => {
+    const footer = document.querySelector('footer');
+    if (!footer || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) setFooterVisible(entry.isIntersecting);
+      },
+      { threshold: 0.01 },
+    );
+    obs.observe(footer);
+    return () => obs.disconnect();
+  }, []);
+
+  const showRail = docked && !footerVisible;
 
   const items: QuickAccessItem[] = [
     {
@@ -135,9 +152,9 @@ export function QuickAccess({
         ? createPortal(
             <nav
               aria-label="Quick links"
-              aria-hidden={!docked || undefined}
+              aria-hidden={!showRail || undefined}
               className={`fixed right-0 top-1/2 z-[35] hidden -translate-y-1/2 flex-col gap-2 rounded-l-2xl border border-r-0 border-[#FFE58A] bg-white/95 p-2 shadow-[0_12px_36px_rgba(17,24,39,0.16)] backdrop-blur transition-all duration-300 lg:flex ${
-                docked ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-full opacity-0'
+                showRail ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-full opacity-0'
               }`}
             >
               {railItems.map((item) => {

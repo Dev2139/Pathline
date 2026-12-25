@@ -9,7 +9,7 @@ export const Footer: React.FC = () => {
   const { openPreferences } = useCookieConsent();
 
   return (
-    <footer className="border-t border-[#F3DC9A]/70 bg-white pb-24 text-[#344054] lg:pb-10">
+    <footer className="border-t border-[#F3DC9A]/70 bg-white pb-14 text-[#344054] lg:pb-5">
       <div className="mx-auto max-w-[1400px] px-4 pt-12 sm:px-6 lg:px-10">
         <div className="grid grid-cols-1 gap-8 border-b border-[#E4E7EC] pb-10 sm:grid-cols-2 lg:grid-cols-12">
           <div className="sm:col-span-2 lg:col-span-3">

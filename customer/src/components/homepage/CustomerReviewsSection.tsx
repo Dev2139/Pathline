@@ -212,7 +212,7 @@ export function CustomerReviewsSection() {
               type="button"
               aria-label="Next reviews"
               onClick={() => nudge(1)}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#101828] text-white shadow-sm transition hover:bg-[#1D2939]"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#047857] text-white shadow-sm transition hover:bg-[#065F46]"
             >
               <ArrowRight className="h-4 w-4" />
             </button>

@@ -86,6 +86,20 @@ export const FloatingContactWidget: React.FC = () => {
 
   const [expanded, setExpanded] = useState<boolean>(() => pathname === '/' || pathname.startsWith('/track/') ? false : readInitialExpandedState());
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [footerVisible, setFooterVisible] = useState(false);
+
+  useEffect(() => {
+    const footer = document.querySelector('footer');
+    if (!footer || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) setFooterVisible(entry.isIntersecting);
+      },
+      { threshold: 0.01 },
+    );
+    obs.observe(footer);
+    return () => obs.disconnect();
+  }, [pathname]);
 
   const widgetRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<number | null>(null);
@@ -222,7 +236,10 @@ export const FloatingContactWidget: React.FC = () => {
         isInteractingRef.current = false;
         if (expanded) scheduleAutoCollapse();
       }}
-      className={`fixed z-[35] flex-col items-end gap-2.5 select-none ${positionClass}`}
+      aria-hidden={footerVisible || undefined}
+      className={`fixed z-[35] flex-col items-end gap-2.5 select-none transition-all duration-200 ${positionClass} ${
+        footerVisible ? 'pointer-events-none translate-y-6 opacity-0 invisible' : 'opacity-100 visible'
+      }`}
     >
       {/* Expanded CTA Buttons (WhatsApp above Call Us) */}
       <div
