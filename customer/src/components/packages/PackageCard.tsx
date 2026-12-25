@@ -20,6 +20,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { useCartStore } from '../../stores/cartStore';
 import { useLocationStore } from '../../stores/locationStore';
 import { marketplaceService } from '../../services/marketplaceService';
+import { RecommendationRibbon, type RecommendationTier } from '../common/RecommendationRibbon';
 
 interface PackageCardProps {
   pkg: HealthPackage;
@@ -54,9 +55,9 @@ export const PackageCard: React.FC<PackageCardProps> = ({
 
   const tiers = useMemo<MemberPricingTier[]>(() => {
     if (pkg.memberPricingTiers && pkg.memberPricingTiers.length > 0) {
-      return pkg.memberPricingTiers;
+      return pkg.memberPricingTiers.filter((t) => t.memberCount <= 2);
     }
-    const maxMembers = Math.max(1, Math.min(4, pkg.maxMembers ?? 4));
+    const maxMembers = Math.max(1, Math.min(2, pkg.maxMembers ?? 2));
     const list: MemberPricingTier[] = [];
     for (let m = 1; m <= maxMembers; m += 1) {
       const count = m as 1 | 2 | 3 | 4;
@@ -214,32 +215,23 @@ export const PackageCard: React.FC<PackageCardProps> = ({
         ? `${pkg.fastingHours} hrs Fasting Required`
         : 'Fasting Required'
       : 'No Fasting Required';
+    const ribbonTier: RecommendationTier | null = pkg.featured
+      ? 'RECOMMENDED'
+      : pkg.isMostBooked
+        ? 'MOST_BOOKED'
+        : pkg.isBestValue
+          ? 'BEST_CHOICE'
+          : null;
     return (
       <article
         data-package-card
-        className="group/card flex min-h-[325px] w-[86%] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:min-h-[340px] sm:w-[48%] lg:w-[calc((100%-40px)/3)]"
+        className="group/card relative flex min-h-[325px] w-[86%] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:min-h-[340px] sm:w-[48%] lg:w-[calc((100%-40px)/3)]"
       >
+        <RecommendationRibbon tier={ribbonTier} />
         {/* Title + test-count corner badge */}
         <div className="flex items-stretch">
-          <div className="min-w-0 flex-1 px-5 pb-4 pt-5">
-            <div className="flex min-h-[22px] flex-wrap items-center gap-1.5">
-              {pkg.isMostBooked ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#101828] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#FFC700]">
-                  <Flame className="h-3 w-3" /> Most Booked
-                </span>
-              ) : null}
-              {pkg.isBestValue ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#15803D]">
-                  <Award className="h-3 w-3" /> Best Value
-                </span>
-              ) : null}
-              {pkg.featured && !pkg.isMostBooked && !pkg.isBestValue ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF1C2] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#92400E]">
-                  <Sparkles className="h-3 w-3" /> Recommended
-                </span>
-              ) : null}
-            </div>
-            <h3 className="mt-2 line-clamp-2 font-heading text-[17.5px] font-bold leading-[1.3] text-[#101828]">
+          <div className={`min-w-0 flex-1 px-5 pb-4 ${ribbonTier ? 'pl-11 pt-7' : 'pt-5'}`}>
+            <h3 className="line-clamp-2 font-heading text-[17.5px] font-bold leading-[1.3] text-[#101828]">
               <Link to={detailsUrl} className="hover:text-[#A16207] focus:outline-none">
                 {pkg.name}
               </Link>

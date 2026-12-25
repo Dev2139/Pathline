@@ -1555,7 +1555,7 @@ export const PrescriptionsAppointmentsPage: React.FC<{appointments?:boolean}> = 
       <div>
         <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#101828]">
           <CalendarClock className="h-6 w-6 text-[#A16207]" />
-          {appointments?'Appointments':'Prescriptions'}
+          {appointments ? 'Callback Requests' : 'Prescriptions'}
         </h1>
         <p className="text-xs text-[#667085]">
           Follow up on callback leads and prescription uploads, contact via WhatsApp, and convert directly into bookings.

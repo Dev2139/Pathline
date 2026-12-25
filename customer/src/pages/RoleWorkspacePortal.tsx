@@ -310,12 +310,6 @@ export const RoleWorkspacePortal: React.FC<{
               {
                 label: 'QUICK RESOURCES',
                 items: [
-                  {
-                    key: 'quick-sop',
-                    label: 'Quick SOP (PDF)',
-                    icon: FileText,
-                    onClick: openQuickSop,
-                  },
                   { key: 'faq', label: 'FAQ Guide', icon: CircleHelp },
                   {
                     key: 'support',

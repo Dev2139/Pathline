@@ -383,6 +383,10 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       case 'super-admin/prescriptions':
       case 'super/prescriptions':
         return <PrescriptionsAppointmentsPage />;
+      case 'callbacks':
+      case 'super-admin/callbacks':
+      case 'super/callbacks':
+        return <PrescriptionsAppointmentsPage appointments />;
       case 'agents':
       case 'super/agents':
       case 'super-admin/agents':
@@ -500,6 +504,8 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       return <BookPatientOrderErpPage />;
     case 'prescriptions':
       return <PrescriptionsAppointmentsPage />;
+    case 'callbacks':
+      return <PrescriptionsAppointmentsPage appointments />;
     case 'agents':
       return <TechniciansErpPage />;
     case 'collection-applications':
