@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   FileText,
-  FlaskConical,
+  FileUp,
   HousePlus,
   MapPin,
   ShieldCheck,
@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from '../../stores/authStore';
 import { useCartStore } from '../../stores/cartStore';
 import { CollectionQuery } from './CollectionQuery';
+import { PrescriptionUploadModal } from './PrescriptionUploadModal';
 
 interface Action {
   label: string;
@@ -25,17 +26,16 @@ interface Action {
 function useQuickActionItems(signedIn: boolean): Action[] {
   return [
     {
-      label: 'Popular Tests',
-      hint: 'Browse & book lab tests',
-      integratedHint: 'Explore available diagnostic tests.',
-      icon: FlaskConical,
-      to: '/tests',
-    },
-    {
       label: 'Home Collection',
       hint: 'Sample pickup at your door',
       integratedHint: 'Sample collection at your doorstep.',
       icon: HousePlus,
+    },
+    {
+      label: 'Upload Prescription',
+      hint: 'Upload PDF, image or photo',
+      integratedHint: 'Send prescription to our team.',
+      icon: FileUp,
     },
     {
       label: 'My Reports',
@@ -171,6 +171,7 @@ export function QuickActions({
   onCollectionOpenChange?: (open: boolean) => void;
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
+  const [rxOpen, setRxOpen] = useState(false);
   const open = collectionOpen ?? internalOpen;
   const setOpen = (next: boolean) => {
     setInternalOpen(next);
@@ -281,7 +282,11 @@ export function QuickActions({
                 className={tile}
                 onClick={() => {
                   setSelectedLabel(action.label);
-                  setOpen(true);
+                  if (action.label === 'Upload Prescription') {
+                    setRxOpen(true);
+                  } else {
+                    setOpen(true);
+                  }
                 }}
               >
                 {body}
@@ -295,6 +300,14 @@ export function QuickActions({
           close={() => {
             setOpen(false);
             setSelectedLabel((curr) => (curr === 'Home Collection' ? null : curr));
+          }}
+        />
+      )}
+      {rxOpen && (
+        <PrescriptionUploadModal
+          close={() => {
+            setRxOpen(false);
+            setSelectedLabel((curr) => (curr === 'Upload Prescription' ? null : curr));
           }}
         />
       )}

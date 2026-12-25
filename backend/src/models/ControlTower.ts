@@ -364,6 +364,10 @@ export interface ICallbackRequest extends Document {
   city: string;
   pincode?: string;
   packageId?: string;
+  prescriptionId?: string;
+  prescriptionFileName?: string;
+  prescriptionMimeType?: string;
+  prescriptionDataUrl?: string;
   consentToContact: boolean;
   status: 'PENDING' | 'CONTACTED' | 'CONVERTED' | 'CLOSED';
 }
@@ -389,6 +393,10 @@ const callbackSchema = new Schema<ICallbackRequest>(
     city: { type: String, default: 'Ahmedabad', index: true },
     pincode: { type: String, trim: true },
     packageId: { type: String, trim: true },
+    prescriptionId: { type: String, trim: true, index: true },
+    prescriptionFileName: { type: String, trim: true },
+    prescriptionMimeType: { type: String, trim: true },
+    prescriptionDataUrl: { type: String },
     consentToContact: { type: Boolean, default: true },
     status: {
       type: String,

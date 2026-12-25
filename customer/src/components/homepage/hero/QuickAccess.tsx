@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileText,
-  FlaskConical,
+  FileUp,
   HousePlus,
   MapPin,
   MessageCircle,
@@ -13,11 +13,13 @@ import { buildWhatsappContactUrl } from '../../../config/brand';
 import { useAuthStore } from '../../../stores/authStore';
 import { useCartStore } from '../../../stores/cartStore';
 import { CollectionQuery } from '../CollectionQuery';
+import { PrescriptionUploadModal } from '../PrescriptionUploadModal';
 
 interface QuickAccessItem {
   label: string;
   icon: LucideIcon;
   to?: string;
+  action?: 'collection' | 'prescription';
 }
 
 export function QuickAccess({
@@ -31,6 +33,7 @@ export function QuickAccess({
   const cartCount = useCartStore((s) => s.items.length);
   const anchorRef = useRef<HTMLElement>(null);
   const [docked, setDocked] = useState(false);
+  const [rxOpen, setRxOpen] = useState(false);
 
   useEffect(() => {
     const el = anchorRef.current?.closest('.home-hero');
@@ -44,13 +47,14 @@ export function QuickAccess({
 
   const items: QuickAccessItem[] = [
     {
-      label: 'Popular Tests',
-      icon: FlaskConical,
-      to: '/tests',
-    },
-    {
       label: 'Home Collection',
       icon: HousePlus,
+      action: 'collection',
+    },
+    {
+      label: 'Upload Prescription',
+      icon: FileUp,
+      action: 'prescription',
     },
     {
       label: 'My Reports',
@@ -66,7 +70,7 @@ export function QuickAccess({
 
   const whatsappUrl = docked ? buildWhatsappContactUrl() : null;
   const railItems = [
-    { label: 'My Cart', icon: ShoppingCart, to: '/cart', badge: cartCount },
+    { label: 'My Cart', icon: ShoppingCart, to: '/cart', badge: cartCount, action: undefined },
     ...items.map((item) => ({ ...item, badge: 0 })),
   ];
 
@@ -106,8 +110,11 @@ export function QuickAccess({
               <button
                 key={item.label}
                 type="button"
-                onClick={() => onCollectionOpenChange(true)}
-
+                onClick={() =>
+                  item.action === 'prescription'
+                    ? setRxOpen(true)
+                    : onCollectionOpenChange(true)
+                }
                 className={tileClasses}
               >
                 {inner}
@@ -118,6 +125,7 @@ export function QuickAccess({
       </aside>
 
       {collectionOpen ? <CollectionQuery close={() => onCollectionOpenChange(false)} /> : null}
+      {rxOpen ? <PrescriptionUploadModal close={() => setRxOpen(false)} /> : null}
 
       {/* Docked quick-action rail (desktop, shown once hero scrolls out of view) */}
       <nav
@@ -160,7 +168,11 @@ export function QuickAccess({
               type="button"
               aria-label={item.label}
               tabIndex={docked ? undefined : -1}
-              onClick={() => onCollectionOpenChange(true)}
+              onClick={() =>
+                item.action === 'prescription'
+                  ? setRxOpen(true)
+                  : onCollectionOpenChange(true)
+              }
               className={tile}
             >
               {inner}

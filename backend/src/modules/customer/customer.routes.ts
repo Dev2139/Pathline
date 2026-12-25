@@ -1770,6 +1770,11 @@ customerRouter.post('/callbacks', collectionLimit, async (req, res, next) => {
           .regex(/^[1-9][0-9]{5}$/)
           .optional(),
         packageId: z.string().optional(),
+        prescriptionId: z.string().trim().max(80).optional(),
+        prescriptionFileName: z.string().trim().max(180).optional(),
+        prescriptionMimeType: z.string().trim().max(80).optional(),
+        prescriptionDataUrl: z.string().max(7_000_000).optional(),
+        otherRequirements: z.string().trim().max(600).optional(),
         consentToContact: z.boolean().default(true),
       })
       .parse(req.body);

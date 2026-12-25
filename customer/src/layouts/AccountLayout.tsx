@@ -1,46 +1,62 @@
 import React from 'react';
-import { Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
   CalendarCheck,
   CreditCard,
   FileText,
+  FlaskConical,
   HelpCircle,
   LayoutDashboard,
   Lock,
-  LogOut,
   MapPin,
+  PlusCircle,
   Settings,
   User,
   Users,
 } from 'lucide-react';
-import { WorkspaceSwitcher } from '@pathline/shared-ui';
+import { EnterpriseShell, WorkspaceSwitcher, type NavGroup } from '@pathline/shared-ui';
 import { resolveDashboardPath, type PortalAudience } from '@pathline/shared-types';
-import { MainLayout } from './MainLayout';
+import { toast } from 'sonner';
 import { useAuthStore } from '../stores/authStore';
 import { marketplaceService } from '../services/marketplaceService';
 import { getPortalOrigin } from '../config/portals';
-import { toast } from 'sonner';
+import { PATHLINE_LOGO_URL } from '../components/common/BrandMark';
 
-const ACCOUNT_NAV = [
-  { to: '/account', label: 'Dashboard Overview', icon: LayoutDashboard },
-  { to: '/account/bookings', label: 'My Bookings', icon: CalendarCheck },
-  { to: '/account/reports', label: 'My Reports', icon: FileText },
-  { to: '/account/patients', label: 'Family Members', icon: Users },
-  { to: '/account/addresses', label: 'Saved Addresses', icon: MapPin },
-  { to: '/account/payments', label: 'Payments & Invoices', icon: CreditCard },
-  { to: '/account/notifications', label: 'Notifications', icon: Bell },
-  { to: '/support', label: 'Support', icon: HelpCircle },
-  { to: '/account/profile', label: 'Profile', icon: User },
-  { to: '/account/settings', label: 'Account Settings', icon: Settings },
-  { to: '/account/privacy', label: 'Privacy', icon: Lock },
+const CUSTOMER_NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'OVERVIEW',
+    items: [
+      { key: '/account', label: 'Dashboard Overview', icon: LayoutDashboard },
+      { key: '/account/bookings', label: 'My Bookings', icon: CalendarCheck },
+      { key: '/account/reports', label: 'My Reports', icon: FileText },
+    ],
+  },
+  {
+    label: 'HEALTH & FAMILY',
+    items: [
+      { key: '/account/patients', label: 'Family Members', icon: Users },
+      { key: '/account/addresses', label: 'Saved Addresses', icon: MapPin },
+      { key: '/account/payments', label: 'Payments & Invoices', icon: CreditCard },
+    ],
+  },
+  {
+    label: 'ACCOUNT & SUPPORT',
+    items: [
+      { key: '/account/notifications', label: 'Notifications', icon: Bell },
+      { key: '/account/profile', label: 'Profile', icon: User },
+      { key: '/account/settings', label: 'Account Settings', icon: Settings },
+      { key: '/account/privacy', label: 'Privacy', icon: Lock },
+      { key: '/support', label: 'Help & Support', icon: HelpCircle },
+    ],
+  },
 ];
 
-export const AccountLayout: React.FC<{ children: React.ReactNode; title: string; subtitle?: string }> = ({
-  children,
-  title,
-  subtitle,
-}) => {
+export const AccountLayout: React.FC<{
+  children: React.ReactNode;
+  title: string;
+  subtitle?: string;
+}> = ({ children, title, subtitle }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, user, logout } = useAuthStore();
@@ -70,6 +86,7 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; title: string;
     }
     return <Navigate to={targetPath} replace />;
   }
+
   const handleLogout = async () => {
     try {
       await marketplaceService.logoutCustomer();
@@ -100,60 +117,81 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; title: string;
     }
   };
 
-  return (
-    <MainLayout>
-      <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 lg:px-16">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[260px_1fr]">
-          <aside className="rounded-2xl border border-[#E4E7EC] bg-white p-3 h-fit">
-            <nav aria-label="Account navigation" className="flex flex-col gap-1">
-              {ACCOUNT_NAV.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                        isActive
-                          ? 'bg-[#FFF4C2] font-semibold text-[#101828]'
-                          : 'text-[#344054] hover:bg-[#FFF9E5]'
-                      }`
-                    }
-                  >
-                    <Icon className="h-4 w-4 text-[#A16207]" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                className="mt-2 flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#DC2626] hover:bg-[#FEF2F2]"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Logout</span>
-              </button>
-            </nav>
-          </aside>
+  const activeKey = location.pathname.startsWith('/account/')
+    ? CUSTOMER_NAV_GROUPS.flatMap((g) => g.items).find((item) =>
+        item.key !== '/account' && location.pathname.startsWith(item.key),
+      )?.key ?? '/account'
+    : '/account';
 
-          <section className="min-w-0 space-y-6">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E7EC] pb-4">
-              <div>
-                <h1 className="text-2xl font-bold text-[#101828] sm:text-3xl">{title}</h1>
-                {subtitle ? <p className="mt-1 text-sm text-[#667085]">{subtitle}</p> : null}
-              </div>
-              {user.portalScopes && user.portalScopes.length > 1 ? (
-                <WorkspaceSwitcher
-                  activeScope={user.portalScope ?? 'customer'}
-                  availableScopes={user.portalScopes}
-                  onSwitch={(scope) => void handleSwitchWorkspace(scope)}
-                />
-              ) : null}
-            </div>
-            {children}
-          </section>
+  return (
+    <EnterpriseShell
+      portalTitle="PATIENT PORTAL"
+      variant="admin-modern"
+      collapsibleSidebar={false}
+      showThemeToggle={false}
+      profilePlacement="header"
+      profileLabel="Patient Account"
+      brandLogo={
+        <img
+          src={PATHLINE_LOGO_URL}
+          alt="Pathline Diagnostics"
+          className="h-7 w-auto max-w-[138px] object-contain"
+        />
+      }
+      userName={user.name}
+      userRole="Patient Account"
+      navGroups={CUSTOMER_NAV_GROUPS}
+      activeKey={activeKey}
+      onSelectNav={(key) => navigate(key)}
+      headerLeft={
+        <div className="min-w-0">
+          <p className="truncate text-xs font-extrabold text-[#101828]">
+            Welcome, {user.name}
+          </p>
+          <p className="truncate text-[10px] font-semibold text-[#667085]">
+            {user.email || user.phone || 'Pathline Patient Portal'}
+          </p>
         </div>
+      }
+      breadcrumbs={[
+        { label: 'Patient Portal', onClick: () => navigate('/account') },
+        { label: title },
+      ]}
+      storageKey="pathline_customer_shell_collapsed"
+      onLogout={() => void handleLogout()}
+      headerRight={
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/tests')}
+            className="hidden items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FFCC00] sm:inline-flex"
+          >
+            <FlaskConical className="h-3.5 w-3.5 text-[#0F766E]" /> Browse Tests
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/packages')}
+            className="hidden items-center gap-1.5 rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] sm:inline-flex"
+          >
+            <PlusCircle className="h-3.5 w-3.5" /> Book Package
+          </button>
+          {(user.portalScopes?.length ?? 0) > 1 ? (
+            <WorkspaceSwitcher
+              activeScope="customer"
+              availableScopes={user.portalScopes ?? ['customer']}
+              onSwitch={(scope) => void handleSwitchWorkspace(scope)}
+            />
+          ) : null}
+        </div>
+      }
+    >
+      <div className="space-y-5">
+        <div>
+          <h1 className="font-heading text-2xl font-extrabold text-[#101828]">{title}</h1>
+          {subtitle ? <p className="mt-1 text-xs text-[#667085]">{subtitle}</p> : null}
+        </div>
+        {children}
       </div>
-    </MainLayout>
+    </EnterpriseShell>
   );
 };
