@@ -1056,6 +1056,97 @@ authRouter.post(['/send-otp', '/resend-otp'], otpRateLimit, async (req, res, nex
   }
 });
 
+// Unified Passwordless OTP Login (supports Email OR Indian Mobile Number across all roles)
+async function resolveUserForOtpLogin(identifierRaw: string) {
+  const trimmed = identifierRaw.trim();
+  const isEmail = trimmed.includes('@');
+  if (isEmail) {
+    const user = await UserModel.findOne({ email: trimmed.toLowerCase() });
+    if (!user || user.status !== 'ACTIVE') {
+      throw new AppError('Unable to send OTP for this account. Check your details.', 400, 'OTP_ACCOUNT_UNAVAILABLE');
+    }
+    return user;
+  }
+  const phone10 = normalizePhoneInput(trimmed);
+  if (!phone10) {
+    throw new AppError('Enter a valid email address or 10-digit Indian mobile number.', 400, 'INVALID_IDENTIFIER');
+  }
+  const matches = await UserModel.find({ phone: phone10, status: 'ACTIVE' }).limit(2);
+  if (matches.length === 0) {
+    throw new AppError('Unable to send OTP for this account. Check your details.', 400, 'OTP_ACCOUNT_UNAVAILABLE');
+  }
+  if (matches.length > 1) {
+    throw new AppError(
+      'Multiple accounts share this mobile number. Please enter your registered email address to receive your OTP.',
+      409,
+      'AMBIGUOUS_MOBILE_IDENTIFIER',
+    );
+  }
+  return matches[0]!;
+}
+
+authRouter.post('/otp-login/send', otpRateLimit, async (req, res, next) => {
+  try {
+    const { identifier } = z
+      .object({ identifier: z.string().min(4).max(160) })
+      .strict()
+      .parse(req.body);
+    await limitOtpIp(req.ip, 'send');
+    const user = await resolveUserForOtpLogin(identifier);
+    const phone10 = user.phone ? normalizePhoneInput(user.phone) : null;
+    if (!phone10) {
+      throw new AppError('No verified mobile number is linked to this account.', 400, 'PHONE_REQUIRED');
+    }
+    const otpMeta = await requestOtp(phone10, 'login');
+    const maskedPhone = `••••••${phone10.slice(-4)}`;
+    sendSuccess(req, res, {
+      ...otpMeta,
+      maskedPhone,
+      message: `OTP sent to your registered mobile (${maskedPhone}).`,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/otp-login/verify', otpVerificationRateLimit, async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        identifier: z.string().min(4).max(160),
+        code: otpCode,
+        rememberMe: z.boolean().default(true),
+      })
+      .strict()
+      .parse(req.body);
+    await limitOtpIp(req.ip, 'verify');
+    const user = await resolveUserForOtpLogin(body.identifier);
+    const phone10 = user.phone ? normalizePhoneInput(user.phone) : null;
+    if (!phone10) {
+      throw new AppError('No verified mobile number is linked to this account.', 400, 'PHONE_REQUIRED');
+    }
+    await consumeOtp(phone10, 'login', body.code);
+
+    const sessionResult = await createAuthenticatedSession({
+      req,
+      res,
+      user,
+      rememberMe: body.rememberMe,
+    });
+
+    await recordAuditLog(req, {
+      action: 'UNIFIED_OTP_LOGIN_SUCCESS',
+      resourceType: 'Session',
+      resourceId: String(user._id),
+      summary: `${user.email ?? user.phone} signed in via SMS OTP (${sessionResult.user.canonicalRole})`,
+    });
+
+    sendSuccess(req, res, sessionResult);
+  } catch (err) {
+    next(err);
+  }
+});
+
 authRouter.post('/forgot-password/verify-otp-reset', otpVerificationRateLimit, async (req, res, next) => {
   try {
     const body = z

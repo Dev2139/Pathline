@@ -188,6 +188,19 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
     await completeAuthenticatedRouting(result.user, result.accessToken);
   };
 
+  const handleSendLoginOtp = async (identifier: string) => {
+    return marketplaceService.sendUnifiedLoginOtp(identifier);
+  };
+
+  const handleVerifyLoginOtp = async (payload: {
+    identifier: string;
+    code: string;
+    rememberMe: boolean;
+  }) => {
+    const result = await marketplaceService.verifyUnifiedLoginOtp(payload);
+    await completeAuthenticatedRouting(result.user, result.accessToken);
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -315,6 +328,8 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
             {mode === 'login' ? (
               <UnifiedLoginForm
                 onLogin={handleUnifiedLogin}
+                onSendLoginOtp={handleSendLoginOtp}
+                onVerifyLoginOtp={handleVerifyLoginOtp}
                 onVerifyMfa={handleVerifyMfa}
                 onForgotPasswordClick={() => navigate(`/forgot-password${redirectQuery}`)}
                 onRegisterClick={() => navigate(`/register${redirectQuery}`)}

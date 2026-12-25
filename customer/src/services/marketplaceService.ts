@@ -838,6 +838,22 @@ export const marketplaceService = {
     return customerApiClient.post(resend ? '/auth/resend-otp' : '/auth/send-otp', { phone, purpose });
   },
 
+  async sendUnifiedLoginOtp(identifier: string): Promise<{
+    maskedPhone?: string;
+    expiresInSeconds?: number;
+    resendInSeconds?: number;
+  }> {
+    return customerApiClient.post('/auth/otp-login/send', { identifier });
+  },
+
+  async verifyUnifiedLoginOtp(payload: {
+    identifier: string;
+    code: string;
+    rememberMe: boolean;
+  }): Promise<{ user: UnifiedAuthUser; accessToken: string }> {
+    return customerApiClient.post('/auth/otp-login/verify', payload);
+  },
+
   async verifyCustomerOtp(
     phone: string,
     code: string,
