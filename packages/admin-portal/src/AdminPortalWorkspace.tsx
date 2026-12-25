@@ -463,7 +463,21 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       case 'super/system-health':
         return <SuperAdminSystemView mode="health" />;
       default:
-        return <SuperAdminDashboardPage onNavigate={onNavigate} />;
+        return (
+          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-10 text-center shadow-sm">
+            <h2 className="font-heading text-xl font-extrabold text-[#101828]">Page Not Found</h2>
+            <p className="mt-1 text-xs text-[#667085]">
+              The route <code className="rounded bg-[#F2F4F7] px-1.5 py-0.5">{clean || '/'}</code> does not exist.
+            </p>
+            <button
+              type="button"
+              onClick={() => onNavigate('super-admin/dashboard')}
+              className="mt-4 h-9 rounded-xl bg-[#047857] px-4 text-xs font-bold text-white hover:bg-[#065F46]"
+            >
+              Back to Dashboard
+            </button>
+          </div>
+        );
     }
   }
 
@@ -528,9 +542,27 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       return <InquiriesAndComplaintsErpPage mode="INQUIRIES" />;
     case 'patients':
       return <PatientsDirectoryErpPage />;
+    case 'support-settings':
+      return <SupportConfigPage />;
+    case 'policies':
+      return <PolicyPagesCmsPage />;
     case 'escalations':
       return <EscalationsAndExtrasView mode="escalations" />;
     default:
-      return <AdminDashboardPage onNavigate={onNavigate} />;
+      return (
+        <div className="rounded-2xl border border-[#E4E7EC] bg-white p-10 text-center shadow-sm">
+          <h2 className="font-heading text-xl font-extrabold text-[#101828]">Page Not Found</h2>
+          <p className="mt-1 text-xs text-[#667085]">
+            The route <code className="rounded bg-[#F2F4F7] px-1.5 py-0.5">{section || '/'}</code> does not exist.
+          </p>
+          <button
+            type="button"
+            onClick={() => onNavigate('dashboard')}
+            className="mt-4 h-9 rounded-xl bg-[#047857] px-4 text-xs font-bold text-white hover:bg-[#065F46]"
+          >
+            Back to Dashboard
+          </button>
+        </div>
+      );
   }
 };
