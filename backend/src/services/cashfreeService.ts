@@ -5,6 +5,8 @@ export type CashfreeEnv = 'sandbox' | 'production';
 export function getCashfreeConfig() {
   const rawEnv = (process.env.CASHFREE_ENV || 'sandbox').trim().toLowerCase();
   const mode: CashfreeEnv = rawEnv === 'production' ? 'production' : 'sandbox';
+  const rawEnabled = (process.env.CASHFREE_ENABLED ?? 'true').trim().toLowerCase();
+  const enabled = rawEnabled !== 'false' && rawEnabled !== '0' && rawEnabled !== 'no';
   const appId = process.env.CASHFREE_APP_ID?.trim() || '';
   const secretKey = process.env.CASHFREE_SECRET_KEY?.trim() || '';
   const apiVersion = process.env.CASHFREE_API_VERSION?.trim() || '2023-08-01';
@@ -13,12 +15,13 @@ export function getCashfreeConfig() {
       ? 'https://api.cashfree.com/pg'
       : 'https://sandbox.cashfree.com/pg';
   const configured = Boolean(appId && secretKey);
+  const available = enabled && configured;
 
-  return { mode, appId, secretKey, apiVersion, baseUrl, configured };
+  return { mode, enabled, appId, secretKey, apiVersion, baseUrl, configured, available };
 }
 
 export function isCashfreeConfigured(): boolean {
-  return getCashfreeConfig().configured;
+  return getCashfreeConfig().available;
 }
 
 export interface CreateCashfreeOrderInput {

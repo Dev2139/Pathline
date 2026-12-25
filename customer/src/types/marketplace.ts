@@ -358,6 +358,21 @@ export interface EvaluatedCartItem {
   itemId: string;
   slug: string;
   name: string;
+  code?: string;
+  category?: string;
+  shortDescription?: string;
+  sampleTypes?: string[];
+  reportTurnaroundHours?: number;
+  fastingHours?: number;
+  parameterCount?: number;
+  testCount?: number;
+  includedTestDetails?: Array<{
+    id: string;
+    name: string;
+    sampleType?: string;
+    parameterCount: number;
+    parameters: string[];
+  }>;
   memberCount: 1 | 2 | 3 | 4;
   maxMembers: number;
   assignedPatientIds: string[];

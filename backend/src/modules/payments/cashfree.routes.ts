@@ -20,6 +20,8 @@ cashfreeRouter.get('/config', (_req, res) => {
     success: true,
     data: {
       configured: cfg.configured,
+      enabled: cfg.enabled,
+      available: cfg.available,
       env: cfg.mode,
       apiVersion: cfg.apiVersion,
     },
@@ -31,9 +33,11 @@ cashfreeRouter.post('/create-order', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
     const cfg = getCashfreeConfig();
-    if (!cfg.configured) {
+    if (!cfg.available) {
       throw new AppError(
-        'Cashfree Payment Gateway credentials are not configured yet. Set CASHFREE_APP_ID and CASHFREE_SECRET_KEY in backend environment variables (Sandbox mode recommended), or use Pay at Sample Collection.',
+        !cfg.enabled
+          ? 'Cashfree online payments are currently disabled. Choose Pay at Sample Collection.'
+          : 'Cashfree Payment Gateway credentials are not configured yet. Set CASHFREE_APP_ID and CASHFREE_SECRET_KEY in backend environment variables (Sandbox mode recommended), or use Pay at Sample Collection.',
         503,
         'CASHFREE_NOT_CONFIGURED',
       );
@@ -125,9 +129,10 @@ cashfreeRouter.post('/webhook', async (req, res) => {
     const timestamp = String(req.header('x-webhook-timestamp') || '');
     const signature = String(req.header('x-webhook-signature') || '');
     const rawBody =
-      typeof req.body === 'string'
+      (req as { rawBody?: string }).rawBody ??
+      (typeof req.body === 'string'
         ? req.body
-        : JSON.stringify(req.body ?? {});
+        : JSON.stringify(req.body ?? {}));
 
     if (!verifyCashfreeWebhookSignature({ rawBody, timestamp, signature })) {
       res.status(401).json({ success: false, message: 'Invalid Cashfree webhook signature.' });

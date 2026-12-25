@@ -981,6 +981,7 @@ export const marketplaceService = {
     addressId: string;
     slotId: string;
     paymentMethod: 'PAY_AT_COLLECTION' | 'ONLINE';
+    cashfreeOrderId?: string;
     couponCode?: string | null;
     expectedTotalPaise?: number;
     consentAccepted: true;
@@ -1002,6 +1003,8 @@ export const marketplaceService = {
 
   async getCashfreeConfig(): Promise<{
     configured: boolean;
+    enabled?: boolean;
+    available?: boolean;
     env: 'sandbox' | 'production';
     apiVersion: string;
   }> {

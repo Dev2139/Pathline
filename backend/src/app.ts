@@ -91,7 +91,16 @@ export function createApp({ manageDatabase = false } = {}): Express {
       maxAge: 86400,
     }),
   );
-  app.use(express.json({ limit: '2mb' }));
+  app.use(
+    express.json({
+      limit: '2mb',
+      verify: (req, _res, buf) => {
+        if (buf?.length) {
+          (req as unknown as { rawBody?: string }).rawBody = buf.toString('utf8');
+        }
+      },
+    }),
+  );
   app.use(cookieParser());
   app.use(
     rateLimit({

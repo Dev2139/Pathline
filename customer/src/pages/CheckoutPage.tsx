@@ -68,6 +68,7 @@ export const CheckoutPage: React.FC = () => {
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'PAY_AT_COLLECTION' | 'ONLINE'>('PAY_AT_COLLECTION');
   const [cashfreeProcessing, setCashfreeProcessing] = useState(false);
+  const [expandedSummaryItemId, setExpandedSummaryItemId] = useState<string | null>(null);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(makeIdempotencyKey);
@@ -76,6 +77,7 @@ export const CheckoutPage: React.FC = () => {
     queryFn: () => marketplaceService.getCashfreeConfig(),
     staleTime: 5 * 60 * 1000,
   });
+  const cashfreeAvailable = Boolean(cashfreeConfig?.available ?? cashfreeConfig?.configured);
   const [confirmedResult, setConfirmedResult] = useState<{
     orderNumber: string;
     totalPaise: number;
@@ -251,7 +253,7 @@ export const CheckoutPage: React.FC = () => {
     (item) => item.assignedPatientIds.length === item.memberCount,
   );
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = async (cashfreeOrderId?: string) => {
     if (!activeAddress) {
       toast.error('Select a serviceable collection address.');
       return;
@@ -276,6 +278,7 @@ export const CheckoutPage: React.FC = () => {
         addressId: activeAddress._id,
         slotId: selectedSlotId,
         paymentMethod,
+        ...(cashfreeOrderId ? { cashfreeOrderId } : {}),
         couponCode,
         expectedTotalPaise: validatedCart?.summary.totalPayablePaise,
         consentAccepted: true,
@@ -375,7 +378,7 @@ export const CheckoutPage: React.FC = () => {
       }
 
       toast.success('Payment verified with Cashfree! Confirming your booking...');
-      await handlePlaceOrder();
+      await handlePlaceOrder(cfOrder.orderId);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to initiate Cashfree payment');
     } finally {
@@ -964,7 +967,23 @@ export const CheckoutPage: React.FC = () => {
                         />
                         <span>
                           I confirm all assigned patients have given consent for diagnostic sample
-                          collection and verified digital report access under Pathline privacy rules.
+                          collection and verified digital report access under Pathline{' '}
+                          <Link
+                            to="/privacy-policy"
+                            target="_blank"
+                            className="font-semibold text-[#047857] underline"
+                          >
+                            Privacy Policy
+                          </Link>{' '}
+                          and{' '}
+                          <Link
+                            to="/terms-and-conditions"
+                            target="_blank"
+                            className="font-semibold text-[#047857] underline"
+                          >
+                            Terms &amp; Conditions
+                          </Link>
+                          .
                         </span>
                       </label>
 
@@ -977,7 +996,12 @@ export const CheckoutPage: React.FC = () => {
                           Back
                         </button>
                         <YellowButton
-                          disabled={!consentAccepted || submittingOrder || cashfreeProcessing}
+                          disabled={
+                            !consentAccepted ||
+                            submittingOrder ||
+                            cashfreeProcessing ||
+                            (paymentMethod === 'ONLINE' && !cashfreeAvailable)
+                          }
                           onClick={() => {
                             if (paymentMethod === 'ONLINE') {
                               void handleCashfreePayment();
@@ -992,7 +1016,9 @@ export const CheckoutPage: React.FC = () => {
                             : submittingOrder
                               ? 'Confirming Order...'
                               : paymentMethod === 'ONLINE'
-                                ? 'Confirm & Pay Online'
+                                ? summary
+                                  ? `Pay ${formatInr(summary.totalPayablePaise)} Securely`
+                                  : 'Confirm & Pay Online'
                                 : 'Confirm & Place Order'}
                         </YellowButton>
                       </div>
@@ -1002,24 +1028,128 @@ export const CheckoutPage: React.FC = () => {
 
                 {/* Sticky Checkout Price Summary */}
                 <aside className="lg:col-span-4">
-                  <div className="sticky top-28 rounded-2xl border border-[#E7E5DF] bg-white p-6 shadow-sm">
-                    <h3 className="text-base font-bold text-[#101828]">Validated Order Summary</h3>
-                    <ul className="mt-3 divide-y divide-[#F2F4F7] text-xs">
+                  <div className="sticky top-28 rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-base font-extrabold text-[#101828]">
+                        Validated Order Summary
+                      </h3>
+                      <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-bold text-[#047857]">
+                        {items.length} {items.length === 1 ? 'Item' : 'Items'}
+                      </span>
+                    </div>
+
+                    <ul className="mt-3 space-y-3 text-xs">
                       {items.map((i) => {
                         const evalItem = validatedCart?.items.find((vi) => vi.itemId === i.id);
+                        const isExpanded = expandedSummaryItemId === i.id;
+                        const testDetails = evalItem?.includedTestDetails ?? [];
+                        const itemMrp =
+                          (evalItem?.originalUnitPricePaise ?? i.pricePaise) * i.memberCount;
+                        const itemTotal = evalItem?.lineTotalPaise ?? i.pricePaise;
+                        const itemSavings = Math.max(0, itemMrp - itemTotal);
                         return (
-                          <li key={i.id} className="flex items-start justify-between gap-2 py-2.5">
-                            <div>
-                              <p className="font-bold text-[#101828]">{i.name}</p>
-                              <p className="text-[#667085]">
-                                {i.memberCount} {i.memberCount === 1 ? 'member' : 'members'} ·{' '}
-                                {evalItem?.assignedPatients.map((p) => p.fullName).join(', ') ||
-                                  'Assigning patients'}
-                              </p>
+                          <li
+                            key={i.id}
+                            className="rounded-xl border border-[#E7E5DF] bg-[#FCFCFD] p-3"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="inline-block rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#92400E]">
+                                  {evalItem?.itemType === 'TEST' ? 'Test' : 'Package'}
+                                </span>
+                                <p className="mt-1 font-bold text-[#101828]">{i.name}</p>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <p className="font-extrabold text-[#101828]">
+                                  {formatInr(itemTotal)}
+                                </p>
+                                {itemSavings > 0 ? (
+                                  <p className="text-[10px] text-[#667085] line-through">
+                                    {formatInr(itemMrp)}
+                                  </p>
+                                ) : null}
+                              </div>
                             </div>
-                            <span className="font-bold text-[#101828]">
-                              {formatInr(evalItem?.lineTotalPaise ?? i.pricePaise)}
-                            </span>
+
+                            {evalItem?.laboratoryName ? (
+                              <p className="mt-1.5 text-[11px] text-[#475467]">
+                                <span className="font-semibold text-[#101828]">Lab:</span>{' '}
+                                {evalItem.laboratoryName}
+                              </p>
+                            ) : null}
+
+                            <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
+                              {evalItem?.testCount ? (
+                                <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 font-semibold text-[#1D4ED8]">
+                                  {evalItem.testCount}{' '}
+                                  {evalItem.testCount === 1 ? 'Test' : 'Tests'}
+                                </span>
+                              ) : null}
+                              {evalItem?.parameterCount ? (
+                                <span className="rounded-full bg-[#F5F3FF] px-2 py-0.5 font-semibold text-[#6D28D9]">
+                                  {evalItem.parameterCount} Parameters
+                                </span>
+                              ) : null}
+                              {evalItem?.reportTurnaroundHours ? (
+                                <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 font-semibold text-[#047857]">
+                                  Reports in {evalItem.reportTurnaroundHours}h
+                                </span>
+                              ) : null}
+                              <span className="rounded-full bg-[#FFF7ED] px-2 py-0.5 font-semibold text-[#C2410C]">
+                                {evalItem?.fastingRequired
+                                  ? `Fasting${evalItem.fastingHours ? ` ${evalItem.fastingHours}h` : ' req.'}`
+                                  : 'No fasting'}
+                              </span>
+                            </div>
+
+                            {evalItem?.sampleTypes?.length ? (
+                              <p className="mt-1.5 text-[11px] text-[#667085]">
+                                <span className="font-semibold text-[#344054]">Sample:</span>{' '}
+                                {evalItem.sampleTypes.join(', ')}
+                              </p>
+                            ) : null}
+
+                            <p className="mt-1 text-[11px] text-[#667085]">
+                              <span className="font-semibold text-[#344054]">Patient(s):</span>{' '}
+                              {evalItem?.assignedPatients.map((p) => p.fullName).join(', ') ||
+                                `${i.memberCount} member(s) pending`}
+                            </p>
+
+                            {testDetails.length > 0 ? (
+                              <div className="mt-2 border-t border-[#EAECF0] pt-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedSummaryItemId(isExpanded ? null : i.id)
+                                  }
+                                  className="text-[11px] font-bold text-[#047857] hover:underline"
+                                >
+                                  {isExpanded
+                                    ? 'Hide Included Tests & Parameters ▲'
+                                    : `View Included Tests & Parameters (${testDetails.length}) ▼`}
+                                </button>
+                                {isExpanded ? (
+                                  <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto pr-1 text-[11px] text-[#475467]">
+                                    {testDetails.map((td) => (
+                                      <li
+                                        key={td.id}
+                                        className="rounded-lg border border-[#EAECF0] bg-white px-2.5 py-1.5"
+                                      >
+                                        <p className="font-semibold text-[#101828]">{td.name}</p>
+                                        {td.parameters.length > 0 ? (
+                                          <p className="mt-0.5 text-[10px] text-[#667085]">
+                                            {td.parameters.slice(0, 6).join(', ')}
+                                            {td.parameters.length > 6
+                                              ? ` +${td.parameters.length - 6} more`
+                                              : ''}
+                                          </p>
+                                        ) : null}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : null}
+                              </div>
+                            ) : null}
                           </li>
                         );
                       })}
@@ -1028,35 +1158,50 @@ export const CheckoutPage: React.FC = () => {
                     {summary ? (
                       <dl className="mt-4 space-y-2 border-t border-[#E7E5DF] pt-3 text-xs">
                         <div className="flex justify-between">
-                          <dt className="text-[#667085]">Subtotal</dt>
+                          <dt className="text-[#667085]">MRP Subtotal</dt>
                           <dd className="font-semibold text-[#101828]">
-                            {formatInr(summary.subtotalPaise)}
+                            {formatInr(summary.originalSubtotalPaise || summary.subtotalPaise)}
                           </dd>
                         </div>
+                        {summary.originalSubtotalPaise > summary.subtotalPaise ? (
+                          <div className="flex justify-between text-[#047857]">
+                            <dt>Catalog Discount</dt>
+                            <dd>
+                              -{formatInr(summary.originalSubtotalPaise - summary.subtotalPaise)}
+                            </dd>
+                          </div>
+                        ) : null}
                         {summary.groupDiscountPaise > 0 ? (
-                          <div className="flex justify-between text-[#15803D]">
+                          <div className="flex justify-between text-[#047857]">
                             <dt>Group Savings</dt>
                             <dd>-{formatInr(summary.groupDiscountPaise)}</dd>
                           </div>
                         ) : null}
                         {summary.couponDiscountPaise > 0 ? (
-                          <div className="flex justify-between text-[#15803D]">
+                          <div className="flex justify-between text-[#047857]">
                             <dt>Coupon ({summary.couponCode})</dt>
                             <dd>-{formatInr(summary.couponDiscountPaise)}</dd>
                           </div>
                         ) : null}
                         <div className="flex justify-between">
                           <dt className="text-[#667085]">Collection Fee</dt>
-                          <dd className="font-semibold text-[#101828]">
+                          <dd className="font-semibold text-[#047857]">
                             {summary.collectionChargesPaise === 0
                               ? 'FREE'
                               : formatInr(summary.collectionChargesPaise)}
                           </dd>
                         </div>
-                        <div className="flex justify-between border-t border-[#E7E5DF] pt-2 text-sm font-extrabold text-[#101828]">
+                        <div className="flex justify-between border-t border-[#E7E5DF] pt-2.5 text-sm font-extrabold text-[#101828]">
                           <dt>Total Payable</dt>
                           <dd>{formatInr(summary.totalPayablePaise)}</dd>
                         </div>
+                        {summary.originalSubtotalPaise > summary.totalPayablePaise ? (
+                          <div className="rounded-xl bg-[#ECFDF5] px-3 py-2 text-center text-[11px] font-bold text-[#047857]">
+                            You save{' '}
+                            {formatInr(summary.originalSubtotalPaise - summary.totalPayablePaise)}{' '}
+                            on this booking!
+                          </div>
+                        ) : null}
                       </dl>
                     ) : null}
                   </div>

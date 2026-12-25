@@ -28,6 +28,7 @@ import { UserModel } from '../../models/User.js';
 import { dispatchNotification } from '../../services/notificationService.js';
 import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
 import { routeCollection, notifyCollectionTeam } from '../../services/dedicatedCollection.js';
+import { fetchCashfreeOrderStatus, getCashfreeConfig } from '../../services/cashfreeService.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { resolvePackageOffering } from '../../utils/catalogHelpers.js';
@@ -131,6 +132,21 @@ async function evaluateCartServerSide(
     itemId: string;
     slug: string;
     name: string;
+    code?: string;
+    category?: string;
+    shortDescription?: string;
+    sampleTypes?: string[];
+    reportTurnaroundHours?: number;
+    fastingHours?: number;
+    parameterCount?: number;
+    testCount?: number;
+    includedTestDetails?: Array<{
+      id: string;
+      name: string;
+      sampleType?: string;
+      parameterCount: number;
+      parameters: string[];
+    }>;
     memberCount: 1 | 2 | 3 | 4;
     maxMembers: number;
     assignedPatientIds: string[];
@@ -206,6 +222,31 @@ async function evaluateCartServerSide(
         pkg.includedTestNames?.length > 0
           ? pkg.includedTestNames
           : incTestIds.map((id) => includedTestNameById.get(id) ?? '').filter(Boolean);
+      const includedTestDetails = incTestIds.map((id, idx) => {
+        const comp = components.get(id);
+        const rawParams = Array.isArray(comp?.parameters) ? comp.parameters : [];
+        const paramNames = rawParams
+          .map((p) => (typeof p === 'string' ? p : p?.name || ''))
+          .filter(Boolean);
+        return {
+          id,
+          name: comp?.name ?? incTestNames[idx] ?? 'Included Test',
+          sampleType: comp?.sampleType ?? undefined,
+          parameterCount: paramNames.length,
+          parameters: paramNames,
+        };
+      });
+      const sampleTypes = Array.from(
+        new Set(
+          [
+            ...(Array.isArray(pkg.sampleTypes) ? pkg.sampleTypes : []),
+            ...includedTestDetails.map((d) => d.sampleType).filter(Boolean),
+          ].map(String),
+        ),
+      );
+      const parameterCount =
+        pkg.parameterCount ??
+        (includedTestDetails.reduce((sum, d) => sum + (d.parameterCount || 0), 0) || incTestNames.length);
 
       for (const pid of assignedIds) {
         if (!patientTestsSeen.has(pid)) patientTestsSeen.set(pid, new Map());
@@ -224,6 +265,14 @@ async function evaluateCartServerSide(
         itemId: String(pkg._id),
         slug: pkg.slug,
         name: pkg.name,
+        category: pkg.categorySlug ?? undefined,
+        shortDescription: pkg.shortDescription ?? undefined,
+        sampleTypes,
+        reportTurnaroundHours: pkg.reportTurnaroundHours ?? undefined,
+        fastingHours: pkg.fastingHours ?? undefined,
+        parameterCount,
+        testCount: incTestIds.length || incTestNames.length,
+        includedTestDetails,
         memberCount,
         maxMembers,
         assignedPatientIds: assignedIds,
@@ -271,6 +320,27 @@ async function evaluateCartServerSide(
         itemId: String(test._id),
         slug: test.slug,
         name: test.name,
+        code: test.code ?? undefined,
+        category: test.categorySlug ?? undefined,
+        shortDescription: test.shortDescription ?? undefined,
+        sampleTypes: test.sampleType ? [test.sampleType] : [],
+        reportTurnaroundHours: test.reportTurnaroundHours ?? undefined,
+        fastingHours: test.fastingHours ?? undefined,
+        parameterCount: Array.isArray(test.parameters) ? test.parameters.length : 1,
+        testCount: 1,
+        includedTestDetails: [
+          {
+            id: String(test._id),
+            name: test.name,
+            sampleType: test.sampleType ?? undefined,
+            parameterCount: Array.isArray(test.parameters) ? test.parameters.length : 0,
+            parameters: Array.isArray(test.parameters)
+              ? test.parameters
+                  .map((p) => (typeof p === 'string' ? p : p?.name || ''))
+                  .filter(Boolean)
+              : [],
+          },
+        ],
         memberCount,
         maxMembers: 4,
         assignedPatientIds: assignedIds,
@@ -871,6 +941,7 @@ const checkoutOrderSchema = z.object({
   addressId: z.string().refine(mongoose.isValidObjectId),
   slotId: z.string().refine(mongoose.isValidObjectId),
   paymentMethod: z.enum(['PAY_AT_COLLECTION', 'ONLINE']),
+  cashfreeOrderId: z.string().min(4).max(80).optional(),
   couponCode: z.string().nullable().optional(),
   expectedTotalPaise: z.coerce.number().int().min(0).optional(),
   consentAccepted: z.literal(true),
@@ -901,10 +972,13 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     }
 
     await requireCurrentTerms('CUSTOMER',String(customer._id));
-    if (body.paymentMethod === 'ONLINE' && !env.DEMO_ONLINE_PAYMENT_ENABLED) {
+    const cfConfig = getCashfreeConfig();
+    if (body.paymentMethod === 'ONLINE' && !cfConfig.available && !env.DEMO_ONLINE_PAYMENT_ENABLED) {
       throw new AppError(
-        'Online payment gateway is disabled. Choose Pay at Sample Collection.',
-        400,
+        !cfConfig.enabled
+          ? 'Online payment gateway is disabled. Choose Pay at Sample Collection.'
+          : 'Online payment gateway is not configured. Choose Pay at Sample Collection.',
+        503,
         'PAYMENT_GATEWAY_NOT_CONFIGURED',
       );
     }
@@ -998,6 +1072,46 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       throw new AppError('Coupon is unavailable.', 409, 'INVALID_COUPON');
     }
 
+    // Authoritative server-side Cashfree payment verification before confirming an ONLINE order
+    let verifiedCashfreeOrder: {
+      orderId: string;
+      cfOrderId?: string;
+      mode: 'sandbox' | 'production';
+    } | null = null;
+    if (body.paymentMethod === 'ONLINE' && cfConfig.available) {
+      if (!body.cashfreeOrderId) {
+        throw new AppError(
+          'Cashfree payment order reference is required to confirm an online payment.',
+          400,
+          'CASHFREE_ORDER_REQUIRED',
+        );
+      }
+      const cfStatus = await fetchCashfreeOrderStatus(body.cashfreeOrderId);
+      if (cfStatus.order_status !== 'PAID') {
+        throw new AppError(
+          `Cashfree payment is not completed yet (status: ${cfStatus.order_status}).`,
+          409,
+          'PAYMENT_NOT_VERIFIED',
+        );
+      }
+      if (cfStatus.order_currency !== 'INR') {
+        throw new AppError('Invalid payment currency.', 400, 'INVALID_PAYMENT_CURRENCY');
+      }
+      const paidPaise = Math.round(cfStatus.order_amount * 100);
+      if (Math.abs(paidPaise - evaluated.summary.totalPayablePaise) > 1) {
+        throw new AppError(
+          'Verified payment amount does not match the current order total.',
+          409,
+          'PAYMENT_AMOUNT_MISMATCH',
+        );
+      }
+      verifiedCashfreeOrder = {
+        orderId: cfStatus.order_id,
+        cfOrderId: cfStatus.cf_order_id,
+        mode: cfConfig.mode,
+      };
+    }
+
     const checkout = await mongoose.connection.transaction(async session => {
     // A transaction retried after a slot write conflict must replay the original order.
     if(await CustomerOrderModel.exists({customerId:customer._id,idempotencyKey:body.idempotencyKey}).session(session))
@@ -1033,10 +1147,13 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     const patientDocMap = new Map(ownedPatients.map((p) => [String(p._id), p]));
 
     const orderNumber = `ORD-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
-    const isDemoOnlinePaid = body.paymentMethod === 'ONLINE' && env.DEMO_ONLINE_PAYMENT_ENABLED;
-    const demoPaymentRef = isDemoOnlinePaid
-      ? `DEMO-PAY-${orderNumber}`
-      : undefined;
+    const isOnlinePaid = Boolean(verifiedCashfreeOrder) || (body.paymentMethod === 'ONLINE' && env.DEMO_ONLINE_PAYMENT_ENABLED);
+    const paymentRef = verifiedCashfreeOrder
+      ? verifiedCashfreeOrder.cfOrderId || verifiedCashfreeOrder.orderId
+      : isOnlinePaid
+        ? `DEMO-PAY-${orderNumber}`
+        : undefined;
+    const isSandboxPayment = verifiedCashfreeOrder?.mode === 'sandbox';
 
     const orderDoc = new CustomerOrderModel({
       orderNumber,
@@ -1083,7 +1200,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       totalPaise: evaluated.summary.totalPayablePaise,
       couponCode: evaluated.summary.couponCode,
       paymentMethod: body.paymentMethod,
-      paymentStatus: isDemoOnlinePaid ? 'PAID' : 'PENDING',
+      paymentStatus: isOnlinePaid ? 'PAID' : 'PENDING',
       status: 'CONFIRMED',
     });
 
@@ -1141,10 +1258,10 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         appointmentDate: slot.date,
         appointmentSlot: `${slot.startTime} – ${slot.endTime}`,
         status: 'CONFIRMED',
-        paymentStatus: isDemoOnlinePaid ? 'PAID' : 'PENDING',
-        paymentCollectionMode: isDemoOnlinePaid ? 'UPI' : undefined,
-        paymentCollectionRef: demoPaymentRef,
-        paymentCollectedAt: isDemoOnlinePaid ? new Date() : undefined,
+        paymentStatus: isOnlinePaid ? 'PAID' : 'PENDING',
+        paymentCollectionMode: isOnlinePaid ? 'UPI' : undefined,
+        paymentCollectionRef: paymentRef,
+        paymentCollectedAt: isOnlinePaid ? new Date() : undefined,
         totalPaise: amount,
         packageId: item.itemType === 'PACKAGE' ? item.itemId : undefined,
         memberCount: item.memberCount,
@@ -1154,9 +1271,11 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
             to: 'CONFIRMED',
             actorId: String(customer._id),
             actorRole: 'PATIENT',
-            reason: isDemoOnlinePaid
-              ? `Demo online payment approved (${demoPaymentRef})`
-              : undefined,
+            reason: verifiedCashfreeOrder
+              ? `Cashfree ${isSandboxPayment ? 'Sandbox ' : ''}payment verified (${paymentRef})`
+              : isOnlinePaid
+                ? `Demo online payment approved (${paymentRef})`
+                : undefined,
             timestamp: new Date(),
           },
         ],
@@ -1183,10 +1302,18 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         method: body.paymentMethod,
         amountPaise: amount,
         currency: 'INR',
-        status: isDemoOnlinePaid ? 'SUCCEEDED' : 'PENDING',
-        gatewayOrderId: isDemoOnlinePaid ? `DEMO-ORD-${bookingNumber}` : undefined,
-        gatewayPaymentId: isDemoOnlinePaid ? `DEMO-TXN-${bookingNumber}` : undefined,
-        verifiedAt: isDemoOnlinePaid ? new Date() : undefined,
+        status: isOnlinePaid ? 'SUCCEEDED' : 'PENDING',
+        gatewayOrderId: verifiedCashfreeOrder
+          ? verifiedCashfreeOrder.orderId
+          : isOnlinePaid
+            ? `DEMO-ORD-${bookingNumber}`
+            : undefined,
+        gatewayPaymentId: verifiedCashfreeOrder
+          ? verifiedCashfreeOrder.cfOrderId || verifiedCashfreeOrder.orderId
+          : isOnlinePaid
+            ? `DEMO-TXN-${bookingNumber}`
+            : undefined,
+        verifiedAt: isOnlinePaid ? new Date() : undefined,
       }).save({ session });
 
       createdBookings.push(bk);
