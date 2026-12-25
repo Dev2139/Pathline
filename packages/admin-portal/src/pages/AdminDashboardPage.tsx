@@ -18,6 +18,7 @@ import {
 import { EnterpriseBadge } from '@pathline/shared-ui';
 import { useAdminPortal } from '../context/AdminPortalContext.js';
 import { LabPerformanceTable } from '../components/controlTower/LabPerformanceTable.js';
+import { SLABreachPanel } from '../components/controlTower/SLABreachPanel.js';
 import { formatInr, formatLifecycleStatus } from '../utils/formatters.js';
 
 function toEnterpriseTone(
@@ -416,6 +417,9 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
           </table>
         </div>
       </div>
+
+      {/* SLA Breach Panel — Unassigned Customer Orders */}
+      <SLABreachPanel />
 
       {/* Operational Summary & Safeguards */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
