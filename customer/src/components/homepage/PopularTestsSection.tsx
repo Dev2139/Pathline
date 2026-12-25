@@ -15,6 +15,7 @@ import { useTests } from '../../hooks/useMarketplace';
 import { useCartStore } from '../../stores/cartStore';
 import type { DiagnosticTest } from '../../types/marketplace';
 import { formatInr, formatTurnaround } from '../../utils/format';
+import { RecommendationRibbon, type RecommendationTier } from '../common/RecommendationRibbon';
 
 const POPULAR_PRIORITY_PATTERNS: RegExp[] = [
   /\bcbc\b|complete blood count/i,
@@ -148,13 +149,26 @@ export const PopularTestsSection: React.FC = () => {
                 Boolean(test.sampleType) && test.sampleType !== 'Requires Lab Review';
               const summaryText = test.description?.trim() || test.preparation?.trim();
 
+              const testWithRec = test as DiagnosticTest & {
+                isRecommended?: boolean;
+                recommendationTier?: RecommendationTier | null;
+              };
+              const ribbonTier =
+                testWithRec.recommendationTier ?? (testWithRec.isRecommended ? 'RECOMMENDED' : null);
+
               return (
                 <article
                   key={test.id}
-                  className="group flex w-[86%] shrink-0 snap-start flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_3px_14px_rgba(16,24,40,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_10px_28px_rgba(184,128,0,0.10)] sm:w-[48%] lg:w-auto"
+                  className="group relative flex w-[86%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 shadow-[0_3px_14px_rgba(16,24,40,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_10px_28px_rgba(184,128,0,0.10)] sm:w-[48%] lg:w-auto"
                 >
+                  {ribbonTier ? (
+                    <RecommendationRibbon
+                      tier={ribbonTier}
+                      className="absolute right-0 top-0 z-10"
+                    />
+                  ) : null}
                   <div>
-                    <div className="flex items-start justify-between gap-3">
+                    <div className={`flex items-start justify-between gap-3 ${ribbonTier ? 'pt-4' : ''}`}>
                       <div className="flex min-w-0 items-start gap-3">
                         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
                           <Icon className="h-5 w-5" />

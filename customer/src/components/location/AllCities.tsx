@@ -11,7 +11,18 @@ export const AllCities: React.FC<{
   const [activeLetter, setActiveLetter] = useState<string | null>(null);
   const [activeDistrict, setActiveDistrict] = useState<string>('ALL');
 
-  const sorted = useMemo(() => [...cities].sort((a, b) => a.name.localeCompare(b.name)), [cities]);
+  const sorted = useMemo(() => {
+    const seen = new Set<string>();
+    const deduped: City[] = [];
+    for (const city of [...cities].sort((a, b) => a.name.localeCompare(b.name))) {
+      const key = `${city.name.trim().toLowerCase()}|${(city.state || '').trim().toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        deduped.push(city);
+      }
+    }
+    return deduped;
+  }, [cities]);
   const districts = useMemo(
     () =>
       Array.from(new Set(sorted.map((c) => c.district).filter((d): d is string => Boolean(d)))).sort(
@@ -124,8 +135,12 @@ export const AllCities: React.FC<{
                 }`}
               >
                 <span className="block truncate font-medium">{city.name}</span>
-                {city.district ? (
+                {city.district &&
+                city.district.trim().toLowerCase() !== city.name.trim().toLowerCase() ? (
                   <span className="block truncate text-[10px] text-[#667085]">{city.district}</span>
+                ) : city.state &&
+                  city.state.trim().toLowerCase() !== city.name.trim().toLowerCase() ? (
+                  <span className="block truncate text-[10px] text-[#667085]">{city.state}</span>
                 ) : null}
               </button>
             ))}

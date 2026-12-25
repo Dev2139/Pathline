@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   ChevronDown,
   ChevronRight,
+  LogOut,
   FileText,
   FlaskConical,
   Handshake,
@@ -55,7 +56,27 @@ export const Header: React.FC = () => {
   const [desktopMenu, setDesktopMenu] = useState<'tests' | 'packages' | 'partner' | null>(null);
   const [mobileTestsOpen, setMobileTestsOpen] = useState(true);
   const [mobilePackagesOpen, setMobilePackagesOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [profileMenuOpen]);
 
   const { user, isAuthenticated, logout } = useAuthStore();
   const isNonCustomerWorkspace = Boolean(user?.portalScope && user.portalScope !== 'customer');
@@ -219,23 +240,66 @@ export const Header: React.FC = () => {
           ) : null}
 
           {isAuthenticated && user ? (
-            <div className="flex items-center gap-2">
+            <div ref={profileMenuRef} className="relative">
               <button
                 type="button"
-                title={isNonCustomerWorkspace ? `${user.name} · Workspace` : user.name}
-                aria-label={isNonCustomerWorkspace ? `Open workspace (${user.name})` : `Account (${user.name})`}
-                onClick={handleProfileOrWorkspaceClick}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8E3D7] bg-white text-[#946200] transition hover:border-[#FFC700] hover:bg-[#FFFCF3]"
+                title={user.name}
+                aria-label={`Account menu (${user.name})`}
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8E3D7] bg-white text-[#946200] shadow-sm transition hover:border-[#FFC700] hover:bg-[#FFF9E5]"
               >
-                <User className="h-4.5 w-4.5" />
+                <span className="text-xs font-extrabold text-[#101828]">
+                  {user.name
+                    ? user.name
+                        .split(' ')
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((part) => part[0]?.toUpperCase())
+                        .join('')
+                    : <User className="h-4.5 w-4.5 text-[#946200]" />}
+                </span>
               </button>
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                className="rounded-xl px-2.5 py-2 text-xs font-semibold text-[#101828] hover:underline"
-              >
-                Logout
-              </button>
+
+              {profileMenuOpen ? (
+                <div
+                  role="menu"
+                  aria-label="Profile actions"
+                  className="absolute right-0 top-[calc(100%+8px)] z-[80] w-52 overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white py-1.5 shadow-[0_14px_38px_rgba(16,24,40,0.16)]"
+                >
+                  <div className="border-b border-[#F2F4F7] px-3.5 py-2">
+                    <p className="truncate text-xs font-extrabold text-[#101828]">{user.name}</p>
+                    <p className="truncate text-[10px] font-medium text-[#667085]">
+                      {user.email || user.phone || 'Signed in'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      handleProfileOrWorkspaceClick();
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-semibold text-[#344054] transition hover:bg-[#FFF9E5] hover:text-[#101828]"
+                  >
+                    <User className="h-4 w-4 text-[#946200]" />
+                    <span>My Profile</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      void handleLogout();
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-semibold text-[#DC2626] transition hover:bg-[#FEF2F2]"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : (
             <YellowButton
