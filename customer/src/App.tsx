@@ -300,7 +300,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <CookieConsentProvider>
-        <Toaster position="top-right" richColors />
+        <Toaster position="top-right" richColors closeButton toastOptions={{ duration: 3500 }} />
         <BrowserRouter>
           <ScrollManager />
           <Suspense
