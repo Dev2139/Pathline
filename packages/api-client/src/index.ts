@@ -4,6 +4,7 @@ export interface ApiClientConfig {
   baseUrl: string;
   portal: PortalAudience;
   getAccessToken?: () => string | null;
+  onRefreshToken?: () => Promise<string | null>;
   onAuthFailure?: () => void;
 }
 
@@ -57,7 +58,19 @@ async function readResponsePayload(res: Response): Promise<unknown> {
 }
 
 export function createApiClient(config: ApiClientConfig) {
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let inflightRefresh: Promise<string | null> | null = null;
+
+  async function tryRefresh(): Promise<string | null> {
+    if (!config.onRefreshToken) return null;
+    if (!inflightRefresh) {
+      inflightRefresh = config.onRefreshToken().finally(() => {
+        inflightRefresh = null;
+      });
+    }
+    return inflightRefresh;
+  }
+
+  async function request<T>(path: string, init: RequestInit = {}, isRetry = false): Promise<T> {
     const headers = new Headers(init.headers);
     if (!headers.has('Content-Type') && !(init.body instanceof FormData)) {
       headers.set('Content-Type', 'application/json');
@@ -92,8 +105,23 @@ export function createApiClient(config: ApiClientConfig) {
     const successPayload = parsed?.success === true ? (parsed as Extract<ApiResponse<T>, { success: true }>) : null;
     const errorPayload = parsed?.success === false ? (parsed as Extract<ApiResponse<T>, { success: false }>) : null;
 
+    const isAuthEndpoint =
+      path.startsWith('/auth/login') ||
+      path.startsWith('/auth/verify-mfa') ||
+      path.startsWith('/auth/refresh') ||
+      path.startsWith('/auth/send-otp') ||
+      path.startsWith('/auth/resend-otp') ||
+      path.startsWith('/auth/verify-otp') ||
+      path.startsWith('/auth/register');
+
     if (!res.ok || !successPayload) {
-      if (res.status === 401 && config.onAuthFailure) {
+      if (res.status === 401 && !isRetry && !isAuthEndpoint && config.onRefreshToken) {
+        const nextToken = await tryRefresh();
+        if (nextToken) {
+          return request<T>(path, init, true);
+        }
+      }
+      if (res.status === 401 && !isAuthEndpoint && config.onAuthFailure) {
         config.onAuthFailure();
       }
       const message = errorPayload?.error?.message || getUserFacingErrorMessage(res.status);

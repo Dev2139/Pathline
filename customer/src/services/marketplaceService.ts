@@ -43,6 +43,34 @@ export const customerApiClient = createApiClient({
   baseUrl: API_BASE_URL,
   portal: PORTAL_AUDIENCES.CUSTOMER,
   getAccessToken: () => useAuthStore.getState().accessToken,
+  onRefreshToken: async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as {
+        success?: boolean;
+        data?: { accessToken?: string };
+      };
+      if (body?.success && body.data?.accessToken) {
+        const cur = useAuthStore.getState().user;
+        if (cur) {
+          useAuthStore.getState().setSession(cur, body.data.accessToken);
+        }
+        return body.data.accessToken;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  },
+  onAuthFailure: () => {
+    const session = useAuthStore.getState();
+    if (session.isAuthenticated) session.logout();
+  },
 });
 
 interface BackendCategory {
