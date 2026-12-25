@@ -202,6 +202,9 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((value) => value === 'true'),
+    CATALOG_AVAILABILITY_MODE: z
+      .enum(['universal', 'territory_based'])
+      .default('universal'),
     TEST_UNIVERSAL_AREA_AVAILABILITY: z
       .enum(['true', 'false'])
       .default('true')
@@ -287,9 +290,14 @@ const envSchema = z
 
 export type EnvConfig = z.infer<typeof envSchema> & ReturnType<typeof readDropSettings>;
 
+const rawCatalogMode = (process.env.CATALOG_AVAILABILITY_MODE ?? 'universal').trim().toLowerCase();
+const resolvedCatalogMode = rawCatalogMode === 'territory_based' ? 'territory_based' : 'universal';
+
 export const env: EnvConfig = Object.assign(envSchema.parse({
   ...process.env,
-  ...(['production','staging'].includes(process.env.NODE_ENV??'')||isServerlessRuntime ? {TEST_UNIVERSAL_AREA_AVAILABILITY:'false',DEMO_ONLINE_PAYMENT_ENABLED:'false'} : {}),
+  CATALOG_AVAILABILITY_MODE: resolvedCatalogMode,
+  TEST_UNIVERSAL_AREA_AVAILABILITY: resolvedCatalogMode === 'universal' ? 'true' : 'false',
+  ...(['production','staging'].includes(process.env.NODE_ENV??'')||isServerlessRuntime ? {DEMO_ONLINE_PAYMENT_ENABLED:'false'} : {}),
   ...Object.fromEntries(
     [
       'OTP_HASH_SECRET',

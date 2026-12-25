@@ -3,20 +3,32 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  ArrowLeft,
   Calendar,
+  Check,
   CheckCircle2,
+  ChevronRight,
+  Clock,
   CreditCard,
+  Edit3,
   Lock,
   MapPin,
   Plus,
+  Printer,
   ShieldCheck,
-  User,
+  Sun,
+  Sunrise,
+  Sunset,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiClientError } from '@pathline/api-client';
 import { MainLayout } from '../layouts/MainLayout';
 import { EmptyState, YellowButton } from '../components/ui/Primitives';
+import { CheckoutProgressStepper } from '../components/checkout/CheckoutProgressStepper';
+import { CheckoutCatalogCard } from '../components/checkout/CheckoutCatalogCard';
+import { CheckoutOrderSummary } from '../components/checkout/CheckoutOrderSummary';
 import { useAuthStore } from '../stores/authStore';
 import { useCartStore } from '../stores/cartStore';
 import { useLocationStore } from '../stores/locationStore';
@@ -28,7 +40,6 @@ import type { CartEvaluatedResponse } from '../types/marketplace';
 import { openCashfreeCheckoutModal } from '../utils/cashfree';
 import { formatInr } from '../utils/format';
 
-const STEPS = ['Patients & Test Review', 'Address & Collection Slot', 'Review & Payment', 'Booking Confirmation'];
 const RELATIONSHIPS = [
   'Spouse',
   'Father',
@@ -46,6 +57,30 @@ function todayInIndia(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 }
 
+function getNextDatesIst(count = 7) {
+  const base = new Date();
+  return Array.from({ length: count }, (_, idx) => {
+    const d = new Date(base.getTime() + idx * 86400000);
+    const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+    const dayName =
+      idx === 0
+        ? 'Today'
+        : idx === 1
+          ? 'Tomorrow'
+          : new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(d);
+    const dayNum = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit' }).format(d);
+    const month = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', month: 'short' }).format(d);
+    return { iso, dayName, dayNum, month };
+  });
+}
+
+function classifySlotPeriod(startTime: string): 'morning' | 'afternoon' | 'evening' {
+  const hour = Number((startTime || '08:00').split(':')[0]);
+  if (hour < 12) return 'morning';
+  if (hour < 17) return 'afternoon';
+  return 'evening';
+}
+
 function makeIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -58,6 +93,7 @@ export const CheckoutPage: React.FC = () => {
   const qc = useQueryClient();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
+  const setSelectedLocation = useLocationStore((s) => s.setSelectedLocation);
   const { items, couponCode, updateItemPatients, clearCart } = useCartStore();
 
   const [step, setStep] = useState(0);
@@ -68,21 +104,28 @@ export const CheckoutPage: React.FC = () => {
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'PAY_AT_COLLECTION' | 'ONLINE'>('PAY_AT_COLLECTION');
   const [cashfreeProcessing, setCashfreeProcessing] = useState(false);
-  const [expandedSummaryItemId, setExpandedSummaryItemId] = useState<string | null>(null);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(makeIdempotencyKey);
+  const [validatingCart, setValidatingCart] = useState(false);
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
+  const [confirmedResult, setConfirmedResult] = useState<{
+    orderNumber: string;
+    totalPaise: number;
+    paymentMethod: 'PAY_AT_COLLECTION' | 'ONLINE';
+    paymentRef?: string;
+    isSandbox?: boolean;
+    bookings: Array<{ _id: string; bookingNumber: string; patientName: string; laboratoryName: string }>;
+  } | null>(null);
+
+  const dateOptions = useMemo(() => getNextDatesIst(7), []);
+
   const { data: cashfreeConfig } = useQuery({
     queryKey: ['cashfree-config'],
     queryFn: () => marketplaceService.getCashfreeConfig(),
     staleTime: 5 * 60 * 1000,
   });
   const cashfreeAvailable = Boolean(cashfreeConfig?.available ?? cashfreeConfig?.configured);
-  const [confirmedResult, setConfirmedResult] = useState<{
-    orderNumber: string;
-    totalPaise: number;
-    bookings: Array<{ _id: string; bookingNumber: string; patientName: string; laboratoryName: string }>;
-  } | null>(null);
 
   // Family Member & Address Inline Forms
   const [showAddPatient, setShowAddPatient] = useState(false);
@@ -107,8 +150,6 @@ export const CheckoutPage: React.FC = () => {
   });
 
   const [validatedCart, setValidatedCart] = useState<CartEvaluatedResponse | null>(null);
-
-
 
   const { data: patients = [], refetch: refetchPatients } = useQuery({
     queryKey: ['customer-booking-patients', isAuthenticated],
@@ -146,10 +187,30 @@ export const CheckoutPage: React.FC = () => {
     [addresses, selectedAddressId],
   );
 
+  // Sync selected address city/PIN with global header location store
+  useEffect(() => {
+    if (!activeAddress?.pincode || !activeAddress?.city) return;
+    if (
+      selectedLocation?.pincode === activeAddress.pincode &&
+      selectedLocation?.cityName === activeAddress.city
+    ) {
+      return;
+    }
+    setSelectedLocation({
+      cityId: selectedLocation?.cityId ?? activeAddress.city.toLowerCase().replace(/\s+/g, '-'),
+      cityName: activeAddress.city,
+      state: activeAddress.state || selectedLocation?.state || '',
+      pincode: activeAddress.pincode,
+      locality: activeAddress.area || activeAddress.city,
+      serviceabilityStatus: 'available',
+    });
+  }, [activeAddress, selectedLocation, setSelectedLocation]);
+
   // Server validation + per-patient overlap detection
   useEffect(() => {
     if (!isAuthenticated || items.length === 0) return;
     let active = true;
+    setValidatingCart(true);
     void marketplaceService
       .validateCartCheckout({
         items: items.map((i) => ({
@@ -168,11 +229,14 @@ export const CheckoutPage: React.FC = () => {
       .then((res) => {
         if (active) setValidatedCart(res);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setValidatingCart(false);
+      });
     return () => {
       active = false;
     };
-  }, [isAuthenticated, items, couponCode, activeAddress, selectedLocation]);
+  }, [isAuthenticated, items, couponCode, activeAddress, selectedLocation?.cityName, selectedLocation?.pincode]);
 
   const slotLab = validatedCart?.items[0]?.laboratoryId;
   // Load dynamic collection slots from MongoDB for selected address & date
@@ -188,7 +252,9 @@ export const CheckoutPage: React.FC = () => {
       .then((rows) => {
         if (!active) return;
         setSlots(rows);
-        setSelectedSlotId(current => rows.some(row => row.id === current) ? current : rows[0]?.id ?? '');
+        setSelectedSlotId((current) =>
+          rows.some((row) => row.id === current) ? current : rows[0]?.id ?? '',
+        );
       })
       .catch(() => {
         if (active) setSlots([]);
@@ -200,6 +266,23 @@ export const CheckoutPage: React.FC = () => {
       active = false;
     };
   }, [isAuthenticated, activeAddress?.pincode, selectedDate, slotLab]);
+
+  const groupedSlots = useMemo(() => {
+    const groups: Record<'morning' | 'afternoon' | 'evening', typeof slots> = {
+      morning: [],
+      afternoon: [],
+      evening: [],
+    };
+    for (const slot of slots) {
+      groups[classifySlotPeriod(slot.startTime)].push(slot);
+    }
+    return groups;
+  }, [slots]);
+
+  const selectedSlot = useMemo(
+    () => slots.find((s) => s.id === selectedSlotId),
+    [slots, selectedSlotId],
+  );
 
   const handleCreatePatient = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -296,6 +379,9 @@ export const CheckoutPage: React.FC = () => {
       setConfirmedResult({
         orderNumber: res.order.orderNumber,
         totalPaise: res.order.totalPaise,
+        paymentMethod,
+        paymentRef: cashfreeOrderId,
+        isSandbox: paymentMethod === 'ONLINE' && cashfreeConfig?.env === 'sandbox',
         bookings: res.bookings,
       });
       clearCart();
@@ -386,50 +472,101 @@ export const CheckoutPage: React.FC = () => {
     }
   };
 
+  const summary = validatedCart?.summary;
+  const totalPayablePaise = summary?.totalPayablePaise ?? items.reduce((s, i) => s + i.pricePaise, 0);
+
   if (confirmedResult) {
     return (
       <MainLayout>
-        <div className="bg-[#FFFCF2] py-10">
-          <div className="mx-auto max-w-2xl px-4">
-            <div className="rounded-2xl border border-emerald-200 bg-white p-8 shadow-sm">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                <CheckCircle2 className="h-6 w-6" />
-              </div>
-              <h1 className="mt-4 text-2xl font-extrabold text-[#101828]">
-                Booking Order Confirmed!
-              </h1>
-              <p className="mt-1 text-sm text-[#667085]">
-                Order Reference: <strong className="text-[#101828]">{confirmedResult.orderNumber}</strong> ·{' '}
-                Total Payable: <strong className="text-[#101828]">{formatInr(confirmedResult.totalPaise)}</strong>
-              </p>
+        <div className="bg-[#F8FAFC] py-8 sm:py-12">
+          <div className="mx-auto max-w-2xl px-4 space-y-5">
+            <CheckoutProgressStepper currentStep={3} confirmed />
 
-              <div className="mt-6 space-y-3">
-                {confirmedResult.bookings.map((b) => (
-                  <div
-                    key={b._id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7E5DF] bg-[#FFFCF2] p-4 text-xs"
-                  >
-                    <div>
-                      <p className="font-bold text-[#101828]">
-                        {b.bookingNumber} — {b.patientName}
-                      </p>
-                      <p className="text-[#667085]">{b.laboratoryName}</p>
-                    </div>
-                    <Link
-                      to={`/track/${b._id}`}
-                      className="font-bold text-[#B8860B] hover:underline"
-                    >
-                      Track Collection →
-                    </Link>
+            <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-sm">
+              <div className="bg-gradient-to-br from-[#047857] to-[#065F46] px-6 py-8 text-center text-white">
+                <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/15 ring-4 ring-white/20">
+                  <CheckCircle2 className="h-9 w-9 text-[#FDE047]" />
+                </span>
+                {confirmedResult.isSandbox ? (
+                  <p className="mt-3 inline-flex rounded-full bg-[#FEF3C7] px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#92400E]">
+                    Sandbox Test Booking
+                  </p>
+                ) : null}
+                <h1 className="mt-3 text-2xl font-extrabold">Booking Confirmed!</h1>
+                <p className="mt-1 text-sm text-emerald-100">
+                  Order Reference:{' '}
+                  <strong className="text-white">{confirmedResult.orderNumber}</strong>
+                </p>
+              </div>
+
+              <div className="p-6 space-y-5">
+                <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs">
+                  <div>
+                    <p className="text-[#64748B]">Payment Status</p>
+                    <p className="mt-0.5 font-extrabold text-[#047857]">
+                      {confirmedResult.paymentMethod === 'ONLINE'
+                        ? 'PAID (Cashfree Verified)'
+                        : 'Pay at Sample Collection'}
+                    </p>
                   </div>
-                ))}
-              </div>
+                  <div className="text-right">
+                    <p className="text-[#64748B]">Total Amount</p>
+                    <p className="mt-0.5 text-base font-extrabold text-[#0F172A]">
+                      {formatInr(confirmedResult.totalPaise)}
+                    </p>
+                  </div>
+                  {confirmedResult.paymentRef ? (
+                    <div className="col-span-2 border-t border-[#E2E8F0] pt-2">
+                      <p className="text-[#64748B]">Transaction Reference</p>
+                      <p className="font-mono text-[11px] font-semibold text-[#0F172A]">
+                        {confirmedResult.paymentRef}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
 
-              <div className="mt-6 flex flex-wrap gap-3">
-                <YellowButton onClick={() => navigate('/my-bookings')}>Go to My Bookings</YellowButton>
-                <YellowButton variant="outline" onClick={() => navigate('/packages')}>
-                  Explore More Packages
-                </YellowButton>
+                <div>
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">
+                    Confirmed Diagnostic Bookings
+                  </h2>
+                  <ul className="mt-2.5 space-y-2">
+                    {confirmedResult.bookings.map((b) => (
+                      <li
+                        key={b._id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-extrabold text-[#0F172A]">{b.bookingNumber}</p>
+                          <p className="text-[#475469]">
+                            {b.patientName} • {b.laboratoryName}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-bold text-[#047857]">
+                          Confirmed
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <YellowButton onClick={() => navigate('/account/bookings')}>
+                    View My Bookings
+                  </YellowButton>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-xs font-bold text-[#0F172A] hover:bg-[#F8FAFC]"
+                  >
+                    <Printer className="h-4 w-4" /> Print Summary
+                  </button>
+                  <Link
+                    to="/packages"
+                    className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-xs font-bold text-[#0F172A] hover:bg-[#F8FAFC]"
+                  >
+                    Continue Exploring
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
@@ -437,116 +574,116 @@ export const CheckoutPage: React.FC = () => {
       </MainLayout>
     );
   }
-
-  if (items.length === 0) {
-    return (
-      <MainLayout>
-        <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 lg:px-16">
-          <EmptyState
-            title="Your cart is empty"
-            description="Add health checkup packages or diagnostic tests before proceeding to checkout."
-            action={<YellowButton onClick={() => navigate('/packages')}>Explore Packages</YellowButton>}
-          />
-        </div>
-      </MainLayout>
-    );
-  }
-
-  const summary = validatedCart?.summary;
 
   return (
     <MainLayout>
-      <div className="bg-[#FFFCF2] min-h-screen py-8">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-16">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-h-[70vh] bg-[#F8FAFC] pb-28 pt-6 lg:pb-14">
+        <div className="mx-auto max-w-7xl px-4">
+          {/* Compact Premium Checkout Header */}
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#047857]">
-                <ShieldCheck className="h-3.5 w-3.5" /> Secure Checkout
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#047857]">
+                  <Lock className="h-3 w-3" /> Secure Checkout
+                </span>
+                <Link
+                  to="/cart"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#047857] hover:underline"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> Back to Cart ({items.length})
+                </Link>
               </div>
-              <h1 className="mt-2 text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
+              <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#0F172A] sm:text-3xl">
                 Complete Your Health Booking
               </h1>
-              <p className="mt-1 text-xs text-[#475467] sm:text-sm">
-                Review your selected tests, assign patients, schedule your sample collection and securely complete your booking.
+              <p className="mt-0.5 text-xs text-[#64748B] sm:text-sm">
+                Review included tests, assign patients, pick a collection slot and confirm securely.
               </p>
             </div>
-            <Link
-              to="/cart"
-              className="inline-flex h-9 items-center rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-xs font-bold text-[#344054] transition hover:border-[#059669] hover:text-[#047857]"
-            >
-              ← Back to Cart ({items.length})
-            </Link>
+            <div className="hidden sm:flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs text-[#475469]">
+              <ShieldCheck className="h-4 w-4 text-[#047857]" />
+              <span>100% Authoritative Server Pricing</span>
+            </div>
           </div>
 
-          {!isAuthenticated ? (
-            <div className="mt-6 grid gap-6 lg:grid-cols-12">
-              <div className="rounded-2xl border border-[#F0D98A] bg-white p-6 sm:p-8 lg:col-span-7 shadow-xs">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B8860B]">
-                  <Lock className="h-4 w-4" /> Patient account
-                </div>
-                <h2 className="mt-2 text-xl font-bold text-[#101828]">Continue checkout</h2>
-                <p className="mt-2 text-sm text-[#475467]">
-                  Sign in with your password or create a patient account. Your cart will be saved.
-                </p>
-                <div className="mt-5 flex flex-wrap items-center gap-4">
-                  <Link className="rounded-xl bg-[#047857] px-5 py-3 font-bold text-white transition hover:bg-[#065F46]" to="/login?redirect=%2Fcheckout">Sign in</Link>
-                  <Link className="font-semibold underline" to="/register?redirect=%2Fcheckout">Create account</Link>
-                </div>
-              </div>
-
-              <aside className="rounded-2xl border border-[#E7E5DF] bg-white p-6 lg:col-span-5">
-                <h3 className="text-base font-bold text-[#101828]">Items Ready for Booking ({items.length})</h3>
-                <ul className="mt-3 divide-y divide-[#F2F4F7] text-xs">
-                  {items.map((item) => (
-                    <li key={item.id} className="flex items-center justify-between py-2.5">
-                      <div>
-                        <p className="font-bold text-[#101828]">{item.name}</p>
-                        <p className="text-[#667085]">
-                          {item.memberCount} {item.memberCount === 1 ? 'Member' : 'Members'}
-                        </p>
-                      </div>
-                      <span className="font-bold text-[#101828]">{formatInr(item.pricePaise)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </aside>
+          {items.length === 0 ? (
+            <EmptyState
+              title="No packages in checkout"
+              description="Add a health package or diagnostic test to your cart first."
+              action={
+                <Link
+                  to="/packages"
+                  className="inline-flex items-center rounded-xl bg-[#047857] px-5 py-2.5 text-xs font-extrabold text-white hover:bg-[#065F46]"
+                >
+                  Browse Health Packages
+                </Link>
+              }
+            />
+          ) : !isAuthenticated ? (
+            <div className="mx-auto max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center shadow-sm">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]">
+                <Lock className="h-6 w-6" />
+              </span>
+              <h2 className="mt-3 text-lg font-extrabold text-[#0F172A]">
+                Sign in to Complete Booking
+              </h2>
+              <p className="mt-1.5 text-xs text-[#64748B]">
+                Verify your account to select family members, saved addresses and collection slots.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/login', { state: { from: '/checkout' } })}
+                className="mt-5 rounded-xl bg-[#047857] px-6 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#065F46]"
+              >
+                Sign in with OTP or Password
+              </button>
             </div>
           ) : (
             <>
-              <ol className="mt-5 grid grid-cols-3 gap-2">
-                {STEPS.map((label, idx) => (
-                  <li
-                    key={label}
-                    className={`rounded-xl border px-3 py-2.5 text-center text-xs font-bold ${
-                      idx === step
-                        ? 'border-[#FFC700] bg-[#FFF4C2] text-[#101828]'
-                        : idx < step
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                          : 'border-[#E7E5DF] bg-white text-[#667085]'
-                    }`}
-                  >
-                    {idx + 1}. {label}
-                  </li>
-                ))}
-              </ol>
+              <div className="mb-5">
+                <CheckoutProgressStepper
+                  currentStep={step}
+                  onStepClick={(target) => setStep(target)}
+                />
+              </div>
 
-              <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
-                <div className="space-y-5 lg:col-span-8">
+              <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+                {/* Main Column (65-70%) */}
+                <div className="space-y-4 lg:col-span-8">
+                  {/* Duplicate Overlap Banner */}
+                  {validatedCart && validatedCart.overlaps.length > 0 ? (
+                    <div className="flex items-start gap-2.5 rounded-2xl border border-[#FCD34D] bg-[#FFFBEB] p-4 text-xs text-[#92400E]">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+                      <div>
+                        <p className="font-bold">Overlapping tests detected for the same patient</p>
+                        <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                          {validatedCart.overlaps.map((o, idx) => (
+                            <li key={`${o.patientId}-${o.testId}-${idx}`}>
+                              <strong>{o.patientName}</strong>: {o.testName} appears in{' '}
+                              {o.packageNames.join(' & ')}.
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* STEP 1 — PATIENTS & TESTS */}
                   {step === 0 ? (
-                    <div className="rounded-2xl border border-[#E7E5DF] bg-white p-6 space-y-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 shadow-sm">
                         <div>
-                          <h2 className="flex items-center gap-2 text-lg font-bold text-[#101828]">
-                            <User className="h-5 w-5 text-[#B8860B]" /> Assign Patients to Each Package or Test
+                          <h2 className="text-sm font-extrabold text-[#0F172A]">
+                            Selected Tests &amp; Patient Assignments
                           </h2>
-                          <p className="text-xs text-[#667085]">
-                            One patient can take multiple packages, or assign different family members for each item.
+                          <p className="text-[11px] text-[#64748B]">
+                            Expand any item to inspect included tests and clinical parameters.
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => setShowAddPatient((v) => !v)}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#FFC700] bg-[#FFFBEB] px-3 text-xs font-bold text-[#101828]"
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#047857] bg-[#ECFDF5] px-3 py-2 text-xs font-bold text-[#047857] hover:bg-[#D1FAE5]"
                         >
                           <UserPlus className="h-3.5 w-3.5" /> Add Family Member
                         </button>
@@ -555,334 +692,297 @@ export const CheckoutPage: React.FC = () => {
                       {showAddPatient ? (
                         <form
                           onSubmit={handleCreatePatient}
-                          className="grid gap-3 rounded-xl border border-[#F0D98A] bg-[#FFFCF2] p-4 sm:grid-cols-2"
+                          className="rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5]/60 p-4 space-y-3"
                         >
-                          <input
-                            value={newPatient.fullName}
-                            onChange={(e) => setNewPatient((p) => ({ ...p, fullName: e.target.value }))}
-                            placeholder="Family member full name *"
-                            className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-xs"
-                            required
-                          />
-                          <select
-                            value={newPatient.relationship}
-                            onChange={(e) =>
-                              setNewPatient((p) => ({
-                                ...p,
-                                relationship: e.target.value as (typeof RELATIONSHIPS)[number],
-                              }))
-                            }
-                            className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-xs"
-                          >
-                            {RELATIONSHIPS.map((rel) => (
-                              <option key={rel} value={rel}>
-                                {rel}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="date"
-                            value={newPatient.dateOfBirth}
-                            onChange={(e) => setNewPatient((p) => ({ ...p, dateOfBirth: e.target.value }))}
-                            className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-xs"
-                            required
-                          />
-                          <select
-                            value={newPatient.gender}
-                            onChange={(e) =>
-                              setNewPatient((p) => ({
-                                ...p,
-                                gender: e.target.value as 'Male' | 'Female' | 'Other',
-                              }))
-                            }
-                            className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-xs"
-                          >
-                            <option value="Female">Female</option>
-                            <option value="Male">Male</option>
-                            <option value="Other">Other</option>
-                          </select>
-                          <div className="sm:col-span-2 flex justify-end gap-2">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-extrabold text-[#065F46]">
+                              New Family Member
+                            </p>
                             <button
                               type="button"
                               onClick={() => setShowAddPatient(false)}
-                              className="rounded-lg border border-[#D0D5DD] px-3 py-1.5 text-xs font-semibold"
+                              className="text-[#475569] hover:text-[#0F172A]"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                          <div className="grid gap-2.5 sm:grid-cols-2">
+                            <input
+                              required
+                              placeholder="Full Name"
+                              value={newPatient.fullName}
+                              onChange={(e) =>
+                                setNewPatient((p) => ({ ...p, fullName: e.target.value }))
+                              }
+                              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            />
+                            <select
+                              value={newPatient.relationship}
+                              onChange={(e) =>
+                                setNewPatient((p) => ({
+                                  ...p,
+                                  relationship: e.target.value as (typeof RELATIONSHIPS)[number],
+                                }))
+                              }
+                              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            >
+                              {RELATIONSHIPS.map((r) => (
+                                <option key={r} value={r}>
+                                  {r}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="date"
+                              required
+                              value={newPatient.dateOfBirth}
+                              onChange={(e) =>
+                                setNewPatient((p) => ({ ...p, dateOfBirth: e.target.value }))
+                              }
+                              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            />
+                            <select
+                              value={newPatient.gender}
+                              onChange={(e) =>
+                                setNewPatient((p) => ({
+                                  ...p,
+                                  gender: e.target.value as 'Male' | 'Female' | 'Other',
+                                }))
+                              }
+                              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            >
+                              <option value="Male">Male</option>
+                              <option value="Female">Female</option>
+                              <option value="Other">Other</option>
+                            </select>
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowAddPatient(false)}
+                              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#475569]"
                             >
                               Cancel
                             </button>
-                            <YellowButton type="submit" size="sm">
-                              Save Family Member
-                            </YellowButton>
+                            <button
+                              type="submit"
+                              className="rounded-xl bg-[#047857] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#065F46]"
+                            >
+                              Save Member
+                            </button>
                           </div>
                         </form>
                       ) : null}
 
-                      {validatedCart?.overlaps && validatedCart.overlaps.length > 0 ? (
-                        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
-                          <div className="flex items-start gap-2.5">
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                            <div>
-                              <p className="font-bold">
-                                Some selected packages contain overlapping laboratory tests. Review
-                                your selection before continuing.
-                              </p>
-                              <ul className="mt-1.5 list-disc pl-4 space-y-0.5">
-                                {validatedCart.overlaps.map((o) => (
-                                  <li key={`${o.patientId}-${o.testId}`}>
-                                    <strong>{o.patientName}</strong>: {o.testName} appears in{' '}
-                                    {o.packageNames.join(' & ')}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          </div>
-                        </div>
-                      ) : null}
-
-                      <div className="space-y-4">
-                        {items.map((item) => (
-                          <div
+                      {items.map((item) => {
+                        const evalItem = validatedCart?.items.find((vi) => vi.itemId === item.id);
+                        return (
+                          <CheckoutCatalogCard
                             key={item.id}
-                            className="rounded-xl border border-[#E7E5DF] bg-[#FFFCF2] p-4"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div>
-                                <p className="text-sm font-bold text-[#101828]">{item.name}</p>
-                                <p className="text-xs text-[#667085]">
-                                  Select {item.memberCount}{' '}
-                                  {item.memberCount === 1 ? 'patient' : 'patients'} (Selected:{' '}
-                                  {item.assignedPatientIds.length}/{item.memberCount})
-                                </p>
-                              </div>
-                            </div>
+                            item={item}
+                            evalItem={evalItem}
+                            patients={patients}
+                            onTogglePatient={(patientId) => {
+                              const selected = item.assignedPatientIds.includes(patientId);
+                              let nextIds = selected
+                                ? item.assignedPatientIds.filter((id) => id !== patientId)
+                                : [...item.assignedPatientIds, patientId];
+                              if (nextIds.length > item.memberCount) {
+                                nextIds = nextIds.slice(nextIds.length - item.memberCount);
+                              }
+                              updateItemPatients(item.id, nextIds);
+                            }}
+                          />
+                        );
+                      })}
 
-                            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                              {patients.map((pat) => {
-                                const selected = item.assignedPatientIds.includes(pat._id);
-                                return (
-                                  <button
-                                    key={pat._id}
-                                    type="button"
-                                    onClick={() => {
-                                      if (selected) {
-                                        updateItemPatients(
-                                          item.id,
-                                          item.assignedPatientIds.filter((id) => id !== pat._id),
-                                        );
-                                      } else if (item.assignedPatientIds.length < item.memberCount) {
-                                        updateItemPatients(item.id, [
-                                          ...item.assignedPatientIds,
-                                          pat._id,
-                                        ]);
-                                      } else {
-                                        updateItemPatients(item.id, [
-                                          ...item.assignedPatientIds.slice(1),
-                                          pat._id,
-                                        ]);
-                                      }
-                                    }}
-                                    className={`rounded-xl border p-3 text-left text-xs transition ${
-                                      selected
-                                        ? 'border-[#FFC700] bg-white font-semibold ring-2 ring-[#FFC700]/40'
-                                        : 'border-[#E7E5DF] bg-white/80 hover:border-[#FFC700]'
-                                    }`}
-                                  >
-                                    <p className="font-bold text-[#101828]">{pat.fullName}</p>
-                                    <p className="text-[#667085]">
-                                      {pat.relationship} • {pat.gender}
-                                    </p>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="flex justify-end">
+                      <div className="hidden lg:flex justify-end pt-1">
                         <YellowButton
                           disabled={!allPatientsAssigned}
                           onClick={() => setStep(1)}
                         >
-                          Continue to Address &amp; Slot
+                          Continue to Address &amp; Slot <ChevronRight className="h-4 w-4" />
                         </YellowButton>
                       </div>
                     </div>
                   ) : null}
 
+                  {/* STEP 2 — ADDRESS & COLLECTION SLOT */}
                   {step === 1 ? (
-                    <div className="rounded-2xl border border-[#E7E5DF] bg-white p-6 space-y-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="flex items-center gap-2 text-lg font-bold text-[#101828]">
-                          <MapPin className="h-5 w-5 text-[#B8860B]" /> Collection Address &amp; Time Slot
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={() => setShowAddAddress((v) => !v)}
-                          className="inline-flex h-9 items-center gap-1 rounded-xl border border-[#FFC700] bg-[#FFFBEB] px-3 text-xs font-bold text-[#101828]"
-                        >
-                          <Plus className="h-3.5 w-3.5" /> Add New Address
-                        </button>
-                      </div>
+                    <div className="space-y-4">
+                      {/* Saved Addresses */}
+                      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0F172A]">
+                            <MapPin className="h-4 w-4 text-[#047857]" /> Collection Address
+                          </h2>
+                          <span className="text-[11px] font-semibold text-[#64748B]">
+                            Synced with header location
+                          </span>
+                        </div>
 
-                      {showAddAddress ? (
-                        <form
-                          onSubmit={handleCreateAddress}
-                          className="grid gap-3 rounded-xl border border-[#F0D98A] bg-[#FFFCF2] p-4 sm:grid-cols-2"
-                        >
-                          <select
-                            value={newAddress.label}
-                            onChange={(e) =>
-                              setNewAddress((a) => ({
-                                ...a,
-                                label: e.target.value as 'Home' | 'Office' | 'Other',
-                              }))
-                            }
-                            className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-xs"
-                          >
-                            <option value="Home">Home</option>
-                            <option value="Office">Office</option>
-                            <option value="Other">Other</option>
-                          </select>
-                          <input
-                            value={newAddress.houseNumber}
-                            onChange={(e) =>
-                              setNewAddress((a) => ({ ...a, houseNumber: e.target.value }))
-                            }
-                            placeholder="House / Flat No. *"
-                            className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-xs"
-                            required
-                          />
-                          <input
-                            value={newAddress.street}
-                            onChange={(e) => setNewAddress((a) => ({ ...a, street: e.target.value }))}
-                            placeholder="Street / Colony *"
-                            className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-xs"
-                            required
-                          />
-                          <input
-                            value={newAddress.area}
-                            onChange={(e) => setNewAddress((a) => ({ ...a, area: e.target.value }))}
-                            placeholder="Locality / Area *"
-                            className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-xs"
-                            required
-                          />
-                          <input
-                            value={newAddress.landmark}
-                            onChange={(e) =>
-                              setNewAddress((a) => ({ ...a, landmark: e.target.value }))
-                            }
-                            placeholder="Landmark (optional)"
-                            className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-xs"
-                          />
-                          <input
-                            value={newAddress.pincode}
-                            maxLength={6}
-                            onChange={(e) =>
-                              setNewAddress((a) => ({
-                                ...a,
-                                pincode: e.target.value.replace(/\D/g, '').slice(0, 6),
-                              }))
-                            }
-                            placeholder="6-digit Pincode *"
-                            className="h-10 rounded-lg border border-[#D0D5DD] bg-white px-3 text-xs"
-                            required
-                          />
-                          <div className="sm:col-span-2 flex justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setShowAddAddress(false)}
-                              className="rounded-lg border border-[#D0D5DD] px-3 py-1.5 text-xs font-semibold"
-                            >
-                              Cancel
-                            </button>
-                            <YellowButton type="submit" size="sm">
-                              Save Address
-                            </YellowButton>
-                          </div>
-                        </form>
-                      ) : null}
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {addresses.map((addr) => {
+                            const selected = activeAddress?._id === addr._id;
+                            return (
+                              <button
+                                key={addr._id}
+                                type="button"
+                                onClick={() => setSelectedAddressId(addr._id)}
+                                className={`relative rounded-xl border p-4 text-left text-xs transition ${
+                                  selected
+                                    ? 'border-[#047857] bg-[#ECFDF5]/60 ring-1 ring-[#047857]/25'
+                                    : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-bold uppercase text-[#334155]">
+                                    {addr.label}
+                                  </span>
+                                  {selected ? (
+                                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#047857] text-white">
+                                      <Check className="h-3 w-3" strokeWidth={3} />
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <p className="mt-2 font-bold text-[#0F172A]">
+                                  {addr.houseNumber}
+                                  {addr.buildingName ? `, ${addr.buildingName}` : ''}
+                                </p>
+                                <p className="mt-0.5 text-[#475569]">
+                                  {addr.street}, {addr.area}
+                                </p>
+                                <p className="mt-0.5 font-semibold text-[#0F172A]">
+                                  {addr.city}, {addr.state} — {addr.pincode}
+                                </p>
+                              </button>
+                            );
+                          })}
 
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {addresses.map((addr) => (
                           <button
-                            key={addr._id}
                             type="button"
-                            onClick={() => setSelectedAddressId(addr._id)}
-                            className={`rounded-xl border p-3.5 text-left text-xs transition ${
-                              activeAddress?._id === addr._id
-                                ? 'border-[#FFC700] bg-[#FFFBEB]'
-                                : 'border-[#E7E5DF] bg-white hover:border-[#FFC700]'
-                            }`}
+                            onClick={() => setShowAddAddress(true)}
+                            className="flex min-h-[112px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs font-bold text-[#047857] transition hover:border-[#047857] hover:bg-[#ECFDF5]/50"
                           >
-                            <span className="rounded bg-[#FFC700]/25 px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
-                              {addr.label}
-                            </span>
-                            <p className="mt-1.5 font-bold text-[#101828]">
-                              {addr.houseNumber}, {addr.street}
-                            </p>
-                            <p className="text-[#667085]">
-                              {addr.area}, {addr.city} — {addr.pincode}
-                            </p>
+                            <Plus className="h-5 w-5" />
+                            Add New Address
                           </button>
-                        ))}
-                      </div>
+                        </div>
+                      </section>
 
-                      <div className="border-t border-[#F2F4F7] pt-4">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <label className="flex items-center gap-2 text-sm font-bold text-[#101828]">
-                            <Calendar className="h-4 w-4 text-[#B8860B]" /> Preferred Collection Date
-                          </label>
+                      {/* Date & Time Slots */}
+                      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0F172A]">
+                            <Calendar className="h-4 w-4 text-[#047857]" /> Date &amp; Collection Slot
+                          </h2>
                           <input
                             type="date"
                             min={todayInIndia()}
                             value={selectedDate}
                             onChange={(e) => setSelectedDate(e.target.value)}
-                            className="h-10 rounded-xl border border-[#D0D5DD] px-3 text-xs font-semibold"
+                            className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F172A] focus:border-[#047857] focus:outline-none"
                           />
                         </div>
 
-                        {validatedCart?.collectionGrouping.notes ? (
-                          <p className="mt-2 rounded-lg bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">
-                            {validatedCart.collectionGrouping.notes}
-                          </p>
-                        ) : null}
-
-                        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                          {slotsLoading ? (
-                            <p className="text-xs text-[#667085]">Loading available collection slots...</p>
-                          ) : slots.length === 0 ? (
-                            <p className="col-span-full rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                              No collection slots available for this pincode/date. Choose another date or serviceable address.
-                            </p>
-                          ) : (
-                            slots.map((slot) => (
+                        {/* Horizontal Date Strip */}
+                        <div className="flex gap-2 overflow-x-auto pb-1">
+                          {dateOptions.map((d) => {
+                            const active = selectedDate === d.iso;
+                            return (
                               <button
-                                key={slot.id}
+                                key={d.iso}
                                 type="button"
-                                onClick={() => setSelectedSlotId(slot.id)}
-                                className={`rounded-xl border px-3 py-2.5 text-left text-xs transition ${
-                                  selectedSlotId === slot.id
-                                    ? 'border-[#FFC700] bg-[#FFFBEB] font-bold text-[#101828]'
-                                    : 'border-[#E7E5DF] bg-white text-[#475467] hover:border-[#FFC700]'
+                                onClick={() => setSelectedDate(d.iso)}
+                                className={`flex min-w-[78px] shrink-0 flex-col items-center rounded-xl border px-3 py-2.5 text-center transition ${
+                                  active
+                                    ? 'border-[#047857] bg-[#047857] text-white shadow-sm'
+                                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] hover:border-[#CBD5E1]'
                                 }`}
                               >
-                                <p>{slot.startTime} – {slot.endTime}</p>
-                                {slot.laboratoryName ? (
-                                  <p className="mt-0.5 text-[10px] text-[#667085] truncate">
-                                    {slot.laboratoryName}
-                                  </p>
-                                ) : null}
+                                <span
+                                  className={`text-[10px] font-bold uppercase ${
+                                    active ? 'text-[#FDE047]' : 'text-[#64748B]'
+                                  }`}
+                                >
+                                  {d.dayName}
+                                </span>
+                                <span className="mt-0.5 text-base font-extrabold">{d.dayNum}</span>
+                                <span className="text-[10px] opacity-80">{d.month}</span>
                               </button>
-                            ))
-                          )}
+                            );
+                          })}
                         </div>
-                      </div>
 
-                      <div className="flex justify-between">
+                        {slotsLoading ? (
+                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 animate-pulse">
+                            <div className="h-12 rounded-xl bg-slate-100" />
+                            <div className="h-12 rounded-xl bg-slate-100" />
+                            <div className="h-12 rounded-xl bg-slate-100" />
+                          </div>
+                        ) : slots.length === 0 ? (
+                          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-6 text-center text-xs text-[#64748B]">
+                            <Clock className="mx-auto h-5 w-5 text-[#94A3B8]" />
+                            <p className="mt-1.5 font-semibold text-[#334155]">
+                              No collection slots available for {selectedDate}
+                            </p>
+                            <p className="mt-0.5">
+                              Try selecting another date or PIN code to see live availability.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-4">
+                            {(
+                              [
+                                { key: 'morning', label: 'Morning', icon: Sunrise },
+                                { key: 'afternoon', label: 'Afternoon', icon: Sun },
+                                { key: 'evening', label: 'Evening', icon: Sunset },
+                              ] as const
+                            ).map(({ key, label, icon: PeriodIcon }) => {
+                              const periodSlots = groupedSlots[key];
+                              if (periodSlots.length === 0) return null;
+                              return (
+                                <div key={key}>
+                                  <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                                    <PeriodIcon className="h-3.5 w-3.5 text-[#D97706]" />
+                                    {label}
+                                  </p>
+                                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                    {periodSlots.map((slot) => {
+                                      const active = selectedSlotId === slot.id;
+                                      return (
+                                        <button
+                                          key={slot.id}
+                                          type="button"
+                                          onClick={() => setSelectedSlotId(slot.id)}
+                                          className={`rounded-xl border px-3 py-2.5 text-left transition ${
+                                            active
+                                              ? 'border-[#047857] bg-[#ECFDF5] text-[#047857] ring-1 ring-[#047857]/25'
+                                              : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#CBD5E1]'
+                                          }`}
+                                        >
+                                          <p className="text-xs font-extrabold">
+                                            {slot.startTime} – {slot.endTime}
+                                          </p>
+                                          <p className="text-[10px] text-[#64748B]">
+                                            {slot.remaining} left
+                                          </p>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </section>
+
+                      <div className="hidden lg:flex justify-between pt-1">
                         <button
                           type="button"
                           onClick={() => setStep(0)}
-                          className="rounded-xl border border-[#D0D5DD] px-4 py-2 text-xs font-bold text-[#344054]"
+                          className="rounded-xl border border-[#CBD5E1] bg-white px-5 py-2.5 text-xs font-bold text-[#334155]"
                         >
                           Back
                         </button>
@@ -890,322 +990,386 @@ export const CheckoutPage: React.FC = () => {
                           disabled={!activeAddress || !selectedSlotId}
                           onClick={() => setStep(2)}
                         >
-                          Continue to Review &amp; Payment
+                          Continue to Review &amp; Payment <ChevronRight className="h-4 w-4" />
                         </YellowButton>
                       </div>
                     </div>
                   ) : null}
 
+                  {/* STEP 3 — REVIEW & PAYMENT */}
                   {step === 2 ? (
-                    <div className="rounded-2xl border border-[#E7E5DF] bg-white p-6 space-y-5">
-                      <h2 className="flex items-center gap-2 text-lg font-bold text-[#101828]">
-                        <CreditCard className="h-5 w-5 text-[#B8860B]" /> Review, Consent &amp; Payment
-                      </h2>
-
+                    <div className="space-y-4">
+                      {/* Compact Review Cards */}
                       <div className="grid gap-3 sm:grid-cols-2">
-                        <button
-                          type="button"
-                          onClick={() => setPaymentMethod('PAY_AT_COLLECTION')}
-                          className={`rounded-xl border p-4 text-left text-xs transition ${
-                            paymentMethod === 'PAY_AT_COLLECTION'
-                              ? 'border-[#FFC700] bg-[#FFFBEB]'
-                              : 'border-[#E7E5DF]'
-                          }`}
-                        >
-                          <p className="font-bold text-[#101828]">Pay at Sample Collection</p>
-                          <p className="mt-1 text-[#667085]">
-                            Pay via UPI or cash directly after sample draw at doorstep.
-                          </p>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPaymentMethod('ONLINE')}
-                          disabled={cashfreeConfig?.configured === false}
-                          className={`rounded-xl border p-4 text-left text-xs transition ${
-                            paymentMethod === 'ONLINE'
-                              ? 'border-[#047857] bg-[#ECFDF5]'
-                              : 'border-[#E7E5DF]'
-                          } ${cashfreeConfig?.configured === false ? 'opacity-60 cursor-not-allowed' : ''}`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="font-bold text-[#101828]">
-                              Pay Online (UPI / Cards / NetBanking)
+                        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-extrabold text-[#0F172A]">
+                              Collection Address
                             </p>
-                            {cashfreeConfig?.env === 'sandbox' && cashfreeConfig.configured ? (
-                              <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
-                                Sandbox
-                              </span>
-                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => setStep(1)}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#047857] hover:underline"
+                            >
+                              <Edit3 className="h-3 w-3" /> Edit
+                            </button>
                           </div>
-                          <p className="mt-1 text-[#667085]">
-                            {cashfreeConfig?.configured === false
-                              ? 'Online payment gateway is currently unavailable. Use Pay at Sample Collection.'
-                              : 'Secured by Cashfree Payments — instant verification before confirming your booking.'}
-                          </p>
-                        </button>
-                      </div>
-
-                      {paymentMethod === 'ONLINE' && cashfreeConfig?.configured ? (
-                        <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 text-xs text-[#065F46]">
-                          <strong>
-                            {cashfreeConfig.env === 'sandbox'
-                              ? 'Cashfree Sandbox Mode:'
-                              : 'Cashfree Secure Checkout:'}
-                          </strong>{' '}
-                          Clicking <em>Confirm &amp; Pay Online</em> opens the Cashfree payment
-                          modal. Your booking is confirmed only after server-side payment
-                          verification.
+                          {activeAddress ? (
+                            <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+                              <strong className="text-[#0F172A]">{activeAddress.label}:</strong>{' '}
+                              {activeAddress.houseNumber}, {activeAddress.street},{' '}
+                              {activeAddress.area}, {activeAddress.city} — {activeAddress.pincode}
+                            </p>
+                          ) : null}
                         </div>
-                      ) : null}
 
-                      <label className="flex items-start gap-2.5 rounded-xl border border-[#E7E5DF] bg-[#FFFCF2] p-3.5 text-xs text-[#344054]">
-                        <input
-                          type="checkbox"
-                          checked={consentAccepted}
-                          onChange={(e) => setConsentAccepted(e.target.checked)}
-                          className="mt-0.5"
-                        />
-                        <span>
-                          I confirm all assigned patients have given consent for diagnostic sample
-                          collection and verified digital report access under Pathline{' '}
-                          <Link
-                            to="/privacy-policy"
-                            target="_blank"
-                            className="font-semibold text-[#047857] underline"
-                          >
-                            Privacy Policy
-                          </Link>{' '}
-                          and{' '}
-                          <Link
-                            to="/terms-and-conditions"
-                            target="_blank"
-                            className="font-semibold text-[#047857] underline"
-                          >
-                            Terms &amp; Conditions
-                          </Link>
-                          .
-                        </span>
-                      </label>
-
-                      <div className="flex justify-between">
-                        <button
-                          type="button"
-                          onClick={() => setStep(1)}
-                          className="rounded-xl border border-[#D0D5DD] px-4 py-2 text-xs font-bold text-[#344054]"
-                        >
-                          Back
-                        </button>
-                        <YellowButton
-                          disabled={
-                            !consentAccepted ||
-                            submittingOrder ||
-                            cashfreeProcessing ||
-                            (paymentMethod === 'ONLINE' && !cashfreeAvailable)
-                          }
-                          onClick={() => {
-                            if (paymentMethod === 'ONLINE') {
-                              void handleCashfreePayment();
-                            } else {
-                              void handlePlaceOrder();
-                            }
-                          }}
-                        >
-                          <ShieldCheck className="h-4 w-4" />
-                          {cashfreeProcessing
-                            ? 'Opening Cashfree...'
-                            : submittingOrder
-                              ? 'Confirming Order...'
-                              : paymentMethod === 'ONLINE'
-                                ? summary
-                                  ? `Pay ${formatInr(summary.totalPayablePaise)} Securely`
-                                  : 'Confirm & Pay Online'
-                                : 'Confirm & Place Order'}
-                        </YellowButton>
+                        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-extrabold text-[#0F172A]">
+                              Scheduled Slot
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setStep(1)}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#047857] hover:underline"
+                            >
+                              <Edit3 className="h-3 w-3" /> Edit
+                            </button>
+                          </div>
+                          <p className="mt-1.5 text-xs font-bold text-[#0F172A]">{selectedDate}</p>
+                          <p className="text-xs text-[#475469]">
+                            {selectedSlot
+                              ? `${selectedSlot.startTime} – ${selectedSlot.endTime}`
+                              : 'Not selected'}
+                          </p>
+                        </div>
                       </div>
+
+                      {/* Payment Method Selector */}
+                      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm space-y-4">
+                        <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0F172A]">
+                          <CreditCard className="h-4 w-4 text-[#047857]" /> Choose Payment Method
+                        </h2>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <button
+                            type="button"
+                            onClick={() => setPaymentMethod('PAY_AT_COLLECTION')}
+                            className={`rounded-xl border p-4 text-left text-xs transition ${
+                              paymentMethod === 'PAY_AT_COLLECTION'
+                                ? 'border-[#047857] bg-[#ECFDF5] ring-1 ring-[#047857]/25'
+                                : 'border-[#E2E8F0] hover:border-[#CBD5E1]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <p className="font-extrabold text-[#0F172A]">
+                                Pay at Sample Collection
+                              </p>
+                              {paymentMethod === 'PAY_AT_COLLECTION' ? (
+                                <CheckCircle2 className="h-4 w-4 text-[#047857]" />
+                              ) : null}
+                            </div>
+                            <p className="mt-1 text-[#64748B]">
+                              Pay via UPI or cash directly to the phlebotomist after sample draw.
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setPaymentMethod('ONLINE')}
+                            disabled={!cashfreeAvailable}
+                            className={`rounded-xl border p-4 text-left text-xs transition ${
+                              paymentMethod === 'ONLINE'
+                                ? 'border-[#047857] bg-[#ECFDF5] ring-1 ring-[#047857]/25'
+                                : 'border-[#E2E8F0] hover:border-[#CBD5E1]'
+                            } ${!cashfreeAvailable ? 'opacity-60 cursor-not-allowed' : ''}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-extrabold text-[#0F172A]">
+                                Pay Online (UPI / Cards)
+                              </p>
+                              {cashfreeConfig?.env === 'sandbox' && cashfreeAvailable ? (
+                                <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
+                                  Sandbox
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="mt-1 text-[#64748B]">
+                              {!cashfreeAvailable
+                                ? 'Online payment gateway is currently unavailable.'
+                                : 'Secured by Cashfree Payments with authoritative backend verification.'}
+                            </p>
+                          </button>
+                        </div>
+
+                        {paymentMethod === 'ONLINE' && cashfreeAvailable ? (
+                          <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 text-xs text-[#065F46]">
+                            <strong>
+                              {cashfreeConfig?.env === 'sandbox'
+                                ? 'Cashfree Sandbox Mode:'
+                                : 'Cashfree Secure Checkout:'}
+                            </strong>{' '}
+                            Your booking is confirmed only after server-side payment verification.
+                          </div>
+                        ) : null}
+
+                        <label className="flex items-start gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs text-[#334155]">
+                          <input
+                            type="checkbox"
+                            checked={consentAccepted}
+                            onChange={(e) => setConsentAccepted(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 accent-[#047857]"
+                          />
+                          <span>
+                            I confirm all assigned patients have given consent for diagnostic
+                            sample collection and verified digital report access under Pathline{' '}
+                            <Link
+                              to="/privacy-policy"
+                              target="_blank"
+                              className="font-bold text-[#047857] underline"
+                            >
+                              Privacy Policy
+                            </Link>{' '}
+                            and{' '}
+                            <Link
+                              to="/terms-and-conditions"
+                              target="_blank"
+                              className="font-bold text-[#047857] underline"
+                            >
+                              Terms &amp; Conditions
+                            </Link>
+                            .
+                          </span>
+                        </label>
+
+                        <div className="hidden lg:flex justify-between pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setStep(1)}
+                            className="rounded-xl border border-[#CBD5E1] bg-white px-5 py-2.5 text-xs font-bold text-[#334155]"
+                          >
+                            Back
+                          </button>
+                          <YellowButton
+                            disabled={
+                              !consentAccepted ||
+                              submittingOrder ||
+                              cashfreeProcessing ||
+                              (paymentMethod === 'ONLINE' && !cashfreeAvailable)
+                            }
+                            onClick={() => {
+                              if (paymentMethod === 'ONLINE') {
+                                void handleCashfreePayment();
+                              } else {
+                                void handlePlaceOrder();
+                              }
+                            }}
+                          >
+                            <ShieldCheck className="h-4 w-4" />
+                            {cashfreeProcessing
+                              ? 'Opening Cashfree...'
+                              : submittingOrder
+                                ? 'Confirming Booking...'
+                                : paymentMethod === 'ONLINE'
+                                  ? `Pay ${formatInr(totalPayablePaise)} Securely`
+                                  : 'Confirm Booking'}
+                          </YellowButton>
+                        </div>
+                      </section>
                     </div>
                   ) : null}
                 </div>
 
-                {/* Sticky Checkout Price Summary */}
-                <aside className="lg:col-span-4">
-                  <div className="sticky top-28 rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-base font-extrabold text-[#101828]">
-                        Validated Order Summary
-                      </h3>
-                      <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-bold text-[#047857]">
-                        {items.length} {items.length === 1 ? 'Item' : 'Items'}
-                      </span>
-                    </div>
-
-                    <ul className="mt-3 space-y-3 text-xs">
-                      {items.map((i) => {
-                        const evalItem = validatedCart?.items.find((vi) => vi.itemId === i.id);
-                        const isExpanded = expandedSummaryItemId === i.id;
-                        const testDetails = evalItem?.includedTestDetails ?? [];
-                        const itemMrp =
-                          (evalItem?.originalUnitPricePaise ?? i.pricePaise) * i.memberCount;
-                        const itemTotal = evalItem?.lineTotalPaise ?? i.pricePaise;
-                        const itemSavings = Math.max(0, itemMrp - itemTotal);
-                        return (
-                          <li
-                            key={i.id}
-                            className="rounded-xl border border-[#E7E5DF] bg-[#FCFCFD] p-3"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <span className="inline-block rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#92400E]">
-                                  {evalItem?.itemType === 'TEST' ? 'Test' : 'Package'}
-                                </span>
-                                <p className="mt-1 font-bold text-[#101828]">{i.name}</p>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <p className="font-extrabold text-[#101828]">
-                                  {formatInr(itemTotal)}
-                                </p>
-                                {itemSavings > 0 ? (
-                                  <p className="text-[10px] text-[#667085] line-through">
-                                    {formatInr(itemMrp)}
-                                  </p>
-                                ) : null}
-                              </div>
-                            </div>
-
-                            {evalItem?.laboratoryName ? (
-                              <p className="mt-1.5 text-[11px] text-[#475467]">
-                                <span className="font-semibold text-[#101828]">Lab:</span>{' '}
-                                {evalItem.laboratoryName}
-                              </p>
-                            ) : null}
-
-                            <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
-                              {evalItem?.testCount ? (
-                                <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 font-semibold text-[#1D4ED8]">
-                                  {evalItem.testCount}{' '}
-                                  {evalItem.testCount === 1 ? 'Test' : 'Tests'}
-                                </span>
-                              ) : null}
-                              {evalItem?.parameterCount ? (
-                                <span className="rounded-full bg-[#F5F3FF] px-2 py-0.5 font-semibold text-[#6D28D9]">
-                                  {evalItem.parameterCount} Parameters
-                                </span>
-                              ) : null}
-                              {evalItem?.reportTurnaroundHours ? (
-                                <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 font-semibold text-[#047857]">
-                                  Reports in {evalItem.reportTurnaroundHours}h
-                                </span>
-                              ) : null}
-                              <span className="rounded-full bg-[#FFF7ED] px-2 py-0.5 font-semibold text-[#C2410C]">
-                                {evalItem?.fastingRequired
-                                  ? `Fasting${evalItem.fastingHours ? ` ${evalItem.fastingHours}h` : ' req.'}`
-                                  : 'No fasting'}
-                              </span>
-                            </div>
-
-                            {evalItem?.sampleTypes?.length ? (
-                              <p className="mt-1.5 text-[11px] text-[#667085]">
-                                <span className="font-semibold text-[#344054]">Sample:</span>{' '}
-                                {evalItem.sampleTypes.join(', ')}
-                              </p>
-                            ) : null}
-
-                            <p className="mt-1 text-[11px] text-[#667085]">
-                              <span className="font-semibold text-[#344054]">Patient(s):</span>{' '}
-                              {evalItem?.assignedPatients.map((p) => p.fullName).join(', ') ||
-                                `${i.memberCount} member(s) pending`}
-                            </p>
-
-                            {testDetails.length > 0 ? (
-                              <div className="mt-2 border-t border-[#EAECF0] pt-2">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedSummaryItemId(isExpanded ? null : i.id)
-                                  }
-                                  className="text-[11px] font-bold text-[#047857] hover:underline"
-                                >
-                                  {isExpanded
-                                    ? 'Hide Included Tests & Parameters ▲'
-                                    : `View Included Tests & Parameters (${testDetails.length}) ▼`}
-                                </button>
-                                {isExpanded ? (
-                                  <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto pr-1 text-[11px] text-[#475467]">
-                                    {testDetails.map((td) => (
-                                      <li
-                                        key={td.id}
-                                        className="rounded-lg border border-[#EAECF0] bg-white px-2.5 py-1.5"
-                                      >
-                                        <p className="font-semibold text-[#101828]">{td.name}</p>
-                                        {td.parameters.length > 0 ? (
-                                          <p className="mt-0.5 text-[10px] text-[#667085]">
-                                            {td.parameters.slice(0, 6).join(', ')}
-                                            {td.parameters.length > 6
-                                              ? ` +${td.parameters.length - 6} more`
-                                              : ''}
-                                          </p>
-                                        ) : null}
-                                      </li>
-                                    ))}
-                                  </ul>
-                                ) : null}
-                              </div>
-                            ) : null}
-                          </li>
-                        );
-                      })}
-                    </ul>
-
-                    {summary ? (
-                      <dl className="mt-4 space-y-2 border-t border-[#E7E5DF] pt-3 text-xs">
-                        <div className="flex justify-between">
-                          <dt className="text-[#667085]">MRP Subtotal</dt>
-                          <dd className="font-semibold text-[#101828]">
-                            {formatInr(summary.originalSubtotalPaise || summary.subtotalPaise)}
-                          </dd>
-                        </div>
-                        {summary.originalSubtotalPaise > summary.subtotalPaise ? (
-                          <div className="flex justify-between text-[#047857]">
-                            <dt>Catalog Discount</dt>
-                            <dd>
-                              -{formatInr(summary.originalSubtotalPaise - summary.subtotalPaise)}
-                            </dd>
-                          </div>
-                        ) : null}
-                        {summary.groupDiscountPaise > 0 ? (
-                          <div className="flex justify-between text-[#047857]">
-                            <dt>Group Savings</dt>
-                            <dd>-{formatInr(summary.groupDiscountPaise)}</dd>
-                          </div>
-                        ) : null}
-                        {summary.couponDiscountPaise > 0 ? (
-                          <div className="flex justify-between text-[#047857]">
-                            <dt>Coupon ({summary.couponCode})</dt>
-                            <dd>-{formatInr(summary.couponDiscountPaise)}</dd>
-                          </div>
-                        ) : null}
-                        <div className="flex justify-between">
-                          <dt className="text-[#667085]">Collection Fee</dt>
-                          <dd className="font-semibold text-[#047857]">
-                            {summary.collectionChargesPaise === 0
-                              ? 'FREE'
-                              : formatInr(summary.collectionChargesPaise)}
-                          </dd>
-                        </div>
-                        <div className="flex justify-between border-t border-[#E7E5DF] pt-2.5 text-sm font-extrabold text-[#101828]">
-                          <dt>Total Payable</dt>
-                          <dd>{formatInr(summary.totalPayablePaise)}</dd>
-                        </div>
-                        {summary.originalSubtotalPaise > summary.totalPayablePaise ? (
-                          <div className="rounded-xl bg-[#ECFDF5] px-3 py-2 text-center text-[11px] font-bold text-[#047857]">
-                            You save{' '}
-                            {formatInr(summary.originalSubtotalPaise - summary.totalPayablePaise)}{' '}
-                            on this booking!
-                          </div>
-                        ) : null}
-                      </dl>
-                    ) : null}
+                {/* Sticky Order Summary (30-35%) */}
+                <aside className="hidden lg:block lg:col-span-4">
+                  <div className="sticky top-28">
+                    <CheckoutOrderSummary
+                      items={items}
+                      evaluatedItems={validatedCart?.items ?? []}
+                      summary={summary}
+                      loading={validatingCart && !validatedCart}
+                    />
                   </div>
                 </aside>
+              </div>
+
+              {/* Add Address Modal */}
+              {showAddAddress ? (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+                  <form
+                    onSubmit={handleCreateAddress}
+                    className="w-full max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xl space-y-4"
+                  >
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-base font-extrabold text-[#0F172A]">
+                        Add Collection Address
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setShowAddAddress(false)}
+                        className="rounded-lg p-1 text-[#64748B] hover:bg-[#F1F5F9]"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <select
+                        value={newAddress.label}
+                        onChange={(e) =>
+                          setNewAddress((a) => ({
+                            ...a,
+                            label: e.target.value as 'Home' | 'Office' | 'Other',
+                          }))
+                        }
+                        className="rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                      >
+                        <option value="Home">Home</option>
+                        <option value="Office">Office</option>
+                        <option value="Other">Other</option>
+                      </select>
+                      <input
+                        required
+                        placeholder="6-digit PIN Code"
+                        maxLength={6}
+                        value={newAddress.pincode}
+                        onChange={(e) =>
+                          setNewAddress((a) => ({
+                            ...a,
+                            pincode: e.target.value.replace(/\D/g, '').slice(0, 6),
+                          }))
+                        }
+                        className="rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                      />
+                      <input
+                        required
+                        placeholder="House / Flat No."
+                        value={newAddress.houseNumber}
+                        onChange={(e) =>
+                          setNewAddress((a) => ({ ...a, houseNumber: e.target.value }))
+                        }
+                        className="rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                      />
+                      <input
+                        placeholder="Building / Society (optional)"
+                        value={newAddress.buildingName}
+                        onChange={(e) =>
+                          setNewAddress((a) => ({ ...a, buildingName: e.target.value }))
+                        }
+                        className="rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                      />
+                      <input
+                        required
+                        placeholder="Street / Road"
+                        value={newAddress.street}
+                        onChange={(e) => setNewAddress((a) => ({ ...a, street: e.target.value }))}
+                        className="rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                      />
+                      <input
+                        required
+                        placeholder="Locality / Area"
+                        value={newAddress.area}
+                        onChange={(e) => setNewAddress((a) => ({ ...a, area: e.target.value }))}
+                        className="rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                      />
+                      <input
+                        placeholder="Landmark (optional)"
+                        value={newAddress.landmark}
+                        onChange={(e) =>
+                          setNewAddress((a) => ({ ...a, landmark: e.target.value }))
+                        }
+                        className="sm:col-span-2 rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowAddAddress(false)}
+                        className="rounded-xl border border-[#CBD5E1] px-4 py-2 text-xs font-bold text-[#334155]"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="rounded-xl bg-[#047857] px-5 py-2 text-xs font-bold text-white hover:bg-[#065F46]"
+                      >
+                        Save &amp; Select Address
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              ) : null}
+
+              {/* Mobile Collapsible Summary Modal */}
+              {mobileSummaryOpen ? (
+                <div className="fixed inset-0 z-50 flex items-end bg-slate-900/50 backdrop-blur-sm lg:hidden">
+                  <div className="max-h-[82vh] w-full overflow-y-auto rounded-t-3xl bg-white p-4">
+                    <div className="mb-3 flex items-center justify-between">
+                      <p className="text-sm font-extrabold text-[#0F172A]">Order Summary</p>
+                      <button
+                        type="button"
+                        onClick={() => setMobileSummaryOpen(false)}
+                        className="rounded-lg p-1 text-[#64748B]"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
+                    <CheckoutOrderSummary
+                      items={items}
+                      evaluatedItems={validatedCart?.items ?? []}
+                      summary={summary}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Mobile Sticky Bottom Action Bar */}
+              <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E2E8F0] bg-white/95 px-4 py-3 shadow-lg backdrop-blur lg:hidden">
+                <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setMobileSummaryOpen(true)}
+                    className="text-left"
+                  >
+                    <p className="text-[10px] font-bold uppercase text-[#64748B]">
+                      Total • View Summary
+                    </p>
+                    <p className="text-base font-extrabold text-[#0F172A]">
+                      {formatInr(totalPayablePaise)}
+                    </p>
+                  </button>
+                  <YellowButton
+                    disabled={
+                      step === 0
+                        ? !allPatientsAssigned
+                        : step === 1
+                          ? !activeAddress || !selectedSlotId
+                          : !consentAccepted ||
+                            submittingOrder ||
+                            cashfreeProcessing ||
+                            (paymentMethod === 'ONLINE' && !cashfreeAvailable)
+                    }
+                    onClick={() => {
+                      if (step === 0) setStep(1);
+                      else if (step === 1) setStep(2);
+                      else if (paymentMethod === 'ONLINE') void handleCashfreePayment();
+                      else void handlePlaceOrder();
+                    }}
+                  >
+                    {step === 0
+                      ? 'Address & Slot'
+                      : step === 1
+                        ? 'Review & Pay'
+                        : cashfreeProcessing
+                          ? 'Opening...'
+                          : submittingOrder
+                            ? 'Confirming...'
+                            : paymentMethod === 'ONLINE'
+                              ? `Pay ${formatInr(totalPayablePaise)}`
+                              : 'Confirm Booking'}
+                  </YellowButton>
+                </div>
               </div>
             </>
           )}
