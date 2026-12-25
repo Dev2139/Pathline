@@ -27,6 +27,7 @@ import { agentRouter } from './modules/agent/agent.routes.js';
 import { laboratoryRouter } from './modules/laboratory/laboratory.routes.js';
 import { websiteRouter } from './modules/website/website.routes.js';
 import { supportConfigRouter } from './modules/supportConfig/supportConfig.routes.js';
+import { cashfreeRouter } from './modules/payments/cashfree.routes.js';
 import { collectionOnboardingRouter } from './modules/partnerOnboarding/collectionOnboarding.routes.js';
 import { collectionApplicationsAdminRouter } from './modules/partnerOnboarding/collectionApplicationsAdmin.routes.js';
 import { resources,management } from './modules/cms/resources.js';
@@ -199,6 +200,7 @@ export function createApp({ manageDatabase = false } = {}): Express {
   apiV1.use('/super-admin', superAdminRouter);
   apiV1.use('/website', websiteRouter);
   apiV1.use('/support-config', supportConfigRouter);
+  apiV1.use('/payments/cashfree', cashfreeRouter);
   apiV1.use('/content', resources,cmsPublicRouter);
   apiV1.use('/super-admin/cms', cmsRouter, management);
   apiV1.use('/partner-onboarding/collection', collectionOnboardingRouter);

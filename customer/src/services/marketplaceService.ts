@@ -1000,6 +1000,43 @@ export const marketplaceService = {
     return customerApiClient.post('/customer/orders/checkout', payload);
   },
 
+  async getCashfreeConfig(): Promise<{
+    configured: boolean;
+    env: 'sandbox' | 'production';
+    apiVersion: string;
+  }> {
+    return customerApiClient.get('/payments/cashfree/config');
+  },
+
+  async createCashfreeOrder(payload: {
+    orderRef?: string;
+    amountPaise: number;
+    customerPhone?: string;
+    customerEmail?: string;
+    customerName?: string;
+  }): Promise<{
+    orderId: string;
+    cfOrderId?: string;
+    paymentSessionId: string;
+    amountRupees: number;
+    currency: string;
+    env: 'sandbox' | 'production';
+  }> {
+    return customerApiClient.post('/payments/cashfree/create-order', payload);
+  },
+
+  async getCashfreeOrderStatus(orderId: string): Promise<{
+    orderId: string;
+    cfOrderId?: string;
+    orderStatus: string;
+    paid: boolean;
+    amountRupees: number;
+    currency: string;
+    env: 'sandbox' | 'production';
+  }> {
+    return customerApiClient.get(`/payments/cashfree/orders/${encodeURIComponent(orderId)}/status`);
+  },
+
   async getCustomerProfile(): Promise<CustomerProfile> {
     const result = await customerApiClient.get<{ customer: CustomerProfile }>('/auth/customer/me');
     return result.customer;
