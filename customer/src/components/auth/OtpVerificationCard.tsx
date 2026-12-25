@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react';
 
-const OFFICIAL_LOGO_URL =
-  'https://res.cloudinary.com/urzka7oz/image/upload/v1798127669/WhatsApp_Image_2026-12-24_at_2.41.41_PM.webp';
+import { PATHLINE_LOGO_URL } from '../common/BrandMark';
+
+const OFFICIAL_LOGO_URL = PATHLINE_LOGO_URL;
 
 export interface OtpVerificationCardProps {
   title?: string;

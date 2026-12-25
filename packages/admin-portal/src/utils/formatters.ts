@@ -38,7 +38,7 @@ import {
 } from 'lucide-react';
 
 export const PATHLINE_LOGO_URL =
-  'https://res.cloudinary.com/urzka7oz/image/upload/v1797189535/WhatsApp_Image_2026-12-13_at_8.18.15_PM.jpg';
+  'https://res.cloudinary.com/c4dq5vvw/image/upload/v1798192438/WhatsApp_Image_2026-12-24_at_2.41.41_PM.webp';
 
 export function formatInr(paise: number | undefined | null): string {
   const value = Number(paise ?? 0) / 100;

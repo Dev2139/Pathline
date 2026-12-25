@@ -305,58 +305,6 @@ export const TermsAndConditionsPage: React.FC = () => (
           </li>
         </ul>
       </div>
-
-      <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
-          Nutrition &amp; Diet Consultations
-        </h3>
-        <ul className="list-disc space-y-2 pl-6">
-          <li>Book one-on-one sessions with a dietician through the Platform.</li>
-          <li>
-            Selecting this service gives your explicit consent for remote/online/telephonic
-            consultation and sharing your Personal Data—including diagnostic reports—with the
-            dietician.
-          </li>
-          <li>
-            Appointment details are sent via email, SMS, phone call, or WhatsApp, and guidance is
-            tailored to the information you share.
-          </li>
-          <li>
-            Consultations are non-transferable and limited to the individual named on the booking.
-          </li>
-          <li>
-            Diet guidance should be reviewed alongside a doctor&apos;s advice rather than used
-            alone.
-          </li>
-        </ul>
-      </div>
-
-      <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
-          Herbal Supplements
-        </h3>
-        <ul className="list-disc space-y-2 pl-6">
-          <li>
-            Herbal supplements may be ordered on the Platform subject to these terms, with order IDs
-            and delivery updates sent via email, SMS, phone, or WhatsApp within communicated
-            timelines.
-          </li>
-          <li>Purchased herbal supplements cannot be returned.</li>
-          <li>
-            Shipments travel via third-party courier partners; their separate terms apply to
-            transit.
-          </li>
-          <li>
-            Items are strictly for personal use—reselling or redistributing products or samples is
-            prohibited, and PATTHLINE may cancel or cap quantities without notice if it suspects a
-            breach of these terms.
-          </li>
-          <li>
-            Take herbal supplements only under medical guidance, and seek immediate medical care if
-            any adverse reaction occurs.
-          </li>
-        </ul>
-      </div>
     </section>
 
     <section
@@ -483,10 +431,6 @@ export const TermsAndConditionsPage: React.FC = () => (
             For diagnostic Services, no refund applies after 7 days from payment. Written refund
             requests received within 7 days are credited back to the original payment method within
             up to 30 days of cancellation under PATTHLINE&apos;s Refund Policy.
-          </li>
-          <li>
-            Herbal supplement orders cancelled before dispatch through approved Platform channels
-            receive a full refund under the Refund Policy.
           </li>
           <li>
             Approved refunds are processed within 30 working days once all conditions are

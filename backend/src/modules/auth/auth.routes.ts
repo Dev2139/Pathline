@@ -277,42 +277,8 @@ authRouter.post('/login', authAttemptRateLimit, async (req, res, next) => {
       throw authError;
     }
 
-    // Mandatory 2-step SMS OTP for EVERY role when live BHASH SMS is active
-    if (env.SMS_ENABLED && !env.SMS_TEST_MODE) {
-      let targetPhone = normalizePhone(user.phone ?? '') || normalizePhone(String((user as { testContactPhone?: string }).testContactPhone ?? ''));
-      if (!targetPhone && user.collectionAgentId) {
-        const agentDoc = await CollectionAgentModel.findById(user.collectionAgentId).select('phone').lean();
-        targetPhone = normalizePhone(agentDoc?.phone ?? '');
-      }
-      if (!targetPhone && user.laboratoryId) {
-        const labDoc = await LaboratoryModel.findById(user.laboratoryId).select('contactPersonMobile contactPhone').lean();
-        targetPhone = normalizePhone(labDoc?.contactPersonMobile ?? labDoc?.contactPhone ?? '');
-      }
-      if (targetPhone && /^[6-9]\d{9}$/.test(targetPhone)) {
-        await limitOtpIp(req.ip, 'send');
-        await requestOtp(targetPhone, 'login');
-        const mfaToken = jwt.sign(
-          {
-            userId: String(user._id),
-            portalScope: user.portalScope,
-            stage: 'sms_otp_pending',
-            phone10: targetPhone,
-            rememberMe: parsed.rememberMe,
-          },
-          env.JWT_ACCESS_SECRET,
-          { expiresIn: '5m', audience: user.portalScope },
-        );
-        const maskedHint = `+91 ${targetPhone.slice(0, 2)}••••${targetPhone.slice(-4)}`;
-        sendSuccess(req, res, {
-          mfaRequired: true,
-          challengeType: 'SMS_OTP',
-          mfaToken,
-          maskedHint,
-        });
-        return;
-      }
-    }
-
+    // Password Login completes directly without mandatory 2FA OTP.
+    // Mobile OTP Login remains available independently via /send-otp + /verify-otp.
     if (shouldChallengeMfa(user)) {
       const mfaToken = jwt.sign(
         {
