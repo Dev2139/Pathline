@@ -1338,6 +1338,10 @@ export const marketplaceService = {
     return customerApiClient.post('/customer/addresses', payload);
   },
 
+  async deleteAddress(id: string) {
+    return customerApiClient.delete(`/customer/addresses/${encodeURIComponent(id)}`);
+  },
+
   async submitCustomerReview(payload: {
     bookingId: string;
     displayName: string;

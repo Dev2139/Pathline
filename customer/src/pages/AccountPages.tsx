@@ -861,6 +861,21 @@ export const AccountAddressesPage: React.FC = () => {
   const [landmark, setLandmark] = useState('');
   const [pincode, setPincode] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const handleDelete = async (id: string, addrLabel: string) => {
+    if (!window.confirm(`Delete this saved "${addrLabel}" address?`)) return;
+    setDeletingId(id);
+    try {
+      await marketplaceService.deleteAddress(id);
+      await qc.invalidateQueries({ queryKey: ['addresses'] });
+      toast.success('Address deleted.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to delete address.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -909,7 +924,19 @@ export const AccountAddressesPage: React.FC = () => {
               <span className="inline-flex items-center gap-1.5 font-bold text-[#101828]">
                 <MapPin className="h-4 w-4 text-[#A16207]" /> {a.label}
               </span>
-              {a.isDefault ? <StatusBadge tone="yellow">Default</StatusBadge> : null}
+              <div className="flex items-center gap-2">
+                {a.isDefault ? <StatusBadge tone="yellow">Default</StatusBadge> : null}
+                <button
+                  type="button"
+                  disabled={deletingId === a.id}
+                  onClick={() => void handleDelete(a.id, a.label)}
+                  aria-label={`Delete ${a.label} address`}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-[11px] font-bold text-[#DC2626] transition hover:bg-[#FEE2E2] disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{deletingId === a.id ? 'Deleting...' : 'Delete'}</span>
+                </button>
+              </div>
             </div>
             <p className="mt-2 text-sm text-[#344054]">{a.line1}</p>
             <p className="text-xs text-[#667085]">
