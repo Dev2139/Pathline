@@ -210,6 +210,26 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((value) => value === 'true'),
+    CLOUDINARY_CLOUD_NAME: z.string().trim().default(''),
+    CLOUDINARY_API_KEY: z.string().trim().default(''),
+    CLOUDINARY_API_SECRET: z.string().trim().default(''),
+    CLOUDINARY_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    CLOUDINARY_ROOT_FOLDER: z.string().trim().default('pathline'),
+    CLOUDINARY_ENVIRONMENT: z
+      .enum(['production', 'staging', 'development'])
+      .default('production'),
+    MEDIA_IMAGE_FORMAT: z.enum(['webp']).default('webp'),
+    MEDIA_IMAGE_QUALITY: z.coerce.number().int().min(40).max(100).default(85),
+    MEDIA_DOCUMENT_IMAGE_LOSSLESS: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    MEDIA_MAX_IMAGE_SIZE_MB: z.coerce.number().int().min(1).max(25).default(10),
+    MEDIA_MAX_PDF_SIZE_MB: z.coerce.number().int().min(1).max(50).default(25),
+    MEDIA_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(300),
     CORS_ORIGINS: z
       .string()
       .default(
