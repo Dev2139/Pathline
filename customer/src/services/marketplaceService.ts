@@ -1304,4 +1304,60 @@ export const marketplaceService = {
   async getSupportTickets(): Promise<SupportTicket[]> {
     return customerApiClient.get<SupportTicket[]>('/customer/tickets');
   },
+
+  async createPatient(payload: {
+    fullName: string;
+    relationship:
+      | 'Spouse'
+      | 'Father'
+      | 'Mother'
+      | 'Son'
+      | 'Daughter'
+      | 'Brother'
+      | 'Sister'
+      | 'Grandfather'
+      | 'Grandmother'
+      | 'Other';
+    dateOfBirth: string;
+    gender: 'Male' | 'Female' | 'Other';
+    phone?: string;
+    consentConfirmed: true;
+  }) {
+    return customerApiClient.post('/customer/patients', payload);
+  },
+
+  async createAddress(payload: {
+    label: 'Home' | 'Office' | 'Other';
+    houseNumber: string;
+    buildingName?: string;
+    street: string;
+    area: string;
+    landmark?: string;
+    pincode: string;
+  }) {
+    return customerApiClient.post('/customer/addresses', payload);
+  },
+
+  async submitCustomerReview(payload: {
+    bookingId: string;
+    displayName: string;
+    rating: number;
+    comment: string;
+    reviewTarget: 'PLATFORM' | 'COLLECTION' | 'LABORATORY';
+    consentToPublicDisplay: boolean;
+  }) {
+    return customerApiClient.post('/customer/reviews', payload);
+  },
+
+  async submitCustomerEnquiry(payload: {
+    fullName: string;
+    email: string;
+    mobile: string;
+    city: string;
+    enquiryType: string;
+    subject: string;
+    message: string;
+  }): Promise<{ referenceNumber: string; status: string }> {
+    return customerApiClient.post('/website/contact', payload);
+  },
 };

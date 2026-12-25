@@ -178,7 +178,7 @@ export const AccountLayout: React.FC<{
           <button
             type="button"
             onClick={() => navigate('/packages')}
-            className="hidden items-center gap-1.5 rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] sm:inline-flex"
+            className="hidden items-center gap-1.5 rounded-xl bg-[#047857] px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#065F46] sm:inline-flex"
           >
             <PlusCircle className="h-3.5 w-3.5" /> Book Package
           </button>
