@@ -850,7 +850,7 @@ export const marketplaceService = {
     identifier: string;
     code: string;
     rememberMe: boolean;
-  }): Promise<{ user: UnifiedAuthUser; accessToken: string }> {
+  }): Promise<{ user: AuthUserSummary; accessToken: string }> {
     return customerApiClient.post('/auth/otp-login/verify', payload);
   },
 
