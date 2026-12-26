@@ -15,13 +15,15 @@ export const collectionRoute = {
 
 export function usesDedicatedCollection(booking: IBooking) {
   return (
-    process.env.DEDICATED_COLLECTION_ENABLED !== 'false' &&
+    process.env.DEDICATED_COLLECTION_ENABLED === 'true' &&
     String(booking.customerId) === collectionRoute.customer &&
     booking.collectionMethod === 'HOME'
   );
 }
 
-// Called inside the booking transaction so retries cannot reserve the agent twice.
+// Called inside the booking transaction. Never blocks customer checkout if no
+// dedicated agent is currently online; leaves the booking unassigned in
+// CONFIRMED + acceptanceStatus=PENDING for dynamic PIN-code-based broadcast.
 export async function routeCollection(booking: IBooking, session: ClientSession) {
   if (!usesDedicatedCollection(booking)) return;
   if (
@@ -29,7 +31,7 @@ export async function routeCollection(booking: IBooking, session: ClientSession)
     booking.assignedAgentId ||
     booking.acceptanceStatus !== 'PENDING'
   ) {
-    throw new AppError('Collection is no longer pending.', 409, 'INVALID_STAGE');
+    return;
   }
   const admin = await UserModel.exists({
     _id: collectionRoute.admin,
@@ -44,17 +46,13 @@ export async function routeCollection(booking: IBooking, session: ClientSession)
     .select('collectionAgentId phone')
     .session(session)
     .lean();
-  const unavailable = new AppError(
-    'Your assigned collection team is unavailable. Please contact support.',
-    409,
-    'COLLECTION_TEAM_UNAVAILABLE',
-  );
   if (
     !admin ||
     !user ||
     (user.collectionAgentId && String(user.collectionAgentId) !== collectionRoute.agent)
-  )
-    throw unavailable;
+  ) {
+    return;
+  }
   const agent = await CollectionAgentModel.findOneAndUpdate(
     {
       _id: collectionRoute.agent,
@@ -68,7 +66,7 @@ export async function routeCollection(booking: IBooking, session: ClientSession)
     { $inc: { activeAssignments: 1 } },
     { session },
   );
-  if (!agent) throw unavailable;
+  if (!agent) return;
   booking.managingAdminId = new mongoose.Types.ObjectId(collectionRoute.admin);
   booking.dedicatedAgentUserId = user._id;
   booking.assignedAgentId = agent._id;
@@ -89,30 +87,81 @@ export async function notifyCollectionTeam(
     IBooking,
     | 'dedicatedAgentUserId'
     | 'managingAdminId'
+    | 'assignedAgentId'
     | 'bookingNumber'
     | '_id'
     | 'appointmentDate'
     | 'appointmentSlot'
+    | 'pincode'
+    | 'city'
+    | 'collectionMethod'
   >,
 ) {
-  if (!booking.dedicatedAgentUserId || !booking.managingAdminId) return;
-  const notice = {
-    type: 'COLLECTION_ASSIGNED',
-    title: 'Collection assigned: ' + booking.bookingNumber,
-    message: booking.appointmentDate + ' ' + booking.appointmentSlot,
-    entityType: 'Booking',
-    entityId: String(booking._id),
-  };
-  await Promise.all([
-    dispatchNotification({
-      ...notice,
-      recipientPortalScope: 'agent',
-      recipientUserId: booking.dedicatedAgentUserId,
-    }),
-    dispatchNotification({
-      ...notice,
+  // Case 1: Dedicated agent assigned — notify assigned agent + managing admin.
+  if (booking.dedicatedAgentUserId && booking.managingAdminId) {
+    const notice = {
+      type: 'COLLECTION_ASSIGNED',
+      title: 'Collection assigned: ' + booking.bookingNumber,
+      message: booking.appointmentDate + ' ' + booking.appointmentSlot,
+      entityType: 'Booking',
+      entityId: String(booking._id),
+    };
+    await Promise.all([
+      dispatchNotification({
+        ...notice,
+        recipientPortalScope: 'agent',
+        recipientUserId: booking.dedicatedAgentUserId,
+      }),
+      dispatchNotification({
+        ...notice,
+        recipientPortalScope: 'admin',
+        recipientUserId: booking.managingAdminId,
+      }),
+    ]);
+    return;
+  }
+
+  // Case 2: Unassigned HOME collection — broadcast persistently to every
+  // approved active collection agent covering the exact normalized 6-digit PIN.
+  if (booking.assignedAgentId || booking.collectionMethod === 'LAB_VISIT') return;
+  const normalizedPin = String(booking.pincode ?? '').replace(/\D/g, '').slice(0, 6);
+  if (!/^[1-9]\d{5}$/.test(normalizedPin)) return;
+
+  const eligibleAgents = await CollectionAgentModel.find({
+    approvalStatus: 'APPROVED',
+    kycVerified: { $ne: false },
+    pincodes: normalizedPin,
+    userId: { $ne: null },
+  })
+    .select('userId')
+    .limit(50)
+    .lean();
+
+  if (eligibleAgents.length > 0) {
+    await Promise.all(
+      eligibleAgents
+        .filter((ag) => ag.userId)
+        .map((ag) =>
+          dispatchNotification({
+            recipientPortalScope: 'agent',
+            recipientUserId: ag.userId!,
+            type: 'NEW_COLLECTION_REQUEST',
+            title: 'New Sample Collection Request',
+            message: `Available in ${booking.city ? `${booking.city} — ` : ''}${normalizedPin} (${booking.appointmentDate} ${booking.appointmentSlot}).`,
+            entityType: 'Booking',
+            entityId: String(booking._id),
+          }),
+        ),
+    );
+  } else if (booking.managingAdminId) {
+    await dispatchNotification({
       recipientPortalScope: 'admin',
       recipientUserId: booking.managingAdminId,
-    }),
-  ]);
+      type: 'MANUAL_ASSIGNMENT_REQUIRED',
+      title: `Manual assignment needed: ${booking.bookingNumber}`,
+      message: `No approved collection agent currently covers PIN ${normalizedPin} (${booking.appointmentDate} ${booking.appointmentSlot}).`,
+      entityType: 'Booking',
+      entityId: String(booking._id),
+    });
+  }
 }
