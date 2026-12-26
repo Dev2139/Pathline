@@ -1,6 +1,8 @@
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronRight, FlaskConical, Home, Package, Star } from 'lucide-react';
+import { ArrowRight, ChevronRight, FlaskConical, Home, Package, Search, Star, X } from 'lucide-react';
 import type { DiagnosticTest, HealthPackage } from '../../types/marketplace';
+import { useCategories } from '../../hooks/useMarketplace';
 import { formatInr, formatTurnaround } from '../../utils/format';
 import { PackageCard } from '../packages/PackageCard';
 
@@ -38,7 +40,7 @@ function TestOffer({ test }: { test: DiagnosticTest }) {
           Know More
         </Link>
         <Link
-          className="rounded-lg bg-[#FDEC00] px-3 py-2 hover:bg-amber-400"
+          className="rounded-lg bg-[#F97316] px-3 py-2 text-white transition hover:bg-[#EA580C]"
           to={'/booking?testId=' + test.id + '&memberCount=1'}
         >
           Book Now
@@ -62,10 +64,75 @@ export function CatalogueMenu({
   const lab = kind === 'tests';
   const rows = lab ? tests : packages;
   const Icon = lab ? FlaskConical : Package;
+  const { data: allCategories = [] } = useCategories();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
+
+  useEffect(() => {
+    setSearchQuery('');
+    setSelectedCategory('ALL');
+  }, [kind]);
+
+  const categoryOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of rows) {
+      if (item.categorySlug) {
+        counts.set(item.categorySlug, (counts.get(item.categorySlug) ?? 0) + 1);
+      }
+    }
+    const merged = new Map<string, { slug: string; name: string; count: number }>();
+    for (const cat of allCategories) {
+      if (!merged.has(cat.slug)) {
+        merged.set(cat.slug, {
+          slug: cat.slug,
+          name: cat.name,
+          count: counts.get(cat.slug) ?? 0,
+        });
+      }
+    }
+    for (const [slug, count] of counts.entries()) {
+      if (!merged.has(slug)) {
+        merged.set(slug, {
+          slug,
+          name: slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+          count,
+        });
+      }
+    }
+    return Array.from(merged.values()).sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+    );
+  }, [allCategories, rows]);
+
+  const filteredRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return rows.filter((item) => {
+      if (selectedCategory !== 'ALL' && item.categorySlug !== selectedCategory) {
+        return false;
+      }
+      if (q) {
+        const extra = lab
+          ? [
+              (item as DiagnosticTest).shortName,
+              (item as DiagnosticTest).code,
+              (item as DiagnosticTest).sampleType,
+            ]
+          : (item as HealthPackage).includedTests ?? [];
+        const hay = [item.name, item.categorySlug, ...extra]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [rows, selectedCategory, searchQuery, lab]);
+
   return (
     <div className="absolute inset-x-10 top-full z-40 mx-auto max-w-[1280px]">
       <section className="max-h-[calc(100dvh-150px)] overflow-y-auto overscroll-contain rounded-2xl border border-[#E8E3D7] bg-white text-[#101828] shadow-2xl">
-        <div className="flex items-center gap-3 border-b px-6 py-4 text-sm font-bold tracking-wide">
+        <div className="flex flex-wrap items-center gap-3 border-b px-6 py-4 text-sm font-bold tracking-wide">
           {lab ? 'POPULAR TESTS' : 'HEALTH PACKAGES'}
           <span className="rounded-full bg-[#FFF2BC] px-2.5 py-1 text-[10px] text-[#865700]">
             RECOMMENDED
@@ -80,29 +147,93 @@ export function CatalogueMenu({
         {!rows.length ? (
           <p className="p-6 text-sm">{loading ? 'Loading catalogue...' : 'No items available.'}</p>
         ) : (
-          <div className={lab ? 'grid grid-cols-[72%_28%]' : 'grid grid-cols-[28%_72%]'}>
+          <div className={lab ? 'grid grid-cols-[72%_28%]' : 'grid grid-cols-[32%_68%]'}>
             <div className="min-w-0 p-5">
-              <h3 className="mb-4 font-bold">
-                All {lab ? 'Popular Tests' : 'Health Packages'} ({rows.length})
-              </h3>
-              <div
-                className={
-                  'grid max-h-[min(440px,55dvh)] gap-2 overflow-y-auto overscroll-contain p-1 ' +
-                  (lab ? 'grid-cols-3' : '')
-                }
-              >
-                {rows.map((item) => (
-                  <Link
-                    key={item.id}
-                    to={(lab ? '/tests/' : '/health-packages/') + item.slug}
-                    className="flex min-w-0 items-center gap-2 rounded-xl border border-[#EBE8DF] p-3 text-xs font-semibold transition hover:border-amber-300 hover:bg-[#FFF8DA] focus-visible:bg-[#FFF8DA] focus-visible:ring-2 focus-visible:ring-amber-400"
-                  >
-                    <Icon size={17} className="shrink-0 text-[#946200]" />
-                    <span className="min-w-0 break-words">{item.name}</span>
-                    <ChevronRight size={15} className="ml-auto shrink-0 text-slate-400" />
-                  </Link>
-                ))}
+              {/* Search & Category filter controls */}
+              <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search
+                    size={14}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={lab ? 'Search tests...' : 'Search packages...'}
+                    className="h-9 w-full rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] pl-8 pr-7 text-xs font-medium text-[#101828] outline-none transition focus:border-[#FDEC00] focus:ring-2 focus:ring-[#FDEC00]/30"
+                  />
+                  {searchQuery ? (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    >
+                      <X size={13} />
+                    </button>
+                  ) : null}
+                </div>
+                <select
+                  aria-label={lab ? 'Filter tests by category' : 'Filter packages by category'}
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="h-9 shrink-0 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-semibold text-[#101828] outline-none focus:border-[#FDEC00]"
+                >
+                  <option value="ALL">All Categories ({rows.length})</option>
+                  {categoryOptions.map((cat) => (
+                    <option key={cat.slug} value={cat.slug}>
+                      {cat.name} ({cat.count})
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-[#101828]">
+                  {selectedCategory === 'ALL'
+                    ? `All ${lab ? 'Popular Tests' : 'Health Packages'}`
+                    : categoryOptions.find((c) => c.slug === selectedCategory)?.name ?? 'Filtered'}{' '}
+                  ({filteredRows.length})
+                </h3>
+                {(selectedCategory !== 'ALL' || searchQuery) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory('ALL');
+                      setSearchQuery('');
+                    }}
+                    className="text-[11px] font-bold text-[#F97316] hover:underline"
+                  >
+                    Clear filters
+                  </button>
+                ) : null}
+              </div>
+
+              {filteredRows.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#E4E7EC] bg-[#FFFCF2] p-6 text-center text-xs text-slate-500">
+                  No {lab ? 'tests' : 'packages'} matched your search or category.
+                </div>
+              ) : (
+                <div
+                  className={
+                    'grid max-h-[min(390px,50dvh)] gap-2 overflow-y-auto overscroll-contain p-1 ' +
+                    (lab ? 'grid-cols-3' : '')
+                  }
+                >
+                  {filteredRows.map((item) => (
+                    <Link
+                      key={item.id}
+                      to={(lab ? '/tests/' : '/health-packages/') + item.slug}
+                      className="flex min-w-0 items-center gap-2 rounded-xl border border-[#EBE8DF] p-3 text-xs font-semibold transition hover:border-amber-300 hover:bg-[#FFF8DA] focus-visible:bg-[#FFF8DA] focus-visible:ring-2 focus-visible:ring-amber-400"
+                    >
+                      <Icon size={17} className="shrink-0 text-[#946200]" />
+                      <span className="min-w-0 break-words">{item.name}</span>
+                      <ChevronRight size={15} className="ml-auto shrink-0 text-slate-400" />
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
             <aside className="border-l bg-[#FFFCF5] p-4">
               <h3 className="mb-3 flex items-center gap-2 text-xs font-bold tracking-wide">
