@@ -143,8 +143,8 @@ export const ExplorePackagesSection: React.FC = () => {
               overall health.
             </p>
             <div className="relative mt-4">
-              <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FDEC00] px-4 text-[12px] font-extrabold text-[#101828] shadow-[0_6px_16px_rgba(255,199,0,0.35)] transition group-hover:bg-[#FFD000]">
-                Explore Packages <ArrowRight className="h-3.5 w-3.5" />
+              <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FDEC00] px-4 text-[12px] font-extrabold text-[#101828] shadow-[0_6px_16px_rgba(255,199,0,0.35)]">
+                Trusted Preventive Care
               </span>
             </div>
           </Link>
@@ -355,8 +355,8 @@ export const ExplorePackagesSection: React.FC = () => {
                 </ul>
               </div>
               <div className="relative mt-8 flex flex-wrap items-center gap-4">
-                <span className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#FDEC00] px-5 text-sm font-extrabold text-[#101828] shadow-[0_8px_20px_rgba(255,199,0,0.35)] transition group-hover:bg-[#FFD000]">
-                  Explore Packages <ArrowRight className="h-4 w-4" />
+                <span className="inline-flex h-11 items-center rounded-xl bg-[#FDEC00] px-5 text-sm font-extrabold text-[#101828] shadow-[0_8px_20px_rgba(255,199,0,0.35)]">
+                  Trusted Preventive Care
                 </span>
                 {startingPricePaise !== undefined ? (
                   <span className="text-[12px] leading-tight text-white/85">
