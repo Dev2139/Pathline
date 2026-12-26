@@ -29,6 +29,7 @@ import { EmptyState, YellowButton } from '../components/ui/Primitives';
 import { CheckoutProgressStepper } from '../components/checkout/CheckoutProgressStepper';
 import { CheckoutCatalogCard } from '../components/checkout/CheckoutCatalogCard';
 import { CheckoutOrderSummary } from '../components/checkout/CheckoutOrderSummary';
+import { PinMismatchModal } from '../components/checkout/PinMismatchModal';
 import { useAuthStore } from '../stores/authStore';
 import { useCartStore } from '../stores/cartStore';
 import { useLocationStore } from '../stores/locationStore';
@@ -127,6 +128,70 @@ export const CheckoutPage: React.FC = () => {
   });
   const cashfreeAvailable = Boolean(cashfreeConfig?.available ?? cashfreeConfig?.configured);
 
+  const { data: customerProfile } = useQuery({
+    queryKey: ['customer-profile-checkout', isAuthenticated],
+    queryFn: () => marketplaceService.getCustomerProfile(),
+    enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  // Editable collection contact details (separate from registered account & clinical patients)
+  const [contactEdited, setContactEdited] = useState(false);
+  const [collectionContact, setCollectionContact] = useState({
+    fullName: '',
+    gender: 'Prefer not to disclose' as 'Male' | 'Female' | 'Other' | 'Prefer not to disclose',
+    mobileNumber: '',
+    alternateMobileNumber: '',
+    email: '',
+    relationshipToPatient: 'Self' as 'Self' | 'Spouse' | 'Parent' | 'Child' | 'Guardian' | 'Other',
+  });
+
+  useEffect(() => {
+    if (!customerProfile || contactEdited) return;
+    setCollectionContact((prev) => ({
+      ...prev,
+      fullName: prev.fullName || customerProfile.fullName || '',
+      gender:
+        prev.gender !== 'Prefer not to disclose'
+          ? prev.gender
+          : customerProfile.gender === 'Male' ||
+              customerProfile.gender === 'Female' ||
+              customerProfile.gender === 'Other'
+            ? customerProfile.gender
+            : 'Prefer not to disclose',
+      mobileNumber: prev.mobileNumber || customerProfile.phone || '',
+      email: prev.email || customerProfile.email || '',
+    }));
+  }, [customerProfile, contactEdited]);
+
+  const applyProfileToContact = () => {
+    if (!customerProfile) return;
+    setCollectionContact({
+      fullName: customerProfile.fullName || '',
+      gender:
+        customerProfile.gender === 'Male' ||
+        customerProfile.gender === 'Female' ||
+        customerProfile.gender === 'Other'
+          ? customerProfile.gender
+          : 'Prefer not to disclose',
+      mobileNumber: customerProfile.phone || '',
+      alternateMobileNumber: '',
+      email: customerProfile.email || '',
+      relationshipToPatient: 'Self',
+    });
+    setContactEdited(false);
+    toast.success('Contact details populated from your profile.');
+  };
+
+  // Explicit PIN code mismatch confirmation state
+  const [pendingMismatchAddress, setPendingMismatchAddress] = useState<{
+    _id: string;
+    city: string;
+    state?: string;
+    area?: string;
+    pincode: string;
+  } | null>(null);
+
   // Family Member & Address Inline Forms
   const [showAddPatient, setShowAddPatient] = useState(false);
   const [newPatient, setNewPatient] = useState({
@@ -187,24 +252,55 @@ export const CheckoutPage: React.FC = () => {
     [addresses, selectedAddressId],
   );
 
-  // Sync selected address city/PIN with global header location store
-  useEffect(() => {
-    if (!activeAddress?.pincode || !activeAddress?.city) return;
-    if (
-      selectedLocation?.pincode === activeAddress.pincode &&
-      selectedLocation?.cityName === activeAddress.city
-    ) {
+  // Check if selected collection address differs from the explicitly chosen global header location
+  const headerPinMismatch = Boolean(
+    selectedLocation?.pincode &&
+      activeAddress?.pincode &&
+      selectedLocation.pincode !== activeAddress.pincode,
+  );
+
+  const handleSelectAddressWithCheck = (addr: {
+    _id: string;
+    city: string;
+    state?: string;
+    area?: string;
+    pincode: string;
+  }) => {
+    if (selectedLocation?.pincode && selectedLocation.pincode !== addr.pincode) {
+      setPendingMismatchAddress(addr);
       return;
     }
+    setSelectedAddressId(addr._id);
+  };
+
+  const confirmUseNewLocation = () => {
+    if (!pendingMismatchAddress) return;
+    const addr = pendingMismatchAddress;
+    setSelectedAddressId(addr._id);
+    setSelectedSlotId('');
     setSelectedLocation({
-      cityId: selectedLocation?.cityId ?? activeAddress.city.toLowerCase().replace(/\s+/g, '-'),
-      cityName: activeAddress.city,
-      state: activeAddress.state || selectedLocation?.state || '',
-      pincode: activeAddress.pincode,
-      locality: activeAddress.area || activeAddress.city,
+      cityId: addr.city.toLowerCase().replace(/\s+/g, '-'),
+      cityName: addr.city,
+      state: addr.state || selectedLocation?.state || '',
+      pincode: addr.pincode,
+      locality: addr.area || addr.city,
       serviceabilityStatus: 'available',
     });
-  }, [activeAddress, selectedLocation, setSelectedLocation]);
+    setPendingMismatchAddress(null);
+    toast.success(`Location updated to ${addr.city} — ${addr.pincode}. Please select a collection slot.`);
+  };
+
+  const confirmKeepCurrentLocation = () => {
+    setPendingMismatchAddress(null);
+    if (selectedLocation?.pincode) {
+      setNewAddress((prev) => ({
+        ...prev,
+        pincode: selectedLocation.pincode ?? '',
+        area: selectedLocation.locality ?? '',
+      }));
+      setShowAddAddress(true);
+    }
+  };
 
   // Server validation + per-patient overlap detection
   useEffect(() => {
@@ -324,9 +420,19 @@ export const CheckoutPage: React.FC = () => {
         pincode: newAddress.pincode.trim(),
       });
       await refetchAddresses();
-      setSelectedAddressId(created._id);
       setShowAddAddress(false);
-      toast.success(`Address in ${created.city} saved`);
+      if (selectedLocation?.pincode && selectedLocation.pincode !== created.pincode) {
+        setPendingMismatchAddress({
+          _id: created._id,
+          city: created.city,
+          state: created.state,
+          area: created.area,
+          pincode: created.pincode,
+        });
+      } else {
+        setSelectedAddressId(created._id);
+        toast.success(`Address in ${created.city} saved`);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to save address');
     }
@@ -810,14 +916,182 @@ export const CheckoutPage: React.FC = () => {
                   {/* STEP 2 — ADDRESS & COLLECTION SLOT */}
                   {step === 1 ? (
                     <div className="space-y-4">
-                      {/* Saved Addresses */}
+                      {headerPinMismatch && selectedLocation && activeAddress ? (
+                        <div className="flex flex-col gap-2.5 rounded-2xl border border-[#FCD34D] bg-[#FFFBEB] p-4 text-xs text-[#92400E] sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-start gap-2">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+                            <div>
+                              <p className="font-bold">Collection location differs from header</p>
+                              <p className="mt-0.5">
+                                Header is set to{' '}
+                                <strong>
+                                  {selectedLocation.cityName} — {selectedLocation.pincode}
+                                </strong>
+                                , while the selected address is in{' '}
+                                <strong>
+                                  {activeAddress.city} — {activeAddress.pincode}
+                                </strong>
+                                .
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPendingMismatchAddress(activeAddress)}
+                            className="shrink-0 rounded-xl bg-[#047857] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#065F46]"
+                          >
+                            Resolve Location
+                          </button>
+                        </div>
+                      ) : null}
+
+                      {/* Group A: Editable Collection Contact Details */}
+                      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h2 className="text-base font-extrabold text-[#0F172A]">
+                              Collection Contact Details
+                            </h2>
+                            <p className="text-[11px] text-[#64748B]">
+                              Person coordinating sample collection at the address. Editing here
+                              will not change your account profile or patient records.
+                            </p>
+                          </div>
+                          {customerProfile ? (
+                            <button
+                              type="button"
+                              onClick={applyProfileToContact}
+                              className="rounded-xl border border-[#047857] bg-[#ECFDF5] px-3 py-1.5 text-[11px] font-bold text-[#047857] hover:bg-[#D1FAE5]"
+                            >
+                              Use my profile details
+                            </button>
+                          ) : null}
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
+                              Full Name *
+                            </label>
+                            <input
+                              required
+                              value={collectionContact.fullName}
+                              onChange={(e) => {
+                                setContactEdited(true);
+                                setCollectionContact((c) => ({ ...c, fullName: e.target.value }));
+                              }}
+                              placeholder="Contact person name"
+                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
+                              Primary Mobile Number *
+                            </label>
+                            <input
+                              required
+                              inputMode="tel"
+                              value={collectionContact.mobileNumber}
+                              onChange={(e) => {
+                                setContactEdited(true);
+                                setCollectionContact((c) => ({
+                                  ...c,
+                                  mobileNumber: e.target.value,
+                                }));
+                              }}
+                              placeholder="10-digit mobile number"
+                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
+                              Alternate Mobile (Optional)
+                            </label>
+                            <input
+                              inputMode="tel"
+                              value={collectionContact.alternateMobileNumber}
+                              onChange={(e) => {
+                                setContactEdited(true);
+                                setCollectionContact((c) => ({
+                                  ...c,
+                                  alternateMobileNumber: e.target.value,
+                                }));
+                              }}
+                              placeholder="Backup contact number"
+                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
+                              Email Address (Optional)
+                            </label>
+                            <input
+                              type="email"
+                              value={collectionContact.email}
+                              onChange={(e) => {
+                                setContactEdited(true);
+                                setCollectionContact((c) => ({ ...c, email: e.target.value }));
+                              }}
+                              placeholder="name@example.com"
+                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
+                              Gender
+                            </label>
+                            <select
+                              value={collectionContact.gender}
+                              onChange={(e) => {
+                                setContactEdited(true);
+                                setCollectionContact((c) => ({
+                                  ...c,
+                                  gender: e.target.value as typeof collectionContact.gender,
+                                }));
+                              }}
+                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            >
+                              <option value="Prefer not to disclose">Prefer not to disclose</option>
+                              <option value="Male">Male</option>
+                              <option value="Female">Female</option>
+                              <option value="Other">Other</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
+                              Relationship to Patient
+                            </label>
+                            <select
+                              value={collectionContact.relationshipToPatient}
+                              onChange={(e) => {
+                                setContactEdited(true);
+                                setCollectionContact((c) => ({
+                                  ...c,
+                                  relationshipToPatient: e.target
+                                    .value as typeof collectionContact.relationshipToPatient,
+                                }));
+                              }}
+                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            >
+                              <option value="Self">Self</option>
+                              <option value="Spouse">Spouse</option>
+                              <option value="Parent">Parent</option>
+                              <option value="Child">Child</option>
+                              <option value="Guardian">Guardian</option>
+                              <option value="Other">Other</option>
+                            </select>
+                          </div>
+                        </div>
+                      </section>
+
+                      {/* Group B: Saved Addresses */}
                       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
                         <div className="mb-3 flex items-center justify-between gap-2">
                           <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0F172A]">
                             <MapPin className="h-4 w-4 text-[#047857]" /> Collection Address
                           </h2>
                           <span className="text-[11px] font-semibold text-[#64748B]">
-                            Synced with header location
+                            Verified against header PIN
                           </span>
                         </div>
 
@@ -828,7 +1102,7 @@ export const CheckoutPage: React.FC = () => {
                               <button
                                 key={addr._id}
                                 type="button"
-                                onClick={() => setSelectedAddressId(addr._id)}
+                                onClick={() => handleSelectAddressWithCheck(addr)}
                                 className={`relative rounded-xl border p-4 text-left text-xs transition ${
                                   selected
                                     ? 'border-[#047857] bg-[#ECFDF5]/60 ring-1 ring-[#047857]/25'
@@ -1000,7 +1274,31 @@ export const CheckoutPage: React.FC = () => {
                   {step === 2 ? (
                     <div className="space-y-4">
                       {/* Compact Review Cards */}
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-extrabold text-[#0F172A]">
+                              Collection Contact
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setStep(1)}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#047857] hover:underline"
+                            >
+                              <Edit3 className="h-3 w-3" /> Edit
+                            </button>
+                          </div>
+                          <p className="mt-1.5 text-xs font-bold text-[#0F172A]">
+                            {collectionContact.fullName || 'Not provided'}
+                          </p>
+                          <p className="text-xs text-[#475569]">
+                            {collectionContact.mobileNumber || 'No phone'}
+                          </p>
+                          <p className="text-[10px] text-[#64748B]">
+                            {collectionContact.relationshipToPatient}
+                          </p>
+                        </div>
+
                         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
                           <div className="flex items-center justify-between">
                             <p className="text-xs font-extrabold text-[#0F172A]">
@@ -1192,6 +1490,28 @@ export const CheckoutPage: React.FC = () => {
                   </div>
                 </aside>
               </div>
+
+              {/* PIN Code Mismatch Confirmation Modal */}
+              {pendingMismatchAddress && selectedLocation ? (
+                <PinMismatchModal
+                  open={Boolean(pendingMismatchAddress)}
+                  currentLocation={{
+                    city: selectedLocation.cityName,
+                    locality: selectedLocation.locality,
+                    state: selectedLocation.state,
+                    pincode: selectedLocation.pincode ?? '',
+                  }}
+                  newLocation={{
+                    city: pendingMismatchAddress.city,
+                    locality: pendingMismatchAddress.area,
+                    state: pendingMismatchAddress.state,
+                    pincode: pendingMismatchAddress.pincode,
+                  }}
+                  onUseNewLocation={confirmUseNewLocation}
+                  onKeepCurrentLocation={confirmKeepCurrentLocation}
+                  onClose={() => setPendingMismatchAddress(null)}
+                />
+              ) : null}
 
               {/* Add Address Modal */}
               {showAddAddress ? (

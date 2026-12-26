@@ -101,12 +101,12 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
     void queryClient.invalidateQueries({ queryKey: ['packages'] });
 
     if (cartItems.length > 0) {
-      toast.info(
-        `Location updated to ${nextLoc.cityName}. Please verify laboratory availability for your ${cartItems.length} cart item(s).`,
+      toast.success(
+        `Location updated to ${nextLoc.cityName}${nextLoc.locality && nextLoc.locality !== nextLoc.cityName ? `, ${nextLoc.locality}` : ''}.`,
       );
     } else {
       toast.success(
-        `Location set to ${nextLoc.cityName}${nextLoc.locality ? `, ${nextLoc.locality}` : ''}`,
+        `Location set to ${nextLoc.cityName}${nextLoc.locality && nextLoc.locality !== nextLoc.cityName ? `, ${nextLoc.locality}` : ''}`,
       );
     }
     onClose();
