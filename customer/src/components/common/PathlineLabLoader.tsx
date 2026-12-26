@@ -21,8 +21,8 @@ export const PathlineLabLoader: React.FC<PathlineLabLoaderProps> = ({
       aria-live="polite"
       aria-label="Loading Pathline Diagnostic Lab"
       className={`${
-        fullScreen ? 'fixed inset-0 z-[9999]' : 'min-h-[60vh] w-full'
-      } flex flex-col items-center justify-center bg-[#FFFCF2]/96 px-6 backdrop-blur-sm`}
+        fullScreen ? 'fixed inset-0 z-[99999]' : 'min-h-[60vh] w-full'
+      } flex flex-col items-center justify-center bg-[#FFFCF2] px-6`}
     >
       {/* Ambient brand glow */}
       <div
@@ -140,42 +140,39 @@ export const PathlineLabLoader: React.FC<PathlineLabLoaderProps> = ({
 export const RouteLoadingOverlay: React.FC = () => {
   const location = useLocation();
   const isFetching = useIsFetching();
-  const prevPathRef = useRef(location.pathname);
+  const prevPathRef = useRef<string | null>(null);
   const [transitioning, setTransitioning] = useState(true);
-  const [minElapsed, setMinElapsed] = useState(false);
+  const [sawReadyFrame, setSawReadyFrame] = useState(false);
 
   useEffect(() => {
-    const isInitialMount = prevPathRef.current === location.pathname && !minElapsed;
-    if (prevPathRef.current !== location.pathname || isInitialMount) {
+    if (prevPathRef.current !== location.pathname) {
       prevPathRef.current = location.pathname;
       setTransitioning(true);
-      setMinElapsed(false);
+      setSawReadyFrame(false);
 
-      const minTimer = window.setTimeout(() => {
-        setMinElapsed(true);
-      }, 120);
+      // Give React one animation frame so the new route mounts and kicks off its queries
+      const frame = window.requestAnimationFrame(() => {
+        setSawReadyFrame(true);
+      });
 
-      // Safety cap so slow optional endpoints/polls can never block the screen forever
+      // Emergency ceiling only so a dead network request can never lock the screen forever
       const maxTimer = window.setTimeout(() => {
         setTransitioning(false);
-        setMinElapsed(true);
-      }, 2500);
+        setSawReadyFrame(true);
+      }, 15000);
 
       return () => {
-        window.clearTimeout(minTimer);
+        window.cancelAnimationFrame(frame);
         window.clearTimeout(maxTimer);
       };
     }
   }, [location.pathname]);
 
   useEffect(() => {
-    if (transitioning && minElapsed && isFetching === 0) {
-      const settleTimer = window.setTimeout(() => {
-        setTransitioning(false);
-      }, 60);
-      return () => window.clearTimeout(settleTimer);
+    if (transitioning && sawReadyFrame && isFetching === 0) {
+      setTransitioning(false);
     }
-  }, [transitioning, minElapsed, isFetching]);
+  }, [transitioning, sawReadyFrame, isFetching]);
 
   if (!transitioning) return null;
   return <PathlineLabLoader message="Loading tests, packages & lab details…" />;

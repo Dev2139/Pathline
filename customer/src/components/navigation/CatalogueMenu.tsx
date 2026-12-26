@@ -132,63 +132,105 @@ export function CatalogueMenu({
   return (
     <div className="absolute inset-x-10 top-full z-40 mx-auto max-w-[1280px]">
       <section className="max-h-[calc(100dvh-150px)] overflow-y-auto overscroll-contain rounded-2xl border border-[#E8E3D7] bg-white text-[#101828] shadow-2xl">
-        <div className="flex flex-wrap items-center gap-3 border-b px-6 py-4 text-sm font-bold tracking-wide">
-          {lab ? 'POPULAR TESTS' : 'HEALTH PACKAGES'}
+        {/* Top bar: title + RECOMMENDED badge + Search input + View All link */}
+        <div className="flex flex-wrap items-center gap-3 border-b px-6 py-3.5 text-sm font-bold tracking-wide">
+          <span>{lab ? 'POPULAR TESTS' : 'HEALTH PACKAGES'}</span>
           <span className="rounded-full bg-[#FFF2BC] px-2.5 py-1 text-[10px] text-[#865700]">
             RECOMMENDED
           </span>
+
+          <div className="relative min-w-[220px] max-w-md flex-1">
+            <Search
+              size={14}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={lab ? 'Search tests...' : 'Search health packages...'}
+              className="h-9 w-full rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] pl-9 pr-8 text-xs font-medium normal-case tracking-normal text-[#101828] outline-none transition focus:border-[#FDEC00] focus:ring-2 focus:ring-[#FDEC00]/30"
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                <X size={13} />
+              </button>
+            ) : null}
+          </div>
+
           <Link
-            className="ml-auto flex items-center gap-1 text-xs text-[#946200] hover:underline"
+            className="ml-auto flex shrink-0 items-center gap-1 text-xs normal-case tracking-normal text-[#946200] hover:underline"
             to={'/' + kind}
           >
             View All {lab ? 'Lab Tests' : 'Health Packages'} <ArrowRight size={15} />
           </Link>
         </div>
+
         {!rows.length ? (
           <p className="p-6 text-sm">{loading ? 'Loading catalogue...' : 'No items available.'}</p>
         ) : (
-          <div className={lab ? 'grid grid-cols-[72%_28%]' : 'grid grid-cols-[32%_68%]'}>
-            <div className="min-w-0 p-5">
-              {/* Search & Category filter controls */}
-              <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="relative flex-1">
-                  <Search
-                    size={14}
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                  />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={lab ? 'Search tests...' : 'Search packages...'}
-                    className="h-9 w-full rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] pl-8 pr-7 text-xs font-medium text-[#101828] outline-none transition focus:border-[#FDEC00] focus:ring-2 focus:ring-[#FDEC00]/30"
-                  />
-                  {searchQuery ? (
-                    <button
-                      type="button"
-                      aria-label="Clear search"
-                      onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                    >
-                      <X size={13} />
-                    </button>
-                  ) : null}
-                </div>
-                <select
-                  aria-label={lab ? 'Filter tests by category' : 'Filter packages by category'}
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="h-9 shrink-0 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-semibold text-[#101828] outline-none focus:border-[#FDEC00]"
-                >
-                  <option value="ALL">All Categories ({rows.length})</option>
-                  {categoryOptions.map((cat) => (
-                    <option key={cat.slug} value={cat.slug}>
-                      {cat.name} ({cat.count})
-                    </option>
-                  ))}
-                </select>
+          <div className={lab ? 'grid grid-cols-[20%_52%_28%]' : 'grid grid-cols-[22%_28%_50%]'}>
+            {/* Column 1: Vertical Categories sidebar (matches /tests and /packages) */}
+            <div className="min-w-0 border-r bg-[#FFFCF2]/60 p-4">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-[#101828]">
+                  {lab ? 'Health Category' : 'Package Category'}
+                </h3>
+                {selectedCategory !== 'ALL' ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory('ALL')}
+                    className="text-[11px] font-bold text-[#F97316] hover:underline"
+                  >
+                    Clear
+                  </button>
+                ) : null}
               </div>
+              <div className="max-h-[min(420px,54dvh)] space-y-1 overflow-y-auto overscroll-contain pr-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('ALL')}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition ${
+                    selectedCategory === 'ALL'
+                      ? 'bg-[#FFF4C2] font-bold text-[#101828]'
+                      : 'font-medium text-[#344054] hover:bg-white'
+                  }`}
+                >
+                  <span className="truncate">All {lab ? 'Categories' : 'Packages'}</span>
+                  <span className="ml-2 shrink-0 text-[11px] tabular-nums text-[#667085]">
+                    {rows.length}
+                  </span>
+                </button>
+                {categoryOptions.map((cat) => {
+                  const active = selectedCategory === cat.slug;
+                  return (
+                    <button
+                      key={cat.slug}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.slug)}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition ${
+                        active
+                          ? 'bg-[#FFF4C2] font-bold text-[#101828]'
+                          : 'font-medium text-[#344054] hover:bg-white'
+                      }`}
+                    >
+                      <span className="truncate">{cat.name}</span>
+                      <span className="ml-2 shrink-0 text-[11px] tabular-nums text-[#667085]">
+                        {cat.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
+            {/* Column 2: Filtered Tests / Packages list */}
+            <div className="min-w-0 p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <h3 className="text-xs font-bold text-[#101828]">
                   {selectedCategory === 'ALL'
@@ -205,7 +247,7 @@ export function CatalogueMenu({
                     }}
                     className="text-[11px] font-bold text-[#F97316] hover:underline"
                   >
-                    Clear filters
+                    Reset
                   </button>
                 ) : null}
               </div>
@@ -217,8 +259,8 @@ export function CatalogueMenu({
               ) : (
                 <div
                   className={
-                    'grid max-h-[min(390px,50dvh)] gap-2 overflow-y-auto overscroll-contain p-1 ' +
-                    (lab ? 'grid-cols-3' : '')
+                    'grid max-h-[min(420px,54dvh)] gap-2 overflow-y-auto overscroll-contain p-0.5 ' +
+                    (lab ? 'grid-cols-2' : '')
                   }
                 >
                   {filteredRows.map((item) => (
@@ -227,20 +269,22 @@ export function CatalogueMenu({
                       to={(lab ? '/tests/' : '/health-packages/') + item.slug}
                       className="flex min-w-0 items-center gap-2 rounded-xl border border-[#EBE8DF] p-3 text-xs font-semibold transition hover:border-amber-300 hover:bg-[#FFF8DA] focus-visible:bg-[#FFF8DA] focus-visible:ring-2 focus-visible:ring-amber-400"
                     >
-                      <Icon size={17} className="shrink-0 text-[#946200]" />
+                      <Icon size={16} className="shrink-0 text-[#946200]" />
                       <span className="min-w-0 break-words">{item.name}</span>
-                      <ChevronRight size={15} className="ml-auto shrink-0 text-slate-400" />
+                      <ChevronRight size={14} className="ml-auto shrink-0 text-slate-400" />
                     </Link>
                   ))}
                 </div>
               )}
             </div>
+
+            {/* Column 3: Recommended cards */}
             <aside className="border-l bg-[#FFFCF5] p-4">
               <h3 className="mb-3 flex items-center gap-2 text-xs font-bold tracking-wide">
                 <Star size={16} fill="#FDEC00" color="#D49E00" />{' '}
                 {lab ? 'RECOMMENDED FOR YOU' : 'FEATURED RECOMMENDED PACKAGES'}
               </h3>
-              <div className={lab ? 'grid gap-3' : 'grid grid-cols-2 gap-4'}>
+              <div className={lab ? 'grid gap-3' : 'grid grid-cols-2 gap-3'}>
                 {lab
                   ? recommend(
                       tests.filter((t) => t.availableInLocation !== false),
