@@ -593,6 +593,17 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     >('/admin/rewards'),
   getSamples: () => opts.client.get<SampleRecord[]>('/admin/samples'),
   getReports: () => opts.client.get<ReportMetadataRecord[]>('/admin/reports'),
+  uploadReport: (payload: {
+    bookingNumber: string;
+    customerId?: string;
+    patientName?: string;
+    testName?: string;
+    fileName: string;
+    mimeType?: string;
+    fileDataUrl: string;
+    note?: string;
+  }) =>
+    opts.client.post<ReportMetadataRecord>('/admin/reports/upload', payload),
   getCatalogueCoverage:()=>opts.client.get<{states:string[];labs:LabRecord[];areas:Array<{state:string;cityName:string;district?:string;locality:string;pincode:string;isActive:boolean}>}>('/admin/catalogue/coverage'),
   getCompositionTests:()=>opts.client.get<TestRecord[]>('/admin/catalogue/tests?composition=true'),
   getTests: () => opts.client.get<TestRecord[]>('/admin/catalogue/tests'),

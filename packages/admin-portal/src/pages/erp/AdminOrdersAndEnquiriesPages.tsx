@@ -1703,8 +1703,181 @@ export const PrescriptionsAppointmentsPage: React.FC<{appointments?:boolean}> = 
 /* 4. PHI-Safe Upload Reports (PDF)                                        */
 /* -------------------------------------------------------------------------- */
 
+const AdminReportUploadForm: React.FC<{
+  onSuccess: () => void;
+  onCancel: () => void;
+}> = ({ onSuccess, onCancel }) => {
+  const { adminApi } = useAdminPortal();
+  const [bookingNumber, setBookingNumber] = useState('');
+  const [customerId, setCustomerId] = useState('');
+  const [patientName, setPatientName] = useState('');
+  const [testName, setTestName] = useState('');
+  const [note, setNote] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [mimeType, setMimeType] = useState('');
+  const [fileDataUrl, setFileDataUrl] = useState('');
+  const [fileSize, setFileSize] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error('Please upload a PDF or image smaller than 8 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setFileDataUrl(reader.result);
+        setFileName(file.name);
+        setMimeType(file.type || 'application/pdf');
+        setFileSize(file.size);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bookingNumber.trim()) {
+      toast.error('Enter the Order / Booking ID (e.g. PL-2026-89119D).');
+      return;
+    }
+    if (!fileDataUrl) {
+      toast.error('Select a report PDF or image file.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const created = await adminApi.uploadReport({
+        bookingNumber: bookingNumber.trim().toUpperCase(),
+        customerId: customerId.trim() || undefined,
+        patientName: patientName.trim() || undefined,
+        testName: testName.trim() || undefined,
+        fileName: fileName || 'report.pdf',
+        mimeType: mimeType || undefined,
+        fileDataUrl,
+        note: note.trim() || undefined,
+      });
+      toast.success(
+        `Report ${created.reportNumber} published for ${created.bookingNumber}!`,
+      );
+      onSuccess();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to upload report');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3.5 text-[#065F46]">
+        <p className="font-bold">Direct Admin Report Publishing</p>
+        <p className="mt-0.5 text-[11px]">
+          Upload the finalized PDF or image report for the booking. It will immediately publish to
+          the customer&apos;s <strong>My Reports</strong> portal and mark the order completed.
+        </p>
+      </div>
+
+      <div>
+        <label className="mb-1 block font-bold text-[#101828]">Order / Booking ID *</label>
+        <input
+          required
+          value={bookingNumber}
+          onChange={(e) => setBookingNumber(e.target.value)}
+          placeholder="e.g. PL-2026-89119D"
+          className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs font-mono uppercase focus:border-[#047857] focus:outline-none"
+        />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="mb-1 block font-bold text-[#101828]">Customer ID (Optional)</label>
+          <input
+            value={customerId}
+            onChange={(e) => setCustomerId(e.target.value)}
+            placeholder="Auto-filled from booking"
+            className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block font-bold text-[#101828]">Patient Name (Optional)</label>
+          <input
+            value={patientName}
+            onChange={(e) => setPatientName(e.target.value)}
+            placeholder="Auto-filled from booking"
+            className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="mb-1 block font-bold text-[#101828]">Test / Package Name (Optional)</label>
+        <input
+          value={testName}
+          onChange={(e) => setTestName(e.target.value)}
+          placeholder="e.g. Health Profile 2.0 (auto-filled if blank)"
+          className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label className="mb-1 block font-bold text-[#101828]">Report File (PDF or Image) *</label>
+        <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 text-center transition hover:border-[#047857]">
+          {fileName ? (
+            <div className="space-y-1">
+              <p className="font-bold text-[#047857]">{fileName}</p>
+              <p className="text-[11px] text-[#667085]">
+                {(fileSize / 1024).toFixed(1)} KB • Click to replace file
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <p className="font-bold text-[#101828]">Click to upload PDF, PNG, JPEG, or WebP</p>
+              <p className="text-[11px] text-[#667085]">Maximum file size: 8 MB</p>
+            </div>
+          )}
+          <input
+            type="file"
+            accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+        </label>
+      </div>
+
+      <div>
+        <label className="mb-1 block font-bold text-[#101828]">Notes (Optional)</label>
+        <textarea
+          rows={2}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Internal remark or report release note"
+          className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+        />
+      </div>
+
+      <div className="flex gap-2 pt-2">
+        <Button type="button" size="sm" variant="outline" className="flex-1" onClick={onCancel}>
+          Cancel
+        </Button>
+        <button
+          type="submit"
+          disabled={submitting || !fileDataUrl || !bookingNumber.trim()}
+          className="flex-1 rounded-xl bg-[#047857] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {submitting ? 'Publishing...' : 'Upload & Publish Report'}
+        </button>
+      </div>
+    </form>
+  );
+};
+
 export const ReportVaultErpPage: React.FC = () => {
   const { adminApi } = useAdminPortal();
+  const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
@@ -1964,34 +2137,20 @@ export const ReportVaultErpPage: React.FC = () => {
         ) : null}
       </div>
 
-      {/* Upload New Report PDF SideDrawer */}
+      {/* Upload New Report PDF / Image SideDrawer */}
       <SideDrawer
         open={uploadDrawerOpen}
         onClose={() => setUploadDrawerOpen(false)}
-        title="Upload New Report PDF"
+        title="Upload Report (PDF or Image)"
       >
-        <div className="space-y-4 text-xs">
-          <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-[#065F46]">
-            <p className="font-bold">PHI-Protected Clinical Publishing Workflow</p>
-            <p className="mt-1">
-              Finalized laboratory PDFs are uploaded, digitally signed, and published by the
-              assigned Partner Lab signatory to maintain chain-of-custody compliance.
-            </p>
-          </div>
-          <p className="text-[#475467]">
-            Once a partner lab uploads and approves a report in the Lab Portal, it automatically
-            appears here under <strong>Released Medical Reports</strong> with version tracking and
-            SMS delivery controls.
-          </p>
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-full"
-            onClick={() => setUploadDrawerOpen(false)}
-          >
-            Close
-          </Button>
-        </div>
+        <AdminReportUploadForm
+          onSuccess={() => {
+            setUploadDrawerOpen(false);
+            void qc.invalidateQueries({ queryKey: ['admin', 'reports'] });
+            void qc.invalidateQueries({ queryKey: ['admin', 'bookings'] });
+          }}
+          onCancel={() => setUploadDrawerOpen(false)}
+        />
       </SideDrawer>
 
       {/* Amend Report SideDrawer */}
@@ -2039,6 +2198,7 @@ export const ActivityLogsErpPage: React.FC = () => {
   const { adminApi, superAdminApi, user } = useAdminPortal();
   const isSuperAdmin = user.portalScope === 'super-admin';
 
+  const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [dateFilter, setDateFilter] = useState<'ALL' | 'TODAY' | 'WEEK' | 'MONTH'>('ALL');
   const [selectedLog, setSelectedLog] = useState<{

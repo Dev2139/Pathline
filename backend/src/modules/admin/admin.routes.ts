@@ -1473,6 +1473,140 @@ adminRouter.get('/samples', requirePermission('samples.read'), async (req, res, 
   }
 });
 
+adminRouter.post('/reports/upload', requirePermission('reports.metadata.read'), async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        bookingNumber: z.string().trim().min(3).max(60),
+        customerId: z.string().trim().max(80).optional(),
+        patientName: z.string().trim().max(120).optional(),
+        testName: z.string().trim().max(240).optional(),
+        fileName: z.string().trim().min(1).max(180),
+        mimeType: z
+          .enum(['application/pdf', 'image/png', 'image/jpeg', 'image/jpg', 'image/webp'])
+          .optional(),
+        fileDataUrl: z
+          .string()
+          .min(40)
+          .max(12_000_000)
+          .refine(
+            (val) =>
+              /^data:(application\/pdf|image\/(png|jpeg|jpg|webp));base64,/i.test(val),
+            { message: 'File must be a valid PDF, PNG, JPEG, or WebP document.' },
+          ),
+        note: z.string().trim().max(500).optional(),
+      })
+      .parse(req.body);
+
+    const bookingFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query), {
+      entityKind: 'BOOKING',
+    });
+    const booking = await BookingModel.findOne({
+      ...bookingFilter,
+      bookingNumber: body.bookingNumber.toUpperCase(),
+    });
+    if (!booking) {
+      throw new AppError(
+        `Booking "${body.bookingNumber}" not found in your authorized territory.`,
+        404,
+        'BOOKING_NOT_FOUND',
+      );
+    }
+
+    const base64Part = body.fileDataUrl.split(',')[1] ?? '';
+    const sizeBytes = Math.round((base64Part.length * 3) / 4);
+    const detectedMime =
+      body.mimeType ||
+      body.fileDataUrl.match(/^data:([^;]+);base64,/i)?.[1]?.toLowerCase() ||
+      'application/pdf';
+
+    const existingCount = await MedicalReportModel.countDocuments({
+      bookingNumber: booking.bookingNumber,
+    });
+    const version = existingCount + 1;
+    const reportNumber = `RPT-${new Date().getFullYear()}-${Math.random()
+      .toString(36)
+      .slice(2, 8)
+      .toUpperCase()}`;
+
+    const report = await MedicalReportModel.create({
+      reportNumber,
+      bookingId: booking._id,
+      bookingNumber: booking.bookingNumber,
+      customerId: booking.customerId,
+      laboratoryId: booking.laboratoryId,
+      laboratoryName: booking.laboratoryName || 'Pathline Diagnostics',
+      testName:
+        body.testName ||
+        (Array.isArray(booking.testsSummary) && booking.testsSummary.length > 0
+          ? booking.testsSummary.slice(0, 3).join(', ')
+          : 'Diagnostic Report'),
+      patientReference:
+        body.patientName ||
+        booking.patientName ||
+        body.customerId ||
+        String(booking.customerId ?? booking.bookingNumber),
+      status: 'PUBLISHED',
+      version,
+      storageKey: `admin-upload:${reportNumber}`,
+      encryptedPayload: body.fileDataUrl,
+      originalFileName: body.fileName,
+      mimeType: detectedMime,
+      sizeBytes,
+      publishedAt: new Date(),
+      uploadedBy: req.principal?.email || req.principal?.fullName || 'admin',
+      isApproved: true,
+    });
+
+    if (!['COMPLETED', 'CANCELLED'].includes(booking.status)) {
+      const fromStatus = booking.status;
+      booking.status = 'COMPLETED';
+      booking.statusHistory.push({
+        from: fromStatus,
+        to: 'COMPLETED',
+        actorId: req.principal?.userId ?? 'admin',
+        actorRole: 'ADMIN',
+        reason: `Report ${reportNumber} uploaded and published by admin${body.note ? ` — ${body.note}` : ''}`,
+        timestamp: new Date(),
+      });
+      await booking.save();
+    }
+
+    await recordAuditLog(req, {
+      action: 'ADMIN_REPORT_UPLOADED',
+      resourceType: 'MedicalReport',
+      resourceId: String(report._id),
+      summary: `Uploaded & published report ${reportNumber} (v${version}) for booking ${booking.bookingNumber}`,
+    });
+
+    emitSyncEvent('booking:updated', {
+      bookingNumber: booking.bookingNumber,
+      status: booking.status,
+    });
+
+    sendSuccess(
+      req,
+      res,
+      {
+        _id: report._id,
+        reportNumber: report.reportNumber,
+        bookingNumber: report.bookingNumber,
+        patientReference: report.patientReference,
+        testName: report.testName,
+        version: report.version,
+        status: report.status,
+        originalFileName: report.originalFileName,
+        mimeType: report.mimeType,
+        sizeBytes: report.sizeBytes,
+        publishedAt: report.publishedAt,
+      },
+      201,
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Operational report metadata ONLY (storageKey and encryptedPayload excluded by schema select:false)
 adminRouter.get('/reports', requirePermission('reports.metadata.read'), async (req, res, next) => {
   try {
