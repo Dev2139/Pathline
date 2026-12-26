@@ -1579,6 +1579,12 @@ adminRouter.post('/reports/upload', requirePermission('reports.metadata.read'), 
       summary: `Uploaded & published report ${reportNumber} (v${version}) for booking ${booking.bookingNumber}`,
     });
 
+    // Trigger REPORT_DELIVERY SMS to customer (non-blocking if provider rejects)
+    await NotificationEventHandler.onReportDelivered({
+      bookingId: booking._id,
+      reportId: report._id,
+    }).catch(() => undefined);
+
     emitSyncEvent('booking:updated', {
       bookingNumber: booking.bookingNumber,
       status: booking.status,
