@@ -128,7 +128,7 @@ export const DiseaseCategoryPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={openLocationModal}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E5DC] bg-[#FFFCF2] px-3 py-1 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700]"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E5DC] bg-[#FFFCF2] px-3 py-1 text-xs font-semibold text-[#101828] transition hover:border-[#FDEC00]"
                       >
                         <MapPin className="h-3.5 w-3.5 text-[#A16207]" />
                         <span>
@@ -143,7 +143,7 @@ export const DiseaseCategoryPage: React.FC = () => {
               </div>
               <Link
                 to="/tests"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#E7E5DC] bg-white px-4 py-2 text-xs font-bold text-[#101828] hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#E7E5DC] bg-white px-4 py-2 text-xs font-bold text-[#101828] hover:border-[#FDEC00] hover:bg-[#FFFBEB]"
               >
                 All Lab Tests <ArrowRight className="h-3.5 w-3.5" />
               </Link>
@@ -170,7 +170,7 @@ export const DiseaseCategoryPage: React.FC = () => {
                 return (
                   <article
                     key={test.id}
-                    className="flex h-full flex-col justify-between rounded-2xl border border-[#E7E5DC] bg-white p-5 transition hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-md"
+                    className="flex h-full flex-col justify-between rounded-2xl border border-[#E7E5DC] bg-white p-5 transition hover:-translate-y-0.5 hover:border-[#FDEC00] hover:shadow-md"
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -242,7 +242,7 @@ export const DiseaseCategoryPage: React.FC = () => {
                       <div className="mt-3.5 grid grid-cols-2 gap-2.5">
                         <Link
                           to={`/tests/${test.slug}`}
-                          className="inline-flex h-10 items-center justify-center rounded-xl border border-[#E7E5DC] bg-white px-3 text-xs font-bold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+                          className="inline-flex h-10 items-center justify-center rounded-xl border border-[#E7E5DC] bg-white px-3 text-xs font-bold text-[#101828] transition hover:border-[#FDEC00] hover:bg-[#FFFBEB]"
                         >
                           Know More
                         </Link>
@@ -250,7 +250,7 @@ export const DiseaseCategoryPage: React.FC = () => {
                           type="button"
                           disabled={unavailableHere}
                           onClick={() => navigate(`/booking?testId=${test.id}&memberCount=1`)}
-                          className="inline-flex h-10 items-center justify-center rounded-xl bg-[#FFC700] px-3 text-xs font-bold text-[#101828] transition hover:bg-[#FFD000] disabled:cursor-not-allowed disabled:opacity-45"
+                          className="inline-flex h-10 items-center justify-center rounded-xl bg-[#FDEC00] px-3 text-xs font-bold text-[#101828] transition hover:bg-[#FFD000] disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           Book Now
                         </button>

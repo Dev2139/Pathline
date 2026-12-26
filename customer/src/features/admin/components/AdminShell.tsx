@@ -18,7 +18,7 @@ export function AdminShell({
     <div className={`h-full bg-[#111827] text-[#E5E7EB] flex flex-col ${collapsed?"w-[68px]":"w-[232px]"} transition-all duration-200`}>
       <div className="h-14 px-3 flex items-center justify-between border-b border-[#1F2937]">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#FFCC00] text-[#111827] font-extrabold flex items-center justify-center shrink-0">+</div>
+          <div className="w-8 h-8 rounded-lg bg-[#FDEC00] text-[#111827] font-extrabold flex items-center justify-center shrink-0">+</div>
           {!collapsed && <div className="min-w-0"><div className="text-sm font-bold text-white leading-tight truncate">Pathline</div><div className="text-[10px] text-[#9CA3AF] truncate">{title}</div></div>}
         </div>
         <button className="hidden lg:inline-flex p-1.5 rounded hover:bg-[#1F2937] text-[#9CA3AF]" onClick={()=>setCollapsed(v=>!v)} aria-label="Toggle sidebar">
@@ -35,10 +35,10 @@ export function AdminShell({
                 const active = activeKey === item.key || activeKey.endsWith("/"+item.key) || (item.key.includes("/") && activeKey === item.key);
                 return (
                   <button key={item.key} onClick={()=>{ onSelect(item.key); setMobileOpen(false); }} title={item.label}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] ${active ? "bg-[#FFCC00] text-[#111827] font-semibold" : "text-[#D1D5DB] hover:bg-[#1F2937] hover:text-white"}`}>
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] ${active ? "bg-[#FDEC00] text-[#111827] font-semibold" : "text-[#D1D5DB] hover:bg-[#1F2937] hover:text-white"}`}>
                     <Icon size={16} className="shrink-0" />
                     {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}
-                    {!collapsed && typeof item.badge==="number" && item.badge>0 && <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${active?"bg-[#111827] text-[#FFCC00]":"bg-[#374151] text-[#F9FAFB]"}`}>{item.badge}</span>}
+                    {!collapsed && typeof item.badge==="number" && item.badge>0 && <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${active?"bg-[#111827] text-[#FDEC00]":"bg-[#374151] text-[#F9FAFB]"}`}>{item.badge}</span>}
                   </button>
                 );
               })}
@@ -64,7 +64,7 @@ export function AdminShell({
             <button className="lg:hidden p-2 rounded hover:bg-[#F3F4F6]" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Icons.Menu size={18}/></button>
             <div className="relative hidden md:block">
               <Icons.Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9CA3AF]"/>
-              <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search pages..." className="h-9 w-[260px] pl-8 pr-3 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#FFCC00]/40"/>
+              <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search pages..." className="h-9 w-[260px] pl-8 pr-3 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/40"/>
               {filtered && (
                 <div className="absolute top-full mt-1 w-full bg-white border border-[#E5E7EB] rounded-lg shadow-lg p-1 z-30">
                   {filtered.length? filtered.slice(0,8).map(i=> <button key={i.key} onClick={()=>{onSelect(i.key); setQuery("");}} className="w-full text-left px-2.5 py-2 text-[13px] rounded hover:bg-[#F9FAFB]">{i.label}</button>) : <div className="px-2.5 py-2 text-[12px] text-[#667085]">No match</div>}

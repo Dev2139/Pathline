@@ -13,7 +13,7 @@ function recommend<T extends { name: string; shortName?: string }>(rows: T[], pa
 function TestOffer({ test }: { test: DiagnosticTest }) {
   return (
     <article className="relative overflow-hidden rounded-2xl border border-[#EDDFB8] bg-white p-4 text-xs shadow-sm">
-      <span aria-hidden className="absolute -right-6 top-2 h-3 w-20 rotate-45 bg-[#FFC700]" />
+      <span aria-hidden className="absolute -right-6 top-2 h-3 w-20 rotate-45 bg-[#FDEC00]" />
       {test.parameterCount > 0 && (
         <strong className="text-[#946200]">
           {test.parameterCount} {test.parameterCount === 1 ? 'parameter' : 'parameters'}
@@ -38,7 +38,7 @@ function TestOffer({ test }: { test: DiagnosticTest }) {
           Know More
         </Link>
         <Link
-          className="rounded-lg bg-[#FFC700] px-3 py-2 hover:bg-amber-400"
+          className="rounded-lg bg-[#FDEC00] px-3 py-2 hover:bg-amber-400"
           to={'/booking?testId=' + test.id + '&memberCount=1'}
         >
           Book Now
@@ -106,7 +106,7 @@ export function CatalogueMenu({
             </div>
             <aside className="border-l bg-[#FFFCF5] p-4">
               <h3 className="mb-3 flex items-center gap-2 text-xs font-bold tracking-wide">
-                <Star size={16} fill="#FFC700" color="#D49E00" />{' '}
+                <Star size={16} fill="#FDEC00" color="#D49E00" />{' '}
                 {lab ? 'RECOMMENDED FOR YOU' : 'FEATURED RECOMMENDED PACKAGES'}
               </h3>
               <div className={lab ? 'grid gap-3' : 'grid grid-cols-2 gap-4'}>

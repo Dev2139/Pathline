@@ -79,7 +79,7 @@ export const LabStorefrontPage: React.FC = () => {
               {lab.rating !== null ? (
                 <div className="rounded-xl border border-[#E4E7EC] bg-[#FFF9E5] px-4 py-2 text-center">
                   <p className="flex items-center justify-center gap-1 text-lg font-extrabold text-[#101828]">
-                    <Star className="h-4 w-4 fill-[#FFCC00] text-[#FFCC00]" />
+                    <Star className="h-4 w-4 fill-[#FDEC00] text-[#FDEC00]" />
                     {lab.rating.toFixed(1)}
                   </p>
                   <p className="text-[11px] text-[#667085]">{lab.reviewCount} verified reviews</p>
@@ -107,7 +107,7 @@ export const LabStorefrontPage: React.FC = () => {
                 type="button"
                 onClick={() => setTab(item.id as typeof tab)}
                 className={`rounded-xl px-4 py-2 text-xs font-semibold ${
-                  tab === item.id ? 'bg-[#FFCC00] text-[#101828]' : 'bg-white text-[#344054]'
+                  tab === item.id ? 'bg-[#FDEC00] text-[#101828]' : 'bg-white text-[#344054]'
                 }`}
               >
                 {item.label}

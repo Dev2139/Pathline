@@ -188,7 +188,7 @@ export const CallbackModal: React.FC<CallbackModalProps> = ({ open, onClose }) =
                 type="checkbox"
                 checked={consent}
                 onChange={(e) => setConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#FFC700]"
+                className="mt-0.5 h-4 w-4 accent-[#FDEC00]"
               />
               <span>I consent to be contacted by Pathline Diagnostics regarding this callback request.</span>
             </label>

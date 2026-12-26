@@ -91,7 +91,7 @@ export const ComparePage: React.FC = () => {
                   <td className="p-4">
                     {row.rating !== null ? (
                       <span className="inline-flex items-center gap-1 font-bold text-[#101828]">
-                        <Star className="h-4 w-4 fill-[#FFCC00] text-[#FFCC00]" />
+                        <Star className="h-4 w-4 fill-[#FDEC00] text-[#FDEC00]" />
                         {row.rating.toFixed(1)}
                       </span>
                     ) : (

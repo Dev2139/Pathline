@@ -14,7 +14,7 @@ interface ProfessionalDetailsSectionProps {
 }
 
 const INPUT_CLASS =
-  'h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] transition-colors focus:border-[#FACC15] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25';
+  'h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] transition-colors focus:border-[#FDEC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/25';
 
 export function ProfessionalDetailsSection({
   values,

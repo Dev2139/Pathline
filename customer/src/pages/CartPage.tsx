@@ -121,7 +121,7 @@ export const CartPage: React.FC = () => {
             </div>
             <Link
               to="/packages"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E7E5DF] bg-white px-4 text-xs font-bold text-[#101828] hover:border-[#FFC700] hover:bg-[#FFF9E5]"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E7E5DF] bg-white px-4 text-xs font-bold text-[#101828] hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
             >
               <ShoppingBag className="h-3.5 w-3.5 text-[#B8860B]" /> Continue Browsing
             </Link>
@@ -263,7 +263,7 @@ export const CartPage: React.FC = () => {
                             onClick={() => updateItemCollectionMethod(item.id, 'HOME')}
                             className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold ${
                               item.collectionMethod !== 'LAB_VISIT'
-                                ? 'border-[#FFC700] bg-[#FFFBEB] text-[#101828]'
+                                ? 'border-[#FDEC00] bg-[#FFFBEB] text-[#101828]'
                                 : 'border-[#E7E5DF] bg-white text-[#667085]'
                             }`}
                           >
@@ -274,7 +274,7 @@ export const CartPage: React.FC = () => {
                             onClick={() => updateItemCollectionMethod(item.id, 'LAB_VISIT')}
                             className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold ${
                               item.collectionMethod === 'LAB_VISIT'
-                                ? 'border-[#FFC700] bg-[#FFFBEB] text-[#101828]'
+                                ? 'border-[#FDEC00] bg-[#FFFBEB] text-[#101828]'
                                 : 'border-[#E7E5DF] bg-white text-[#667085]'
                             }`}
                           >
@@ -312,7 +312,7 @@ export const CartPage: React.FC = () => {
                         value={couponInput}
                         onChange={(e) => setCouponInput(e.target.value)}
                         placeholder="Coupon (e.g. FIRSTCARE15)"
-                        className="h-10 w-full rounded-xl border border-[#E7E5DF] pl-8 pr-2 text-xs uppercase focus:border-[#FFC700] focus:outline-none"
+                        className="h-10 w-full rounded-xl border border-[#E7E5DF] pl-8 pr-2 text-xs uppercase focus:border-[#FDEC00] focus:outline-none"
                       />
                     </div>
                     <YellowButton type="submit" variant="outline" size="sm">

@@ -57,7 +57,7 @@ export const BrandMark: React.FC<{
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       }}
-      className={`inline-flex shrink-0 cursor-pointer items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700] rounded-lg ${className}`}
+      className={`inline-flex shrink-0 cursor-pointer items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDEC00] rounded-lg ${className}`}
     >
       <img
         src={PATHLINE_LOGO_URL}

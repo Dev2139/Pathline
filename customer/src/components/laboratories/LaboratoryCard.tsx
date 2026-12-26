@@ -7,7 +7,7 @@ import { StatusBadge } from '../ui/Primitives';
 
 export const LaboratoryCard: React.FC<{ lab: PartnerLab }> = ({ lab }) => {
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FACC15]">
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FDEC00]">
       <div className="relative h-40 w-full overflow-hidden bg-[#FFF9E5]">
         {lab.coverImageUrl ? (
           <img
@@ -19,7 +19,7 @@ export const LaboratoryCard: React.FC<{ lab: PartnerLab }> = ({ lab }) => {
         ) : null}
         {lab.rating !== null ? (
           <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-lg bg-[#101828]/90 px-2.5 py-1 text-xs font-bold text-white">
-            <Star className="h-3.5 w-3.5 fill-[#FFCC00] text-[#FFCC00]" />
+            <Star className="h-3.5 w-3.5 fill-[#FDEC00] text-[#FDEC00]" />
             {lab.rating.toFixed(1)}
             <span className="font-normal text-[#D0D5DD]">({lab.reviewCount})</span>
           </span>
@@ -74,7 +74,7 @@ export const LaboratoryCard: React.FC<{ lab: PartnerLab }> = ({ lab }) => {
 
           <Link
             to={`/labs/${lab.slug}`}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#FFCC00] px-4 text-xs font-bold text-[#101828] hover:bg-[#F5B800]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-[#FDEC00] px-4 text-xs font-bold text-[#101828] hover:bg-[#F5B800]"
           >
             <span>View Lab</span>
             <ArrowRight className="h-3.5 w-3.5" />

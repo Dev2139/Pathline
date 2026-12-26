@@ -40,7 +40,7 @@ export const TestInformationPage: React.FC = () => {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search test information..."
-              className="h-11 w-full rounded-xl border border-[#E4E7EC] bg-white pl-10 pr-3.5 text-sm outline-none focus:border-[#FFC700]"
+              className="h-11 w-full rounded-xl border border-[#E4E7EC] bg-white pl-10 pr-3.5 text-sm outline-none focus:border-[#FDEC00]"
             />
           </div>
         </div>
@@ -79,7 +79,7 @@ export const TestInformationPage: React.FC = () => {
                     <span className="text-sm font-bold text-[#101828]">₹{Math.round(t.pricePaise / 100)}</span>
                     <Link
                       to={`/tests/${t.slug}`}
-                      className="rounded-xl bg-[#FFC700] px-3.5 py-2 text-xs font-bold text-[#101828] hover:bg-[#EAB308]"
+                      className="rounded-xl bg-[#FDEC00] px-3.5 py-2 text-xs font-bold text-[#101828] hover:bg-[#FDEC00]"
                     >
                       Book This Test
                     </Link>

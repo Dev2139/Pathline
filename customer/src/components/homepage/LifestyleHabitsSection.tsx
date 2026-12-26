@@ -127,7 +127,7 @@ export function LifestyleHabitsSection({ packages }: { packages: HealthPackage[]
               type="button"
               onClick={() => scrollTrack('prev')}
               aria-label="Previous habit packages"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111827] shadow-xs transition-colors hover:border-[#FACC15] hover:bg-[#FEF3C7]"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111827] shadow-xs transition-colors hover:border-[#FDEC00] hover:bg-[#FEF3C7]"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -135,7 +135,7 @@ export function LifestyleHabitsSection({ packages }: { packages: HealthPackage[]
               type="button"
               onClick={() => scrollTrack('next')}
               aria-label="Next habit packages"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#111827] text-white shadow-xs transition-colors hover:bg-[#FACC15] hover:text-[#111827]"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#111827] text-white shadow-xs transition-colors hover:bg-[#FDEC00] hover:text-[#111827]"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -159,8 +159,8 @@ export function LifestyleHabitsSection({ packages }: { packages: HealthPackage[]
                 onClick={() => setActiveTabId(id)}
                 className={`inline-flex shrink-0 items-center gap-2 rounded-full py-1.5 pl-2 pr-4 text-xs font-bold transition-colors sm:text-sm ${
                   isActive
-                    ? 'bg-[#111827] text-[#FACC15] shadow-xs'
-                    : 'border border-[#E5E7EB] bg-white text-[#344054] hover:border-[#FACC15] hover:bg-[#FFFBEB]'
+                    ? 'bg-[#111827] text-[#FDEC00] shadow-xs'
+                    : 'border border-[#E5E7EB] bg-white text-[#344054] hover:border-[#FDEC00] hover:bg-[#FFFBEB]'
                 }`}
               >
                 <img
@@ -186,7 +186,7 @@ export function LifestyleHabitsSection({ packages }: { packages: HealthPackage[]
             return (
               <article
                 key={pkg.id}
-                className="flex w-[86%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-[18px] border border-[#E5E7EB] bg-white shadow-[0_2px_10px_rgba(17,24,39,0.04)] transition-all hover:border-[#FACC15] sm:w-[340px] lg:w-[360px]"
+                className="flex w-[86%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-[18px] border border-[#E5E7EB] bg-white shadow-[0_2px_10px_rgba(17,24,39,0.04)] transition-all hover:border-[#FDEC00] sm:w-[340px] lg:w-[360px]"
               >
                 <div className="p-5 pb-4">
                   <div className="flex items-start justify-between gap-3">
@@ -262,7 +262,7 @@ export function LifestyleHabitsSection({ packages }: { packages: HealthPackage[]
                   <button
                     type="button"
                     onClick={() => handleAdd(pkg)}
-                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-[#FACC15] px-4 text-sm font-bold text-[#111827] transition-colors hover:bg-[#EAB308]"
+                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-[#FDEC00] px-4 text-sm font-bold text-[#111827] transition-colors hover:bg-[#FDEC00]"
                   >
                     <ShoppingCart className="h-4 w-4" />
                     <span>Add to Cart</span>

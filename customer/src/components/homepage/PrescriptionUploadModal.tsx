@@ -164,7 +164,7 @@ export const PrescriptionUploadModal: React.FC<{ close: () => void }> = ({ close
             <button
               type="button"
               onClick={close}
-              className="mt-5 rounded-xl bg-[#101828] px-6 py-2.5 text-xs font-extrabold text-[#FFCC00]"
+              className="mt-5 rounded-xl bg-[#101828] px-6 py-2.5 text-xs font-extrabold text-[#FDEC00]"
             >
               Done
             </button>
@@ -186,7 +186,7 @@ export const PrescriptionUploadModal: React.FC<{ close: () => void }> = ({ close
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#F0D98A] bg-[#FFFCF2] px-3 py-4 text-xs font-bold text-[#A16207] transition hover:border-[#FFC700] hover:bg-[#FFF9E5]"
+                className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#F0D98A] bg-[#FFFCF2] px-3 py-4 text-xs font-bold text-[#A16207] transition hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
               >
                 <Upload className="h-5 w-5" />
                 <span>Upload PDF / Image</span>
@@ -328,7 +328,7 @@ export const PrescriptionUploadModal: React.FC<{ close: () => void }> = ({ close
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 rounded-xl bg-[#101828] py-2.5 text-xs font-extrabold text-[#FFCC00] disabled:opacity-60"
+                className="flex-1 rounded-xl bg-[#101828] py-2.5 text-xs font-extrabold text-[#FDEC00] disabled:opacity-60"
               >
                 {submitting ? 'Uploading...' : 'Submit Prescription'}
               </button>

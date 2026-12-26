@@ -51,7 +51,7 @@ export const PrescriptionUploadPage: React.FC = () => {
           </p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#E4E7EC] bg-[#F8FAFC] p-8 text-center transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5]/50">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#E4E7EC] bg-[#F8FAFC] p-8 text-center transition-colors hover:border-[#FDEC00] hover:bg-[#FFF9E5]/50">
               <FileUp className="h-10 w-10 text-[#A16207]" />
               <span className="mt-3 text-sm font-bold text-[#101828]">
                 Drag & drop or click to browse
@@ -89,7 +89,7 @@ export const PrescriptionUploadPage: React.FC = () => {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Preferred morning slot, fasting availability, or specific lab preference..."
-                className="mt-1.5 w-full rounded-xl border border-[#E4E7EC] p-3 text-sm focus:border-[#FFCC00] focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-[#E4E7EC] p-3 text-sm focus:border-[#FDEC00] focus:outline-none"
               />
             </div>
 

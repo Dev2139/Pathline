@@ -51,7 +51,7 @@ export const DetectLocationButton: React.FC<{
         type="button"
         onClick={handleDetect}
         disabled={loading}
-        className="flex w-full items-center justify-between rounded-xl border border-[#FDE68A]/80 bg-[#FFF9E5] px-4 py-3 text-left transition-colors hover:border-[#FFCC00] hover:bg-[#FFF4C2]/60 disabled:opacity-60"
+        className="flex w-full items-center justify-between rounded-xl border border-[#FDE68A]/80 bg-[#FFF9E5] px-4 py-3 text-left transition-colors hover:border-[#FDEC00] hover:bg-[#FFF4C2]/60 disabled:opacity-60"
       >
         <div className="flex items-center gap-3">
           {loading ? (

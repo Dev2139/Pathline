@@ -128,7 +128,7 @@ export const CookiePreferencesModal: React.FC = () => {
                     type="checkbox"
                     checked={cat.checked}
                     onChange={(e) => cat.onChange(e.target.checked)}
-                    className="h-5 w-5 cursor-pointer accent-[#FFC700]"
+                    className="h-5 w-5 cursor-pointer accent-[#FDEC00]"
                   />
                 </div>
                 <p className="mt-1.5 text-xs text-[#667085]">{cat.desc}</p>
@@ -163,7 +163,7 @@ export const CookiePreferencesModal: React.FC = () => {
             <button
               type="button"
               onClick={() => acceptAll('preferences_modal')}
-              className="h-11 rounded-xl bg-[#FFC700] px-5 text-xs font-bold text-[#101828] hover:bg-[#EAB308]"
+              className="h-11 rounded-xl bg-[#FDEC00] px-5 text-xs font-bold text-[#101828] hover:bg-[#FDEC00]"
             >
               Accept All
             </button>

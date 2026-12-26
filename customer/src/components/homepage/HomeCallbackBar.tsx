@@ -100,7 +100,7 @@ export function HomeCallbackBar() {
         }`}
       >
         <div className="pointer-events-auto relative flex w-full items-center gap-3 border-t border-[#FDBA74]/60 bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C] px-4 py-2.5 text-white shadow-[0_-10px_30px_rgba(249,115,22,0.24)] lg:max-w-[820px] lg:rounded-t-[20px] lg:border-x lg:px-6 lg:py-3 xl:max-w-[920px]">
-          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFCC00] text-[#101828] shadow-xs sm:flex">
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FDEC00] text-[#101828] shadow-xs sm:flex">
             <Headset className="h-5 w-5" />
           </span>
           <p className="min-w-0 flex-1 text-[13px] font-semibold leading-tight text-white sm:text-sm lg:flex-none">
@@ -208,7 +208,7 @@ function CallbackDialog({ initialPhone, close }: { initialPhone: string; close: 
   }
 
   const field =
-    'flex h-12 items-center gap-2.5 rounded-xl border border-[#E4E7EC] bg-white px-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.05)] focus-within:border-[#FFC700] focus-within:ring-2 focus-within:ring-[#FFC700]/30';
+    'flex h-12 items-center gap-2.5 rounded-xl border border-[#E4E7EC] bg-white px-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.05)] focus-within:border-[#FDEC00] focus-within:ring-2 focus-within:ring-[#FDEC00]/30';
 
   return (
     <dialog
@@ -238,7 +238,7 @@ function CallbackDialog({ initialPhone, close }: { initialPhone: string; close: 
             Talk to an Expert
           </h2>
           <p className="mt-1 inline-flex items-center gap-1 text-[13px] font-semibold text-[#A16207]">
-            <Zap className="h-3.5 w-3.5 fill-[#FFC700] text-[#A16207]" />
+            <Zap className="h-3.5 w-3.5 fill-[#FDEC00] text-[#A16207]" />
             We&apos;ll call you back to help with your query
           </p>
         </div>
@@ -253,7 +253,7 @@ function CallbackDialog({ initialPhone, close }: { initialPhone: string; close: 
             <button
               type="button"
               onClick={close}
-              className="mt-4 h-10 rounded-xl bg-[#FFC700] px-6 text-sm font-bold text-[#101828]"
+              className="mt-4 h-10 rounded-xl bg-[#FDEC00] px-6 text-sm font-bold text-[#101828]"
             >
               Done
             </button>
@@ -288,7 +288,7 @@ function CallbackDialog({ initialPhone, close }: { initialPhone: string; close: 
                         active ? 'border-[#101828] bg-[#101828]' : 'border-[#98A2B3]'
                       }`}
                     >
-                      {active ? <span className="h-1.5 w-1.5 rounded-full bg-[#FFC700]" /> : null}
+                      {active ? <span className="h-1.5 w-1.5 rounded-full bg-[#FDEC00]" /> : null}
                     </span>
                     {label}
                   </button>

@@ -85,7 +85,7 @@ export const WhyBookWithPathline: React.FC = () => (
           return (
             <li
               key={f.title}
-              className="group flex flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_16px_rgba(16,24,40,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_14px_30px_rgba(184,128,0,0.12)]"
+              className="group flex flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_16px_rgba(16,24,40,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FDEC00] hover:shadow-[0_14px_30px_rgba(184,128,0,0.12)]"
             >
               <div className="relative h-40 overflow-hidden bg-[#FFF4C2]/50 sm:h-44">
                 <img
@@ -95,13 +95,13 @@ export const WhyBookWithPathline: React.FC = () => (
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#101828]/45 via-transparent to-transparent" />
-                <span className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#FFC700] font-heading text-[11px] font-extrabold text-[#101828] shadow-sm">
+                <span className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#FDEC00] font-heading text-[11px] font-extrabold text-[#101828] shadow-sm">
                   {String(idx + 1).padStart(2, '0')}
                 </span>
               </div>
 
               <div className="relative flex flex-1 flex-col px-5 pb-5 pt-3">
-                <span className="-mt-8 mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#FFFCF2] bg-[#101828] text-[#FFC700] shadow-md transition-transform duration-300 group-hover:scale-105">
+                <span className="-mt-8 mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#FFFCF2] bg-[#101828] text-[#FDEC00] shadow-md transition-transform duration-300 group-hover:scale-105">
                   <Icon className="h-5 w-5" />
                 </span>
                 <h3 className="font-heading text-[16px] font-extrabold leading-snug text-[#101828]">

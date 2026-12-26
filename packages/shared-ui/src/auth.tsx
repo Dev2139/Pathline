@@ -356,7 +356,7 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
               <button
                 type="button"
                 onClick={onRegisterClick}
-                className="font-bold text-[#101828] underline decoration-[#FACC15] decoration-2 underline-offset-4 hover:text-[#047857]"
+                className="font-bold text-[#101828] underline decoration-[#FDEC00] decoration-2 underline-offset-4 hover:text-[#047857]"
               >
                 Create Patient Account
               </button>
@@ -444,7 +444,7 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
               <button
                 type="button"
                 onClick={onRegisterClick}
-                className="font-bold text-[#101828] underline decoration-[#FACC15] decoration-2 underline-offset-4 hover:text-[#047857]"
+                className="font-bold text-[#101828] underline decoration-[#FDEC00] decoration-2 underline-offset-4 hover:text-[#047857]"
               >
                 Create Patient Account
               </button>

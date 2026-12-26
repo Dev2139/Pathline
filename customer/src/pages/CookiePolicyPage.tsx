@@ -25,7 +25,7 @@ export const CookiePolicyPage: React.FC = () => {
             <button
               type="button"
               onClick={openPreferences}
-              className="h-10 rounded-xl bg-[#FFC700] px-4 text-xs font-bold text-[#101828] hover:bg-[#EAB308]"
+              className="h-10 rounded-xl bg-[#FDEC00] px-4 text-xs font-bold text-[#101828] hover:bg-[#FDEC00]"
             >
               Manage Cookie Preferences
             </button>

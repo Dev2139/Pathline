@@ -40,9 +40,9 @@ const RELATIONSHIPS = [
 ] as const;
 
 const inputClass =
-  'mt-1 h-11 w-full rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm text-[#101828] outline-none focus:border-[#D9A900] focus:ring-2 focus:ring-[#FFCC00]/30';
+  'mt-1 h-11 w-full rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm text-[#101828] outline-none focus:border-[#D9A900] focus:ring-2 focus:ring-[#FDEC00]/30';
 const primaryButtonClass =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#FFCC00] px-5 text-sm font-bold text-[#101828] hover:bg-[#F5B800] disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#FDEC00] px-5 text-sm font-bold text-[#101828] hover:bg-[#F5B800] disabled:cursor-not-allowed disabled:opacity-50';
 
 function todayInIndia(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -390,7 +390,7 @@ export const BookingFlowPage: React.FC = () => {
           </p>
           {errorMessage && <p role="alert" className="mt-3 text-red-700">{errorMessage}</p>}
           <div className="mt-5 flex flex-wrap items-center gap-4">
-            <Link className="rounded-xl bg-[#FFC700] px-5 py-3 font-bold" to={'/login?redirect=' + redirect}>Sign in</Link>
+            <Link className="rounded-xl bg-[#FDEC00] px-5 py-3 font-bold" to={'/login?redirect=' + redirect}>Sign in</Link>
             <Link className="font-semibold underline" to={'/register?redirect=' + redirect}>Create account</Link>
           </div>
         </section>
@@ -471,7 +471,7 @@ export const BookingFlowPage: React.FC = () => {
               key={label}
               className={`rounded-lg border px-3 py-2 text-center text-xs font-semibold ${
                 index === step
-                  ? 'border-[#FFCC00] bg-[#FFF4C2] text-[#101828]'
+                  ? 'border-[#FDEC00] bg-[#FFF4C2] text-[#101828]'
                   : index < step
                     ? 'border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
                     : 'border-[#EAECF0] bg-white text-[#667085]'

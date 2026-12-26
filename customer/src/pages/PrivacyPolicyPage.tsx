@@ -23,10 +23,10 @@ export const PrivacyPolicyPage: React.FC = () => (
     documentTitle="PRIVACY POLICY"
     sections={PRIVACY_SECTIONS}
   >
-    <p className="rounded-xl border border-[#F3DC9A] border-l-4 border-l-[#FFC700] bg-[#FFFCF2] px-4 py-3 text-[14px] text-[#101828]">
+    <p className="rounded-xl border border-[#F3DC9A] border-l-4 border-l-[#FDEC00] bg-[#FFFCF2] px-4 py-3 text-[14px] text-[#101828]">
       This policy is intended exclusively for Customers. Where the Privacy Policy applicable to
       Phlebotomists is required, it may be accessed via the designated link{' '}
-      <Link to="/phlebo-portal-policy" className="font-bold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
+      <Link to="/phlebo-portal-policy" className="font-bold text-[#A16207] underline decoration-[#FDEC00] hover:text-[#101828]">
         here
       </Link>
       .
@@ -212,7 +212,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         privacy framework of the acquiring organization.
       </p>
 
-      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
         Data Gathered During Usage of Android &amp; iOS Applications
       </h3>
       <p>
@@ -252,7 +252,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         may be turned on or off at any juncture via device configuration settings.
       </p>
 
-      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
         How Information Is Utilized for Communication
       </h3>
       <p>
@@ -261,7 +261,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         promotional initiatives. When the usage terms are accepted via the designated consent
         checkbox, the stipulations contained herein are formally agreed to. If promotional outreach
         is not desired, an opt-out request may be submitted at any time via email to{' '}
-        <a href="mailto:cs@pathline.in" className="font-semibold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
+        <a href="mailto:cs@pathline.in" className="font-semibold text-[#A16207] underline decoration-[#FDEC00] hover:text-[#101828]">
           cs@pathline.in
         </a>
         . All data usage is carried out in compliance with THE TELECOM COMMERCIAL COMMUNICATIONS
@@ -281,7 +281,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         Preference (TRAI) Regulations, 2010 or related amended rules.
       </p>
 
-      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
         How Data Is Shared With Third Parties
       </h3>
       <p>
@@ -293,7 +293,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         investigation proceedings.
       </p>
 
-      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
         How User Authentication and Data Collection Are Handled
       </h3>
       <p>
@@ -510,7 +510,7 @@ export const PrivacyPolicyPage: React.FC = () => (
       className="scroll-mt-28 space-y-3 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-5 sm:p-6"
     >
       <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFCC00] text-xs font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FDEC00] text-xs font-extrabold text-[#101828]">
           9
         </span>
         <span>9. Details of the Designated Grievance Officer</span>
@@ -526,13 +526,13 @@ export const PrivacyPolicyPage: React.FC = () => (
         </li>
         <li>
           <strong className="font-bold text-[#101828]">E-mail ID:</strong>{' '}
-          <a href="mailto:cs@pathline.in" className="font-semibold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
+          <a href="mailto:cs@pathline.in" className="font-semibold text-[#A16207] underline decoration-[#FDEC00] hover:text-[#101828]">
             cs@pathline.in
           </a>
         </li>
         <li>
           <strong className="font-bold text-[#101828]">Mobile:</strong>{' '}
-          <a href="tel:+910123456789" className="font-semibold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
+          <a href="tel:+910123456789" className="font-semibold text-[#A16207] underline decoration-[#FDEC00] hover:text-[#101828]">
             +91 0123456789
           </a>
         </li>
@@ -540,7 +540,7 @@ export const PrivacyPolicyPage: React.FC = () => (
       <p>
         Subject to applicable terms and conditions, upon receipt of a written request forwarded by
         the User to{' '}
-        <a href="mailto:cs@pathline.in" className="font-semibold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
+        <a href="mailto:cs@pathline.in" className="font-semibold text-[#A16207] underline decoration-[#FDEC00] hover:text-[#101828]">
           cs@pathline.in
         </a>
         , the User’s Personal Information shall be purged by PATHLINE, except where retention is

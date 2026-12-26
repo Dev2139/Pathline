@@ -78,7 +78,7 @@ export function PackageDiscoveryTabs({
             <button
               type="button"
               onClick={openLocationSelector}
-              className="font-bold text-[#B8860B] underline decoration-[#FFC700] underline-offset-2 hover:text-[#101828]"
+              className="font-bold text-[#B8860B] underline decoration-[#FDEC00] underline-offset-2 hover:text-[#101828]"
             >
               Change Location
             </button>
@@ -113,7 +113,7 @@ export function PackageDiscoveryTabs({
             <button
               type="button"
               onClick={() => navigate('/cart')}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#FFD000] px-3 py-1.5 font-bold text-[#101828] hover:bg-[#FFC700]"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#FFD000] px-3 py-1.5 font-bold text-[#101828] hover:bg-[#FDEC00]"
             >
               <ShoppingCart className="h-3.5 w-3.5" /> View Cart
             </button>
@@ -173,7 +173,7 @@ export function PackageDiscoveryTabs({
                 type="button"
                 aria-label="Previous packages"
                 onClick={() => scrollCarousel(-1)}
-                className="absolute left-0 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#E7E5DF] bg-white text-[#101828] shadow-sm transition hover:border-[#FFC700] hover:bg-[#FFF9E5] lg:flex"
+                className="absolute left-0 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#E7E5DF] bg-white text-[#101828] shadow-sm transition hover:border-[#FDEC00] hover:bg-[#FFF9E5] lg:flex"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
@@ -181,7 +181,7 @@ export function PackageDiscoveryTabs({
                 type="button"
                 aria-label="Next packages"
                 onClick={() => scrollCarousel(1)}
-                className="absolute right-0 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#E7E5DF] bg-white text-[#101828] shadow-sm transition hover:border-[#FFC700] hover:bg-[#FFF9E5] lg:flex"
+                className="absolute right-0 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#E7E5DF] bg-white text-[#101828] shadow-sm transition hover:border-[#FDEC00] hover:bg-[#FFF9E5] lg:flex"
               >
                 <ArrowRight className="h-4 w-4" />
               </button>

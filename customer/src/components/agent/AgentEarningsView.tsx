@@ -132,14 +132,14 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
           <button
             type="button"
             onClick={() => void handleExportCsv()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-bold text-[#344054] hover:border-[#FFCC00]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-bold text-[#344054] hover:border-[#FDEC00]"
           >
             <Download className="h-3.5 w-3.5" /> Export CSV
           </button>
           <button
             type="button"
             onClick={() => setShowWithdrawModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFCC00] px-4 py-2 text-xs font-extrabold text-[#101828] shadow-sm hover:bg-[#F59E0B]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FDEC00] px-4 py-2 text-xs font-extrabold text-[#101828] shadow-sm hover:bg-[#F59E0B]"
           >
             <Wallet className="h-3.5 w-3.5" /> Request Withdrawal
           </button>
@@ -473,7 +473,7 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
                   onClick={() => setWithdrawMethod(m)}
                   className={`rounded-xl border px-3 py-2 text-xs font-bold ${
                     withdrawMethod === m
-                      ? 'border-[#101828] bg-[#101828] text-[#FFCC00]'
+                      ? 'border-[#101828] bg-[#101828] text-[#FDEC00]'
                       : 'border-[#E4E7EC] text-[#475467]'
                   }`}
                 >

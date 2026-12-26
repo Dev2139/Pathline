@@ -174,7 +174,7 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#101828] font-heading text-lg font-extrabold text-[#FFCC00]">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#101828] font-heading text-lg font-extrabold text-[#FDEC00]">
                 {(agent?.fullName || 'AG').slice(0, 2).toUpperCase()}
               </span>
               <div>
@@ -314,7 +314,7 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
                     onClick={() => setPayoutMode(m)}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
                       payoutMode === m
-                        ? 'bg-[#101828] text-[#FFCC00]'
+                        ? 'bg-[#101828] text-[#FDEC00]'
                         : 'border border-[#E4E7EC] text-[#475467]'
                     }`}
                   >
@@ -448,7 +448,7 @@ export const AgentProfileView: React.FC<AgentProfileViewProps> = ({
                 className={`rounded-xl px-4 py-2 text-xs font-extrabold ${
                   agent?.availability === 'ONLINE'
                     ? 'bg-[#DCFCE7] text-[#15803D]'
-                    : 'bg-[#101828] text-[#FFCC00]'
+                    : 'bg-[#101828] text-[#FDEC00]'
                 }`}
               >
                 {agent?.availability === 'ONLINE' ? 'Available ✓' : 'Go Online'}

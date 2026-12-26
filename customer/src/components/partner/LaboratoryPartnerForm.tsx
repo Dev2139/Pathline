@@ -313,7 +313,7 @@ export function LaboratoryApplicationSection() {
               <p className="text-[#667085]">Have questions before applying?</p>
               <a
                 href="#partnership-contact"
-                className="mt-1 inline-block font-bold text-[#101828] underline decoration-[#FACC15] decoration-2 underline-offset-4 hover:text-[#A16207]"
+                className="mt-1 inline-block font-bold text-[#101828] underline decoration-[#FDEC00] decoration-2 underline-offset-4 hover:text-[#A16207]"
               >
                 Contact our partnership team →
               </a>
@@ -371,13 +371,13 @@ export function LaboratoryApplicationSection() {
                 <div className="mt-6 flex flex-wrap gap-3">
                   <Link
                     to="/"
-                    className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#FACC15] px-5 text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
+                    className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#FDEC00] px-5 text-sm font-bold text-[#101828] hover:bg-[#FDEC00]"
                   >
                     Return to Homepage
                   </Link>
                   <a
                     href="#partnership-contact"
-                    className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#E5E7EB] bg-white px-5 text-sm font-semibold text-[#101828] hover:border-[#FACC15]"
+                    className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#E5E7EB] bg-white px-5 text-sm font-semibold text-[#101828] hover:border-[#FDEC00]"
                   >
                     Contact Partnership Team
                   </a>
@@ -429,7 +429,7 @@ export function LaboratoryApplicationSection() {
                           <span
                             className={`h-1.5 w-full rounded-full ${
                               isActive
-                                ? 'bg-[#FACC15]'
+                                ? 'bg-[#FDEC00]'
                                 : isDone
                                   ? 'bg-[#16803C]'
                                   : 'bg-[#E5E7EB]'
@@ -469,7 +469,7 @@ export function LaboratoryApplicationSection() {
                           value={applicantName}
                           onChange={(e) => setApplicantName(e.target.value)}
                           placeholder="Dr. / Mr. / Ms. Full Name"
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                       <div>
@@ -481,7 +481,7 @@ export function LaboratoryApplicationSection() {
                           required
                           value={designation}
                           onChange={(e) => setDesignation(e.target.value)}
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         >
                           <option value="">Select designation</option>
                           {DESIGNATIONS.map((d) => (
@@ -504,7 +504,7 @@ export function LaboratoryApplicationSection() {
                           value={phone}
                           onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                           placeholder="10-digit mobile number"
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                       <div>
@@ -518,7 +518,7 @@ export function LaboratoryApplicationSection() {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="partnerships@yourlab.in"
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                       <div>
@@ -533,7 +533,7 @@ export function LaboratoryApplicationSection() {
                           value={alternatePhone}
                           onChange={(e) => setAlternatePhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                           placeholder="Optional 10-digit number"
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -557,7 +557,7 @@ export function LaboratoryApplicationSection() {
                           value={organizationName}
                           onChange={(e) => setOrganizationName(e.target.value)}
                           placeholder="Registered entity / lab name"
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                       <div>
@@ -569,7 +569,7 @@ export function LaboratoryApplicationSection() {
                           required
                           value={laboratoryType}
                           onChange={(e) => setLaboratoryType(e.target.value)}
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         >
                           <option value="">Select laboratory type</option>
                           {LAB_TYPES.map((t) => (
@@ -590,7 +590,7 @@ export function LaboratoryApplicationSection() {
                           required
                           value={branchCount}
                           onChange={(e) => setBranchCount(e.target.value)}
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                       <div>
@@ -604,7 +604,7 @@ export function LaboratoryApplicationSection() {
                           value={yearsOfOperation}
                           onChange={(e) => setYearsOfOperation(e.target.value)}
                           placeholder="e.g., 5"
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                       <div className="sm:col-span-2">
@@ -617,7 +617,7 @@ export function LaboratoryApplicationSection() {
                           value={website}
                           onChange={(e) => setWebsite(e.target.value)}
                           placeholder="https://www.yourlaboratory.in"
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -643,7 +643,7 @@ export function LaboratoryApplicationSection() {
                             setState(e.target.value);
                             setCity('');
                           }}
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         >
                           <option value="">Select state</option>
                           {stateNames.map((s) => (
@@ -663,7 +663,7 @@ export function LaboratoryApplicationSection() {
                           disabled={!state}
                           value={city}
                           onChange={(e) => setCity(e.target.value)}
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-sm disabled:bg-[#F8FAFC] focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-sm disabled:bg-[#F8FAFC] focus:border-[#FDEC00] focus:outline-none"
                         >
                           <option value="">{state ? 'Select city' : 'Select state first'}</option>
                           {cityOptions.map((c) => (
@@ -685,7 +685,7 @@ export function LaboratoryApplicationSection() {
                             value={customCity}
                             onChange={(e) => setCustomCity(e.target.value)}
                             placeholder="Enter your city name"
-                            className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                            className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                           />
                         </div>
                       ) : null}
@@ -701,7 +701,7 @@ export function LaboratoryApplicationSection() {
                           value={primaryPincode}
                           onChange={(e) => setPrimaryPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                           placeholder="6-digit PIN code"
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                       <div>
@@ -713,7 +713,7 @@ export function LaboratoryApplicationSection() {
                           value={servicePincodes}
                           onChange={(e) => setServicePincodes(e.target.value)}
                           placeholder="Comma-separated 6-digit PINs"
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                       <div className="sm:col-span-2">
@@ -726,7 +726,7 @@ export function LaboratoryApplicationSection() {
                           value={laboratoryAddress}
                           onChange={(e) => setLaboratoryAddress(e.target.value)}
                           placeholder="Building, street, area / locality"
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -749,7 +749,7 @@ export function LaboratoryApplicationSection() {
                           required
                           value={accreditationStatus}
                           onChange={(e) => setAccreditationStatus(e.target.value)}
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-white px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         >
                           <option value="">Select accreditation status</option>
                           {ACCREDITATION_OPTIONS.map((a) => (
@@ -773,7 +773,7 @@ export function LaboratoryApplicationSection() {
                           value={dailyTestingCapacity}
                           onChange={(e) => setDailyTestingCapacity(e.target.value)}
                           placeholder="Samples / day"
-                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                          className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -793,8 +793,8 @@ export function LaboratoryApplicationSection() {
                               aria-pressed={selected}
                               className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                                 selected
-                                  ? 'bg-[#101828] text-[#FACC15]'
-                                  : 'border border-[#E5E7EB] bg-[#F8FAFC] text-[#344054] hover:border-[#FACC15]'
+                                  ? 'bg-[#101828] text-[#FDEC00]'
+                                  : 'border border-[#E5E7EB] bg-[#F8FAFC] text-[#344054] hover:border-[#FDEC00]'
                               }`}
                             >
                               {cat}
@@ -814,7 +814,7 @@ export function LaboratoryApplicationSection() {
                         value={additionalInformation}
                         onChange={(e) => setAdditionalInformation(e.target.value)}
                         placeholder="Share branch details, operating hours, or special capabilities"
-                        className="w-full rounded-[10px] border border-[#E5E7EB] p-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                        className="w-full rounded-[10px] border border-[#E5E7EB] p-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                       />
                     </div>
                   </fieldset>
@@ -910,7 +910,7 @@ export function LaboratoryApplicationSection() {
                     <button
                       type="button"
                       onClick={handlePrevStep}
-                      className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#E5E7EB] bg-white px-5 text-sm font-semibold text-[#101828] hover:border-[#FACC15]"
+                      className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#E5E7EB] bg-white px-5 text-sm font-semibold text-[#101828] hover:border-[#FDEC00]"
                     >
                       ← Previous Step
                     </button>
@@ -922,7 +922,7 @@ export function LaboratoryApplicationSection() {
                     <button
                       type="button"
                       onClick={handleNextStep}
-                      className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#FACC15] px-6 text-sm font-bold text-[#101828] transition-colors hover:bg-[#EAB308]"
+                      className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[#FDEC00] px-6 text-sm font-bold text-[#101828] transition-colors hover:bg-[#FDEC00]"
                     >
                       Next Step →
                     </button>
@@ -930,7 +930,7 @@ export function LaboratoryApplicationSection() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#FACC15] px-6 text-sm font-bold text-[#101828] transition-colors hover:bg-[#EAB308] disabled:opacity-60"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#FDEC00] px-6 text-sm font-bold text-[#101828] transition-colors hover:bg-[#FDEC00] disabled:opacity-60"
                     >
                       {submitting ? (
                         <>
@@ -1118,7 +1118,7 @@ export function PartnershipContactSection() {
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Your full name"
-                      className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                      className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1131,7 +1131,7 @@ export function PartnershipContactSection() {
                       value={organizationName}
                       onChange={(e) => setOrganizationName(e.target.value)}
                       placeholder="Laboratory / Diagnostic Centre"
-                      className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                      className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1147,7 +1147,7 @@ export function PartnershipContactSection() {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                       placeholder="10-digit mobile number"
-                      className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                      className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1159,7 +1159,7 @@ export function PartnershipContactSection() {
                       value={preferredTime}
                       onChange={(e) => setPreferredTime(e.target.value)}
                       placeholder="e.g., 11:00 AM – 2:00 PM"
-                      className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FACC15] focus:outline-none"
+                      className="h-10 w-full rounded-[10px] border border-[#E5E7EB] px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1183,7 +1183,7 @@ export function PartnershipContactSection() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#FACC15] px-6 text-sm font-bold text-[#101828] transition-colors hover:bg-[#EAB308] disabled:opacity-60"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#FDEC00] px-6 text-sm font-bold text-[#101828] transition-colors hover:bg-[#FDEC00] disabled:opacity-60"
                 >
                   {submitting ? (
                     <>

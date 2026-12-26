@@ -280,7 +280,7 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
           <button
             type="button"
             onClick={onGoToQueue}
-            className="rounded-xl bg-[#101828] px-5 py-2.5 text-xs font-extrabold text-[#FFCC00]"
+            className="rounded-xl bg-[#101828] px-5 py-2.5 text-xs font-extrabold text-[#FDEC00]"
           >
             Go to Patient Queue →
           </button>
@@ -409,7 +409,7 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
                 onClick={() => setSelectedOnly((v) => !v)}
                 className={`h-8 rounded-lg border px-2.5 font-bold ${
                   selectedOnly
-                    ? 'border-[#101828] bg-[#101828] text-[#FFCC00]'
+                    ? 'border-[#101828] bg-[#101828] text-[#FDEC00]'
                     : 'border-[#D0D5DD] bg-white text-[#475467]'
                 }`}
               >
@@ -555,7 +555,7 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
             </div>
             <div className="mt-3 flex items-center justify-between border-t border-white/20 pt-3">
               <span className="font-heading text-sm font-extrabold">Patient Payable:</span>
-              <span className="font-heading text-xl font-extrabold text-[#FFCC00]">
+              <span className="font-heading text-xl font-extrabold text-[#FDEC00]">
                 {formatInr(pricing.payable)}
               </span>
             </div>

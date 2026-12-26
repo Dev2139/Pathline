@@ -166,7 +166,7 @@ export const SearchAutocomplete: React.FC<{
                   setOpen(false);
                   navigate(`/packages/${pkg.slug}`);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E3D7] bg-[#FFFCF3] px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF5CC]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E3D7] bg-[#FFFCF3] px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#FDEC00] hover:bg-[#FFF5CC]"
               >
                 <Package className="h-3.5 w-3.5 text-[#946200]" />
                 <span>{pkg.name}</span>
@@ -198,7 +198,7 @@ export const SearchAutocomplete: React.FC<{
                   setOpen(false);
                   navigate(`/tests?q=${encodeURIComponent(cat.query)}`);
                 }}
-                className="flex items-center gap-2 rounded-xl border border-[#E8E3D7] bg-white px-2.5 py-2 text-left text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+                className="flex items-center gap-2 rounded-xl border border-[#E8E3D7] bg-white px-2.5 py-2 text-left text-xs font-semibold text-[#101828] transition hover:border-[#FDEC00] hover:bg-[#FFFBEB]"
               >
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF4C2] text-[#946200]">
                   <Icon className="h-3.5 w-3.5" />
@@ -230,7 +230,7 @@ export const SearchAutocomplete: React.FC<{
                   setOpen(false);
                   navigate(`/packages?q=${encodeURIComponent(aud.query)}`);
                 }}
-                className="inline-flex items-center gap-2 rounded-full border border-[#E8E3D7] bg-white px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF5CC]"
+                className="inline-flex items-center gap-2 rounded-full border border-[#E8E3D7] bg-white px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#FDEC00] hover:bg-[#FFF5CC]"
               >
                 <Icon className="h-3.5 w-3.5 shrink-0 text-[#946200]" />
                 <span>{aud.label}</span>
@@ -284,7 +284,7 @@ export const SearchAutocomplete: React.FC<{
                     setOpen(false);
                     navigate(`/health-categories/${cat.slug}`);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#FFC700] bg-[#FFFBEB] px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:bg-[#FFF4C2]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#FDEC00] bg-[#FFFBEB] px-3 py-1.5 text-xs font-semibold text-[#101828] transition hover:bg-[#FFF4C2]"
                 >
                   <Activity className="h-3.5 w-3.5 text-[#946200]" />
                   <span>{cat.name}</span>
@@ -399,7 +399,7 @@ export const SearchAutocomplete: React.FC<{
           }}
           placeholder={placeholder}
           aria-label="Search diagnostic tests, packages, and laboratories"
-          className={`h-12 w-full rounded-xl border border-[#CBD5E1] bg-white pl-10 pr-36 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFC700] focus:outline-none focus:ring-2 focus:ring-[#FFF4C2] ${inputClassName}`}
+          className={`h-12 w-full rounded-xl border border-[#CBD5E1] bg-white pl-10 pr-36 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FDEC00] focus:outline-none focus:ring-2 focus:ring-[#FFF4C2] ${inputClassName}`}
         />
         {query && (
           <button
@@ -416,7 +416,7 @@ export const SearchAutocomplete: React.FC<{
         )}
         <button
           type="submit"
-          className="absolute right-1.5 inline-flex h-9 min-w-[116px] items-center justify-center gap-1.5 rounded-lg bg-[#FFC700] px-8 text-sm font-extrabold text-[#101828] shadow-sm transition hover:bg-[#FFB800]"
+          className="absolute right-1.5 inline-flex h-9 min-w-[116px] items-center justify-center gap-1.5 rounded-lg bg-[#FDEC00] px-8 text-sm font-extrabold text-[#101828] shadow-sm transition hover:bg-[#FDEC00]"
         >
           Search
         </button>
@@ -457,11 +457,11 @@ export const SearchAutocomplete: React.FC<{
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={placeholder}
-                  className="h-11 w-full rounded-xl border border-[#FFC700] bg-white pl-3.5 pr-24 text-base text-[#101828] outline-none ring-2 ring-[#FFF4C2]"
+                  className="h-11 w-full rounded-xl border border-[#FDEC00] bg-white pl-3.5 pr-24 text-base text-[#101828] outline-none ring-2 ring-[#FFF4C2]"
                 />
                 <button
                   type="submit"
-                  className="absolute right-1.5 rounded-lg bg-[#FFC700] px-3 py-1.5 text-xs font-bold text-[#101828]"
+                  className="absolute right-1.5 rounded-lg bg-[#FDEC00] px-3 py-1.5 text-xs font-bold text-[#101828]"
                 >
                   Search
                 </button>

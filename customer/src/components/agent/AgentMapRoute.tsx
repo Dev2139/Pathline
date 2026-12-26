@@ -213,7 +213,7 @@ export const AgentMapRoute: React.FC<AgentMapRouteProps> = ({
             <button
               type="button"
               onClick={onRefreshLocation}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] px-3 py-1.5 text-xs font-semibold text-[#344054] hover:border-[#FFCC00] hover:bg-[#FFF9DB]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] px-3 py-1.5 text-xs font-semibold text-[#344054] hover:border-[#FDEC00] hover:bg-[#FFF9DB]"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Refresh GPS
             </button>
@@ -224,7 +224,7 @@ export const AgentMapRoute: React.FC<AgentMapRouteProps> = ({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1F2937]"
           >
-            <ExternalLink className="h-3.5 w-3.5 text-[#FFCC00]" /> Open in Maps
+            <ExternalLink className="h-3.5 w-3.5 text-[#FDEC00]" /> Open in Maps
           </a>
         </div>
       </div>

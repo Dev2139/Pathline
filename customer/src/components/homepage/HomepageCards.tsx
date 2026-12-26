@@ -57,7 +57,7 @@ export function QuickServiceCard({ title, href, icon }: QuickServiceCardProps) {
   return (
     <Link
       to={href}
-      className="group flex h-[82px] items-center justify-between gap-3 rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] px-4 shadow-[0_1px_2px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15] hover:bg-[#FFF9E5]"
+      className="group flex h-[82px] items-center justify-between gap-3 rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] px-4 shadow-[0_1px_2px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
     >
       <div className="flex items-center gap-3.5">
         <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#FFFBEB] ring-1 ring-[#FEF3C7]">
@@ -82,7 +82,7 @@ export function CompactPackageCategoryCard({ category }: { category: HealthCateg
   return (
     <Link
       to={`/packages?category=${encodeURIComponent(category.slug)}`}
-      className="group flex h-[84px] w-[196px] shrink-0 items-center gap-3 rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] px-3.5 shadow-[0_1px_2px_rgba(17,24,39,0.03)] transition-all hover:border-[#FACC15] hover:bg-[#FFF9E5]"
+      className="group flex h-[84px] w-[196px] shrink-0 items-center gap-3 rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] px-3.5 shadow-[0_1px_2px_rgba(17,24,39,0.03)] transition-all hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
     >
       <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#FFFBEB] ring-1 ring-[#FEF3C7]">
         <img
@@ -121,13 +121,13 @@ export function CommercialPackageCard({ pkg }: { pkg: HealthPackage }) {
   };
 
   return (
-    <article className="flex h-full flex-col justify-between rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:border-[#FACC15]">
+    <article className="flex h-full flex-col justify-between rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:border-[#FDEC00]">
       <div>
         <div className="flex items-start justify-between gap-2">
           <p className="text-xs font-semibold text-[#A16207]">{pkg.labName}</p>
           <Link
             to={`/packages/${pkg.slug}`}
-            className="shrink-0 text-xs font-semibold text-[#111827] underline decoration-[#E5E7EB] underline-offset-4 hover:decoration-[#FACC15]"
+            className="shrink-0 text-xs font-semibold text-[#111827] underline decoration-[#E5E7EB] underline-offset-4 hover:decoration-[#FDEC00]"
           >
             View Details
           </Link>
@@ -191,7 +191,7 @@ export function CommercialPackageCard({ pkg }: { pkg: HealthPackage }) {
         <button
           type="button"
           onClick={handleAddToCart}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] bg-[#FACC15] px-4 text-sm font-bold text-[#111827] transition-colors hover:bg-[#EAB308]"
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] bg-[#FDEC00] px-4 text-sm font-bold text-[#111827] transition-colors hover:bg-[#FDEC00]"
         >
           <ShoppingCart className="h-4 w-4" />
           <span>Add to Cart</span>
@@ -215,7 +215,7 @@ export function LifeStageBannerCard({
   const illustration = resolveLifeStageIllustration(category);
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_2px_10px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_2px_10px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FDEC00]">
       {/* Top pale-yellow illustration area with subtle dotted studio backdrop */}
       <div className="relative flex h-[176px] items-end justify-center overflow-hidden bg-[#FEF3C7]/75 px-4 pt-3">
         <div
@@ -234,7 +234,7 @@ export function LifeStageBannerCard({
       <div className="flex flex-1 flex-col justify-between p-5">
         <div>
           {index === 0 && (
-            <span className="mr-2 inline-block rounded-full bg-[#FFC700] px-3 py-0.5 text-[11px] font-bold text-[#111827]">
+            <span className="mr-2 inline-block rounded-full bg-[#FDEC00] px-3 py-0.5 text-[11px] font-bold text-[#111827]">
               Recommended
             </span>
           )}
@@ -281,8 +281,8 @@ export function LifeStageBannerCard({
             to={`/packages?category=${encodeURIComponent(category.slug)}`}
             className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[10px] text-sm font-bold transition-colors ${
               index === 0
-                ? "bg-[#111827] text-white hover:bg-[#FACC15] hover:text-[#111827]"
-                : "border border-[#111827] text-[#111827] hover:border-[#FACC15] hover:bg-[#FFF9E5]"
+                ? "bg-[#111827] text-white hover:bg-[#FDEC00] hover:text-[#111827]"
+                : "border border-[#111827] text-[#111827] hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
             }`}
           >
             <span>Explore Packages</span>
@@ -298,7 +298,7 @@ export function HealthConcernCard({ category }: { category: HealthCategory }) {
   const illustration = resolveIllustration(category.illustrationKey ?? category.slug);
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FDEC00]">
       <div className="flex h-[136px] items-center justify-center overflow-hidden bg-[#F8FAFC] p-3">
         <img
           src={illustration}
@@ -318,7 +318,7 @@ export function HealthConcernCard({ category }: { category: HealthCategory }) {
 
         <Link
           to={`/tests?category=${encodeURIComponent(category.slug)}`}
-          className="mt-3.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[#FACC15] text-xs font-bold text-[#111827] transition-colors hover:bg-[#EAB308]"
+          className="mt-3.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[#FDEC00] text-xs font-bold text-[#111827] transition-colors hover:bg-[#FDEC00]"
         >
           <span>Explore Tests</span>
           <ArrowRight className="h-3.5 w-3.5" />
@@ -339,7 +339,7 @@ export function OrganCategoryCard({
   const topTests = relatedTests.slice(0, 2);
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FDEC00]">
       <div className="relative flex h-[164px] items-center justify-center overflow-hidden bg-[#FFFBEB] p-3">
         <div
           aria-hidden="true"
@@ -389,7 +389,7 @@ export function OrganCategoryCard({
 
 export function LabTestCard({ test }: { test: DiagnosticTest }) {
   return (
-    <article className="flex h-full flex-col justify-between rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FACC15]">
+    <article className="flex h-full flex-col justify-between rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] p-5 shadow-[0_1px_3px_rgba(17,24,39,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#FDEC00]">
       <div>
         <div className="flex items-start justify-between gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#A16207]">
@@ -428,7 +428,7 @@ export function LabTestCard({ test }: { test: DiagnosticTest }) {
 
         <Link
           to={`/tests/${test.slug}`}
-          className="inline-flex h-10 items-center justify-center rounded-[10px] bg-[#FACC15] px-4 text-sm font-bold text-[#111827] transition-colors hover:bg-[#EAB308]"
+          className="inline-flex h-10 items-center justify-center rounded-[10px] bg-[#FDEC00] px-4 text-sm font-bold text-[#111827] transition-colors hover:bg-[#FDEC00]"
         >
           View Labs
         </Link>

@@ -63,7 +63,7 @@ export const SearchPage: React.FC = () => {
                       <Link
                         key={cat.id}
                         to={`/health-categories/${cat.slug}`}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-[#E7E5DC] bg-white p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-[#E7E5DC] bg-white p-4 transition hover:border-[#FDEC00] hover:bg-[#FFFBEB]"
                       >
                         <div className="flex items-center gap-3">
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">

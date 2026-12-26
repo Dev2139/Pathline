@@ -16,7 +16,7 @@ export function RegistrationPageHeader({ onOpenTrackModal }: RegistrationPageHea
           <button
             type="button"
             onClick={onOpenTrackModal}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-start rounded-[10px] border border-[#E5E7EB] bg-[#FFFCF2] px-4 text-xs font-bold text-[#101828] shadow-[0_1px_3px_rgba(16,24,40,0.05)] transition-colors hover:border-[#FACC15] hover:bg-[#FFF9E5] sm:self-auto"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-start rounded-[10px] border border-[#E5E7EB] bg-[#FFFCF2] px-4 text-xs font-bold text-[#101828] shadow-[0_1px_3px_rgba(16,24,40,0.05)] transition-colors hover:border-[#FDEC00] hover:bg-[#FFF9E5] sm:self-auto"
           >
             <SearchCheck className="h-4 w-4 text-[#A16207]" aria-hidden="true" />
             <span>Track Submitted Application</span>

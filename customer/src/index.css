@@ -90,18 +90,18 @@
 
 /* Glowy golden-yellow hover aura for yellow-accented interactive boxes, buttons, and links */
 @media (hover: hover) {
-  [class*='hover:bg-[#FACC15]']:hover,
-  [class*='hover:bg-[#EAB308]']:hover,
-  [class*='hover:bg-[#FFC700]']:hover,
+  [class*='hover:bg-[#FDEC00]']:hover,
+  [class*='hover:bg-[#FDEC00]']:hover,
+  [class*='hover:bg-[#FDEC00]']:hover,
   [class*='hover:bg-[#FFD000]']:hover,
-  [class*='hover:bg-[#FFCC00]']:hover,
+  [class*='hover:bg-[#FDEC00]']:hover,
   [class*='hover:bg-[#F5B800]']:hover,
   [class*='hover:bg-[#FFF9E5]']:hover,
   [class*='hover:bg-[#FFFBEB]']:hover,
   [class*='hover:bg-[#FFF4C2]']:hover,
-  [class*='hover:border-[#FACC15]']:hover,
-  [class*='hover:border-[#FFC700]']:hover,
-  [class*='hover:border-[#FFCC00]']:hover {
+  [class*='hover:border-[#FDEC00]']:hover,
+  [class*='hover:border-[#FDEC00]']:hover,
+  [class*='hover:border-[#FDEC00]']:hover {
     box-shadow: 0 8px 26px rgba(250, 204, 21, 0.36), 0 0 0 1px rgba(250, 204, 21, 0.42);
   }
 }
@@ -117,7 +117,7 @@ main[data-admin] :is(button,a,input,textarea,select):focus-visible {
   outline: 3px solid #299b99;
   outline-offset: 2px;
 }
-main[data-admin] button[class*="bg-[#FFCC00]"] {
+main[data-admin] button[class*="bg-[#FDEC00]"] {
   background:linear-gradient(110deg,#164e78,#157875);
   color:white;
 }

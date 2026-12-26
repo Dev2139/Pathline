@@ -90,7 +90,7 @@ export function RegistrationFormActions({
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-[#FACC15] px-7 text-sm font-extrabold text-[#101828] shadow-[0_3px_10px_rgba(250,204,21,0.28)] transition-colors hover:bg-[#EAB308] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-[#FDEC00] px-7 text-sm font-extrabold text-[#101828] shadow-[0_3px_10px_rgba(250,204,21,0.28)] transition-colors hover:bg-[#FDEC00] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {submitting ? (
               <>

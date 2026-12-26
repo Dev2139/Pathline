@@ -27,7 +27,7 @@ export function DeclarationSection({
             type="checkbox"
             checked={declarationAccepted}
             onChange={(e) => onDeclarationChange(e.target.checked)}
-            className="mt-1 h-4 w-4 shrink-0 rounded border-[#D0D5DD] accent-[#EAB308]"
+            className="mt-1 h-4 w-4 shrink-0 rounded border-[#D0D5DD] accent-[#FDEC00]"
           />
           <div className="text-xs leading-relaxed text-[#344054] sm:text-sm">
             <div className="mb-1 flex items-center gap-1.5 font-heading font-bold text-[#101828]">
@@ -57,7 +57,7 @@ export function DeclarationSection({
             type="checkbox"
             checked={termsAccepted}
             onChange={(e) => onTermsChange(e.target.checked)}
-            className="mt-1 h-4 w-4 shrink-0 rounded border-[#D0D5DD] accent-[#EAB308]"
+            className="mt-1 h-4 w-4 shrink-0 rounded border-[#D0D5DD] accent-[#FDEC00]"
           />
           <span className="text-xs leading-relaxed text-[#344054] sm:text-sm">
             I agree to the Collection Partner / Sample Collection{' '}

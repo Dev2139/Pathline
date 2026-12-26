@@ -45,7 +45,7 @@ export const SampleCustodyView: React.FC<SampleCustodyViewProps> = ({ samples })
                 onClick={() => setStatusFilter(st)}
                 className={`rounded-full px-3 py-1.5 text-xs font-bold ${
                   statusFilter === st
-                    ? 'bg-[#101828] text-[#FFCC00]'
+                    ? 'bg-[#101828] text-[#FDEC00]'
                     : 'border border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]'
                 }`}
               >
@@ -87,7 +87,7 @@ export const SampleCustodyView: React.FC<SampleCustodyViewProps> = ({ samples })
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#101828] px-2.5 py-1 font-mono text-xs font-bold text-[#FFCC00]">
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#101828] px-2.5 py-1 font-mono text-xs font-bold text-[#FDEC00]">
                         <Barcode className="h-3.5 w-3.5" /> {s.barcode || s.sampleCode}
                       </span>
                       <EnterpriseBadge
@@ -119,7 +119,7 @@ export const SampleCustodyView: React.FC<SampleCustodyViewProps> = ({ samples })
                   <button
                     type="button"
                     onClick={() => setExpandedId(open ? null : s._id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FFCC00]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FDEC00]"
                   >
                     <ShieldCheck className="h-3.5 w-3.5 text-[#0F766E]" />
                     {open ? 'Hide Custody Log' : `Custody Events (${s.custodyEvents?.length ?? 0})`}

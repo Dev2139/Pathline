@@ -43,7 +43,7 @@ export function RegistrationProgress({
       >
         <div
           style={{ width: `${progress.percentage}%` }}
-          className="h-full rounded-full bg-gradient-to-r from-[#F97316] via-[#FACC15] to-[#16A34A] transition-all duration-300"
+          className="h-full rounded-full bg-gradient-to-r from-[#F97316] via-[#FDEC00] to-[#16A34A] transition-all duration-300"
         />
       </div>
 
@@ -67,7 +67,7 @@ export function RegistrationProgress({
                     }`
                   : isCurrent
                     ? 'border-[#F97316] bg-[#FFF4CC] font-bold text-[#101828] shadow-xs'
-                    : 'border-[#E5E7EB] bg-white text-[#667085] hover:border-[#FACC15]'
+                    : 'border-[#E5E7EB] bg-white text-[#667085] hover:border-[#FDEC00]'
               }`}
             >
               {section.isComplete ? (

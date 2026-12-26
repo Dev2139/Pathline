@@ -274,7 +274,7 @@ export const FloatingContactWidget: React.FC = () => {
             aria-label={`Call Pathline Diagnostics support at ${BRAND.supportPhone}`}
             title={`Call Pathline Support (${BRAND.supportPhone})`}
             onClick={() => trackAnalyticsEvent('contact_call_clicked')}
-            className="inline-flex h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-[12px] bg-[#FFCC00] px-3.5 text-sm font-bold text-[#111827] shadow-[0_6px_18px_rgba(255,204,0,0.32)] transition-[transform,background-color,box-shadow] duration-200 hover:scale-[1.02] hover:bg-[#EAB308] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2 sm:h-[46px] sm:w-[144px] motion-reduce:transition-none motion-reduce:hover:scale-100"
+            className="inline-flex h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-[12px] bg-[#FDEC00] px-3.5 text-sm font-bold text-[#111827] shadow-[0_6px_18px_rgba(255,204,0,0.32)] transition-[transform,background-color,box-shadow] duration-200 hover:scale-[1.02] hover:bg-[#FDEC00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2 sm:h-[46px] sm:w-[144px] motion-reduce:transition-none motion-reduce:hover:scale-100"
           >
             <PhoneCall className="h-5 w-5 shrink-0 text-[#111827]" />
             <span>Call Us</span>
@@ -290,14 +290,14 @@ export const FloatingContactWidget: React.FC = () => {
         aria-controls="pathline-floating-contact-actions"
         aria-label={expanded ? 'Hide contact options' : 'Contact Pathline — Show contact options'}
         title={expanded ? 'Hide contact options' : `Contact Pathline (${BRAND.supportPhone})`}
-        className={`pointer-events-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border shadow-[0_6px_18px_rgba(17,24,39,0.18)] transition-[transform,background-color,border-color] duration-200 hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFCC00] focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
+        className={`pointer-events-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border shadow-[0_6px_18px_rgba(17,24,39,0.18)] transition-[transform,background-color,border-color] duration-200 hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDEC00] focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
           expanded
             ? 'border-[#1F2937] bg-[#111827] px-3 text-xs font-semibold text-white hover:bg-[#1F2937]'
-            : 'border-[#EAB308] bg-[#FFCC00] px-3 text-xs font-bold text-[#111827] hover:bg-[#EAB308]'
+            : 'border-[#FDEC00] bg-[#FDEC00] px-3 text-xs font-bold text-[#111827] hover:bg-[#FDEC00]'
         }`}
       >
         <Headset
-          className={`h-5 w-5 shrink-0 ${expanded ? 'text-[#FFCC00]' : 'text-[#111827]'}`}
+          className={`h-5 w-5 shrink-0 ${expanded ? 'text-[#FDEC00]' : 'text-[#111827]'}`}
           aria-hidden="true"
         />
         <ChevronRight

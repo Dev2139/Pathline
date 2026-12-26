@@ -361,7 +361,7 @@ export function CollectionAgentPortal({
               type: 'active',
               predicate: query => query.queryKey[1] === basePrefix && query.state.status === 'error',
             }, { cancelRefetch: false })}
-            className="mt-3 rounded-xl bg-[#101828] px-4 py-2 text-xs font-extrabold text-[#FFCC00]"
+            className="mt-3 rounded-xl bg-[#101828] px-4 py-2 text-xs font-extrabold text-[#FDEC00]"
           >
             {retrying ? 'Reconnecting…' : 'Retry Connection'}
           </button>
@@ -510,7 +510,7 @@ export function CollectionAgentPortal({
               <button
                 type="button"
                 onClick={() => navigateSection('dashboard')}
-                className="mt-4 rounded-xl bg-[#101828] px-4 py-2 text-xs font-bold text-[#FFCC00]"
+                className="mt-4 rounded-xl bg-[#101828] px-4 py-2 text-xs font-bold text-[#FDEC00]"
               >
                 Back to Dashboard
               </button>
@@ -630,7 +630,7 @@ export function CollectionAgentPortal({
                   <button
                     type="button"
                     onClick={() => void historyQ.refetch()}
-                    className="mt-2 rounded-lg bg-[#101828] px-3 py-1.5 font-bold text-[#FFCC00]"
+                    className="mt-2 rounded-lg bg-[#101828] px-3 py-1.5 font-bold text-[#FDEC00]"
                   >
                     Retry
                   </button>

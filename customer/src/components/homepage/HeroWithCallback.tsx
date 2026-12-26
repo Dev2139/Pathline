@@ -155,13 +155,13 @@ export function HeroWithCallback() {
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <Link
                     to={currentSlide.ctaHref}
-                    className="inline-flex h-12 items-center justify-center rounded-[12px] bg-[#FFCC00] px-6 text-sm font-bold text-[#101828] shadow-sm transition-colors hover:bg-[#F5B800]"
+                    className="inline-flex h-12 items-center justify-center rounded-[12px] bg-[#FDEC00] px-6 text-sm font-bold text-[#101828] shadow-sm transition-colors hover:bg-[#F5B800]"
                   >
                     {currentSlide.ctaLabel}
                   </Link>
                   <Link
                     to="/labs"
-                    className="inline-flex h-12 items-center justify-center rounded-[12px] border border-[#E4E7EC] bg-white px-5 text-sm font-semibold text-[#101828] transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
+                    className="inline-flex h-12 items-center justify-center rounded-[12px] border border-[#E4E7EC] bg-white px-5 text-sm font-semibold text-[#101828] transition-colors hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
                   >
                     Explore Laboratories
                   </Link>
@@ -218,7 +218,7 @@ export function HeroWithCallback() {
                   type="button"
                   onClick={prevSlide}
                   aria-label="Previous banner"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] transition-colors hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -226,7 +226,7 @@ export function HeroWithCallback() {
                   type="button"
                   onClick={nextSlide}
                   aria-label="Next banner"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] transition-colors hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -287,7 +287,7 @@ export function HeroWithCallback() {
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Enter your full name"
-                      className="h-10 w-full rounded-[10px] border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFCC00] focus:bg-white focus:outline-none"
+                      className="h-10 w-full rounded-[10px] border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FDEC00] focus:bg-white focus:outline-none"
                     />
                   </div>
 
@@ -307,7 +307,7 @@ export function HeroWithCallback() {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                       placeholder="10-digit mobile number"
-                      className="h-10 w-full rounded-[10px] border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFCC00] focus:bg-white focus:outline-none"
+                      className="h-10 w-full rounded-[10px] border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FDEC00] focus:bg-white focus:outline-none"
                     />
                   </div>
 
@@ -324,7 +324,7 @@ export function HeroWithCallback() {
                       value={testOrPackage}
                       onChange={(e) => setTestOrPackage(e.target.value)}
                       placeholder="e.g., Full Body Checkup, Thyroid"
-                      className="h-10 w-full rounded-[10px] border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFCC00] focus:bg-white focus:outline-none"
+                      className="h-10 w-full rounded-[10px] border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FDEC00] focus:bg-white focus:outline-none"
                     />
                   </div>
 
@@ -350,7 +350,7 @@ export function HeroWithCallback() {
                         value={cityOverride}
                         onChange={(e) => setCityOverride(e.target.value)}
                         placeholder="Enter your city (e.g., Haldwani)"
-                        className="h-10 w-full rounded-[10px] border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFCC00] focus:bg-white focus:outline-none"
+                        className="h-10 w-full rounded-[10px] border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FDEC00] focus:bg-white focus:outline-none"
                       />
                     </div>
                   )}
@@ -364,7 +364,7 @@ export function HeroWithCallback() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-[#FFCC00] text-sm font-bold text-[#101828] transition-colors hover:bg-[#F5B800] disabled:opacity-60"
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-[#FDEC00] text-sm font-bold text-[#101828] transition-colors hover:bg-[#F5B800] disabled:opacity-60"
                   >
                     {submitting ? (
                       <>

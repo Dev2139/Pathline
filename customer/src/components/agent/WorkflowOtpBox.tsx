@@ -157,7 +157,7 @@ export const WorkflowOtpBox: React.FC<WorkflowOtpBoxProps> = ({
             type="button"
             disabled={disabled || busySend}
             onClick={() => void handleSend(false)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#101828] px-3.5 py-2 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#101828] px-3.5 py-2 text-xs font-extrabold text-[#FDEC00] hover:bg-[#1F2937] disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" />
             {busySend ? 'Sending...' : sendLabel}

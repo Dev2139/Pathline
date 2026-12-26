@@ -12,7 +12,7 @@ function YellowCurvedUnderline() {
       <path
         d="M3 10.5C58 2.5 152 1.5 217 7.5"
         fill="none"
-        stroke="#FFC400"
+        stroke="#FDEC00"
         strokeWidth="5"
         strokeLinecap="round"
       />

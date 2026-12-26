@@ -50,7 +50,7 @@ export const PackageInformationPage: React.FC = () => {
                   <div className="mt-4 flex justify-end border-t border-[#E4E7EC] pt-3">
                     <Link
                       to={`/packages/${pkg.slug}`}
-                      className="rounded-xl bg-[#FFC700] px-4 py-2 text-xs font-bold text-[#101828] hover:bg-[#EAB308]"
+                      className="rounded-xl bg-[#FDEC00] px-4 py-2 text-xs font-bold text-[#101828] hover:bg-[#FDEC00]"
                     >
                       Book This Package
                     </Link>

@@ -181,7 +181,7 @@ export function DocumentUploadCard({
         className={`flex h-full flex-col justify-between rounded-[16px] border p-4 transition-colors ${
           descriptor.disabled
             ? 'border-[#E5E7EB] bg-[#F8FAFC] opacity-70'
-            : 'border-[#E7DCC1] bg-[#FFFCF2]/60 hover:border-[#FACC15]'
+            : 'border-[#E7DCC1] bg-[#FFFCF2]/60 hover:border-[#FDEC00]'
         }`}
       >
         <div>
@@ -324,7 +324,7 @@ export function DocumentUploadCard({
                           <button
                             type="button"
                             onClick={() => setPreviewDoc(uploaded)}
-                            className="inline-flex h-7 items-center gap-1 rounded-[7px] bg-[#FFF4CC] px-2.5 text-[11px] font-bold text-[#9A6B12] hover:bg-[#FACC15] hover:text-[#101828]"
+                            className="inline-flex h-7 items-center gap-1 rounded-[7px] bg-[#FFF4CC] px-2.5 text-[11px] font-bold text-[#9A6B12] hover:bg-[#FDEC00] hover:text-[#101828]"
                           >
                             <Eye className="h-3 w-3" />
                             <span>Preview</span>
@@ -333,7 +333,7 @@ export function DocumentUploadCard({
                         <button
                           type="button"
                           onClick={() => inputRef.current?.click()}
-                          className="inline-flex h-7 items-center gap-1 rounded-[7px] border border-[#E5E7EB] bg-white px-2.5 text-[11px] font-semibold text-[#344054] hover:border-[#FACC15]"
+                          className="inline-flex h-7 items-center gap-1 rounded-[7px] border border-[#E5E7EB] bg-white px-2.5 text-[11px] font-semibold text-[#344054] hover:border-[#FDEC00]"
                         >
                           <RefreshCw className="h-3 w-3" />
                           <span>Replace</span>
@@ -366,8 +366,8 @@ export function DocumentUploadCard({
                       }}
                       className={`rounded-[12px] border-2 border-dashed p-3.5 text-center transition-colors ${
                         dragOverSide === side
-                          ? 'border-[#EAB308] bg-[#FFF4CC]/50'
-                          : 'border-[#E2D6B8] bg-white hover:border-[#FACC15]'
+                          ? 'border-[#FDEC00] bg-[#FFF4CC]/50'
+                          : 'border-[#E2D6B8] bg-white hover:border-[#FDEC00]'
                       }`}
                     >
                       {sideLabel ? (
@@ -385,7 +385,7 @@ export function DocumentUploadCard({
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F2F4F7]">
                             <div
                               style={{ width: `${progress.percent}%` }}
-                              className="h-full bg-[#FACC15] transition-all"
+                              className="h-full bg-[#FDEC00] transition-all"
                             />
                           </div>
                         </div>
@@ -401,7 +401,7 @@ export function DocumentUploadCard({
                           <button
                             type="button"
                             onClick={() => inputRef.current?.click()}
-                            className="mt-2 inline-flex h-8 items-center justify-center rounded-[8px] border border-[#EAB308]/50 bg-[#FFF4CC] px-3.5 text-xs font-bold text-[#101828] transition-colors hover:bg-[#FACC15]"
+                            className="mt-2 inline-flex h-8 items-center justify-center rounded-[8px] border border-[#FDEC00]/50 bg-[#FFF4CC] px-3.5 text-xs font-bold text-[#101828] transition-colors hover:bg-[#FDEC00]"
                           >
                             Browse Files
                           </button>

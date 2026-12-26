@@ -81,7 +81,7 @@ export const AllCities: React.FC<{
                     setActiveDistrict(e.target.value);
                     setActiveLetter(null);
                   }}
-                  className="h-7 rounded-lg border border-[#E4E7EC] bg-white px-2.5 text-[11px] font-semibold text-[#101828] focus:border-[#FFCC00] focus:outline-none"
+                  className="h-7 rounded-lg border border-[#E4E7EC] bg-white px-2.5 text-[11px] font-semibold text-[#101828] focus:border-[#FDEC00] focus:outline-none"
                 >
                   <option value="ALL">All Districts ({districts.length})</option>
                   {districts.map((dist) => (
@@ -99,7 +99,7 @@ export const AllCities: React.FC<{
                 onClick={() => setActiveLetter(null)}
                 className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
                   activeLetter === null
-                    ? 'bg-[#FFCC00] text-[#101828]'
+                    ? 'bg-[#FDEC00] text-[#101828]'
                     : 'text-[#667085] hover:text-[#101828]'
                 }`}
               >
@@ -112,7 +112,7 @@ export const AllCities: React.FC<{
                   onClick={() => setActiveLetter(letter)}
                   className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
                     activeLetter === letter
-                      ? 'bg-[#FFCC00] text-[#101828]'
+                      ? 'bg-[#FDEC00] text-[#101828]'
                       : 'text-[#667085] hover:text-[#101828]'
                   }`}
                 >

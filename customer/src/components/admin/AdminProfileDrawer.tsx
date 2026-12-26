@@ -244,7 +244,7 @@ export const AdminProfileDrawer: React.FC<{
       <div className="border-b border-[#F3DC9A] bg-gradient-to-r from-[#FFFCF2] via-[#FFF9E5] to-[#ECFDF5] px-5 py-4">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#101828] font-heading text-lg font-extrabold text-[#FFC400] shadow-md">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#101828] font-heading text-lg font-extrabold text-[#FDEC00] shadow-md">
               {getInitials(user.name)}
             </div>
             <div className="min-w-0">

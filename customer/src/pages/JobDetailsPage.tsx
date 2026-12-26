@@ -85,7 +85,7 @@ export const JobDetailsPage: React.FC = () => {
           </p>
           <Link
             to="/careers"
-            className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl bg-[#FFC700] px-5 text-sm font-bold text-[#101828]"
+            className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl bg-[#FDEC00] px-5 text-sm font-bold text-[#101828]"
           >
             <ArrowLeft className="h-4 w-4" /> Back to Careers
           </Link>
@@ -190,7 +190,7 @@ export const JobDetailsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setApplyOpen(true)}
-                className="h-11 w-full rounded-xl bg-[#FFC700] text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
+                className="h-11 w-full rounded-xl bg-[#FDEC00] text-sm font-bold text-[#101828] hover:bg-[#FDEC00]"
               >
                 Apply Now
               </button>
@@ -211,7 +211,7 @@ export const JobDetailsPage: React.FC = () => {
                     <Link
                       key={item._id}
                       to={`/careers/jobs/${item.slug}`}
-                      className="block rounded-xl border border-[#F2F4F7] p-3 hover:border-[#FFC700]"
+                      className="block rounded-xl border border-[#F2F4F7] p-3 hover:border-[#FDEC00]"
                     >
                       <p className="text-sm font-bold text-[#101828]">{item.title}</p>
                       <p className="text-xs text-[#667085]">{item.location}</p>

@@ -35,7 +35,7 @@ function ReviewCard({
   return (
     <article
       aria-hidden={isDuplicate || undefined}
-      className="group flex w-[240px] shrink-0 flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-3.5 shadow-[0_4px_16px_rgba(17,24,39,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_14px_30px_rgba(184,128,0,0.12)] sm:w-[270px] lg:w-[calc((100%-48px)/4)]"
+      className="group flex w-[240px] shrink-0 flex-col justify-between rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-3.5 shadow-[0_4px_16px_rgba(17,24,39,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#FDEC00] hover:shadow-[0_14px_30px_rgba(184,128,0,0.12)] sm:w-[270px] lg:w-[calc((100%-48px)/4)]"
     >
       <div>
         <div className="flex items-center justify-between gap-2">
@@ -45,7 +45,7 @@ function ReviewCard({
                 key={starIdx}
                 className={`h-3.5 w-3.5 ${
                   starIdx < review.rating
-                    ? 'fill-[#FACC15] text-[#F59E0B]'
+                    ? 'fill-[#FDEC00] text-[#F59E0B]'
                     : 'fill-[#E5E7EB] text-[#E5E7EB]'
                 }`}
               />
@@ -204,7 +204,7 @@ export function CustomerReviewsSection() {
               type="button"
               aria-label="Previous reviews"
               onClick={() => nudge(-1)}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E7E5DF] bg-white text-[#101828] shadow-sm transition hover:border-[#FFC700] hover:bg-[#FFF6D6]"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E7E5DF] bg-white text-[#101828] shadow-sm transition hover:border-[#FDEC00] hover:bg-[#FFF6D6]"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>

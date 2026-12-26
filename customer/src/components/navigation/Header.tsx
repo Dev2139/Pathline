@@ -250,7 +250,7 @@ export const Header: React.FC = () => {
                 aria-expanded={profileMenuOpen}
                 aria-haspopup="menu"
                 onClick={() => setProfileMenuOpen((v) => !v)}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8E3D7] bg-white text-[#946200] shadow-sm transition hover:border-[#FFC700] hover:bg-[#FFF9E5]"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8E3D7] bg-white text-[#946200] shadow-sm transition hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
               >
                 <span className="text-xs font-extrabold text-[#101828]">
                   {user.name
@@ -424,7 +424,7 @@ export const Header: React.FC = () => {
                   aria-expanded={desktopMenu === 'partner'}
                   aria-haspopup="true"
                   onClick={() => setDesktopMenu(desktopMenu === 'partner' ? null : 'partner')}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E8D9A8] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] aria-expanded:border-[#FFC700] aria-expanded:bg-[#FFF5CC]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E8D9A8] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#101828] transition hover:border-[#FDEC00] aria-expanded:border-[#FDEC00] aria-expanded:bg-[#FFF5CC]"
                 >
                   <Handshake className="h-4 w-4 text-[#946200]" />
                   <span>Partner with us</span>
@@ -514,7 +514,7 @@ export const Header: React.FC = () => {
                           onClick={() => setMobileMenuOpen(false)}
                           className="flex items-start gap-1.5 py-1 text-xs font-medium text-[#101828]"
                         >
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFC700]" />
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FDEC00]" />
                           <span className="leading-snug">{t.name}</span>
                         </Link>
                       ))}
@@ -648,7 +648,7 @@ export const Header: React.FC = () => {
                   setMobileMenuOpen(false);
                   handleProfileOrWorkspaceClick();
                 }}
-                className="h-12 w-full rounded-xl bg-[#FFC700] text-sm font-bold text-[#101828] shadow-sm"
+                className="h-12 w-full rounded-xl bg-[#FDEC00] text-sm font-bold text-[#101828] shadow-sm"
               >
                 {isNonCustomerWorkspace ? `Open Workspace (${user.name})` : `My Account (${user.name})`}
               </button>
@@ -659,7 +659,7 @@ export const Header: React.FC = () => {
                   setMobileMenuOpen(false);
                   navigate('/login');
                 }}
-                className="h-12 w-full rounded-xl bg-[#FFC700] text-sm font-bold text-[#101828] shadow-sm"
+                className="h-12 w-full rounded-xl bg-[#FDEC00] text-sm font-bold text-[#101828] shadow-sm"
               >
                 Login / Sign Up
               </button>

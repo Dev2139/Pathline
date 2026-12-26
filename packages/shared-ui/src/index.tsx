@@ -22,9 +22,9 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
     primary:
-      'bg-[#FACC15] hover:bg-[#EAB308] text-[#111827] font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-[#111827]',
+      'bg-[#FDEC00] hover:bg-[#FDEC00] text-[#111827] font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-[#111827]',
     secondary:
-      'bg-[#111827] hover:bg-[#1F2937] text-white font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-[#FACC15]',
+      'bg-[#111827] hover:bg-[#1F2937] text-white font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-[#FDEC00]',
     outline:
       'border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#111827] font-medium focus-visible:ring-2 focus-visible:ring-[#111827]',
     ghost:
@@ -65,7 +65,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   return (
     <div className="inline-flex items-center gap-2.5">
       <span
-        className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FACC15] text-[#111827] font-extrabold text-lg shadow-sm"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FDEC00] text-[#111827] font-extrabold text-lg shadow-sm"
         aria-hidden="true"
       >
         +

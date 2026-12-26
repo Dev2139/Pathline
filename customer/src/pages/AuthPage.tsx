@@ -310,13 +310,13 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
         : null;
 
   return (
-    <div className="flex h-dvh w-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#FACC15] via-[#FDE047] to-[#FFE885] px-3 py-3 sm:px-6 sm:py-4">
+    <div className="flex h-dvh w-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#FDEC00] via-[#FDE047] to-[#FFE885] px-3 py-3 sm:px-6 sm:py-4">
       <div className="flex max-h-full w-full max-w-[1040px] flex-col justify-between overflow-y-auto rounded-[24px] bg-white px-5 py-4 shadow-[0_24px_60px_rgba(16,24,40,0.14)] sm:px-8 sm:py-5 lg:px-10 lg:py-6">
         <div className="flex shrink-0 items-center justify-between gap-4">
           {safeRedirect?.startsWith('/super-admin')?<SuperLogo size="auth"/>:<BrandMark darkText size="auth" />}
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#FFFCF2] px-3 py-1 text-xs font-bold text-[#344054] transition-colors hover:border-[#FACC15] hover:text-[#101828]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#FFFCF2] px-3 py-1 text-xs font-bold text-[#344054] transition-colors hover:border-[#FDEC00] hover:text-[#101828]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Home</span>
@@ -365,7 +365,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Enter your full name"
-                        className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
+                        className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
                       />
                     </div>
                   </div>
@@ -382,7 +382,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="name@example.com"
-                          className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-2.5 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
+                          className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-2.5 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
                         />
                       </div>
                     </div>
@@ -399,7 +399,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                           value={phone}
                           onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
                           placeholder="10-digit mobile"
-                          className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-2.5 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
+                          className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-2.5 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
                         />
                       </div>
                     </div>
@@ -415,7 +415,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                         max={new Date().toISOString().slice(0, 10)}
                         value={dateOfBirth}
                         onChange={(e) => setDateOfBirth(e.target.value)}
-                        className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2.5 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
+                        className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2.5 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
                       />
                     </div>
                     <div>
@@ -426,7 +426,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                         id="reg-gender"
                         value={gender}
                         onChange={(e) => setGender(e.target.value as 'Male' | 'Female' | 'Other')}
-                        className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2.5 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
+                        className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2.5 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
                       >
                         <option value="Female">Female</option>
                         <option value="Male">Male</option>
@@ -447,7 +447,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="Min 8 chars + number"
-                          className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-8 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
+                          className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-8 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
                         />
                         <button
                           type="button"
@@ -469,14 +469,14 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Repeat password"
-                        className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2.5 text-xs text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none sm:text-sm"
+                        className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2.5 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
                       />
                     </div>
                   </div>
                   <button
                     type="submit"
                     disabled={working}
-                    className="h-10 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] shadow-sm hover:bg-[#EAB308] disabled:opacity-60"
+                    className="h-10 w-full rounded-xl bg-[#FDEC00] text-sm font-bold text-[#101828] shadow-sm hover:bg-[#FDEC00] disabled:opacity-60"
                   >
                     {working ? 'Creating Account...' : 'Create Patient Account'}
                   </button>
@@ -516,12 +516,12 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                       value={recoveryIdentifier}
                       onChange={(e) => setRecoveryIdentifier(e.target.value)}
                       placeholder="Email address or 10-digit mobile number"
-                      className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3.5 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+                      className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-3.5 text-sm text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none"
                     />
                     <button
                       type="submit"
                       disabled={working}
-                      className="h-11 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
+                      className="h-11 w-full rounded-xl bg-[#FDEC00] text-sm font-bold text-[#101828] hover:bg-[#FDEC00]"
                     >
                       {working ? 'Sending...' : 'Send Reset Link'}
                     </button>
@@ -577,7 +577,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                   <button
                     type="submit"
                     disabled={working}
-                    className="h-11 w-full rounded-xl bg-[#FACC15] text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
+                    className="h-11 w-full rounded-xl bg-[#FDEC00] text-sm font-bold text-[#101828] hover:bg-[#FDEC00]"
                   >
                     {working
                       ? 'Saving...'

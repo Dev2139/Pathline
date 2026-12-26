@@ -12,10 +12,10 @@ const fmtDateOnly = (v?:string)=> v? new Date(v).toLocaleDateString("en-IN",{day
 const fmtDateTime = (v?:string)=> v? new Date(v).toLocaleString("en-IN",{dateStyle:"medium", timeStyle:"short"}):"—";
 const num = (v:any)=> Number(v||0);
 function Toolbar({children}:{children:React.ReactNode}){ return <div className="bg-white border border-[#E5E7EB] rounded-xl p-3 mb-3 flex flex-wrap items-center gap-2">{children}</div>; }
-function Input(props: React.InputHTMLAttributes<HTMLInputElement>){ return <input {...props} className={`h-9 px-3 rounded-lg border border-[#E5E7EB] bg-white text-[13px] focus:outline-none focus:ring-2 focus:ring-[#FFCC00]/40 ${props.className||""}`} />; }
-function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>){ return <select {...props} className={`h-9 px-3 rounded-lg border border-[#E5E7EB] bg-white text-[13px] focus:outline-none focus:ring-2 focus:ring-[#FFCC00]/40 ${props.className||""}`} />; }
+function Input(props: React.InputHTMLAttributes<HTMLInputElement>){ return <input {...props} className={`h-9 px-3 rounded-lg border border-[#E5E7EB] bg-white text-[13px] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/40 ${props.className||""}`} />; }
+function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>){ return <select {...props} className={`h-9 px-3 rounded-lg border border-[#E5E7EB] bg-white text-[13px] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/40 ${props.className||""}`} />; }
 function Btn({children,variant="primary", ...p}: React.ButtonHTMLAttributes<HTMLButtonElement> & {variant?:"primary"|"secondary"|"ghost"|"danger"}) {
-  const cls = variant==="primary" ? "bg-[#FFCC00] text-[#111827] hover:bg-[#F5C400] border-[#FFCC00]" : variant==="danger" ? "bg-white text-[#B42318] border-[#FECDCA] hover:bg-[#FEF3F2]" : variant==="ghost" ? "bg-transparent text-[#475467] border-transparent hover:bg-[#F3F4F6]" : "bg-white text-[#111827] border-[#E5E7EB] hover:bg-[#F9FAFB]";
+  const cls = variant==="primary" ? "bg-[#FDEC00] text-[#111827] hover:bg-[#F5C400] border-[#FDEC00]" : variant==="danger" ? "bg-white text-[#B42318] border-[#FECDCA] hover:bg-[#FEF3F2]" : variant==="ghost" ? "bg-transparent text-[#475467] border-transparent hover:bg-[#F3F4F6]" : "bg-white text-[#111827] border-[#E5E7EB] hover:bg-[#F9FAFB]";
   return <button {...p} className={`inline-flex items-center gap-2 h-9 px-3 rounded-lg border text-[13px] font-medium disabled:opacity-50 ${cls} ${p.className||""}`}>{children}</button>;
 }
 function Drawer({open,title,onClose,children,width="560px"}:{open:boolean;title:string;onClose:()=>void;children:React.ReactNode;width?:string}) {
@@ -26,7 +26,7 @@ function Drawer({open,title,onClose,children,width="560px"}:{open:boolean;title:
   </div></div>;
 }
 function Field({label,children}:{label:string;children:React.ReactNode}){ return <label className="block"><div className="text-[12px] font-medium text-[#344054] mb-1">{label}</div>{children}</label>; }
-function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>){ return <textarea {...props} className={`w-full px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-[13px] focus:outline-none focus:ring-2 focus:ring-[#FFCC00]/40 ${props.className||""}`} />; }
+function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>){ return <textarea {...props} className={`w-full px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-[13px] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/40 ${props.className||""}`} />; }
 function EmptyTiny({text}:{text:string}){ return <div className="text-[13px] text-[#667085] py-6 text-center">{text}</div>; }
 
 export function BookingsPage({scope}:{scope:Scope}) {

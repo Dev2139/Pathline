@@ -85,7 +85,7 @@ export function CardCarousel({
                 onClick={() => scrollByPage('prev')}
                 disabled={!canPrev}
                 aria-label={`Previous ${title}`}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5] disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition-colors hover:border-[#FDEC00] hover:bg-[#FFF9E5] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -94,7 +94,7 @@ export function CardCarousel({
                 onClick={() => scrollByPage('next')}
                 disabled={!canNext}
                 aria-label={`Next ${title}`}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5] disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition-colors hover:border-[#FDEC00] hover:bg-[#FFF9E5] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>

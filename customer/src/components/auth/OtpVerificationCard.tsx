@@ -150,7 +150,7 @@ export const OtpVerificationCard: React.FC<OtpVerificationCardProps> = ({
                 value={digit}
                 onChange={(e) => updateDigit(idx, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(idx, e)}
-                className="h-12 w-11 rounded-xl border-2 border-[#E4E7EC] bg-[#FFFCF5] text-center font-mono text-lg font-extrabold text-[#101828] transition focus:border-[#FFC700] focus:bg-white focus:outline-none sm:w-12"
+                className="h-12 w-11 rounded-xl border-2 border-[#E4E7EC] bg-[#FFFCF5] text-center font-mono text-lg font-extrabold text-[#101828] transition focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:w-12"
               />
             ))}
           </div>
@@ -177,7 +177,7 @@ export const OtpVerificationCard: React.FC<OtpVerificationCardProps> = ({
             type="button"
             disabled={code.length !== 6 || expiryLeft <= 0 || verifying}
             onClick={() => onVerify(code)}
-            className="h-11 w-full rounded-xl bg-gradient-to-r from-[#101828] to-[#1D2939] text-xs font-extrabold text-[#FFC700] shadow-sm transition hover:opacity-95 disabled:opacity-50"
+            className="h-11 w-full rounded-xl bg-gradient-to-r from-[#101828] to-[#1D2939] text-xs font-extrabold text-[#FDEC00] shadow-sm transition hover:opacity-95 disabled:opacity-50"
           >
             {verifying ? 'Verifying OTP...' : 'Verify OTP'}
           </button>

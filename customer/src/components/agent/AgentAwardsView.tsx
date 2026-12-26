@@ -14,7 +14,7 @@ interface AgentAwardsViewProps {
 export const TIER_STYLES = {
   GOLD_CHAMPION: {
     card: 'border-[#FDE68A] bg-gradient-to-b from-[#FFFBEB] to-white',
-    badgeBg: 'bg-[#FFCC00] text-[#101828]',
+    badgeBg: 'bg-[#FDEC00] text-[#101828]',
     bar: 'bg-[#D97706]',
   },
   SILVER_SPECIALIST: {
@@ -171,7 +171,7 @@ export const AgentAwardsView: React.FC<AgentAwardsViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigateSection('documents')}
-            className="inline-flex items-center gap-1 rounded-xl border border-[#E4E7EC] px-3 py-1.5 text-xs font-extrabold text-[#0F766E] hover:border-[#FFCC00]"
+            className="inline-flex items-center gap-1 rounded-xl border border-[#E4E7EC] px-3 py-1.5 text-xs font-extrabold text-[#0F766E] hover:border-[#FDEC00]"
           >
             <TrendingUp className="h-3.5 w-3.5" /> SOP Manuals →
           </button>

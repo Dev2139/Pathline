@@ -146,13 +146,13 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FFCC00]"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FDEC00]"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Queue
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-lg bg-[#101828] px-3 py-1 font-mono text-xs font-bold text-[#FFCC00]">
+          <span className="rounded-lg bg-[#101828] px-3 py-1 font-mono text-xs font-bold text-[#FDEC00]">
             {assignment.bookingNumber}
           </span>
           <EnterpriseBadge tone="info">{assignment.status.replace(/_/g, ' ')}</EnterpriseBadge>
@@ -176,7 +176,7 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
                 done
                   ? 'border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
                   : active
-                    ? 'border-[#FFCC00] bg-[#FFFBEB] font-extrabold text-[#101828]'
+                    ? 'border-[#FDEC00] bg-[#FFFBEB] font-extrabold text-[#101828]'
                     : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#667085]'
               }`}
             >
@@ -226,7 +226,7 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
                 type="button"
                 disabled={busy}
                 onClick={() => void onUpdateStatus({ nextStatus: 'AGENT_ARRIVED' })}
-                className="mt-4 rounded-xl bg-[#101828] px-5 py-2.5 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] disabled:opacity-50"
+                className="mt-4 rounded-xl bg-[#101828] px-5 py-2.5 text-xs font-extrabold text-[#FDEC00] hover:bg-[#1F2937] disabled:opacity-50"
               >
                 ✓ Mark Arrived at Doorstep
               </button>
@@ -286,7 +286,7 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
                     type="button"
                     disabled={busy || pin.length !== 4}
                     onClick={() => void onVerifyPin(pin)}
-                    className="rounded-xl bg-[#101828] px-5 py-2.5 text-xs font-extrabold text-[#FFCC00] disabled:opacity-50"
+                    className="rounded-xl bg-[#101828] px-5 py-2.5 text-xs font-extrabold text-[#FDEC00] disabled:opacity-50"
                   >
                     Verify Patient PIN
                   </button>
@@ -316,7 +316,7 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
                     onClick={() => setPayMode(m)}
                     className={`rounded-xl px-4 py-2 text-xs font-extrabold ${
                       payMode === m
-                        ? 'bg-[#101828] text-[#FFCC00]'
+                        ? 'bg-[#101828] text-[#FDEC00]'
                         : 'border border-[#CBD5E1] bg-white text-[#344054]'
                     }`}
                   >
@@ -373,7 +373,7 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
                       <button
                         type="button"
                         onClick={() => void handleCameraScan()}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#E4E7EC] px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FFCC00]"
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#E4E7EC] px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FDEC00]"
                       >
                         <Camera className="h-3.5 w-3.5" /> Scan
                       </button>
@@ -490,7 +490,7 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
                         startTransit: false,
                       })
                     }
-                    className="rounded-xl border border-[#D0D5DD] bg-white px-4 py-2.5 text-xs font-bold text-[#344054] hover:border-[#FFCC00] disabled:opacity-50"
+                    className="rounded-xl border border-[#D0D5DD] bg-white px-4 py-2.5 text-xs font-bold text-[#344054] hover:border-[#FDEC00] disabled:opacity-50"
                   >
                     Save Collected Only
                   </button>
@@ -531,7 +531,7 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
               <button
                 type="button"
                 onClick={onGoToHandover}
-                className="mt-4 rounded-xl bg-[#101828] px-5 py-2.5 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937]"
+                className="mt-4 rounded-xl bg-[#101828] px-5 py-2.5 text-xs font-extrabold text-[#FDEC00] hover:bg-[#1F2937]"
               >
                 Proceed to Lab Handover Desk →
               </button>

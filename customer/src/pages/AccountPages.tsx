@@ -330,7 +330,7 @@ export const AccountOverviewPage: React.FC = () => {
                     aria-label={`${n} stars`}
                     className="rounded-lg p-1 transition hover:scale-110"
                   >
-                    <Star className={`h-6 w-6 ${n <= reviewRating ? 'fill-[#FACC15] text-[#F59E0B]' : 'text-[#D0D5DD]'}`} />
+                    <Star className={`h-6 w-6 ${n <= reviewRating ? 'fill-[#FDEC00] text-[#F59E0B]' : 'text-[#D0D5DD]'}`} />
                   </button>
                 ))}
               </div>
@@ -469,7 +469,7 @@ export const AccountBookingsPage: React.FC = () => {
             type="button"
             onClick={() => setTab(t.key as typeof tab)}
             className={`rounded-xl px-4 py-2 text-xs font-semibold ${
-              tab === t.key ? 'bg-[#FFCC00] text-[#101828]' : 'border border-[#E4E7EC] bg-white'
+              tab === t.key ? 'bg-[#FDEC00] text-[#101828]' : 'border border-[#E4E7EC] bg-white'
             }`}
           >
             {t.label}

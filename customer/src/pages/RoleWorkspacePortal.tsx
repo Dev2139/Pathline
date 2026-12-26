@@ -531,7 +531,7 @@ export const RoleWorkspacePortal: React.FC<{
           to="/"
           aria-label="Go to Pathline Diagnostics homepage"
           title="Home"
-          className="inline-flex cursor-pointer items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700]"
+          className="inline-flex cursor-pointer items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDEC00]"
         >
           {expectedScope==='super-admin'?<SuperLogo/>:
             <img
@@ -608,7 +608,7 @@ export const RoleWorkspacePortal: React.FC<{
               <button
                 type="button"
                 onClick={() => navigate(`${basePrefix}/register-order`)}
-                className="hidden items-center gap-1.5 rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] sm:inline-flex"
+                className="hidden items-center gap-1.5 rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-extrabold text-[#FDEC00] hover:bg-[#1F2937] sm:inline-flex"
               >
                 <PlusCircle className="h-3.5 w-3.5" /> Book Test / Package
               </button>
@@ -616,7 +616,7 @@ export const RoleWorkspacePortal: React.FC<{
                 <a
                   href={agentSupportLinks.telHref}
                   title={`Call Support (${agentSupportLinks.displayPhone})`}
-                  className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FFCC00] lg:inline-flex"
+                  className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FDEC00] lg:inline-flex"
                 >
                   <PhoneCall className="h-3.5 w-3.5 text-[#0F766E]" /> Call
                 </a>
@@ -685,7 +685,7 @@ export const RoleWorkspacePortal: React.FC<{
               <button
                 type="button"
                 onClick={() => navigate(`${basePrefix}/earnings`)}
-                className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] bg-[#FFCC00] px-3 py-1.5 text-xs font-extrabold text-[#101828]"
+                className="inline-flex items-center gap-1 rounded-xl border border-[#FDE68A] bg-[#FDEC00] px-3 py-1.5 text-xs font-extrabold text-[#101828]"
               >
                 <Wallet className="h-3.5 w-3.5" />
                 {formatInr(agentHeaderDashQ.data?.profile.walletBalancePaise ?? 0)}
@@ -693,7 +693,7 @@ export const RoleWorkspacePortal: React.FC<{
               <button
                 type="button"
                 onClick={() => navigate(`${basePrefix}/documents`)}
-                className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FFCC00] md:inline-flex"
+                className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FDEC00] md:inline-flex"
               >
                 <BookOpen className="h-3.5 w-3.5 text-[#0F766E]" /> SOP Guide
               </button>
@@ -793,21 +793,21 @@ export const RoleWorkspacePortal: React.FC<{
               <button
                 type="button"
                 onClick={() => navigateAdminPortal('packages?new=1')}
-                className="hidden items-center gap-1 rounded-xl bg-[#FFCC00] px-3 py-1.5 text-xs font-bold text-[#101828] hover:bg-[#F5B800] md:inline-flex"
+                className="hidden items-center gap-1 rounded-xl bg-[#FDEC00] px-3 py-1.5 text-xs font-bold text-[#101828] hover:bg-[#F5B800] md:inline-flex"
               >
                 + Add Package
               </button>
               <button
                 type="button"
                 onClick={() => navigateAdminPortal(expectedScope === 'super-admin' ? 'reports-quality' : 'reports')}
-                className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FFCC00] xl:inline-flex"
+                className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FDEC00] xl:inline-flex"
               >
                 Reports Vault
               </button>
               <button
                 type="button"
                 onClick={() => navigateAdminPortal('book-order')}
-                className="hidden rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-bold text-[#FFCC00] hover:bg-[#1F2937] sm:inline-block"
+                className="hidden rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-bold text-[#FDEC00] hover:bg-[#1F2937] sm:inline-block"
               >
                 + Book Order
               </button>
@@ -816,7 +816,7 @@ export const RoleWorkspacePortal: React.FC<{
           {dedicatedOrigin !== window.location.origin ? (
             <a
               href={`${dedicatedOrigin}${basePrefix}/dashboard`}
-              className="hidden rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] px-3 py-1.5 text-xs font-bold text-[#946200] hover:border-[#FFC700] md:inline-block"
+              className="hidden rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] px-3 py-1.5 text-xs font-bold text-[#946200] hover:border-[#FDEC00] md:inline-block"
             >
               Open Full Dedicated Portal →
             </a>

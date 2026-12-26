@@ -119,7 +119,7 @@ export const AreaSelector: React.FC<{
         <button
           type="button"
           onClick={onChangeCity}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3.5 py-2 text-xs font-semibold text-[#101828] hover:border-[#FFCC00]"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3.5 py-2 text-xs font-semibold text-[#101828] hover:border-[#FDEC00]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Change City
@@ -156,7 +156,7 @@ export const AreaSelector: React.FC<{
                 }
               }}
               placeholder={`e.g. ${areas[0]?.pincode ?? '248001'}`}
-              className="h-11 flex-1 rounded-xl border border-[#E4E7EC] px-3.5 text-sm font-medium text-[#101828] focus:border-[#FFCC00] focus:outline-none focus:ring-2 focus:ring-[#FFF4C2]"
+              className="h-11 flex-1 rounded-xl border border-[#E4E7EC] px-3.5 text-sm font-medium text-[#101828] focus:border-[#FDEC00] focus:outline-none focus:ring-2 focus:ring-[#FFF4C2]"
             />
             <YellowButton
               variant="outline"
@@ -181,7 +181,7 @@ export const AreaSelector: React.FC<{
               value={areaFilter}
               onChange={(e) => setAreaFilter(e.target.value)}
               placeholder={`e.g. ${areas[0]?.locality ?? city.name}...`}
-              className="h-11 w-full rounded-xl border border-[#E4E7EC] pl-9 pr-3 text-sm focus:border-[#FFCC00] focus:outline-none"
+              className="h-11 w-full rounded-xl border border-[#E4E7EC] pl-9 pr-3 text-sm focus:border-[#FDEC00] focus:outline-none"
             />
           </div>
         </div>
@@ -216,8 +216,8 @@ export const AreaSelector: React.FC<{
                   onClick={() => handleSelectLocality(area)}
                   className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors ${
                     active
-                      ? 'border-[#FFCC00] bg-[#FFF4C2] font-bold text-[#101828]'
-                      : 'border-[#E4E7EC] bg-white text-[#344054] hover:border-[#FFCC00] hover:bg-[#FFF9E5]'
+                      ? 'border-[#FDEC00] bg-[#FFF4C2] font-bold text-[#101828]'
+                      : 'border-[#E4E7EC] bg-white text-[#344054] hover:border-[#FDEC00] hover:bg-[#FFF9E5]'
                   }`}
                 >
                   <span className="flex items-center gap-1.5 truncate">

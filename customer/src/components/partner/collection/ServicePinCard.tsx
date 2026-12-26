@@ -24,17 +24,17 @@ export function ServicePinCard({
       onClick={() => onToggle(pin)}
       className={`flex w-full items-start gap-3 rounded-[12px] border p-3.5 text-left transition-all ${
         selected
-          ? 'border-[#EAB308] bg-[#FFF4CC]/60 shadow-[0_2px_8px_rgba(234,179,8,0.14)]'
+          ? 'border-[#FDEC00] bg-[#FFF4CC]/60 shadow-[0_2px_8px_rgba(234,179,8,0.14)]'
           : isDisabled
             ? 'cursor-not-allowed border-[#E5E7EB] bg-[#F8FAFC] opacity-60'
-            : 'border-[#E5E7EB] bg-white hover:border-[#FACC15] hover:bg-[#FFFDF7]'
+            : 'border-[#E5E7EB] bg-white hover:border-[#FDEC00] hover:bg-[#FFFDF7]'
       }`}
     >
       <span
         aria-hidden="true"
         className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border transition-colors ${
           selected
-            ? 'border-[#EAB308] bg-[#FACC15] text-[#101828]'
+            ? 'border-[#FDEC00] bg-[#FDEC00] text-[#101828]'
             : 'border-[#D0D5DD] bg-white'
         }`}
       >

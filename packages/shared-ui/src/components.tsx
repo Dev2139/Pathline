@@ -159,7 +159,7 @@ export const SearchInput: React.FC<{
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white pl-9 pr-3 text-sm text-[#101828] placeholder:text-[#94A3B8] focus:border-[#FACC15] focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25"
+      className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white pl-9 pr-3 text-sm text-[#101828] placeholder:text-[#94A3B8] focus:border-[#FDEC00] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/25"
     />
   </div>
 );
@@ -197,7 +197,7 @@ export const Pagination: React.FC<{
           type="button"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 font-semibold text-[#101828] disabled:opacity-40 hover:border-[#FACC15]"
+          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 font-semibold text-[#101828] disabled:opacity-40 hover:border-[#FDEC00]"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           Prev
@@ -206,7 +206,7 @@ export const Pagination: React.FC<{
           type="button"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 font-semibold text-[#101828] disabled:opacity-40 hover:border-[#FACC15]"
+          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 font-semibold text-[#101828] disabled:opacity-40 hover:border-[#FDEC00]"
         >
           Next
           <ChevronRight className="h-3.5 w-3.5" />
@@ -373,7 +373,7 @@ export const ConfirmationDialog: React.FC<{
               'rounded-xl px-4 py-2 text-xs font-bold shadow-sm transition-colors disabled:opacity-60',
               destructive
                 ? 'bg-[#DC2626] text-white hover:bg-[#B91C1C]'
-                : 'bg-[#FACC15] text-[#101828] hover:bg-[#EAB308]',
+                : 'bg-[#FDEC00] text-[#101828] hover:bg-[#FDEC00]',
             )}
           >
             {loading ? 'Processing...' : confirmLabel}
@@ -406,7 +406,7 @@ export const NotificationCenter: React.FC<{
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Notifications"
-        className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-[#101828] hover:border-[#FACC15]"
+        className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-[#101828] hover:border-[#FDEC00]"
       >
         <Bell className="h-4 w-4" />
         {unreadCount > 0 ? (
@@ -474,7 +474,7 @@ export const ActivityTimeline: React.FC<{
   <ol className="relative space-y-4 border-l-2 border-[#FDE68A] pl-4">
     {events.map((event, i) => (
       <li key={i} className="relative">
-        <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-[#FACC15] ring-4 ring-white" />
+        <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-[#FDEC00] ring-4 ring-white" />
         <p className="text-xs font-bold text-[#101828]">{event.title}</p>
         {event.subtitle ? <p className="mt-0.5 text-xs text-[#667085]">{event.subtitle}</p> : null}
         <p className="mt-0.5 text-[11px] text-[#94A3B8]">

@@ -106,7 +106,7 @@ export const ExplorePackagesSection: React.FC = () => {
                   aria-label="Previous categories page"
                   disabled={safeMobilePage === 0}
                   onClick={() => changeMobilePage(safeMobilePage - 1)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E7E5DF] bg-white text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition hover:border-[#FFC700] disabled:cursor-not-allowed disabled:opacity-35 min-[360px]:h-8 min-[360px]:w-8"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E7E5DF] bg-white text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition hover:border-[#FDEC00] disabled:cursor-not-allowed disabled:opacity-35 min-[360px]:h-8 min-[360px]:w-8"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -115,7 +115,7 @@ export const ExplorePackagesSection: React.FC = () => {
                   aria-label="Next categories page"
                   disabled={safeMobilePage >= totalMobilePages - 1}
                   onClick={() => changeMobilePage(safeMobilePage + 1)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E7E5DF] bg-white text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition hover:border-[#FFC700] disabled:cursor-not-allowed disabled:opacity-35 min-[360px]:h-8 min-[360px]:w-8"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E7E5DF] bg-white text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition hover:border-[#FDEC00] disabled:cursor-not-allowed disabled:opacity-35 min-[360px]:h-8 min-[360px]:w-8"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -126,13 +126,13 @@ export const ExplorePackagesSection: React.FC = () => {
           {/* 2. Fixed Full Body Checkups Featured Card */}
           <Link
             to="/packages?category=full-body-checkup"
-            className="group relative mt-3.5 block overflow-hidden rounded-[18px] bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#0F766E] p-5 text-white shadow-[0_12px_30px_rgba(6,78,59,0.26)] transition-all active:scale-[0.995] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+            className="group relative mt-3.5 block overflow-hidden rounded-[18px] bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#0F766E] p-5 text-white shadow-[0_12px_30px_rgba(6,78,59,0.26)] transition-all active:scale-[0.995] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]"
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#FFC700]/25 blur-2xl"
+              className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#FDEC00]/25 blur-2xl"
             />
-            <span className="relative inline-block rounded-[6px] bg-[#FFC700] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#101828]">
+            <span className="relative inline-block rounded-[6px] bg-[#FDEC00] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#101828]">
               MOST POPULAR
             </span>
             <h3 className="relative mt-2.5 font-heading text-[18px] font-extrabold leading-snug text-white">
@@ -143,7 +143,7 @@ export const ExplorePackagesSection: React.FC = () => {
               overall health.
             </p>
             <div className="relative mt-4">
-              <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FFC700] px-4 text-[12px] font-extrabold text-[#101828] shadow-[0_6px_16px_rgba(255,199,0,0.35)] transition group-hover:bg-[#FFD000]">
+              <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FDEC00] px-4 text-[12px] font-extrabold text-[#101828] shadow-[0_6px_16px_rgba(255,199,0,0.35)] transition group-hover:bg-[#FFD000]">
                 Explore Packages <ArrowRight className="h-3.5 w-3.5" />
               </span>
             </div>
@@ -171,7 +171,7 @@ export const ExplorePackagesSection: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void refetch()}
-                className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#FFD000] px-4 text-xs font-bold text-[#101828] hover:bg-[#FFC700]"
+                className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#FFD000] px-4 text-xs font-bold text-[#101828] hover:bg-[#FDEC00]"
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Retry
               </button>
@@ -192,9 +192,9 @@ export const ExplorePackagesSection: React.FC = () => {
                       <Link
                         key={cat.id}
                         to={`/health-categories/${cat.slug}`}
-                        className="group flex min-h-[104px] flex-col items-start justify-start rounded-[14px] border border-[#EFE6CC] bg-[#FFFCF2] p-3 shadow-[0_2px_8px_rgba(16,24,40,0.04)] transition-all duration-200 hover:border-[#FFC700] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+                        className="group flex min-h-[104px] flex-col items-start justify-start rounded-[14px] border border-[#EFE6CC] bg-[#FFFCF2] p-3 shadow-[0_2px_8px_rgba(16,24,40,0.04)] transition-all duration-200 hover:border-[#FDEC00] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]"
                       >
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FFF4C2] to-[#FFE380] text-[#8A5A00] transition group-hover:from-[#FFC700] group-hover:to-[#FFC700] group-hover:text-[#101828]">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FFF4C2] to-[#FFE380] text-[#8A5A00] transition group-hover:from-[#FDEC00] group-hover:to-[#FDEC00] group-hover:text-[#101828]">
                           <Icon className="h-[21px] w-[21px]" />
                         </div>
                         <p className="mt-2.5 break-words text-left text-[12.5px] font-semibold leading-[1.3] text-[#101828] sm:text-[13px]">
@@ -226,7 +226,7 @@ export const ExplorePackagesSection: React.FC = () => {
                     aria-label="Previous disease categories page"
                     disabled={safeMobilePage === 0}
                     onClick={() => changeMobilePage(safeMobilePage - 1)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DF] bg-white text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition hover:border-[#FFC700] disabled:cursor-not-allowed disabled:opacity-35"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DF] bg-white text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition hover:border-[#FDEC00] disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -241,7 +241,7 @@ export const ExplorePackagesSection: React.FC = () => {
                         aria-label={`Category page ${idx + 1}`}
                         onClick={() => changeMobilePage(idx)}
                         className={`h-2 rounded-full transition-all duration-200 ${
-                          idx === safeMobilePage ? 'w-5 bg-[#FFC700]' : 'w-2 bg-[#D6D3CB]'
+                          idx === safeMobilePage ? 'w-5 bg-[#FDEC00]' : 'w-2 bg-[#D6D3CB]'
                         }`}
                       />
                     ))}
@@ -252,7 +252,7 @@ export const ExplorePackagesSection: React.FC = () => {
                     aria-label="Next disease categories page"
                     disabled={safeMobilePage >= totalMobilePages - 1}
                     onClick={() => changeMobilePage(safeMobilePage + 1)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DF] bg-white text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition hover:border-[#FFC700] disabled:cursor-not-allowed disabled:opacity-35"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DF] bg-white text-[#101828] shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition hover:border-[#FDEC00] disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -286,7 +286,7 @@ export const ExplorePackagesSection: React.FC = () => {
                       aria-label="Previous disease categories"
                       disabled={safeDesktopPage === 0}
                       onClick={() => setDesktopPage((p) => Math.max(0, p - 1))}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DC] bg-white text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFFBEB] disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DC] bg-white text-[#101828] transition hover:border-[#FDEC00] hover:bg-[#FFFBEB] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -295,7 +295,7 @@ export const ExplorePackagesSection: React.FC = () => {
                       aria-label="Next disease categories"
                       disabled={safeDesktopPage >= totalDesktopPages - 1}
                       onClick={() => setDesktopPage((p) => Math.min(totalDesktopPages - 1, p + 1))}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DC] bg-white text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFFBEB] disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E7E5DC] bg-white text-[#101828] transition hover:border-[#FDEC00] hover:bg-[#FFFBEB] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -309,11 +309,11 @@ export const ExplorePackagesSection: React.FC = () => {
             {/* Left Side — Fixed Featured Full Body Checkups Card */}
             <Link
               to="/packages?category=full-body-checkup"
-              className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[28px] bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#0F766E] p-8 text-white shadow-[0_20px_50px_rgba(6,78,59,0.28)] transition-all hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#FFC700] lg:col-span-4"
+              className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[28px] bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#0F766E] p-8 text-white shadow-[0_20px_50px_rgba(6,78,59,0.28)] transition-all hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#FDEC00] lg:col-span-4"
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#FFC700]/25 blur-3xl transition-opacity group-hover:opacity-80"
+                className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#FDEC00]/25 blur-3xl transition-opacity group-hover:opacity-80"
               />
               <span
                 aria-hidden="true"
@@ -330,7 +330,7 @@ export const ExplorePackagesSection: React.FC = () => {
               />
               <div className="relative">
                 {hasFeaturedMerchandising ? (
-                  <span className="inline-block rounded-full bg-[#FFC700] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#101828]">
+                  <span className="inline-block rounded-full bg-[#FDEC00] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#101828]">
                     MOST POPULAR
                   </span>
                 ) : null}
@@ -345,7 +345,7 @@ export const ExplorePackagesSection: React.FC = () => {
                   {['Home sample collection', 'Secure digital reports', 'Verified partner labs'].map(
                     (item) => (
                       <li key={item} className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FFC700] text-[#101828]">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FDEC00] text-[#101828]">
                           <Check className="h-3 w-3" strokeWidth={3} />
                         </span>
                         {item}
@@ -355,7 +355,7 @@ export const ExplorePackagesSection: React.FC = () => {
                 </ul>
               </div>
               <div className="relative mt-8 flex flex-wrap items-center gap-4">
-                <span className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#FFC700] px-5 text-sm font-extrabold text-[#101828] shadow-[0_8px_20px_rgba(255,199,0,0.35)] transition group-hover:bg-[#FFD000]">
+                <span className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#FDEC00] px-5 text-sm font-extrabold text-[#101828] shadow-[0_8px_20px_rgba(255,199,0,0.35)] transition group-hover:bg-[#FFD000]">
                   Explore Packages <ArrowRight className="h-4 w-4" />
                 </span>
                 {startingPricePaise !== undefined ? (
@@ -388,7 +388,7 @@ export const ExplorePackagesSection: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void refetch()}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#FFC700] px-4 py-2 text-xs font-bold text-[#101828] hover:bg-[#FFD000]"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#FDEC00] px-4 py-2 text-xs font-bold text-[#101828] hover:bg-[#FFD000]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" /> Retry
                   </button>
@@ -406,14 +406,14 @@ export const ExplorePackagesSection: React.FC = () => {
                         key={cat.id}
                         to={`/health-categories/${cat.slug}`}
                         title={cat.shortDescription}
-                        className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-[#EFE6CC] bg-[#FFFCF2] p-5 shadow-[0_2px_10px_rgba(16,24,40,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_36px_rgba(161,98,7,0.14)] focus:outline-none focus:ring-2 focus:ring-[#FFC700]"
+                        className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-[#EFE6CC] bg-[#FFFCF2] p-5 shadow-[0_2px_10px_rgba(16,24,40,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FDEC00] hover:shadow-[0_18px_36px_rgba(161,98,7,0.14)] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]"
                       >
                         <span
                           aria-hidden="true"
                           className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-[#FFE380]/30 transition-transform duration-500 group-hover:scale-[1.6]"
                         />
                         <div className="relative flex items-start justify-between gap-2">
-                          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFF4C2] to-[#FFD54A] text-[#7A4D00] shadow-[0_6px_14px_rgba(255,199,0,0.30)] ring-4 ring-white transition group-hover:rotate-[-6deg] group-hover:from-[#FFC700] group-hover:to-[#FFC700] group-hover:text-[#101828]">
+                          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFF4C2] to-[#FFD54A] text-[#7A4D00] shadow-[0_6px_14px_rgba(255,199,0,0.30)] ring-4 ring-white transition group-hover:rotate-[-6deg] group-hover:from-[#FDEC00] group-hover:to-[#FDEC00] group-hover:text-[#101828]">
                             <Icon className="h-5 w-5" />
                           </div>
                           {cat.testCount ? (

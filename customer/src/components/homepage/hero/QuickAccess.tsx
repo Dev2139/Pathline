@@ -160,7 +160,7 @@ export function QuickAccess({
               {railItems.map((item) => {
                 const Icon = item.icon;
                 const tile =
-                  'group relative flex h-12 w-12 items-center justify-center rounded-xl border-2 border-dashed border-[#FFE58A] bg-[#FBF7EE] text-[#B88000] transition hover:border-solid hover:border-[#FFC400] hover:bg-[#FFC400] hover:text-[#111827] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC400]';
+                  'group relative flex h-12 w-12 items-center justify-center rounded-xl border-2 border-dashed border-[#FFE58A] bg-[#FBF7EE] text-[#B88000] transition hover:border-solid hover:border-[#FDEC00] hover:bg-[#FDEC00] hover:text-[#111827] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDEC00]';
                 const inner = (
                   <>
                     <Icon className="h-5 w-5" />

@@ -175,7 +175,7 @@ export const PackagesPage: React.FC = () => {
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as PackageSortOption)}
                   aria-label="Sort health packages"
-                  className="h-10 rounded-xl border border-[#E7E5DF] bg-white px-3 text-xs font-bold text-[#101828] outline-none focus:border-[#FFC700]"
+                  className="h-10 rounded-xl border border-[#E7E5DF] bg-white px-3 text-xs font-bold text-[#101828] outline-none focus:border-[#FDEC00]"
                 >
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>

@@ -252,7 +252,7 @@ export const CareerApplicationModal: React.FC<{
             <button
               type="button"
               onClick={onClose}
-              className="mt-5 h-10 rounded-xl bg-[#FFC700] px-6 text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
+              className="mt-5 h-10 rounded-xl bg-[#FDEC00] px-6 text-sm font-bold text-[#101828] hover:bg-[#FDEC00]"
             >
               Done
             </button>
@@ -266,7 +266,7 @@ export const CareerApplicationModal: React.FC<{
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Full Name *"
-                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
               />
               <input
                 type="email"
@@ -274,7 +274,7 @@ export const CareerApplicationModal: React.FC<{
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Email Address *"
-                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
               />
               <input
                 type="tel"
@@ -282,7 +282,7 @@ export const CareerApplicationModal: React.FC<{
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value)}
                 placeholder="Mobile Number *"
-                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
               />
               <input
                 type="text"
@@ -290,14 +290,14 @@ export const CareerApplicationModal: React.FC<{
                 value={currentCity}
                 onChange={(e) => setCurrentCity(e.target.value)}
                 placeholder="Current City *"
-                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
               />
               <input
                 type="text"
                 value={stateName}
                 onChange={(e) => setStateName(e.target.value)}
                 placeholder="State (optional)"
-                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
               />
               <input
                 type="text"
@@ -305,7 +305,7 @@ export const CareerApplicationModal: React.FC<{
                 value={qualification}
                 onChange={(e) => setQualification(e.target.value)}
                 placeholder="Highest Qualification *"
-                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
               />
               <input
                 type="text"
@@ -313,13 +313,13 @@ export const CareerApplicationModal: React.FC<{
                 value={experience}
                 onChange={(e) => setExperience(e.target.value)}
                 placeholder="Relevant Experience (e.g. 2 years) *"
-                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
               />
               {target.isGeneralProfile ? (
                 <select
                   value={preferredDepartment}
                   onChange={(e) => setPreferredDepartment(e.target.value)}
-                  className="h-11 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+                  className="h-11 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
                 >
                   {DEPARTMENTS.map((d) => (
                     <option key={d.name} value={d.name}>
@@ -333,7 +333,7 @@ export const CareerApplicationModal: React.FC<{
                   value={currentOrganization}
                   onChange={(e) => setCurrentOrganization(e.target.value)}
                   placeholder="Current Organization (optional)"
-                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
                 />
               )}
               <input
@@ -341,14 +341,14 @@ export const CareerApplicationModal: React.FC<{
                 value={expectedSalary}
                 onChange={(e) => setExpectedSalary(e.target.value)}
                 placeholder="Expected Salary (optional)"
-                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
               />
               <input
                 type="text"
                 value={noticePeriod}
                 onChange={(e) => setNoticePeriod(e.target.value)}
                 placeholder="Notice Period (optional)"
-                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+                className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
               />
             </div>
 
@@ -357,10 +357,10 @@ export const CareerApplicationModal: React.FC<{
               value={linkedinUrl}
               onChange={(e) => setLinkedinUrl(e.target.value)}
               placeholder="LinkedIn Profile URL (optional)"
-              className="h-11 w-full rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+              className="h-11 w-full rounded-xl border border-[#E4E7EC] px-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
             />
 
-            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-4 py-3 text-xs text-[#344054] hover:border-[#FFC700]">
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-4 py-3 text-xs text-[#344054] hover:border-[#FDEC00]">
               <span className="flex items-center gap-2">
                 <Upload className="h-4 w-4 text-[#A16207]" />
                 {resumeFileName || 'Attach Resume (PDF, DOC, DOCX — max 5 MB)'}
@@ -389,7 +389,7 @@ export const CareerApplicationModal: React.FC<{
               value={coverLetter}
               onChange={(e) => setCoverLetter(e.target.value)}
               placeholder="Cover letter or additional note (optional)"
-              className="w-full rounded-xl border border-[#E4E7EC] p-3.5 text-sm focus:border-[#FFC700] focus:outline-none"
+              className="w-full rounded-xl border border-[#E4E7EC] p-3.5 text-sm focus:border-[#FDEC00] focus:outline-none"
             />
 
             <label className="flex items-start gap-2.5 text-xs text-[#475467]">
@@ -420,7 +420,7 @@ export const CareerApplicationModal: React.FC<{
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-10 rounded-xl bg-[#FFC700] px-5 text-xs font-bold text-[#101828] hover:bg-[#EAB308] disabled:opacity-60"
+                className="h-10 rounded-xl bg-[#FDEC00] px-5 text-xs font-bold text-[#101828] hover:bg-[#FDEC00] disabled:opacity-60"
               >
                 {submitting ? 'Submitting...' : 'Submit Application'}
               </button>
@@ -528,7 +528,7 @@ export const CareersPage: React.FC = () => {
             <div className="mt-6 flex flex-wrap gap-3">
               <a
                 href="#open-positions"
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#FFC700] px-5 text-sm font-bold text-[#101828] shadow-sm transition hover:bg-[#EAB308]"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#FDEC00] px-5 text-sm font-bold text-[#101828] shadow-sm transition hover:bg-[#FDEC00]"
               >
                 Explore Open Positions <ArrowRight className="h-4 w-4" />
               </a>
@@ -588,9 +588,9 @@ export const CareersPage: React.FC = () => {
               return (
                 <div
                   key={item.title}
-                  className="rounded-2xl border border-[#E4E7EC] bg-[#FFFCF2] p-5 transition hover:border-[#FFC700] hover:shadow-sm"
+                  className="rounded-2xl border border-[#E4E7EC] bg-[#FFFCF2] p-5 transition hover:border-[#FDEC00] hover:shadow-sm"
                 >
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#101828] text-[#FFC700]">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#101828] text-[#FDEC00]">
                     <Icon className="h-5 w-5" />
                   </span>
                   <h3 className="mt-3 text-base font-bold text-[#101828]">{item.title}</h3>
@@ -623,8 +623,8 @@ export const CareersPage: React.FC = () => {
                   onClick={() => handleSelectDept(dept.name)}
                   className={`flex flex-col items-start rounded-2xl border p-5 text-left transition ${
                     active
-                      ? 'border-[#FFC700] bg-[#FFF9E5] shadow-sm'
-                      : 'border-[#E4E7EC] bg-white hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-md'
+                      ? 'border-[#FDEC00] bg-[#FFF9E5] shadow-sm'
+                      : 'border-[#E4E7EC] bg-white hover:-translate-y-0.5 hover:border-[#FDEC00] hover:shadow-md'
                   }`}
                 >
                   <div className="flex w-full items-center justify-between gap-2">
@@ -682,7 +682,7 @@ export const CareersPage: React.FC = () => {
                   setPage(1);
                 }}
                 placeholder="Search job title or keyword..."
-                className="h-10 w-full rounded-xl border border-[#E4E7EC] pl-9 pr-3 text-sm focus:border-[#FFC700] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[#E4E7EC] pl-9 pr-3 text-sm focus:border-[#FDEC00] focus:outline-none"
               />
             </div>
             <select
@@ -692,7 +692,7 @@ export const CareersPage: React.FC = () => {
                 setPage(1);
               }}
               aria-label="Filter by department"
-              className="h-10 rounded-xl border border-[#E4E7EC] bg-white px-3 text-sm focus:border-[#FFC700] focus:outline-none"
+              className="h-10 rounded-xl border border-[#E4E7EC] bg-white px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
             >
               <option value="">All Departments</option>
               {DEPARTMENTS.map((d) => (
@@ -708,7 +708,7 @@ export const CareersPage: React.FC = () => {
                 setPage(1);
               }}
               aria-label="Filter by employment type"
-              className="h-10 rounded-xl border border-[#E4E7EC] bg-white px-3 text-sm focus:border-[#FFC700] focus:outline-none"
+              className="h-10 rounded-xl border border-[#E4E7EC] bg-white px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
             >
               <option value="">All Employment Types</option>
               <option value="Full-Time">Full-Time</option>
@@ -723,7 +723,7 @@ export const CareersPage: React.FC = () => {
                 setPage(1);
               }}
               aria-label="Filter by work mode"
-              className="h-10 rounded-xl border border-[#E4E7EC] bg-white px-3 text-sm focus:border-[#FFC700] focus:outline-none"
+              className="h-10 rounded-xl border border-[#E4E7EC] bg-white px-3 text-sm focus:border-[#FDEC00] focus:outline-none"
             >
               <option value="">All Work Modes</option>
               <option value="On-Site">On-Site</option>
@@ -750,7 +750,7 @@ export const CareersPage: React.FC = () => {
                   onClick={() =>
                     setApplyTarget({ title: 'General Career Profile', isGeneralProfile: true })
                   }
-                  className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-[#FFC700] px-6 text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
+                  className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-[#FDEC00] px-6 text-sm font-bold text-[#101828] hover:bg-[#FDEC00]"
                 >
                   Submit Your Career Profile <ArrowRight className="h-4 w-4" />
                 </button>
@@ -761,7 +761,7 @@ export const CareersPage: React.FC = () => {
                   {jobs.map((job) => (
                     <article
                       key={job._id}
-                      className="flex flex-col justify-between rounded-2xl border border-[#E4E7EC] bg-white p-5 transition hover:border-[#FFC700] hover:shadow-md"
+                      className="flex flex-col justify-between rounded-2xl border border-[#E4E7EC] bg-white p-5 transition hover:border-[#FDEC00] hover:shadow-md"
                     >
                       <div>
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -793,7 +793,7 @@ export const CareersPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setApplyTarget({ slug: job.slug, title: job.title })}
-                          className="inline-flex h-10 items-center rounded-xl bg-[#FFC700] px-4 text-xs font-bold text-[#101828] hover:bg-[#EAB308]"
+                          className="inline-flex h-10 items-center rounded-xl bg-[#FDEC00] px-4 text-xs font-bold text-[#101828] hover:bg-[#FDEC00]"
                         >
                           Apply Now
                         </button>

@@ -178,7 +178,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
     const saving = discountPercent(activeTier.originalPricePaise, activeTier.totalPricePaise);
     return (
       <article className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#EFDFAB] bg-white text-xs shadow-sm">
-        <span aria-hidden className="absolute -right-6 top-2 h-3 w-20 rotate-45 bg-[#FFC700]" />
+        <span aria-hidden className="absolute -right-6 top-2 h-3 w-20 rotate-45 bg-[#FDEC00]" />
         <div className="flex-1 space-y-3 p-5">
           {(pkg.isBestValue || pkg.featured) && <span className="rounded-md bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-900">{pkg.isBestValue ? 'BEST VALUE' : 'RECOMMENDED'}</span>}
           <h4 className="text-lg font-bold"><Link to={detailsUrl}>{pkg.name}</Link></h4>
@@ -200,7 +200,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
             {saving > 0 && <><del>{formatInr(activeTier.originalPricePaise)}</del><strong className="text-green-700">{saving}% off</strong></>}
           </div>
           <div className="grid grid-cols-2 gap-2 font-bold">
-            <button disabled={!!busyAction || !!inCartItem} className="rounded-xl border border-[#FFC700] bg-white py-3" onClick={handleAddToCart}>{inCartItem ? 'Added' : 'Add to Cart'}</button>
+            <button disabled={!!busyAction || !!inCartItem} className="rounded-xl border border-[#FDEC00] bg-white py-3" onClick={handleAddToCart}>{inCartItem ? 'Added' : 'Add to Cart'}</button>
             <button disabled={!!busyAction} className="rounded-xl bg-[#F97316] py-3 hover:bg-[#FB8B3C]" onClick={handleBookNow}>Book Now</button>
           </div>
         </div>
@@ -225,7 +225,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
     return (
       <article
         data-package-card
-        className="group/card relative flex min-h-[325px] w-[86%] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FFC700] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:min-h-[340px] sm:w-[48%] lg:w-[calc((100%-40px)/3)]"
+        className="group/card relative flex min-h-[325px] w-[86%] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FDEC00] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:min-h-[340px] sm:w-[48%] lg:w-[calc((100%-40px)/3)]"
       >
         <RecommendationRibbon tier={ribbonTier} />
         {/* Title + test-count corner badge */}
@@ -296,7 +296,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
               aria-label={`Select members for ${pkg.name}`}
               value={memberCount}
               onChange={(e) => setMemberCount(Number(e.target.value) as 1 | 2 | 3 | 4)}
-              className="h-10 shrink-0 cursor-pointer rounded-xl border border-[#F0D98A] bg-[#FFF6D6] px-3 text-[13px] font-semibold text-[#101828] outline-none focus:border-[#FFC700]"
+              className="h-10 shrink-0 cursor-pointer rounded-xl border border-[#F0D98A] bg-[#FFF6D6] px-3 text-[13px] font-semibold text-[#101828] outline-none focus:border-[#FDEC00]"
             >
               {tiers.map((t) => (
                 <option key={t.memberCount} value={t.memberCount}>
@@ -357,7 +357,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
               className={`flex h-11 w-11 items-center justify-center rounded-xl border transition disabled:opacity-60 ${
                 inCartItem
                   ? 'border-[#15803D]/30 bg-emerald-50 text-[#15803D]'
-                  : 'border-[#E7E5DF] bg-white text-[#101828] hover:border-[#FFC700]'
+                  : 'border-[#E7E5DF] bg-white text-[#101828] hover:border-[#FDEC00]'
               }`}
             >
               {inCartItem ? <Check className="h-4 w-4" /> : <ShoppingCart className="h-4 w-4" />}
@@ -380,14 +380,14 @@ export const PackageCard: React.FC<PackageCardProps> = ({
   return (
     <article
       data-package-card
-      className={`flex h-full min-h-[430px] flex-col rounded-[14px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_2px_10px_rgba(16,24,40,0.05)] transition-all duration-200 hover:border-[#FACC15] w-full`}
+      className={`flex h-full min-h-[430px] flex-col rounded-[14px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_2px_10px_rgba(16,24,40,0.05)] transition-all duration-200 hover:border-[#FDEC00] w-full`}
     >
       {/* Top Body */}
       <div className="flex flex-1 flex-col p-5">
         {/* Badges Row */}
         <div className="flex min-h-[24px] flex-wrap items-center gap-1.5">
           {pkg.isMostBooked ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFC700] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#101828]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FDEC00] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#101828]">
               <Flame className="h-3 w-3" /> Most Booked
             </span>
           ) : null}
@@ -479,7 +479,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
             aria-label={`Select members for ${pkg.name}`}
             value={memberCount}
             onChange={(e) => setMemberCount(Number(e.target.value) as 1 | 2 | 3 | 4)}
-            className="h-9 rounded-full border border-[#F0D98A] bg-[#FFFCF2] px-3 text-xs font-bold text-[#101828] outline-none focus:border-[#FFC700]"
+            className="h-9 rounded-full border border-[#F0D98A] bg-[#FFFCF2] px-3 text-xs font-bold text-[#101828] outline-none focus:border-[#FDEC00]"
           >
             {tiers.map((t) => (
               <option key={t.memberCount} value={t.memberCount}>
@@ -565,7 +565,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
             className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] border text-xs font-bold transition ${
               inCartItem
                 ? 'border-[#15803D]/30 bg-emerald-50 text-[#15803D] hover:bg-emerald-100'
-                : 'border-[#E7E5DF] bg-white text-[#101828] hover:border-[#FFC700] hover:bg-[#FFF9E5]'
+                : 'border-[#E7E5DF] bg-white text-[#101828] hover:border-[#FDEC00] hover:bg-[#FFF9E5]'
             } disabled:opacity-60`}
           >
             {inCartItem ? (

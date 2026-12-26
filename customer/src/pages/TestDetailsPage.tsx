@@ -379,7 +379,7 @@ export const TestDetailsPage: React.FC = () => {
                       <Link
                         key={cat.slug}
                         to={`/health-categories/${cat.slug}`}
-                        className="rounded-full border border-[#E7E5DC] bg-[#FFFCF2] px-3 py-1 text-xs font-semibold text-[#101828] transition hover:border-[#FFC700] hover:bg-[#FFF4C2]"
+                        className="rounded-full border border-[#E7E5DC] bg-[#FFFCF2] px-3 py-1 text-xs font-semibold text-[#101828] transition hover:border-[#FDEC00] hover:bg-[#FFF4C2]"
                       >
                         {cat.name}
                       </Link>
@@ -391,7 +391,7 @@ export const TestDetailsPage: React.FC = () => {
                   {test.shortDescription || test.description}
                 </p>
 
-                <div className="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-[#FFC700]/40 bg-[#FFFBEB] p-4 sm:grid-cols-3">
+                <div className="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-[#FDEC00]/40 bg-[#FFFBEB] p-4 sm:grid-cols-3">
                   <div className="flex items-center gap-3">
                     <Droplets className="h-5 w-5 shrink-0 text-[#A16207]" />
                     <div>
@@ -591,7 +591,7 @@ export const TestDetailsPage: React.FC = () => {
                       <Link
                         key={rel.id}
                         to={`/tests/${rel.slug}`}
-                        className="flex flex-col justify-between rounded-xl border border-[#E7E5DC] bg-[#FFFCF2]/50 p-4 transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+                        className="flex flex-col justify-between rounded-xl border border-[#E7E5DC] bg-[#FFFCF2]/50 p-4 transition hover:border-[#FDEC00] hover:bg-[#FFFBEB]"
                       >
                         <div>
                           <p className="text-sm font-bold text-[#101828]">{rel.name}</p>
@@ -650,8 +650,8 @@ export const TestDetailsPage: React.FC = () => {
                         onClick={() => setMemberCount(count)}
                         className={`h-9 rounded-xl border text-xs font-bold transition ${
                           memberCount === count
-                            ? 'border-[#FFC700] bg-[#FFF4C2] text-[#101828]'
-                            : 'border-[#E7E5DC] bg-white text-[#475467] hover:border-[#FFC700]'
+                            ? 'border-[#FDEC00] bg-[#FFF4C2] text-[#101828]'
+                            : 'border-[#E7E5DC] bg-white text-[#475467] hover:border-[#FDEC00]'
                         }`}
                       >
                         {count === 1 ? '1 Member' : '2 Members'}

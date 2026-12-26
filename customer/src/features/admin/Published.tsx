@@ -25,7 +25,7 @@ export function usePublished(){
  return {...q,items};
 }
 export function Creative({title,m,mobile=false,preview=false}:{title:string;m:Display;mobile?:boolean;preview?:boolean}){
- return <section className="relative isolate mx-auto max-w-[1360px] overflow-hidden rounded-2xl px-6 py-10 sm:px-12" style={{background:m.background??'#ffcc00',color:m.color??'#101828',textAlign:m.align}}>
+ return <section className="relative isolate mx-auto max-w-[1360px] overflow-hidden rounded-2xl px-6 py-10 sm:px-12" style={{background:m.background??'#FDEC00',color:m.color??'#101828',textAlign:m.align}}>
  {safe(m.image)&&<picture className="absolute inset-0 -z-20">{m.mobileImage&&<source media="(max-width:639px)" srcSet={safe(m.mobileImage)}/>}{m.tabletImage&&<source media="(max-width:1023px)" srcSet={safe(m.tabletImage)}/>}<img alt={m.alt??''} className="h-full w-full object-cover" style={{objectPosition:(m.focalX??50)+'% '+(m.focalY??50)+'%'}} src={safe(mobile?m.mobileImage||m.image:m.image)}/></picture>}
  <div className="absolute inset-0 -z-10 bg-black" style={{opacity:(m.overlay??0)/100}}/>
  <strong className="text-sm uppercase tracking-wide">{m.promo}</strong>

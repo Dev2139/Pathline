@@ -158,14 +158,14 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigateSection('register-order')}
-            className="inline-flex h-9 items-center rounded-xl bg-[#101828] px-3.5 text-xs font-bold text-[#FFC400] transition hover:bg-[#1D2939]"
+            className="inline-flex h-9 items-center rounded-xl bg-[#101828] px-3.5 text-xs font-bold text-[#FDEC00] transition hover:bg-[#1D2939]"
           >
             + Book Order
           </button>
           <button
             type="button"
             onClick={() => onNavigateSection('assignments')}
-            className="inline-flex h-9 items-center rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-xs font-bold text-[#101828] transition hover:border-[#FFC400]"
+            className="inline-flex h-9 items-center rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-xs font-bold text-[#101828] transition hover:border-[#FDEC00]"
           >
             Patient Queue
           </button>
@@ -291,7 +291,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-lg bg-[#101828] px-2.5 py-1 font-mono text-xs font-bold text-[#FFCC00]">
+                    <span className="rounded-lg bg-[#101828] px-2.5 py-1 font-mono text-xs font-bold text-[#FDEC00]">
                       {offer.bookingNumber}
                     </span>
                     <div className="flex items-center gap-2">
@@ -432,7 +432,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                 onClick={() => setQueueFilter(key)}
                 className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
                   queueFilter === key
-                    ? 'bg-[#101828] text-[#FFCC00]'
+                    ? 'bg-[#101828] text-[#FDEC00]'
                     : 'border border-[#E4E7EC] bg-white text-[#475467]'
                 }`}
               >
@@ -486,7 +486,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenAssignment(item._id)}
-                  className="rounded-xl bg-[#FFCC00] px-4 py-2 text-xs font-extrabold text-[#101828] hover:bg-[#F59E0B]"
+                  className="rounded-xl bg-[#FDEC00] px-4 py-2 text-xs font-extrabold text-[#101828] hover:bg-[#F59E0B]"
                 >
                   Execute Step →
                 </button>
@@ -499,7 +499,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
       {/* Gold Champion Milestone Banner */}
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#FDE68A] bg-gradient-to-r from-[#FFFBEB] via-[#FEF3C7]/60 to-white p-5 shadow-sm">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FFCC00] text-[#101828]">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FDEC00] text-[#101828]">
             <Award className="h-6 w-6" />
           </span>
           <div>
@@ -525,7 +525,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
           </div>
           <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-[#E4E7EC]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#D97706] to-[#FFCC00]"
+              className="h-full rounded-full bg-gradient-to-r from-[#D97706] to-[#FDEC00]"
               style={{ width: `${Math.max(2, activeMilestone.progressPercent)}%` }}
             />
           </div>
@@ -562,7 +562,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                   type="button"
                   onClick={() => setChartWindow(w)}
                   className={`rounded-lg px-2.5 py-1 ${
-                    chartWindow === w ? 'bg-[#101828] text-[#FFCC00]' : 'text-[#667085]'
+                    chartWindow === w ? 'bg-[#101828] text-[#FDEC00]' : 'text-[#667085]'
                   }`}
                 >
                   {label}

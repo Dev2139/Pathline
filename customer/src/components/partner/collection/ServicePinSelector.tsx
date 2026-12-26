@@ -121,7 +121,7 @@ export function ServicePinSelector({
             aria-live="polite"
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold tabular-nums ${
               selectedPincodes.length > 0
-                ? 'border border-[#EAB308] bg-[#FFF4CC] text-[#9A6B12]'
+                ? 'border border-[#FDEC00] bg-[#FFF4CC] text-[#9A6B12]'
                 : 'border border-[#E5E7EB] bg-white text-[#475467]'
             }`}
           >
@@ -164,7 +164,7 @@ export function ServicePinSelector({
             return (
               <span
                 key={pin}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#EAB308] bg-[#FFF4CC] px-3 py-1 text-xs font-bold text-[#101828]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#FDEC00] bg-[#FFF4CC] px-3 py-1 text-xs font-bold text-[#101828]"
               >
                 <span>{pin}</span>
                 {meta ? (
@@ -197,7 +197,7 @@ export function ServicePinSelector({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search PIN or locality"
-            className="h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-white pl-10 pr-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] focus:border-[#FACC15] focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25"
+            className="h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-white pl-10 pr-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] focus:border-[#FDEC00] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/25"
           />
         </div>
 
@@ -205,7 +205,7 @@ export function ServicePinSelector({
           value={stateFilter}
           onChange={(e) => setStateFilter(e.target.value)}
           aria-label="Filter PIN codes by state"
-          className="h-11 rounded-[10px] border border-[#E5E7EB] bg-white px-3.5 text-sm text-[#101828] focus:border-[#FACC15] focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25 md:w-56"
+          className="h-11 rounded-[10px] border border-[#E5E7EB] bg-white px-3.5 text-sm text-[#101828] focus:border-[#FDEC00] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/25 md:w-56"
         >
           <option value="ALL">All Available States ({allPins.length})</option>
           {states.map((st) => (
@@ -218,7 +218,7 @@ export function ServicePinSelector({
         <button
           type="button"
           onClick={handleResetFilters}
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border border-[#E5E7EB] bg-white px-4 text-xs font-bold text-[#344054] transition-colors hover:border-[#FACC15] hover:bg-[#FFF9E5]"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border border-[#E5E7EB] bg-white px-4 text-xs font-bold text-[#344054] transition-colors hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Reset Filter</span>

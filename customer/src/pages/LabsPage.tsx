@@ -206,7 +206,7 @@ export const LabsPage: React.FC = () => {
           id="labs-city-select"
           value={cityFilter}
           onChange={(e) => handleCityChange(e.target.value)}
-          className="mt-1.5 h-10 w-full rounded-xl border border-[#E8E3D7] bg-white px-3 text-xs font-semibold text-[#101828] outline-none focus:border-[#FFC700]"
+          className="mt-1.5 h-10 w-full rounded-xl border border-[#E8E3D7] bg-white px-3 text-xs font-semibold text-[#101828] outline-none focus:border-[#FDEC00]"
         >
           <option value="ALL">All Cities</option>
           {cities.map((c) => (
@@ -227,7 +227,7 @@ export const LabsPage: React.FC = () => {
             value={areaSearch}
             onChange={(e) => setAreaSearch(e.target.value)}
             placeholder="Search Area"
-            className="h-9 w-full rounded-lg border border-[#E8E3D7] bg-white pl-8 pr-2.5 text-xs outline-none focus:border-[#FFC700]"
+            className="h-9 w-full rounded-lg border border-[#E8E3D7] bg-white pl-8 pr-2.5 text-xs outline-none focus:border-[#FDEC00]"
           />
         </div>
         <div className="mt-2.5 space-y-2">
@@ -243,7 +243,7 @@ export const LabsPage: React.FC = () => {
                     if (e.target.checked) setSelectedAreas((p) => [...p, area]);
                     else setSelectedAreas((p) => p.filter((x) => x !== area));
                   }}
-                  className="h-4 w-4 accent-[#FFC700]"
+                  className="h-4 w-4 accent-[#FDEC00]"
                 />
                 <span className="truncate">{area}</span>
               </label>
@@ -270,7 +270,7 @@ export const LabsPage: React.FC = () => {
               type="checkbox"
               checked={onlyHomeCollection}
               onChange={(e) => setOnlyHomeCollection(e.target.checked)}
-              className="h-4 w-4 accent-[#FFC700]"
+              className="h-4 w-4 accent-[#FDEC00]"
             />
             <span>Home Sample Collection</span>
           </label>
@@ -279,7 +279,7 @@ export const LabsPage: React.FC = () => {
               type="checkbox"
               checked={onlyOpenNow}
               onChange={(e) => setOnlyOpenNow(e.target.checked)}
-              className="h-4 w-4 accent-[#FFC700]"
+              className="h-4 w-4 accent-[#FDEC00]"
             />
             <span>Open Now</span>
           </label>
@@ -288,7 +288,7 @@ export const LabsPage: React.FC = () => {
               type="checkbox"
               checked={onlyNabl}
               onChange={(e) => setOnlyNabl(e.target.checked)}
-              className="h-4 w-4 accent-[#FFC700]"
+              className="h-4 w-4 accent-[#FDEC00]"
             />
             <span>NABL Accredited</span>
           </label>
@@ -311,7 +311,7 @@ export const LabsPage: React.FC = () => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search laboratories, areas or PIN codes"
-                className="h-11 w-full rounded-xl border border-[#E8E3D7] bg-white pl-9 pr-3 text-sm outline-none focus:border-[#FFC700]"
+                className="h-11 w-full rounded-xl border border-[#E8E3D7] bg-white pl-9 pr-3 text-sm outline-none focus:border-[#FDEC00]"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -326,7 +326,7 @@ export const LabsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleUsePreciseLocation}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FFC700] px-3 text-xs font-bold text-[#101828]"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FDEC00] px-3 text-xs font-bold text-[#101828]"
               >
                 <LocateFixed className="h-3.5 w-3.5" />
                 {locating ? 'Locating...' : 'Use Precise Location'}
@@ -379,7 +379,7 @@ export const LabsPage: React.FC = () => {
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search laboratories, areas or PIN codes"
                     aria-label="Search laboratories, areas or PIN codes"
-                    className="h-11 w-full rounded-xl border border-[#E8E3D7] bg-white pl-10 pr-3.5 text-sm outline-none focus:border-[#FFC700] focus:ring-2 focus:ring-[#FFF4C2]"
+                    className="h-11 w-full rounded-xl border border-[#E8E3D7] bg-white pl-10 pr-3.5 text-sm outline-none focus:border-[#FDEC00] focus:ring-2 focus:ring-[#FFF4C2]"
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -390,7 +390,7 @@ export const LabsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleUsePreciseLocation}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#FFC700] px-3 text-xs font-bold text-[#101828] hover:bg-[#FFB800]"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#FDEC00] px-3 text-xs font-bold text-[#101828] hover:bg-[#FDEC00]"
                   >
                     <LocateFixed className="h-3.5 w-3.5" />
                     {locating ? 'Locating...' : 'Use Precise Location'}
@@ -408,7 +408,7 @@ export const LabsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void refetch()}
-                      className="mt-3 rounded-xl bg-[#FFC700] px-4 py-2 text-xs font-bold text-[#101828]"
+                      className="mt-3 rounded-xl bg-[#FDEC00] px-4 py-2 text-xs font-bold text-[#101828]"
                     >
                       Retry
                     </button>
@@ -425,7 +425,7 @@ export const LabsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={resetFilters}
-                      className="mt-4 h-9 rounded-xl bg-[#FFC700] px-4 text-xs font-bold text-[#101828]"
+                      className="mt-4 h-9 rounded-xl bg-[#FDEC00] px-4 text-xs font-bold text-[#101828]"
                     >
                       Clear Filters
                     </button>
@@ -445,8 +445,8 @@ export const LabsPage: React.FC = () => {
                         onClick={() => setSelectedLab(lab)}
                         className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-xs transition ${
                           isSelected
-                            ? 'border-[#FFC700] bg-[#FFFBEB]/60 ring-1 ring-[#FFC700]'
-                            : 'border-[#E8E3D7] hover:border-[#FFC700]'
+                            ? 'border-[#FDEC00] bg-[#FFFBEB]/60 ring-1 ring-[#FDEC00]'
+                            : 'border-[#E8E3D7] hover:border-[#FDEC00]'
                         }`}
                       >
                         <div>
@@ -508,7 +508,7 @@ export const LabsPage: React.FC = () => {
                               e.stopPropagation();
                               setContactLab(lab);
                             }}
-                            className="h-9 shrink-0 rounded-xl bg-[#FFC700] px-3.5 text-xs font-bold text-[#101828] hover:bg-[#FFB800]"
+                            className="h-9 shrink-0 rounded-xl bg-[#FDEC00] px-3.5 text-xs font-bold text-[#101828] hover:bg-[#FDEC00]"
                           >
                             Contact Us
                           </button>
@@ -549,7 +549,7 @@ export const LabsPage: React.FC = () => {
                       )}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#FFC700] px-3 text-[11px] font-bold text-[#101828]"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#FDEC00] px-3 text-[11px] font-bold text-[#101828]"
                     >
                       <Navigation className="h-3 w-3" />
                       View Directions
@@ -587,7 +587,7 @@ export const LabsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileFiltersOpen(false)}
-              className="mt-5 h-11 w-full rounded-xl bg-[#FFC700] text-sm font-bold text-[#101828]"
+              className="mt-5 h-11 w-full rounded-xl bg-[#FDEC00] text-sm font-bold text-[#101828]"
             >
               Apply Filters ({filteredLabs.length})
             </button>
@@ -629,7 +629,7 @@ export const LabsPage: React.FC = () => {
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               <a
                 href="tel:+918755245919"
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#FFC700] text-xs font-bold text-[#101828]"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#FDEC00] text-xs font-bold text-[#101828]"
               >
                 <Phone className="h-3.5 w-3.5" />
                 Call Now

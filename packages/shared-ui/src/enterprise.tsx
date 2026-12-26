@@ -186,7 +186,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
         <div className="flex items-center gap-2.5 overflow-hidden">
           {brandLogo ? (
             effectiveCollapsed && !isMobile ? (
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFCC00] font-extrabold text-[#101828]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDEC00] font-extrabold text-[#101828]">
                 P
               </span>
             ) : (
@@ -196,7 +196,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                   <p
                     className={cn(
                       'mt-0.5 truncate text-[9.5px] font-bold uppercase tracking-[0.12em]',
-                      isModernAdmin ? 'text-[#667085]' : 'text-[#FFCC00]',
+                      isModernAdmin ? 'text-[#667085]' : 'text-[#FDEC00]',
                     )}
                   >
                     {portalTitle}
@@ -206,7 +206,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
             )
           ) : (
             <>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFCC00] font-extrabold text-[#101828]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDEC00] font-extrabold text-[#101828]">
                 +
               </span>
               {(!effectiveCollapsed || isMobile) && (
@@ -222,7 +222,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                   <p
                     className={cn(
                       'text-[10px] font-semibold uppercase tracking-wider',
-                      isModernAdmin ? 'text-[#667085]' : 'text-[#FFCC00]',
+                      isModernAdmin ? 'text-[#667085]' : 'text-[#FDEC00]',
                     )}
                   >
                     {portalTitle}
@@ -305,10 +305,10 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                       'group flex w-full items-center justify-between px-3 py-2 text-[12.5px] font-medium transition-colors',
                       isModernAdmin
                         ? active
-                          ? 'rounded-r-lg border-l-[3px] border-[#EAB308] bg-[#FFF8DF] font-semibold text-[#101828]'
+                          ? 'rounded-r-lg border-l-[3px] border-[#FDEC00] bg-[#FFF8DF] font-semibold text-[#101828]'
                           : 'rounded-lg text-[#475467] hover:bg-[#F8FAFC] hover:text-[#101828]'
                         : active
-                          ? 'rounded-xl bg-[#FFCC00] font-bold text-[#101828]'
+                          ? 'rounded-xl bg-[#FDEC00] font-bold text-[#101828]'
                           : 'rounded-xl text-[#D0D5DD] hover:bg-[#1F2937] hover:text-white',
                     );
                     const inner = (
@@ -337,8 +337,8 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                                   ? 'bg-[#FEF3C7] text-[#92400E]'
                                   : 'bg-[#F2F4F7] text-[#475467]'
                                 : active
-                                  ? 'bg-[#101828] text-[#FFCC00]'
-                                  : 'bg-[#1F2937] text-[#FFCC00]',
+                                  ? 'bg-[#101828] text-[#FDEC00]'
+                                  : 'bg-[#1F2937] text-[#FDEC00]',
                             )}
                           >
                             {item.badge}
@@ -417,7 +417,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
               onClick={onLogout}
               title="Sign out"
               aria-label="Sign out"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#98A2B3] hover:bg-[#1F2937] hover:text-[#FFCC00]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#98A2B3] hover:bg-[#1F2937] hover:text-[#FDEC00]"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -476,7 +476,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                   'flex items-center gap-2.5 rounded-xl border px-3 py-1.5 text-xs',
                   effectiveDarkMode
                     ? 'border-[#334155] bg-[#1E293B] text-[#94A3B8]'
-                    : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#667085] hover:border-[#FFCC00]',
+                    : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#667085] hover:border-[#FDEC00]',
                 )}
               >
                 <Search className="h-3.5 w-3.5" />
@@ -495,10 +495,10 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                 type="button"
                 onClick={toggleDarkMode}
                 aria-label="Toggle theme"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E4E7EC] hover:border-[#FFCC00]"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E4E7EC] hover:border-[#FDEC00]"
               >
                 {effectiveDarkMode ? (
-                  <Sun className="h-4 w-4 text-[#FFCC00]" />
+                  <Sun className="h-4 w-4 text-[#FDEC00]" />
                 ) : (
                   <Moon className="h-4 w-4" />
                 )}
@@ -512,7 +512,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
                   aria-haspopup={renderProfileDrawer ? 'dialog' : 'menu'}
                   aria-expanded={profileOpen}
                   aria-label={`${profileLabel} profile menu`}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E4E7EC] bg-[#FFFCF2] text-[#101828] transition-colors hover:border-[#EAB308] hover:bg-[#FFF8DF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFCC00]"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E4E7EC] bg-[#FFFCF2] text-[#101828] transition-colors hover:border-[#FDEC00] hover:bg-[#FFF8DF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDEC00]"
                 >
                   <User className="h-4 w-4 text-[#A16207]" />
                 </button>

@@ -64,7 +64,7 @@ export const LocationSearch: React.FC<{
           placeholder="Search for your city, area or PIN code (e.g. Dehradun, 248001)"
           aria-label="Search for your city, area or PIN code"
           aria-autocomplete="list"
-          className="h-12 w-full rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] pl-11 pr-28 text-sm text-[#101828] placeholder:text-[#667085] transition-colors focus:border-[#FFCC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFF4C2]"
+          className="h-12 w-full rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] pl-11 pr-28 text-sm text-[#101828] placeholder:text-[#667085] transition-colors focus:border-[#FDEC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFF4C2]"
         />
         {isFetching ? (
           <Loader2 className="absolute right-10 h-4 w-4 animate-spin text-[#A16207]" />
@@ -77,7 +77,7 @@ export const LocationSearch: React.FC<{
               setInput('');
               setDebounced('');
             }}
-            className="absolute right-10 rounded-lg bg-[#FFCC00] px-2.5 py-1 text-[11px] font-bold text-[#101828] transition hover:bg-[#F5B800]"
+            className="absolute right-10 rounded-lg bg-[#FDEC00] px-2.5 py-1 text-[11px] font-bold text-[#101828] transition hover:bg-[#F5B800]"
           >
             Check PIN
           </button>
@@ -120,7 +120,7 @@ export const LocationSearch: React.FC<{
                     setInput('');
                     setDebounced('');
                   }}
-                  className="mt-2 inline-flex items-center rounded-lg bg-[#FFF4C2] px-3 py-1 font-bold text-[#946200] hover:bg-[#FFCC00] hover:text-[#101828]"
+                  className="mt-2 inline-flex items-center rounded-lg bg-[#FFF4C2] px-3 py-1 font-bold text-[#946200] hover:bg-[#FDEC00] hover:text-[#101828]"
                 >
                   Check serviceability for PIN {input.trim()}
                 </button>

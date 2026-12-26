@@ -54,7 +54,7 @@ export const LegalPolicyLayout: React.FC<LegalPolicyLayoutProps> = ({
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#667085] sm:text-sm">
               <Link
                 to="/"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3 py-1 font-semibold text-[#344054] transition-colors hover:border-[#FFCC00] hover:bg-[#FFF9E5] hover:text-[#101828]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3 py-1 font-semibold text-[#344054] transition-colors hover:border-[#FDEC00] hover:bg-[#FFF9E5] hover:text-[#101828]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Back to Home
@@ -108,7 +108,7 @@ export const LegalPolicyLayout: React.FC<LegalPolicyLayoutProps> = ({
               <article className="overflow-hidden rounded-2xl border border-[#EFE6CC] bg-white shadow-[0_8px_28px_rgba(16,24,40,0.05)]">
                 <header className="border-b border-[#F3DC9A] bg-gradient-to-r from-[#FFF8DF] via-[#FFFCF2] to-white px-5 py-6 sm:px-8 sm:py-7 lg:px-10">
                   <div className="flex items-start gap-3.5">
-                    <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FFCC00] text-[#101828] shadow-xs sm:flex">
+                    <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FDEC00] text-[#101828] shadow-xs sm:flex">
                       <ShieldCheck className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
@@ -146,8 +146,8 @@ export const LegalPolicyLayout: React.FC<LegalPolicyLayoutProps> = ({
                         aria-current={isCurrent ? 'page' : undefined}
                         className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
                           isCurrent
-                            ? 'border-[#FFCC00] bg-[#FFF4C2] text-[#101828]'
-                            : 'border-[#E4E7EC] bg-[#FFFCF2] text-[#344054] hover:border-[#FFCC00] hover:bg-[#FFF9E5] hover:text-[#101828]'
+                            ? 'border-[#FDEC00] bg-[#FFF4C2] text-[#101828]'
+                            : 'border-[#E4E7EC] bg-[#FFFCF2] text-[#344054] hover:border-[#FDEC00] hover:bg-[#FFF9E5] hover:text-[#101828]'
                         }`}
                       >
                         {item.label}

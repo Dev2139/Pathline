@@ -136,7 +136,7 @@ export const AccountLayout: React.FC<{
           to="/"
           aria-label="Go to Pathline Diagnostics homepage"
           title="Home"
-          className="inline-flex cursor-pointer items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700]"
+          className="inline-flex cursor-pointer items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDEC00]"
         >
           <img
             src={PATHLINE_LOGO_URL}
@@ -171,7 +171,7 @@ export const AccountLayout: React.FC<{
           <button
             type="button"
             onClick={() => navigate('/tests')}
-            className="hidden items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FFCC00] sm:inline-flex"
+            className="hidden items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FDEC00] sm:inline-flex"
           >
             <FlaskConical className="h-3.5 w-3.5 text-[#0F766E]" /> Browse Tests
           </button>

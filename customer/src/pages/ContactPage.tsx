@@ -183,7 +183,7 @@ export const ContactPage: React.FC = () => {
           <div className="mt-6 flex flex-wrap gap-3">
             <a
               href="#contact-form"
-              className="inline-flex h-11 items-center rounded-xl bg-[#FFC700] px-5 text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
+              className="inline-flex h-11 items-center rounded-xl bg-[#FDEC00] px-5 text-sm font-bold text-[#101828] hover:bg-[#FDEC00]"
             >
               Contact Our Team
             </a>
@@ -255,7 +255,7 @@ export const ContactPage: React.FC = () => {
                 type="button"
                 onClick={() => setMobileView('list')}
                 className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold ${
-                  mobileView === 'list' ? 'bg-[#FFC700] text-[#101828]' : 'border border-[#E4E7EC] bg-white text-[#667085]'
+                  mobileView === 'list' ? 'bg-[#FDEC00] text-[#101828]' : 'border border-[#E4E7EC] bg-white text-[#667085]'
                 }`}
               >
                 <List className="h-4 w-4" />
@@ -265,7 +265,7 @@ export const ContactPage: React.FC = () => {
                 type="button"
                 onClick={() => setMobileView('map')}
                 className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold ${
-                  mobileView === 'map' ? 'bg-[#FFC700] text-[#101828]' : 'border border-[#E4E7EC] bg-white text-[#667085]'
+                  mobileView === 'map' ? 'bg-[#FDEC00] text-[#101828]' : 'border border-[#E4E7EC] bg-white text-[#667085]'
                 }`}
               >
                 <MapIcon className="h-4 w-4" />
@@ -283,13 +283,13 @@ export const ContactPage: React.FC = () => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by city, PIN code, locality or laboratory name"
-                className="h-11 w-full rounded-xl border border-[#E4E7EC] bg-white pl-10 pr-3.5 text-sm outline-none focus:border-[#FFC700]"
+                className="h-11 w-full rounded-xl border border-[#E4E7EC] bg-white pl-10 pr-3.5 text-sm outline-none focus:border-[#FDEC00]"
               />
             </div>
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-11 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-sm outline-none focus:border-[#FFC700]"
+              className="h-11 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-sm outline-none focus:border-[#FDEC00]"
             >
               <option value="ALL">All Locations</option>
               <option value="FRANCHISE_LAB">Pathline Laboratories</option>
@@ -316,7 +316,7 @@ export const ContactPage: React.FC = () => {
                     key={loc._id}
                     onClick={() => setSelectedLoc(loc)}
                     className={`cursor-pointer rounded-2xl border p-4 transition ${
-                      active ? 'border-[#FFC700] bg-[#FFFBEB]' : 'border-[#E4E7EC] bg-white hover:border-[#FFC700]'
+                      active ? 'border-[#FDEC00] bg-[#FFFBEB]' : 'border-[#E4E7EC] bg-white hover:border-[#FDEC00]'
                     }`}
                   >
                     <span className="inline-block rounded-full bg-[#FFF4C2] px-2.5 py-0.5 text-[10px] font-bold text-[#A16207]">
@@ -331,7 +331,7 @@ export const ContactPage: React.FC = () => {
                         href={loc.directionsUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#FFC700] px-3 text-xs font-bold text-[#101828]"
+                        className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#FDEC00] px-3 text-xs font-bold text-[#101828]"
                       >
                         <Navigation className="h-3.5 w-3.5" />
                         Get Directions
@@ -392,7 +392,7 @@ export const ContactPage: React.FC = () => {
                     href={loc.directionsUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FFC700] px-4 text-xs font-bold text-[#101828]"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FDEC00] px-4 text-xs font-bold text-[#101828]"
                   >
                     <Navigation className="h-3.5 w-3.5" />
                     Get Directions
@@ -419,7 +419,7 @@ export const ContactPage: React.FC = () => {
                     setEnquiryType(cat.id);
                     document.getElementById('contact-form')?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="rounded-2xl border border-[#E4E7EC] bg-white p-5 text-left transition hover:border-[#FFC700] hover:bg-[#FFFBEB]"
+                  className="rounded-2xl border border-[#E4E7EC] bg-white p-5 text-left transition hover:border-[#FDEC00] hover:bg-[#FFFBEB]"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
                     <Icon className="h-5 w-5" />
@@ -452,7 +452,7 @@ export const ContactPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSubmittedRef(null)}
-                  className="mt-4 rounded-xl bg-[#FFC700] px-4 py-2 text-xs font-bold text-[#101828]"
+                  className="mt-4 rounded-xl bg-[#FDEC00] px-4 py-2 text-xs font-bold text-[#101828]"
                 >
                   Send Another Enquiry
                 </button>
@@ -465,7 +465,7 @@ export const ContactPage: React.FC = () => {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Full Name *"
-                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm outline-none focus:border-[#FFC700]"
+                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm outline-none focus:border-[#FDEC00]"
                 />
                 <input
                   type="email"
@@ -473,7 +473,7 @@ export const ContactPage: React.FC = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email Address *"
-                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm outline-none focus:border-[#FFC700]"
+                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm outline-none focus:border-[#FDEC00]"
                 />
                 <input
                   type="tel"
@@ -481,19 +481,19 @@ export const ContactPage: React.FC = () => {
                   value={mobile}
                   onChange={(e) => setMobile(e.target.value)}
                   placeholder="Mobile Number *"
-                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm outline-none focus:border-[#FFC700]"
+                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm outline-none focus:border-[#FDEC00]"
                 />
                 <input
                   type="text"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="City"
-                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm outline-none focus:border-[#FFC700]"
+                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm outline-none focus:border-[#FDEC00]"
                 />
                 <select
                   value={enquiryType}
                   onChange={(e) => setEnquiryType(e.target.value)}
-                  className="h-11 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-sm outline-none focus:border-[#FFC700]"
+                  className="h-11 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-sm outline-none focus:border-[#FDEC00]"
                 >
                   <option>General Enquiry</option>
                   <option>Booking Assistance</option>
@@ -514,7 +514,7 @@ export const ContactPage: React.FC = () => {
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="Subject *"
-                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm outline-none focus:border-[#FFC700]"
+                  className="h-11 rounded-xl border border-[#E4E7EC] px-3.5 text-sm outline-none focus:border-[#FDEC00]"
                 />
                 <textarea
                   rows={4}
@@ -522,14 +522,14 @@ export const ContactPage: React.FC = () => {
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Your message (please do not include sensitive medical reports or passwords) *"
-                  className="rounded-xl border border-[#E4E7EC] p-3.5 text-sm outline-none focus:border-[#FFC700] sm:col-span-2"
+                  className="rounded-xl border border-[#E4E7EC] p-3.5 text-sm outline-none focus:border-[#FDEC00] sm:col-span-2"
                 />
                 <label className="flex items-start gap-2 text-xs text-[#667085] sm:col-span-2">
                   <input
                     type="checkbox"
                     checked={consent}
                     onChange={(e) => setConsent(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[#FFC700]"
+                    className="mt-0.5 h-4 w-4 accent-[#FDEC00]"
                   />
                   <span>I consent to Pathline Diagnostics processing this enquiry to respond to my request.</span>
                 </label>
@@ -537,7 +537,7 @@ export const ContactPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="h-11 w-full rounded-xl bg-[#FFC700] px-6 text-sm font-bold text-[#101828] hover:bg-[#EAB308] sm:w-auto"
+                    className="h-11 w-full rounded-xl bg-[#FDEC00] px-6 text-sm font-bold text-[#101828] hover:bg-[#FDEC00] sm:w-auto"
                   >
                     {submitting ? 'Submitting...' : 'Submit Enquiry'}
                   </button>

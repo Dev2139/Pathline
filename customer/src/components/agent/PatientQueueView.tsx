@@ -208,28 +208,28 @@ export const PatientQueueView: React.FC<PatientQueueViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateSection('routes')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FFCC00]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FDEC00]"
               >
                 <Route className="h-3.5 w-3.5 text-[#0F766E]" /> Route Planner
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateSection('samples')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FFCC00]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FDEC00]"
               >
                 <PackageCheck className="h-3.5 w-3.5 text-[#0F766E]" /> Sample Custody
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateSection('handover')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FFCC00]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FDEC00]"
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-[#0F766E]" /> Lab Handover
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateSection('history')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FFCC00]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FDEC00]"
               >
                 <History className="h-3.5 w-3.5 text-[#0F766E]" /> History
               </button>
@@ -377,7 +377,7 @@ export const PatientQueueView: React.FC<PatientQueueViewProps> = ({
           <button
             type="button"
             onClick={handleApplyFilters}
-            className="rounded-xl bg-[#101828] px-4 py-1.5 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937]"
+            className="rounded-xl bg-[#101828] px-4 py-1.5 text-xs font-extrabold text-[#FDEC00] hover:bg-[#1F2937]"
           >
             Apply Filters
           </button>
@@ -407,11 +407,11 @@ export const PatientQueueView: React.FC<PatientQueueViewProps> = ({
               return (
                 <div
                   key={item._id}
-                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E4E7EC] p-4 transition hover:border-[#FFCC00] hover:bg-[#FFFDF5]"
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E4E7EC] p-4 transition hover:border-[#FDEC00] hover:bg-[#FFFDF5]"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-[#101828] px-2 py-0.5 font-mono text-xs font-bold text-[#FFCC00]">
+                      <span className="rounded-md bg-[#101828] px-2 py-0.5 font-mono text-xs font-bold text-[#FDEC00]">
                         {item.bookingNumber}
                       </span>
                       <EnterpriseBadge
@@ -464,7 +464,7 @@ export const PatientQueueView: React.FC<PatientQueueViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenAssignment(item._id)}
-                      className="shrink-0 rounded-xl bg-[#101828] px-4 py-2 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937]"
+                      className="shrink-0 rounded-xl bg-[#101828] px-4 py-2 text-xs font-extrabold text-[#FDEC00] hover:bg-[#1F2937]"
                     >
                       Open Workflow →
                     </button>

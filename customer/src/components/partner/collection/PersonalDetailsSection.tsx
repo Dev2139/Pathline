@@ -19,7 +19,7 @@ interface PersonalDetailsSectionProps {
 }
 
 const INPUT_CLASS =
-  'h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] transition-colors focus:border-[#FACC15] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25';
+  'h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] transition-colors focus:border-[#FDEC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/25';
 
 function computeAdultMaxDate(): string {
   const now = new Date();
@@ -169,7 +169,7 @@ export function PersonalDetailsSection({
                 onChange={(e) => onChange('phone', e.target.value.replace(/[^\d+\s-]/g, ''))}
                 onBlur={() => void handleCheckPhone()}
                 aria-invalid={Boolean(errors.phone)}
-                className="h-11 w-full rounded-r-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3.5 pr-9 text-sm text-[#101828] placeholder:text-[#98A2B3] transition-colors focus:border-[#FACC15] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25"
+                className="h-11 w-full rounded-r-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3.5 pr-9 text-sm text-[#101828] placeholder:text-[#98A2B3] transition-colors focus:border-[#FDEC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/25"
               />
               {checkingContact === 'phone' ? (
                 <Loader2 className="absolute right-3 h-4 w-4 animate-spin text-[#9A6B12]" />

@@ -18,7 +18,7 @@ export function JourneyStepCard({ step, variant }: JourneyStepCardProps) {
 
   if (variant === 'timeline') {
     return (
-      <article className="group flex flex-row items-stretch overflow-hidden rounded-[14px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_3px_14px_rgba(17,24,39,0.04)] transition-all duration-300 hover:border-[#FACC15] hover:bg-[#FFF9E5]">
+      <article className="group flex flex-row items-stretch overflow-hidden rounded-[14px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_3px_14px_rgba(17,24,39,0.04)] transition-all duration-300 hover:border-[#FDEC00] hover:bg-[#FFF9E5]">
         <div className="relative w-[36%] min-w-[104px] max-w-[190px] shrink-0 overflow-hidden bg-[#FFFBEB] sm:w-[38%]">
           <img
             src={step.imageSrc}
@@ -52,7 +52,7 @@ export function JourneyStepCard({ step, variant }: JourneyStepCardProps) {
   }
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] text-center shadow-[0_4px_18px_rgba(17,24,39,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#FACC15] hover:bg-[#FFF9E5]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F3DC9A] bg-[#FFFCF2] text-center shadow-[0_4px_18px_rgba(17,24,39,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#FDEC00] hover:bg-[#FFF9E5]">
       <div className="h-[118px] w-full overflow-hidden bg-[#FFFBEB]">
         <img
           src={step.imageSrc}

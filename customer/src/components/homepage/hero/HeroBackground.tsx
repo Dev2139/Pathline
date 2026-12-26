@@ -25,19 +25,19 @@ export function HeroBackground() {
           <linearGradient id="heroGoldenArc" x1="15%" y1="0%" x2="90%" y2="100%">
             <stop offset="0%" stopColor="#FFF1B8" stopOpacity="0.7" />
             <stop offset="55%" stopColor="#FFE58A" stopOpacity="0.58" />
-            <stop offset="100%" stopColor="#FFB800" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#FDEC00" stopOpacity="0.18" />
           </linearGradient>
 
           <linearGradient id="heroWaveBack" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#FFE58A" stopOpacity="0.9" />
-            <stop offset="45%" stopColor="#FFB800" stopOpacity="0.88" />
-            <stop offset="100%" stopColor="#FFC400" stopOpacity="0.95" />
+            <stop offset="45%" stopColor="#FDEC00" stopOpacity="0.88" />
+            <stop offset="100%" stopColor="#FDEC00" stopOpacity="0.95" />
           </linearGradient>
 
           <linearGradient id="heroWaveFront" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#FFB800" />
-            <stop offset="55%" stopColor="#FFC400" />
-            <stop offset="100%" stopColor="#FFB800" />
+            <stop offset="0%" stopColor="#FDEC00" />
+            <stop offset="55%" stopColor="#FDEC00" />
+            <stop offset="100%" stopColor="#FDEC00" />
           </linearGradient>
         </defs>
 

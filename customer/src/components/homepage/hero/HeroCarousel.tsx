@@ -137,7 +137,7 @@ export function HeroCarousel() {
         onFocusCapture={(event) => {
           if (event.target.matches(':focus-visible')) setUserPaused(true);
         }}
-        className="hero-stage relative outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFC400]"
+        className="hero-stage relative outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FDEC00]"
         style={{ touchAction: 'pan-y' }}
       >
         <div className="hero-art">

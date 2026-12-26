@@ -411,7 +411,7 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
               {ready && (
                 <Link
                   to="/account/reports"
-                  className="mt-3 inline-block rounded-xl bg-[#ffcc00] px-4 py-2 font-bold text-slate-900"
+                  className="mt-3 inline-block rounded-xl bg-[#FDEC00] px-4 py-2 font-bold text-slate-900"
                 >
                   View reports
                 </Link>
@@ -565,7 +565,7 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
                 {!visit && !booking.requiresCollectionOtp && booking.status === 'AGENT_ARRIVED' && (
                   <button
                     type="button"
-                    className="mt-3 rounded-xl bg-[#FFC700] px-4 py-2 font-semibold"
+                    className="mt-3 rounded-xl bg-[#FDEC00] px-4 py-2 font-semibold"
                     onClick={async () => {
                       if (pin) {
                         setPin('');

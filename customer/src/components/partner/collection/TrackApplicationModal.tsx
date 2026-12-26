@@ -99,7 +99,7 @@ export function TrackApplicationModal({
               placeholder="e.g. PL-CP-202612-A1B2C3D4"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
-              className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-sm text-[#101828] uppercase focus:border-[#FACC15] focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-sm text-[#101828] uppercase focus:border-[#FDEC00] focus:bg-white focus:outline-none"
             />
           </div>
           <div>
@@ -115,7 +115,7 @@ export function TrackApplicationModal({
               placeholder="10-digit mobile number or email address"
               value={contact}
               onChange={(e) => setContact(e.target.value)}
-              className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-sm text-[#101828] focus:border-[#FACC15] focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-sm text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -128,7 +128,7 @@ export function TrackApplicationModal({
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-[#FACC15] text-xs font-extrabold text-[#101828] hover:bg-[#EAB308] disabled:opacity-60"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-[#FDEC00] text-xs font-extrabold text-[#101828] hover:bg-[#FDEC00] disabled:opacity-60"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />

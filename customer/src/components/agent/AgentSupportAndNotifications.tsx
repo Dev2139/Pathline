@@ -215,7 +215,7 @@ const SupportTicketForm: React.FC<SupportFormProps> = ({
           {supportLinks.telHref ? (
             <a
               href={supportLinks.telHref}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-1.5 font-bold text-[#101828] hover:border-[#FFCC00]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-1.5 font-bold text-[#101828] hover:border-[#FDEC00]"
             >
               <PhoneCall className="h-3.5 w-3.5 text-[#0F766E]" /> Call {supportLinks.displayPhone}
             </a>
@@ -394,7 +394,7 @@ export const AgentNotificationsView: React.FC<{
           <button
             type="button"
             onClick={onMarkAllRead}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-bold text-[#344054] hover:border-[#FFCC00]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-bold text-[#344054] hover:border-[#FDEC00]"
           >
             <CheckCheck className="h-3.5 w-3.5 text-[#0F766E]" /> Mark All Read
           </button>
@@ -411,7 +411,7 @@ export const AgentNotificationsView: React.FC<{
             <div
               key={n.id}
               className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl border p-4 shadow-sm ${
-                n.isRead ? 'border-[#E4E7EC] bg-white' : 'border-[#FFCC00] bg-[#FFFDF5]'
+                n.isRead ? 'border-[#E4E7EC] bg-white' : 'border-[#FDEC00] bg-[#FFFDF5]'
               }`}
             >
               <div className="min-w-0 flex-1">
@@ -432,7 +432,7 @@ export const AgentNotificationsView: React.FC<{
                   <button
                     type="button"
                     onClick={() => onNavigateSection('assignments')}
-                    className="rounded-xl border border-[#E4E7EC] px-3 py-1.5 text-xs font-bold text-[#101828] hover:border-[#FFCC00]"
+                    className="rounded-xl border border-[#E4E7EC] px-3 py-1.5 text-xs font-bold text-[#101828] hover:border-[#FDEC00]"
                   >
                     View Queue
                   </button>
@@ -441,7 +441,7 @@ export const AgentNotificationsView: React.FC<{
                   <button
                     type="button"
                     onClick={() => onMarkRead(n.id)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-bold text-[#FFCC00]"
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-bold text-[#FDEC00]"
                   >
                     <Check className="h-3.5 w-3.5" /> Read
                   </button>

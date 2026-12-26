@@ -21,7 +21,7 @@ export const PhleboPortalPolicyPage: React.FC = () => (
     documentSubtitle="Phlebo & Lab Portal Policy"
     sections={PHLEBO_SECTIONS}
   >
-    <p className="rounded-xl border border-[#F3DC9A] border-l-4 border-l-[#FFC700] bg-[#FFFCF2] px-4 py-3 text-[14px] text-[#101828]">
+    <p className="rounded-xl border border-[#F3DC9A] border-l-4 border-l-[#FDEC00] bg-[#FFFCF2] px-4 py-3 text-[14px] text-[#101828]">
       <strong className="font-bold text-[#101828]">Pathline Diagnostic Lab / PATHLINE</strong> (the
       “Company”) is committed to maintaining robust privacy protections for its users (internal as
       well as external). Our Privacy Policy (“Privacy Policy”) is designed to help you understand how
@@ -47,7 +47,7 @@ export const PhleboPortalPolicyPage: React.FC = () => (
             href="https://www.pathline.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="break-all font-semibold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]"
+            className="break-all font-semibold text-[#A16207] underline decoration-[#FDEC00] hover:text-[#101828]"
           >
             https://www.pathline.com
           </a>
@@ -113,7 +113,7 @@ export const PhleboPortalPolicyPage: React.FC = () => (
           href="https://www.pathline.com/phleboportal/tos"
           target="_blank"
           rel="noopener noreferrer"
-          className="break-all font-semibold text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]"
+          className="break-all font-semibold text-[#A16207] underline decoration-[#FDEC00] hover:text-[#101828]"
         >
           https://www.pathline.com/phleboportal/tos
         </a>
@@ -148,13 +148,13 @@ export const PhleboPortalPolicyPage: React.FC = () => (
         </li>
       </ul>
 
-      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
         1. Information Collected via Technology (Browser &amp; Location Services)
       </h3>
       <p>
         To activate your Phlebo Web Portal account with PATHLINE, you need to contact the HR team at{' '}
         <strong className="font-bold text-[#101828]">
-          <a href="mailto:hr@pathline.com" className="text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
+          <a href="mailto:hr@pathline.com" className="text-[#A16207] underline decoration-[#FDEC00] hover:text-[#101828]">
             hr@pathline.com
           </a>
         </strong>
@@ -174,7 +174,7 @@ export const PhleboPortalPolicyPage: React.FC = () => (
         <li>Calculate your payouts based on the distance traveled.</li>
       </ul>
 
-      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
         2. Information You Provide by Joining Our Organization
       </h3>
       <p>
@@ -184,7 +184,7 @@ export const PhleboPortalPolicyPage: React.FC = () => (
         equally to your usage of the Phlebo Web Portal.
       </p>
 
-      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
         3. Children’s Privacy
       </h3>
       <p>
@@ -196,7 +196,7 @@ export const PhleboPortalPolicyPage: React.FC = () => (
         immediately. If you believe we have collected such information, please contact our customer
         service at{' '}
         <strong className="font-bold text-[#101828]">
-          <a href="mailto:cs@pathline.com" className="text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
+          <a href="mailto:cs@pathline.com" className="text-[#A16207] underline decoration-[#FDEC00] hover:text-[#101828]">
             cs@pathline.com
           </a>
         </strong>
@@ -215,7 +215,7 @@ export const PhleboPortalPolicyPage: React.FC = () => (
         <span>III. HOW WE USE AND SHARE INFORMATION</span>
       </h2>
 
-      <h3 className="mt-3 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">Personal Information</h3>
+      <h3 className="mt-3 border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">Personal Information</h3>
       <p>
         Except as otherwise stated in this Privacy Policy, we do not sell, trade, rent, or otherwise
         share your Personal Information with third parties for marketing purposes.
@@ -225,7 +225,7 @@ export const PhleboPortalPolicyPage: React.FC = () => (
         keep our customers informed regarding the status of their bookings and diagnostic services.
       </p>
 
-      <h3 className="mt-4 border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+      <h3 className="mt-4 border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
         Non-Personal Information
       </h3>
       <p>
@@ -340,7 +340,7 @@ export const PhleboPortalPolicyPage: React.FC = () => (
       className="scroll-mt-28 space-y-3 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-5 sm:p-6"
     >
       <h2 className="flex items-center gap-2.5 font-heading text-lg font-extrabold text-[#101828]">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFCC00] text-xs font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FDEC00] text-xs font-extrabold text-[#101828]">
           VIII
         </span>
         <span>VIII. CONTACT US</span>
@@ -349,7 +349,7 @@ export const PhleboPortalPolicyPage: React.FC = () => (
         If you have any questions regarding this Privacy Policy or the practices of the Phlebo Web
         Portal, please contact us at{' '}
         <strong className="font-bold text-[#101828]">
-          <a href="mailto:hr@pathline.com" className="text-[#A16207] underline decoration-[#FFC700] hover:text-[#101828]">
+          <a href="mailto:hr@pathline.com" className="text-[#A16207] underline decoration-[#FDEC00] hover:text-[#101828]">
             hr@pathline.com
           </a>
         </strong>

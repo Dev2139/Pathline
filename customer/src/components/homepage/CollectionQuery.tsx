@@ -289,7 +289,7 @@ export function CollectionQuery({ close }: { close: () => void }) {
             <button
               type="submit"
               disabled={busy || !supported.length}
-              className="h-10 rounded-xl bg-[#FFC700] px-4 text-sm font-bold text-[#101828] hover:bg-amber-400 disabled:opacity-60 sm:col-span-2"
+              className="h-10 rounded-xl bg-[#FDEC00] px-4 text-sm font-bold text-[#101828] hover:bg-amber-400 disabled:opacity-60 sm:col-span-2"
             >
               {busy ? 'Submitting...' : 'Submit Home Collection Request'}
             </button>

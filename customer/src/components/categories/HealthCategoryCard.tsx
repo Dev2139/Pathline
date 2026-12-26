@@ -36,9 +36,9 @@ export const HealthCategoryCard: React.FC<{ category: HealthCategory }> = ({ cat
   return (
     <Link
       to={`/categories/${category.slug}`}
-      className="group flex flex-col items-center rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 text-center transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FACC15] hover:bg-[#FFF9E5]"
+      className="group flex flex-col items-center rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 text-center transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
     >
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF4C2] text-[#A16207] transition-colors group-hover:bg-[#FFCC00] group-hover:text-[#101828]">
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF4C2] text-[#A16207] transition-colors group-hover:bg-[#FDEC00] group-hover:text-[#101828]">
         <Icon className="h-6 w-6" aria-hidden="true" />
       </div>
       <h3 className="mt-3 text-sm font-bold text-[#101828]">{category.name}</h3>

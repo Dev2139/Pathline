@@ -91,7 +91,7 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
                 className={`w-full rounded-2xl border p-4 text-left transition ${
                   activeBooking?._id === item._id
                     ? 'border-[#0F766E] bg-[#F0FDFA]'
-                    : 'border-[#E4E7EC] bg-white hover:border-[#FFCC00]'
+                    : 'border-[#E4E7EC] bg-white hover:border-[#FDEC00]'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -429,7 +429,7 @@ function HandoverDetails({
         <button
           type="submit"
           disabled={busy || needsVerification || !sealIntact || receiverName.trim().length < 2}
-          className="w-full rounded-xl bg-[#101828] py-3 text-xs font-extrabold text-[#FFCC00] hover:bg-[#1F2937] disabled:opacity-50"
+          className="w-full rounded-xl bg-[#101828] py-3 text-xs font-extrabold text-[#FDEC00] hover:bg-[#1F2937] disabled:opacity-50"
         >
           ✓ Complete Chain-of-Custody Handover
         </button>

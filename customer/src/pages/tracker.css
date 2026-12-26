@@ -135,7 +135,7 @@
   color: white;
 }
 .tracker li.active i {
-  background: #ffcc00;
+  background: #FDEC00;
 }
 .tracker li.issue i {
   background: #fecdd3;
@@ -151,7 +151,7 @@
 }
 @keyframes tracking-ring {
   from {
-    box-shadow: 0 0 0 0 #ffc40088;
+    box-shadow: 0 0 0 0 #FDEC0088;
   }
   to {
     box-shadow: 0 0 0 8px transparent;

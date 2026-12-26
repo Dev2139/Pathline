@@ -132,7 +132,7 @@ export const PopularTestsSection: React.FC = () => {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="mt-3 rounded-xl bg-[#FFC700] px-4 py-2 text-xs font-bold text-[#101828]"
+              className="mt-3 rounded-xl bg-[#FDEC00] px-4 py-2 text-xs font-bold text-[#101828]"
             >
               Retry
             </button>
@@ -159,7 +159,7 @@ export const PopularTestsSection: React.FC = () => {
               return (
                 <article
                   key={test.id}
-                  className="group relative flex w-[86%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 shadow-[0_3px_14px_rgba(16,24,40,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FFC700] hover:shadow-[0_10px_28px_rgba(184,128,0,0.10)] sm:w-[48%] lg:w-auto"
+                  className="group relative flex w-[86%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 shadow-[0_3px_14px_rgba(16,24,40,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FDEC00] hover:shadow-[0_10px_28px_rgba(184,128,0,0.10)] sm:w-[48%] lg:w-auto"
                 >
                   {ribbonTier ? (
                     <RecommendationRibbon

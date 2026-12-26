@@ -58,7 +58,7 @@ export const AgentFloatingSupport: React.FC<{
           href={telHref}
           title={`Call Helpline (${displayPhone})`}
           aria-label="Call Operations Helpline"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#101828] px-3 text-xs font-extrabold text-[#FFCC00] transition hover:bg-[#1F2937]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#101828] px-3 text-xs font-extrabold text-[#FDEC00] transition hover:bg-[#1F2937]"
         >
           <PhoneCall className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Helpline</span>

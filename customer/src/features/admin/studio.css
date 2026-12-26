@@ -1,4 +1,4 @@
-﻿.studio{--ink:#101828;--gold:#ffcc00;--edge:#e4e7ec;display:grid;gap:1rem;min-width:0;color:var(--ink);font-size:.875rem;overflow-wrap:anywhere}
+﻿.studio{--ink:#101828;--gold:#FDEC00;--edge:#e4e7ec;display:grid;gap:1rem;min-width:0;color:var(--ink);font-size:.875rem;overflow-wrap:anywhere}
 .studio>*{min-width:0}
 .studio h1{font-weight:800;font-size:clamp(1.15rem,3vw,1.65rem);letter-spacing:-.025em}
 .studio .panel{min-width:0;padding:clamp(.85rem,2vw,1.35rem);background:white;border:1px solid var(--edge);border-radius:1rem;display:flex;flex-direction:column;gap:.85rem;box-shadow:0 3px 10px #10182805}

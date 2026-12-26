@@ -54,7 +54,7 @@ export const CookieConsentBanner: React.FC = () => {
           <button
             type="button"
             onClick={() => acceptAll('banner')}
-            className="h-11 rounded-xl bg-[#FFC700] px-5 text-xs font-bold text-[#101828] transition hover:bg-[#EAB308]"
+            className="h-11 rounded-xl bg-[#FDEC00] px-5 text-xs font-bold text-[#101828] transition hover:bg-[#FDEC00]"
           >
             Accept All
           </button>

@@ -429,7 +429,7 @@ export function LaboratoryPartnerPage() {
                 </p>
                 <h1 className="mt-3 font-heading text-[32px] font-extrabold leading-[1.15] tracking-tight text-[#101828] sm:text-[42px] lg:text-[48px]">
                   Your Laboratory.{' '}
-                  <span className="rounded-lg bg-[#FFC700] px-2.5 py-0.5 text-[#101828]">
+                  <span className="rounded-lg bg-[#FDEC00] px-2.5 py-0.5 text-[#101828]">
                     Greater Reach.
                   </span>{' '}
                   More Opportunities.
@@ -444,14 +444,14 @@ export function LaboratoryPartnerPage() {
                 <div className="mt-7 flex flex-wrap items-center gap-3">
                   <a
                     href="#laboratory-application"
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-[12px] bg-[#FFC700] px-6 text-sm font-bold text-[#101828] shadow-xs transition-colors hover:bg-[#EAB308]"
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-[12px] bg-[#FDEC00] px-6 text-sm font-bold text-[#101828] shadow-xs transition-colors hover:bg-[#FDEC00]"
                   >
                     <span>Become a Laboratory Partner</span>
                     <ArrowRight className="h-4 w-4" />
                   </a>
                   <a
                     href="#how-partnership-works"
-                    className="inline-flex h-12 items-center justify-center rounded-[12px] border border-[#E5E7EB] bg-white px-5 text-sm font-semibold text-[#101828] transition-colors hover:border-[#FFC700]"
+                    className="inline-flex h-12 items-center justify-center rounded-[12px] border border-[#E5E7EB] bg-white px-5 text-sm font-semibold text-[#101828] transition-colors hover:border-[#FDEC00]"
                   >
                     Explore How It Works
                   </a>
@@ -626,7 +626,7 @@ export function LaboratoryPartnerPage() {
                       loading="lazy"
                       className="h-full w-full object-cover"
                     />
-                    <span className="absolute left-3 top-3 rounded-md bg-[#FFC700] px-2 py-0.5 text-[11px] font-bold text-[#101828]">
+                    <span className="absolute left-3 top-3 rounded-md bg-[#FDEC00] px-2 py-0.5 text-[11px] font-bold text-[#101828]">
                       STEP {item.step}
                     </span>
                   </div>
@@ -727,7 +727,7 @@ export function LaboratoryPartnerPage() {
                 <div className="mt-7">
                   <a
                     href="#partnership-contact"
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#101828] px-5 text-sm font-bold text-white transition-colors hover:bg-[#FFC700] hover:text-[#101828]"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#101828] px-5 text-sm font-bold text-white transition-colors hover:bg-[#FDEC00] hover:text-[#101828]"
                   >
                     <span>Discuss Your Laboratory Requirements</span>
                     <ArrowRight className="h-4 w-4" />
@@ -861,7 +861,7 @@ export function LaboratoryPartnerPage() {
               </p>
               <a
                 href="#partnership-contact"
-                className="inline-flex h-10 shrink-0 items-center justify-center rounded-[10px] bg-[#FFC700] px-5 text-xs font-bold text-[#101828] hover:bg-[#EAB308]"
+                className="inline-flex h-10 shrink-0 items-center justify-center rounded-[10px] bg-[#FDEC00] px-5 text-xs font-bold text-[#101828] hover:bg-[#FDEC00]"
               >
                 Discuss Partnership Terms
               </a>
@@ -904,7 +904,7 @@ export function LaboratoryPartnerPage() {
             <div className="mt-8">
               <a
                 href="#laboratory-application"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#FFC700] px-6 text-sm font-bold text-[#101828] hover:bg-[#EAB308]"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#FDEC00] px-6 text-sm font-bold text-[#101828] hover:bg-[#FDEC00]"
               >
                 <span>Start Your Partnership Application</span>
                 <ArrowRight className="h-4 w-4" />
@@ -989,7 +989,7 @@ export function LaboratoryPartnerPage() {
         <PartnershipContactSection />
 
         {/* 16. Final Conversion Banner */}
-        <section className="bg-[#FFC700] py-7">
+        <section className="bg-[#FDEC00] py-7">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
             <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
               <div className="max-w-2xl">
@@ -1043,7 +1043,7 @@ export function LaboratoryPartnerPage() {
           <div className="fixed bottom-16 left-0 right-0 z-30 border-t border-[#E5E7EB] bg-white/95 px-4 py-2.5 shadow-lg backdrop-blur-xs lg:hidden">
             <a
               href="#laboratory-application"
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-[#FFC700] text-sm font-bold text-[#101828]"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-[#FDEC00] text-sm font-bold text-[#101828]"
             >
               <span>Become a Partner</span>
               <ArrowRight className="h-4 w-4" />

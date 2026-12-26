@@ -90,7 +90,7 @@ export function ApplicationSuccessState({
               {confirmation.preferredPincodes.map((pin) => (
                 <span
                   key={pin}
-                  className="rounded-full border border-[#EAB308]/50 bg-[#FFF4CC] px-3 py-0.5 text-xs font-bold text-[#101828]"
+                  className="rounded-full border border-[#FDEC00]/50 bg-[#FFF4CC] px-3 py-0.5 text-xs font-bold text-[#101828]"
                 >
                   {pin}
                 </span>
@@ -128,7 +128,7 @@ export function ApplicationSuccessState({
           <button
             type="button"
             onClick={onTrackApplication}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] border border-[#E5E7EB] bg-white px-5 text-sm font-bold text-[#101828] transition-colors hover:border-[#FACC15] hover:bg-[#FFF9E5]"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] border border-[#E5E7EB] bg-white px-5 text-sm font-bold text-[#101828] transition-colors hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
           >
             <SearchCheck className="h-4 w-4 text-[#A16207]" aria-hidden="true" />
             <span>Track Application</span>
@@ -136,7 +136,7 @@ export function ApplicationSuccessState({
 
           <Link
             to="/"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#FACC15] px-6 text-sm font-extrabold text-[#101828] transition-colors hover:bg-[#EAB308]"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#FDEC00] px-6 text-sm font-extrabold text-[#101828] transition-colors hover:bg-[#FDEC00]"
           >
             <Home className="h-4 w-4" aria-hidden="true" />
             <span>Return to Homepage</span>

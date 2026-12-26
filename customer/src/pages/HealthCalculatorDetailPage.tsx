@@ -870,7 +870,7 @@ export const HealthCalculatorDetailPage: React.FC = () => {
       <MainLayout>
         <div className="mx-auto max-w-2xl px-4 py-16 text-center">
           <h1 className="text-2xl font-extrabold text-[#101828]">Calculator Not Found</h1>
-          <Link to="/health-calculators" className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-[#FFC700] px-5 text-sm font-bold text-[#101828]">
+          <Link to="/health-calculators" className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-[#FDEC00] px-5 text-sm font-bold text-[#101828]">
             <ArrowLeft className="h-4 w-4" /> All Health Calculators
           </Link>
         </div>
@@ -939,7 +939,7 @@ export const HealthCalculatorDetailPage: React.FC = () => {
                 <Link
                   key={t.id}
                   to={`/tests/${t.slug}`}
-                  className="flex flex-col justify-between rounded-2xl border border-[#E4E7EC] bg-white p-4 hover:border-[#FFC700]"
+                  className="flex flex-col justify-between rounded-2xl border border-[#E4E7EC] bg-white p-4 hover:border-[#FDEC00]"
                 >
                   <div>
                     <h3 className="text-sm font-bold text-[#101828]">{t.name}</h3>
@@ -1005,7 +1005,7 @@ export const HealthCalculatorDetailPage: React.FC = () => {
               <Link
                 key={c.slug}
                 to={`/health-calculators/${c.slug}`}
-                className="rounded-full border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-bold text-[#344054] hover:border-[#FFC700] hover:bg-[#FFF9E5]"
+                className="rounded-full border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-bold text-[#344054] hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
               >
                 {c.shortTitle}
               </Link>

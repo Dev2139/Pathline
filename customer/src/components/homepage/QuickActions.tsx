@@ -75,7 +75,7 @@ export function IntegratedQuickAccess({
       className={`bg-transparent ${isMobile ? 'py-2' : 'w-full'} ${className}`}
     >
       <div className={isMobile ? 'px-1' : ''}>
-        <span className="mb-2 block h-1 w-9 rounded-full bg-[#FFC700]" />
+        <span className="mb-2 block h-1 w-9 rounded-full bg-[#FDEC00]" />
         <h2
           className={`font-heading font-extrabold leading-tight tracking-tight text-[#101828] ${
             isMobile ? 'text-[18px]' : 'text-[18px] xl:text-[21px]'
@@ -99,7 +99,7 @@ export function IntegratedQuickAccess({
       >
         {actions.map((action) => {
           const Icon = action.icon;
-          const rowClass = `group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3.5 rounded-lg px-2 text-left transition-all duration-200 hover:bg-[#FFF5D1]/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700] ${
+          const rowClass = `group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3.5 rounded-lg px-2 text-left transition-all duration-200 hover:bg-[#FFF5D1]/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDEC00] ${
             isMobile ? 'py-2.5' : 'py-2.5 xl:py-3'
           }`;
           const content = (
@@ -233,7 +233,7 @@ export function QuickActions({
               (action.label === 'Home Collection' && open) ||
               (!!routePath && pathname === routePath);
             const isHomeCollection = action.label === 'Home Collection';
-            const tile = `group relative flex min-w-0 items-center gap-2.5 rounded-xl border-2 px-2.5 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700] sm:gap-3 sm:px-4 ${
+            const tile = `group relative flex min-w-0 items-center gap-2.5 rounded-xl border-2 px-2.5 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDEC00] sm:gap-3 sm:px-4 ${
               isHomeCollection
                 ? 'border-[#7DD3FC] bg-[#E0F2FE] text-[#0369A1] hover:border-[#38BDF8] hover:bg-[#BAE6FD]'
                 : isSelected
@@ -245,8 +245,8 @@ export function QuickActions({
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors sm:h-10 sm:w-10 ${
                     isSelected
-                      ? 'bg-[#FFC700] text-[#101828]'
-                      : 'bg-[#FFF1C2] text-[#A16207] group-hover:bg-[#FFC700] group-hover:text-[#101828] group-focus-visible:bg-[#FFC700] group-focus-visible:text-[#101828]'
+                      ? 'bg-[#FDEC00] text-[#101828]'
+                      : 'bg-[#FFF1C2] text-[#A16207] group-hover:bg-[#FDEC00] group-hover:text-[#101828] group-focus-visible:bg-[#FDEC00] group-focus-visible:text-[#101828]'
                   }`}
                 >
                   <Icon className="h-5 w-5" />
@@ -328,7 +328,7 @@ export function QuickActions({
         {railItems.map((item) => {
           const Icon = item.icon;
           const tile =
-            'group relative flex h-12 w-12 items-center justify-center rounded-xl border-2 border-dashed border-[#F0D98A] bg-[#FFFCF2] text-[#A16207] transition hover:border-solid hover:border-[#FFC700] hover:bg-[#FFC700] hover:text-[#101828] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700]';
+            'group relative flex h-12 w-12 items-center justify-center rounded-xl border-2 border-dashed border-[#F0D98A] bg-[#FFFCF2] text-[#A16207] transition hover:border-solid hover:border-[#FDEC00] hover:bg-[#FDEC00] hover:text-[#101828] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDEC00]';
           const inner = (
             <>
               <Icon className="h-5 w-5" />

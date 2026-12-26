@@ -19,7 +19,7 @@ export const TermsAndConditionsPage: React.FC = () => (
     documentSubtitle="(Terms & Conditions)"
     sections={TERMS_SECTIONS}
   >
-    <p className="rounded-xl border border-[#F3DC9A] border-l-4 border-l-[#FFC700] bg-[#FFFCF2] px-4 py-3 text-[14px] text-[#101828]">
+    <p className="rounded-xl border border-[#F3DC9A] border-l-4 border-l-[#FDEC00] bg-[#FFFCF2] px-4 py-3 text-[14px] text-[#101828]">
       This document constitutes an electronic record under the Information Technology Act, 2000, as
       amended, and applicable statutory provisions governing electronic records. It is published in
       compliance with Applicable Laws—including the Consumer Protection (E-Commerce) Rules,
@@ -127,7 +127,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </h2>
 
       <div className="space-y-3">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Available Offerings
         </h3>
         <p>
@@ -156,7 +156,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-3">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Diagnostic &amp; Lab Testing Rules
         </h3>
         <ul className="list-disc space-y-2.5 pl-6">
@@ -191,7 +191,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-3">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Scheduling, Turnaround &amp; Delays
         </h3>
         <p>
@@ -237,7 +237,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-3">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Consumables &amp; Transportation Charges (C&amp;T Charges)
         </h3>
         <ol className="list-decimal space-y-2 pl-6">
@@ -282,7 +282,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </h2>
 
       <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Radiology Bookings
         </h3>
         <ul className="list-disc space-y-2 pl-6">
@@ -319,7 +319,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </h2>
 
       <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Payments &amp; Promo Credits
         </h3>
         <ul className="list-disc space-y-2.5 pl-6">
@@ -363,7 +363,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Personal Data &amp; Privacy
         </h3>
         <p>
@@ -378,7 +378,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Rescheduling &amp; Cancellations
         </h3>
         <p>
@@ -396,7 +396,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Retesting &amp; Quality Review
         </h3>
         <ul className="list-disc space-y-2 pl-6">
@@ -419,7 +419,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Refunds
         </h3>
         <ul className="list-disc space-y-2 pl-6">
@@ -453,7 +453,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </h2>
 
       <div className="space-y-3">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Platform Disclaimers &amp; Limitation of Liability
         </h3>
         <p>
@@ -495,7 +495,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-3">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           No Medical Advice or Doctor-Patient Relationship
         </h3>
         <p>
@@ -519,7 +519,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Indemnity
         </h3>
         <ol className="list-decimal space-y-2 pl-6">
@@ -537,7 +537,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Limitation of Liability and Indemnification
         </h3>
         <ul className="list-disc space-y-2.5 pl-6">
@@ -593,7 +593,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           Proprietary Rights and Content Ownership
         </h3>
         <ul className="list-disc space-y-2.5 pl-6">
@@ -644,7 +644,7 @@ export const TermsAndConditionsPage: React.FC = () => (
       </div>
 
       <div className="space-y-2.5">
-        <h3 className="border-l-2 border-[#FFC700] pl-3 font-heading text-base font-bold text-[#101828]">
+        <h3 className="border-l-2 border-[#FDEC00] pl-3 font-heading text-base font-bold text-[#101828]">
           General Provisions
         </h3>
         <ul className="list-disc space-y-2.5 pl-6">

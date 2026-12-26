@@ -42,7 +42,7 @@ export function EmploymentCoverageSection({
             value={values.engagementType}
             onChange={(e) => onChange('engagementType', e.target.value as EngagementType | '')}
             aria-invalid={Boolean(errors.engagementType)}
-            className="h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3.5 text-sm text-[#101828] transition-colors focus:border-[#FACC15] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25"
+            className="h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3.5 text-sm text-[#101828] transition-colors focus:border-[#FDEC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/25"
           >
             <option value="">Select working engagement preference</option>
             {COLLECTION_ENGAGEMENT_OPTIONS.map((opt) => (

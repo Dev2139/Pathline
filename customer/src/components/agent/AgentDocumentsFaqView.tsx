@@ -92,7 +92,7 @@ export const SopDocumentsView: React.FC<{
                       download
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#E4E7EC] px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FFCC00]"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#E4E7EC] px-3 py-2 text-xs font-bold text-[#344054] hover:border-[#FDEC00]"
                     >
                       <Download className="h-3.5 w-3.5" /> Download
                     </a>
@@ -170,7 +170,7 @@ export const SopDocumentsView: React.FC<{
               <button
                 type="button"
                 onClick={() => setActiveManual(null)}
-                className="rounded-xl bg-[#101828] px-4 py-2 text-xs font-extrabold text-[#FFCC00]"
+                className="rounded-xl bg-[#101828] px-4 py-2 text-xs font-extrabold text-[#FDEC00]"
               >
                 Done
               </button>
@@ -247,7 +247,7 @@ export const AgentFaqView: React.FC<{
         <button
           type="button"
           onClick={() => (onOpenSupportModal ? onOpenSupportModal() : onNavigateSection('support'))}
-          className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-extrabold text-[#101828] hover:border-[#FFCC00]"
+          className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-extrabold text-[#101828] hover:border-[#FDEC00]"
         >
           Open Live Support Desk →
         </button>
@@ -273,7 +273,7 @@ export const AgentFaqView: React.FC<{
               onClick={() => setCategory(cat)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
                 category === cat
-                  ? 'bg-[#101828] text-[#FFCC00]'
+                  ? 'bg-[#101828] text-[#FDEC00]'
                   : 'border border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]'
               }`}
             >
@@ -323,7 +323,7 @@ export const AgentFaqView: React.FC<{
         <div className="space-y-4 lg:col-span-4">
           <div className="rounded-2xl bg-gradient-to-br from-[#0F766E] to-[#115E59] p-5 text-white shadow-sm">
             <h3 className="flex items-center gap-2 font-heading text-base font-extrabold">
-              <PhoneCall className="h-4 w-4 text-[#FFCC00]" /> Pathline Operations Support
+              <PhoneCall className="h-4 w-4 text-[#FDEC00]" /> Pathline Operations Support
             </h3>
             <p className="mt-1 text-xs text-white/85">{supportLinks.availability}</p>
             {supportLinks.telHref ? (

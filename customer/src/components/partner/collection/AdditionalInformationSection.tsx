@@ -89,15 +89,15 @@ export function AdditionalInformationSection({
                     onClick={() => toggleLanguage(lang)}
                     className={`inline-flex h-10 items-center gap-2 rounded-[10px] border px-3.5 text-xs font-bold transition-colors ${
                       checked
-                        ? 'border-[#EAB308] bg-[#FFF4CC] text-[#101828]'
-                        : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#475467] hover:border-[#FACC15]'
+                        ? 'border-[#FDEC00] bg-[#FFF4CC] text-[#101828]'
+                        : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#475467] hover:border-[#FDEC00]'
                     }`}
                   >
                     <span
                       aria-hidden="true"
                       className={`flex h-4 w-4 items-center justify-center rounded-[4px] border ${
                         checked
-                          ? 'border-[#EAB308] bg-[#FACC15] text-[#101828]'
+                          ? 'border-[#FDEC00] bg-[#FDEC00] text-[#101828]'
                           : 'border-[#D0D5DD] bg-white'
                       }`}
                     >
@@ -129,7 +129,7 @@ export function AdditionalInformationSection({
                 onVehicleLicenseChange(e.target.value as VehicleLicenseStatus | '')
               }
               aria-invalid={Boolean(errors.vehicleLicenseStatus)}
-              className="h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3.5 text-sm text-[#101828] transition-colors focus:border-[#FACC15] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25"
+              className="h-11 w-full rounded-[10px] border border-[#E5E7EB] bg-[#F8FAFC] px-3.5 text-sm text-[#101828] transition-colors focus:border-[#FDEC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/25"
             >
               <option value="">Select vehicle &amp; license status</option>
               {VEHICLE_LICENSE_OPTIONS.map((opt) => (
@@ -170,7 +170,7 @@ export function AdditionalInformationSection({
               value={values.drivingLicenseNumber}
               onChange={(e) => onChange('drivingLicenseNumber', e.target.value.toUpperCase())}
               aria-invalid={Boolean(errors.drivingLicenseNumber)}
-              className={`h-11 w-full rounded-[10px] border border-[#E5E7EB] px-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] transition-colors focus:border-[#FACC15] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]/25 ${
+              className={`h-11 w-full rounded-[10px] border border-[#E5E7EB] px-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] transition-colors focus:border-[#FDEC00] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FDEC00]/25 ${
                 licenseDisabled ? 'cursor-not-allowed bg-[#F2F4F7] text-[#667085]' : 'bg-[#F8FAFC]'
               }`}
             />
@@ -206,8 +206,8 @@ export function AdditionalInformationSection({
                     onClick={() => toggleRegionalLanguage(rl)}
                     className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                       selected
-                        ? 'border-[#EAB308] bg-[#FFF4CC] text-[#101828]'
-                        : 'border-[#E5E7EB] bg-white text-[#475467] hover:border-[#FACC15]'
+                        ? 'border-[#FDEC00] bg-[#FFF4CC] text-[#101828]'
+                        : 'border-[#E5E7EB] bg-white text-[#475467] hover:border-[#FDEC00]'
                     }`}
                   >
                     {rl}
@@ -228,12 +228,12 @@ export function AdditionalInformationSection({
                     addCustomRegional();
                   }
                 }}
-                className="h-9 flex-1 rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-xs text-[#101828] focus:border-[#FACC15] focus:outline-none"
+                className="h-9 flex-1 rounded-[8px] border border-[#E5E7EB] bg-white px-3 text-xs text-[#101828] focus:border-[#FDEC00] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={addCustomRegional}
-                className="inline-flex h-9 items-center gap-1 rounded-[8px] bg-[#FFF4CC] px-3 text-xs font-bold text-[#101828] hover:bg-[#FACC15]"
+                className="inline-flex h-9 items-center gap-1 rounded-[8px] bg-[#FFF4CC] px-3 text-xs font-bold text-[#101828] hover:bg-[#FDEC00]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add</span>
@@ -245,14 +245,14 @@ export function AdditionalInformationSection({
                 {values.regionalLanguages.map((lang) => (
                   <span
                     key={lang}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#FACC15]/25 px-2.5 py-0.5 text-[11px] font-bold text-[#9A6B12]"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#FDEC00]/25 px-2.5 py-0.5 text-[11px] font-bold text-[#9A6B12]"
                   >
                     <span>{lang}</span>
                     <button
                       type="button"
                       aria-label={`Remove ${lang}`}
                       onClick={() => toggleRegionalLanguage(lang)}
-                      className="rounded-full p-0.5 hover:bg-[#FACC15]/40"
+                      className="rounded-full p-0.5 hover:bg-[#FDEC00]/40"
                     >
                       <X className="h-3 w-3" />
                     </button>

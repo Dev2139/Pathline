@@ -12,7 +12,7 @@ export const CityLandmarkIcon: React.FC<CityLandmarkIconProps> = ({
   className = 'h-16 w-16',
 }) => {
   const stroke = selected ? '#A16207' : 'currentColor';
-  const accent = selected ? '#FFCC00' : '#F5B800';
+  const accent = selected ? '#FDEC00' : '#F5B800';
 
   const renderArtwork = () => {
     switch (iconKey) {

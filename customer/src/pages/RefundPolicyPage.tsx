@@ -90,7 +90,7 @@ export const RefundPolicyPage: React.FC = () => (
         id="refund-6"
         className="scroll-mt-28 flex items-start gap-3.5 rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-5 sm:p-6"
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFCC00] text-xs font-extrabold text-[#101828]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FDEC00] text-xs font-extrabold text-[#101828]">
           6
         </span>
         <div className="min-w-0 leading-relaxed">

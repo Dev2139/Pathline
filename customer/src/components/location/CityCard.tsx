@@ -17,14 +17,14 @@ export const CityCard: React.FC<{
       title={city.landmarkName ? `${city.name} • ${city.landmarkName}` : city.name}
       className={`group relative flex h-[112px] w-full flex-col items-center justify-center gap-1.5 rounded-xl border p-2 text-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#101828] ${
         selected
-          ? 'border-[#FFCC00] bg-[#FFF4C2] shadow-sm ring-1 ring-[#FFCC00]'
-          : 'border-[#E4E7EC] bg-[#FFFCF5]/75 hover:-translate-y-0.5 hover:border-[#FFC700] hover:bg-[#FFF9E5]'
+          ? 'border-[#FDEC00] bg-[#FFF4C2] shadow-sm ring-1 ring-[#FDEC00]'
+          : 'border-[#E4E7EC] bg-[#FFFCF5]/75 hover:-translate-y-0.5 hover:border-[#FDEC00] hover:bg-[#FFF9E5]'
       }`}
     >
       {selected ? (
         <span
           aria-hidden="true"
-          className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#FFCC00] text-[#101828]"
+          className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#FDEC00] text-[#101828]"
         >
           <Check className="h-3 w-3 stroke-[3]" />
         </span>

@@ -25,7 +25,7 @@ export function CustomerAdminWorkspace({scope, routePath, onLogout, userName, on
   const nav = scope==="super-admin" ? buildSuperNav(scope==="super-admin" ? countsQ.data : undefined) : buildAdminNav();
   const content = scope==="super-admin" ? <SuperContent activeKey={activeKey} onNavigate={onNavigate}/> : <AdminContent activeKey={activeKey} onNavigate={onNavigate}/>;
   return <AdminShell scope={scope} title={scope==="super-admin"?"Super Admin":"Admin"} nav={nav} activeKey={activeKey} onSelect={(k)=>onNavigate(k)} onLogout={onLogout} userName={userName} roleLabel={roleLabel}
-    topRight={scope==="super-admin" ? <button onClick={()=>onNavigate("super-admin/bookings")} className="inline-flex items-center gap-2 h-9 px-3 rounded-lg bg-[#FFCC00] text-[#111827] text-[13px] font-medium hover:bg-[#F5C400]"><Icons.Plus size={14}/>Bookings</button> : null}>
+    topRight={scope==="super-admin" ? <button onClick={()=>onNavigate("super-admin/bookings")} className="inline-flex items-center gap-2 h-9 px-3 rounded-lg bg-[#FDEC00] text-[#111827] text-[13px] font-medium hover:bg-[#F5C400]"><Icons.Plus size={14}/>Bookings</button> : null}>
     {content}
   </AdminShell>;
 }

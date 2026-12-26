@@ -66,7 +66,7 @@ export const AgentRoutePlannerView: React.FC<AgentRoutePlannerViewProps> = ({
         <button
           type="button"
           onClick={onRefreshLocation}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#101828] px-4 py-2 text-xs font-extrabold text-[#FFCC00]"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#101828] px-4 py-2 text-xs font-extrabold text-[#FDEC00]"
         >
           <RefreshCw className="h-3.5 w-3.5" /> Sync GPS Now
         </button>
@@ -126,13 +126,13 @@ export const AgentRoutePlannerView: React.FC<AgentRoutePlannerViewProps> = ({
                 onClick={() => setSelectedId(stop._id)}
                 className={`cursor-pointer rounded-2xl border p-4 transition ${
                   focusedStop?._id === stop._id
-                    ? 'border-[#FFCC00] bg-[#FFFBEB] shadow-sm'
+                    ? 'border-[#FDEC00] bg-[#FFFBEB] shadow-sm'
                     : 'border-[#E4E7EC] bg-white hover:border-[#CBD5E1]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#101828]">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#101828] text-[10px] text-[#FFCC00]">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#101828] text-[10px] text-[#FDEC00]">
                       {idx + 1}
                     </span>
                     {stop.bookingNumber}

@@ -87,7 +87,7 @@ export const CheckoutProgressStepper: React.FC<CheckoutProgressStepperProps> = (
                   idx < activeIndex || confirmed
                     ? 'w-4 bg-[#047857]'
                     : idx === activeIndex
-                      ? 'w-6 bg-[#FFC700]'
+                      ? 'w-6 bg-[#FDEC00]'
                       : 'w-2 bg-[#E2E8F0]'
                 }`}
               />
