@@ -51,7 +51,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
   const navigate = useNavigate();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
-  const { items, addItem } = useCartStore();
+  const { items, addItem, removeItem } = useCartStore();
 
   const tiers = useMemo<MemberPricingTier[]>(() => {
     if (pkg.memberPricingTiers && pkg.memberPricingTiers.length > 0) {
@@ -115,6 +115,18 @@ export const PackageCard: React.FC<PackageCardProps> = ({
     if (busyAction) return;
     setBusyAction('cart');
     try {
+      if (inCartItem) {
+        removeItem(inCartItem.id);
+        if (isAuthenticated) {
+          try {
+            await marketplaceService.removeServerCartItem(inCartItem.itemKey ?? `PACKAGE:${pkg.id}`);
+          } catch {
+            // Fall back cleanly if guest or unauthenticated session cookie expired
+          }
+        }
+        toast.info(`${pkg.name} removed from cart`);
+        return;
+      }
       addItem({
         id: pkg.id,
         kind: 'package',
@@ -200,7 +212,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
             {saving > 0 && <><del>{formatInr(activeTier.originalPricePaise)}</del><strong className="text-green-700">{saving}% off</strong></>}
           </div>
           <div className="grid grid-cols-2 gap-2 font-bold">
-            <button disabled={!!busyAction || !!inCartItem} className="rounded-xl border border-[#FDEC00] bg-white py-3" onClick={handleAddToCart}>{inCartItem ? 'Added' : 'Add to Cart'}</button>
+            <button disabled={!!busyAction} className="rounded-xl border border-[#FDEC00] bg-white py-3" onClick={handleAddToCart}>{inCartItem ? 'Remove from Cart' : 'Add to Cart'}</button>
             <button disabled={!!busyAction} className="rounded-xl bg-[#F97316] py-3 text-white transition hover:bg-[#EA580C] active:bg-[#C2410C]" onClick={handleBookNow}>Book Now</button>
           </div>
         </div>
@@ -354,8 +366,8 @@ export const PackageCard: React.FC<PackageCardProps> = ({
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              aria-label={inCartItem ? `${pkg.name} is in your cart` : `Add ${pkg.name} to cart`}
-              title={inCartItem ? 'Added to cart' : 'Add to cart'}
+              aria-label={inCartItem ? `Remove ${pkg.name} from cart` : `Add ${pkg.name} to cart`}
+              title={inCartItem ? 'Click to remove from cart' : 'Add to cart'}
               disabled={busyAction !== null}
               onClick={handleAddToCart}
               className={`flex h-11 w-11 items-center justify-center rounded-xl border transition disabled:opacity-60 ${
