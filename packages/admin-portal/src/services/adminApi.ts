@@ -604,6 +604,20 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     note?: string;
   }) =>
     opts.client.post<ReportMetadataRecord>('/admin/reports/upload', payload),
+  updateReport: (
+    id: string,
+    payload: {
+      testName?: string;
+      patientReference?: string;
+      status?: 'PUBLISHED' | 'CORRECTED' | 'WITHDRAWN' | 'APPROVED';
+      fileName?: string;
+      mimeType?: string;
+      fileDataUrl?: string;
+    },
+  ) =>
+    opts.client.patch<ReportMetadataRecord>(`/admin/reports/${encodeURIComponent(id)}`, payload),
+  deleteReport: (id: string) =>
+    opts.client.delete<{ deleted: boolean; id: string }>(`/admin/reports/${encodeURIComponent(id)}`),
   getCatalogueCoverage:()=>opts.client.get<{states:string[];labs:LabRecord[];areas:Array<{state:string;cityName:string;district?:string;locality:string;pincode:string;isActive:boolean}>}>('/admin/catalogue/coverage'),
   getCompositionTests:()=>opts.client.get<TestRecord[]>('/admin/catalogue/tests?composition=true'),
   getTests: () => opts.client.get<TestRecord[]>('/admin/catalogue/tests'),

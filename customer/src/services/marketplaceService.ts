@@ -1378,6 +1378,21 @@ export const marketplaceService = {
     return customerApiClient.post('/customer/addresses', payload);
   },
 
+  async updateAddress(
+    id: string,
+    payload: {
+      label?: 'Home' | 'Office' | 'Other';
+      houseNumber?: string;
+      buildingName?: string;
+      street?: string;
+      area?: string;
+      landmark?: string;
+      pincode?: string;
+    },
+  ) {
+    return customerApiClient.patch(`/customer/addresses/${encodeURIComponent(id)}`, payload);
+  },
+
   async deleteAddress(id: string) {
     return customerApiClient.delete(`/customer/addresses/${encodeURIComponent(id)}`);
   },

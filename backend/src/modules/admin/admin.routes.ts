@@ -25,6 +25,7 @@ import {
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { dispatchNotification } from '../../services/notificationService.js';
 import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
+import { isCloudinaryConfigured, uploadDataUrlToCloudinary } from '../../services/cloudinaryService.js';
 import { computePackageComposition, sanitizeCatalogHtml } from '../../utils/catalogHelpers.js';
 import {
   collectionPinVerifier,
@@ -1529,6 +1530,26 @@ adminRouter.post('/reports/upload', requirePermission('reports.metadata.read'), 
       .slice(2, 8)
       .toUpperCase()}`;
 
+    let storedPayload = body.fileDataUrl;
+    let storedKey = `admin-upload:${reportNumber}`;
+    if (isCloudinaryConfigured()) {
+      try {
+        const uploaded = await uploadDataUrlToCloudinary({
+          dataUrl: body.fileDataUrl,
+          visibility: 'public',
+          category: 'reports',
+          isPdf: detectedMime === 'application/pdf',
+          preserveLossless: true,
+        });
+        if (uploaded.secureUrl) {
+          storedPayload = uploaded.secureUrl;
+          storedKey = `cloudinary:${uploaded.cloudinaryPublicId}`;
+        }
+      } catch {
+        // Fall back to storing the data URL directly so admin upload is never blocked
+      }
+    }
+
     const report = await MedicalReportModel.create({
       reportNumber,
       bookingId: booking._id,
@@ -1548,8 +1569,8 @@ adminRouter.post('/reports/upload', requirePermission('reports.metadata.read'), 
         String(booking.customerId ?? booking.bookingNumber),
       status: 'PUBLISHED',
       version,
-      storageKey: `admin-upload:${reportNumber}`,
-      encryptedPayload: body.fileDataUrl,
+      storageKey: storedKey,
+      encryptedPayload: storedPayload,
       originalFileName: body.fileName,
       mimeType: detectedMime,
       sizeBytes,
@@ -1608,6 +1629,131 @@ adminRouter.post('/reports/upload', requirePermission('reports.metadata.read'), 
       },
       201,
     );
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/reports/:id', requirePermission('reports.metadata.read'), async (req, res, next) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    if (!mongoose.isValidObjectId(id)) {
+      throw new AppError('Invalid report ID.', 400, 'INVALID_ID');
+    }
+    const body = z
+      .object({
+        testName: z.string().trim().min(1).max(240).optional(),
+        patientReference: z.string().trim().min(1).max(120).optional(),
+        status: z.enum(['PUBLISHED', 'CORRECTED', 'WITHDRAWN', 'APPROVED']).optional(),
+        fileName: z.string().trim().min(1).max(180).optional(),
+        mimeType: z
+          .enum(['application/pdf', 'image/png', 'image/jpeg', 'image/jpg', 'image/webp'])
+          .optional(),
+        fileDataUrl: z
+          .string()
+          .min(40)
+          .max(12_000_000)
+          .refine(
+            (val) =>
+              /^data:(application\/pdf|image\/(png|jpeg|jpg|webp));base64,/i.test(val),
+            { message: 'File must be a valid PDF, PNG, JPEG, or WebP document.' },
+          )
+          .optional(),
+      })
+      .parse(req.body);
+
+    const existing = await MedicalReportModel.findById(id);
+    if (!existing) throw new AppError('Report not found.', 404, 'NOT_FOUND');
+
+    const booking = await BookingModel.findOne({ bookingNumber: existing.bookingNumber }).lean();
+    if (booking && !isResourceInRegion(req.principal, booking)) {
+      throw new AppError('Report is outside your authorized territory.', 403, 'FORBIDDEN_REGION');
+    }
+
+    if (body.testName) existing.testName = body.testName;
+    if (body.patientReference) existing.patientReference = body.patientReference;
+    if (body.status) existing.status = body.status;
+
+    if (body.fileDataUrl) {
+      const detectedMime =
+        body.mimeType ||
+        body.fileDataUrl.match(/^data:([^;]+);base64,/i)?.[1]?.toLowerCase() ||
+        'application/pdf';
+      let storedPayload = body.fileDataUrl;
+      let storedKey = existing.storageKey;
+      if (isCloudinaryConfigured()) {
+        try {
+          const uploaded = await uploadDataUrlToCloudinary({
+            dataUrl: body.fileDataUrl,
+            visibility: 'public',
+            category: 'reports',
+            isPdf: detectedMime === 'application/pdf',
+            preserveLossless: true,
+          });
+          if (uploaded.secureUrl) {
+            storedPayload = uploaded.secureUrl;
+            storedKey = `cloudinary:${uploaded.cloudinaryPublicId}`;
+          }
+        } catch {
+          // Keep data URL fallback
+        }
+      }
+      const base64Part = body.fileDataUrl.split(',')[1] ?? '';
+      existing.encryptedPayload = storedPayload;
+      existing.storageKey = storedKey;
+      existing.originalFileName = body.fileName || existing.originalFileName;
+      existing.mimeType = detectedMime;
+      existing.sizeBytes = Math.round((base64Part.length * 3) / 4);
+      existing.version = (existing.version ?? 1) + 1;
+    }
+
+    await existing.save();
+    await recordAuditLog(req, {
+      action: 'ADMIN_REPORT_UPDATED',
+      resourceType: 'MedicalReport',
+      resourceId: String(existing._id),
+      summary: `Updated report ${existing.reportNumber} (${existing.bookingNumber})`,
+    });
+    sendSuccess(req, res, {
+      _id: existing._id,
+      reportNumber: existing.reportNumber,
+      bookingNumber: existing.bookingNumber,
+      patientReference: existing.patientReference,
+      testName: existing.testName,
+      version: existing.version,
+      status: existing.status,
+      originalFileName: existing.originalFileName,
+      mimeType: existing.mimeType,
+      sizeBytes: existing.sizeBytes,
+      publishedAt: existing.publishedAt,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/reports/:id', requirePermission('reports.metadata.read'), async (req, res, next) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    if (!mongoose.isValidObjectId(id)) {
+      throw new AppError('Invalid report ID.', 400, 'INVALID_ID');
+    }
+    const existing = await MedicalReportModel.findById(id).lean();
+    if (!existing) throw new AppError('Report not found.', 404, 'NOT_FOUND');
+
+    const booking = await BookingModel.findOne({ bookingNumber: existing.bookingNumber }).lean();
+    if (booking && !isResourceInRegion(req.principal, booking)) {
+      throw new AppError('Report is outside your authorized territory.', 403, 'FORBIDDEN_REGION');
+    }
+
+    await MedicalReportModel.deleteOne({ _id: existing._id });
+    await recordAuditLog(req, {
+      action: 'ADMIN_REPORT_DELETED',
+      resourceType: 'MedicalReport',
+      resourceId: String(existing._id),
+      summary: `Deleted report ${existing.reportNumber} (${existing.bookingNumber})`,
+    });
+    sendSuccess(req, res, { deleted: true, id: String(existing._id) });
   } catch (err) {
     next(err);
   }

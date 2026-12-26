@@ -1534,7 +1534,27 @@ customerRouter.get('/reports/:id/download', async (req, res, next) => {
       throw new AppError('Digital PDF copy is not attached yet.', 404, 'REPORT_FILE_NOT_FOUND');
     }
 
-    const buf = decryptDocumentBuffer(report.encryptedPayload);
+    let buf: Buffer;
+    let contentType = report.mimeType || 'application/pdf';
+    const rawPayload = report.encryptedPayload;
+    if (/^https?:\/\//i.test(rawPayload)) {
+      const upstream = await fetch(rawPayload, { signal: AbortSignal.timeout(20_000) });
+      if (!upstream.ok) {
+        throw new AppError('Unable to retrieve report file from cloud storage.', 502, 'REPORT_FETCH_FAILED');
+      }
+      const upstreamType = upstream.headers.get('content-type');
+      if (upstreamType) contentType = upstreamType;
+      buf = Buffer.from(await upstream.arrayBuffer());
+    } else if (/^data:([^;]+);base64,/i.test(rawPayload)) {
+      const match = rawPayload.match(/^data:([^;]+);base64,(.*)$/i);
+      if (!match?.[2]) {
+        throw new AppError('Report file data is corrupted.', 500, 'REPORT_DATA_INVALID');
+      }
+      contentType = match[1] || contentType;
+      buf = Buffer.from(match[2], 'base64');
+    } else {
+      buf = decryptDocumentBuffer(rawPayload);
+    }
     await recordAuditLog(req, {
       action: 'CUSTOMER_DOWNLOAD_REPORT',
       resourceType: 'MedicalReport',
@@ -1542,7 +1562,7 @@ customerRouter.get('/reports/:id/download', async (req, res, next) => {
       summary: `Authorized download of report ${report.reportNumber} by customer ${String(customer._id)}`,
     });
 
-    res.setHeader('Content-Type', report.mimeType || 'application/pdf');
+    res.setHeader('Content-Type', contentType);
     res.setHeader(
       'Content-Disposition',
       `inline; filename="${(report.originalFileName || `${report.reportNumber}.pdf`).replace(/"/g, '')}"`,

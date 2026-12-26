@@ -853,6 +853,7 @@ export const AccountAddressesPage: React.FC = () => {
     queryFn: () => marketplaceService.getAddresses(),
   });
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [label, setLabel] = useState<'Home' | 'Office' | 'Other'>('Home');
   const [houseNumber, setHouseNumber] = useState('');
   const [buildingName, setBuildingName] = useState('');
@@ -862,6 +863,32 @@ export const AccountAddressesPage: React.FC = () => {
   const [pincode, setPincode] = useState('');
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const openEditModal = (a: (typeof addresses)[number]) => {
+    const parts = (a.line1 || '').split(',').map((s) => s.trim());
+    setEditingId(a.id);
+    setLabel(
+      a.label === 'Work' ? 'Office' : a.label === 'Other' ? 'Other' : 'Home',
+    );
+    setHouseNumber(parts[0] || '');
+    setBuildingName(parts.length > 2 ? parts[1] || '' : '');
+    setStreet(parts.length > 2 ? parts.slice(2).join(', ') : parts[1] || a.line1 || '');
+    setArea(a.area || '');
+    setLandmark('');
+    setPincode(a.pincode || '');
+    setOpen(true);
+  };
+
+  const closeModal = () => {
+    setOpen(false);
+    setEditingId(null);
+    setHouseNumber('');
+    setBuildingName('');
+    setStreet('');
+    setArea('');
+    setLandmark('');
+    setPincode('');
+  };
 
   const handleDelete = async (id: string, addrLabel: string) => {
     if (!window.confirm(`Delete this saved "${addrLabel}" address?`)) return;
@@ -885,7 +912,7 @@ export const AccountAddressesPage: React.FC = () => {
     }
     setSaving(true);
     try {
-      await marketplaceService.createAddress({
+      const payload = {
         label,
         houseNumber: houseNumber.trim(),
         buildingName: buildingName.trim() || undefined,
@@ -893,16 +920,16 @@ export const AccountAddressesPage: React.FC = () => {
         area: area.trim(),
         landmark: landmark.trim() || undefined,
         pincode: pincode.trim(),
-      });
+      };
+      if (editingId) {
+        await marketplaceService.updateAddress(editingId, payload);
+        toast.success('Address updated.');
+      } else {
+        await marketplaceService.createAddress(payload);
+        toast.success('Address saved.');
+      }
       await qc.invalidateQueries({ queryKey: ['addresses'] });
-      toast.success('Address saved.');
-      setOpen(false);
-      setHouseNumber('');
-      setBuildingName('');
-      setStreet('');
-      setArea('');
-      setLandmark('');
-      setPincode('');
+      closeModal();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to save address.');
     } finally {
@@ -926,6 +953,14 @@ export const AccountAddressesPage: React.FC = () => {
               </span>
               <div className="flex items-center gap-2">
                 {a.isDefault ? <StatusBadge tone="yellow">Default</StatusBadge> : null}
+                <button
+                  type="button"
+                  onClick={() => openEditModal(a)}
+                  aria-label={`Edit ${a.label} address`}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 text-[11px] font-bold text-[#047857] transition hover:bg-[#D1FAE5]"
+                >
+                  <span>Edit</span>
+                </button>
                 <button
                   type="button"
                   disabled={deletingId === a.id}

@@ -1883,6 +1883,46 @@ export const ReportVaultErpPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [uploadDrawerOpen, setUploadDrawerOpen] = useState(false);
   const [amendReport, setAmendReport] = useState<ReportMetadataRecord | null>(null);
+  const [editReport, setEditReport] = useState<ReportMetadataRecord | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editPatient, setEditPatient] = useState('');
+  const [editStatus, setEditStatus] = useState<'PUBLISHED' | 'CORRECTED' | 'WITHDRAWN' | 'APPROVED'>('PUBLISHED');
+  const [editSaving, setEditSaving] = useState(false);
+  const [deletingReportId, setDeletingReportId] = useState<string | null>(null);
+
+  const handleDeleteReport = async (r: ReportMetadataRecord) => {
+    if (!window.confirm(`Delete report ${r.reportNumber} (${r.bookingNumber})?`)) return;
+    setDeletingReportId(r._id);
+    try {
+      await adminApi.deleteReport(r._id);
+      toast.success(`Report ${r.reportNumber} deleted.`);
+      void qc.invalidateQueries({ queryKey: ['admin', 'reports'] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to delete report');
+    } finally {
+      setDeletingReportId(null);
+    }
+  };
+
+  const handleSaveEditReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editReport) return;
+    setEditSaving(true);
+    try {
+      await adminApi.updateReport(editReport._id, {
+        testName: editTitle.trim() || undefined,
+        patientReference: editPatient.trim() || undefined,
+        status: editStatus,
+      });
+      toast.success(`Report ${editReport.reportNumber} updated.`);
+      setEditReport(null);
+      void qc.invalidateQueries({ queryKey: ['admin', 'reports'] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to update report');
+    } finally {
+      setEditSaving(false);
+    }
+  };
   const PAGE_SIZE = 15;
 
   const { data: reports = [], isLoading } = useQuery({
@@ -2100,6 +2140,32 @@ export const ReportVaultErpPage: React.FC = () => {
                         >
                           <Send className="mr-1 h-3 w-3" /> Resend SMS
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditReport(r);
+                            setEditTitle(r.testName || '');
+                            setEditPatient(r.patientReference || '');
+                            setEditStatus(
+                              r.status === 'CORRECTED' || r.status === 'WITHDRAWN' || r.status === 'APPROVED'
+                                ? r.status
+                                : 'PUBLISHED',
+                            );
+                          }}
+                          className="border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]"
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={deletingReportId === r._id}
+                          onClick={() => void handleDeleteReport(r)}
+                          className="border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#FEE2E2]"
+                        >
+                          {deletingReportId === r._id ? 'Deleting...' : 'Delete'}
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -2151,6 +2217,67 @@ export const ReportVaultErpPage: React.FC = () => {
           }}
           onCancel={() => setUploadDrawerOpen(false)}
         />
+      </SideDrawer>
+
+      {/* Edit Report SideDrawer */}
+      <SideDrawer
+        open={Boolean(editReport)}
+        onClose={() => setEditReport(null)}
+        title={`Edit Report — ${editReport?.reportNumber ?? ''}`}
+      >
+        {editReport ? (
+          <form onSubmit={handleSaveEditReport} className="space-y-4 text-xs">
+            <div>
+              <label className="mb-1 block font-bold text-[#101828]">Report / Test Name</label>
+              <input
+                required
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-bold text-[#101828]">Patient Name / Reference</label>
+              <input
+                required
+                value={editPatient}
+                onChange={(e) => setEditPatient(e.target.value)}
+                className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-bold text-[#101828]">Status</label>
+              <select
+                value={editStatus}
+                onChange={(e) => setEditStatus(e.target.value as typeof editStatus)}
+                className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+              >
+                <option value="PUBLISHED">Published (Patient Visible)</option>
+                <option value="CORRECTED">Corrected</option>
+                <option value="APPROVED">Approved</option>
+                <option value="WITHDRAWN">Withdrawn (Hidden)</option>
+              </select>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="flex-1"
+                onClick={() => setEditReport(null)}
+              >
+                Cancel
+              </Button>
+              <button
+                type="submit"
+                disabled={editSaving}
+                className="flex-1 rounded-xl bg-[#047857] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#065F46] disabled:opacity-50"
+              >
+                {editSaving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        ) : null}
       </SideDrawer>
 
       {/* Amend Report SideDrawer */}
