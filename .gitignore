@@ -6,13 +6,11 @@ dist/
 build/
 coverage/
 
-# Environment variables & secrets (NEVER commit)
+# Environment variables & secrets (NEVER commit or show on GitHub)
 .env
-.env.local
-.env.*.local
-backend/.env
-customer/.env
-customer/.env.local
+.env.*
+**/.env
+**/.env.*
 
 # Logs & OS files
 *.log
