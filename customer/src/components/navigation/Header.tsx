@@ -206,7 +206,7 @@ export const Header: React.FC = () => {
         {/* Primary Navigation Row (white background) */}
         <div className="bg-white">
         <div
-          className={`mx-auto flex max-w-[1440px] items-center gap-2 px-1 transition-[padding] duration-300 sm:gap-3 sm:px-2 lg:px-3 motion-reduce:transition-none ${
+          className={`flex w-full items-center gap-2 pl-0 pr-3 transition-[padding] duration-300 sm:gap-3 sm:pr-5 lg:pr-7 motion-reduce:transition-none ${
             scrolled ? 'pb-1.5 pt-0' : 'pb-2 pt-0'
           }`}
         >
@@ -214,12 +214,12 @@ export const Header: React.FC = () => {
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open navigation menu"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E8E3D7] bg-white text-[#101828] lg:hidden"
+            className="ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E8E3D7] bg-white text-[#101828] lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
 
-          <BrandMark className="self-start -mt-1" />
+          <BrandMark className="self-start rounded-none" />
           <LocationSelector onOpen={() => setLocationOpen(true)} variant="desktop" />
 
           <div className="hidden min-w-0 flex-1 justify-center px-6 lg:flex">
