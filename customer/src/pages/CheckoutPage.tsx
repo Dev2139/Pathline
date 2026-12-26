@@ -103,7 +103,7 @@ export const CheckoutPage: React.FC = () => {
   const [selectedSlotId, setSelectedSlotId] = useState('');
   const [slots, setSlots] = useState<Array<BookingSlotOption & { laboratoryName?: string }>>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<'PAY_AT_COLLECTION' | 'ONLINE'>('PAY_AT_COLLECTION');
+  const [paymentMethod] = useState<'ONLINE'>('ONLINE');
   const [cashfreeProcessing, setCashfreeProcessing] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
@@ -1349,58 +1349,28 @@ export const CheckoutPage: React.FC = () => {
                           <CreditCard className="h-4 w-4 text-[#047857]" /> Choose Payment Method
                         </h2>
 
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <button
-                            type="button"
-                            onClick={() => setPaymentMethod('PAY_AT_COLLECTION')}
-                            className={`rounded-xl border p-4 text-left text-xs transition ${
-                              paymentMethod === 'PAY_AT_COLLECTION'
-                                ? 'border-[#047857] bg-[#ECFDF5] ring-1 ring-[#047857]/25'
-                                : 'border-[#E2E8F0] hover:border-[#CBD5E1]'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <p className="font-extrabold text-[#0F172A]">
-                                Pay at Sample Collection
-                              </p>
-                              {paymentMethod === 'PAY_AT_COLLECTION' ? (
-                                <CheckCircle2 className="h-4 w-4 text-[#047857]" />
-                              ) : null}
-                            </div>
-                            <p className="mt-1 text-[#64748B]">
-                              Pay via UPI or cash directly to the phlebotomist after sample draw.
+                        <div className="rounded-xl border border-[#047857] bg-[#ECFDF5] p-4 text-xs ring-1 ring-[#047857]/25">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-extrabold text-[#0F172A]">
+                              Pay Online (UPI / Cards / Net Banking)
                             </p>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setPaymentMethod('ONLINE')}
-                            disabled={!cashfreeAvailable}
-                            className={`rounded-xl border p-4 text-left text-xs transition ${
-                              paymentMethod === 'ONLINE'
-                                ? 'border-[#047857] bg-[#ECFDF5] ring-1 ring-[#047857]/25'
-                                : 'border-[#E2E8F0] hover:border-[#CBD5E1]'
-                            } ${!cashfreeAvailable ? 'opacity-60 cursor-not-allowed' : ''}`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="font-extrabold text-[#0F172A]">
-                                Pay Online (UPI / Cards)
-                              </p>
+                            <div className="flex items-center gap-1.5">
                               {cashfreeConfig?.env === 'sandbox' && cashfreeAvailable ? (
                                 <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
                                   Sandbox
                                 </span>
                               ) : null}
+                              <CheckCircle2 className="h-4 w-4 text-[#047857]" />
                             </div>
-                            <p className="mt-1 text-[#64748B]">
-                              {!cashfreeAvailable
-                                ? 'Online payment gateway is currently unavailable.'
-                                : 'Secured by Cashfree Payments with authoritative backend verification.'}
-                            </p>
-                          </button>
+                          </div>
+                          <p className="mt-1 text-[#475569]">
+                            {!cashfreeAvailable
+                              ? 'Online payment gateway is currently unavailable. Please try again shortly.'
+                              : 'All customer bookings are paid securely online via Cashfree Payments. Cash and doorstep payment options are disabled.'}
+                          </p>
                         </div>
 
-                        {paymentMethod === 'ONLINE' && cashfreeAvailable ? (
+                        {cashfreeAvailable ? (
                           <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 text-xs text-[#065F46]">
                             <strong>
                               {cashfreeConfig?.env === 'sandbox'

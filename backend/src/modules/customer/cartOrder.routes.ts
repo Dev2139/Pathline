@@ -948,7 +948,7 @@ const checkoutOrderSchema = z.object({
   idempotencyKey: z.string().min(8).max(120),
   addressId: z.string().refine(mongoose.isValidObjectId),
   slotId: z.string().refine(mongoose.isValidObjectId),
-  paymentMethod: z.enum(['PAY_AT_COLLECTION', 'ONLINE']),
+  paymentMethod: z.enum(['PAY_AT_COLLECTION', 'ONLINE']).default('ONLINE'),
   cashfreeOrderId: z.string().min(4).max(80).optional(),
   couponCode: z.string().nullable().optional(),
   expectedTotalPaise: z.coerce.number().int().min(0).optional(),
@@ -980,21 +980,20 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     }
 
     await requireCurrentTerms('CUSTOMER',String(customer._id));
+    if (body.paymentMethod !== 'ONLINE') {
+      throw new AppError(
+        'Only online payment is available for customer bookings. Pay at doorstep and cash options are disabled.',
+        400,
+        'ONLINE_PAYMENT_ONLY',
+      );
+    }
+
     const cfConfig = getCashfreeConfig();
     if (body.paymentMethod === 'ONLINE' && !cfConfig.available && !env.DEMO_ONLINE_PAYMENT_ENABLED) {
       throw new AppError(
-        !cfConfig.enabled
-          ? 'Online payment gateway is disabled. Choose Pay at Sample Collection.'
-          : 'Online payment gateway is not configured. Choose Pay at Sample Collection.',
+        'Online payment gateway is currently unavailable. Please try again shortly or contact support.',
         503,
         'PAYMENT_GATEWAY_NOT_CONFIGURED',
-      );
-    }
-    if (body.paymentMethod === 'PAY_AT_COLLECTION' && !env.PAY_AT_COLLECTION_ENABLED) {
-      throw new AppError(
-        'Pay at collection is currently disabled by administrator policy.',
-        503,
-        'PAYMENT_METHOD_UNAVAILABLE',
       );
     }
 

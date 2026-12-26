@@ -926,6 +926,35 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
   },
   exportStateCsv: (resource: 'bookings' | 'transactions') =>
     downloadAuthorizedCsv(`/admin/export/${resource}`, `pathline-state-${resource}.csv`),
+  getPaymentSettlementsSummary: () => {
+    const { state, city } = opts.getRegionFilter();
+    const qs = new URLSearchParams();
+    if (state && state !== 'ALL') qs.set('state', state);
+    if (city && city !== 'ALL') qs.set('city', city);
+    const qsStr = qs.toString();
+    return opts.client.get<import('../pages/erp/PaymentSettlementPage.js').PaymentSettlementSummaryResponse>(
+      `/admin/payment-settlements/summary${qsStr ? `?${qsStr}` : ''}`,
+    );
+  },
+  settleCashBookingToLab: (bookingId: string, reference: string, note?: string) =>
+    opts.client.post(`/admin/payment-settlements/cash/${encodeURIComponent(bookingId)}/settle-lab`, {
+      reference,
+      note,
+    }),
+  bulkSettleCashToLab: (laboratoryName: string, reference: string, note?: string) =>
+    opts.client.post<{ settledCount: number }>('/admin/payment-settlements/cash/bulk-settle-lab', {
+      laboratoryName,
+      reference,
+      note,
+    }),
+  payAgentWithdrawal: (payoutId: string, utr: string) =>
+    opts.client.post(`/admin/payment-settlements/agent-payouts/${encodeURIComponent(payoutId)}/pay`, {
+      utr,
+    }),
+  rejectAgentWithdrawal: (payoutId: string, reason: string) =>
+    opts.client.post(`/admin/payment-settlements/agent-payouts/${encodeURIComponent(payoutId)}/reject`, {
+      reason,
+    }),
   // Extended Admin ERP endpoints
   getPatients: (q?: string) =>
     opts.client.get<AdminPatientRecord[]>(

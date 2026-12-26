@@ -53,7 +53,7 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
   const [slotId, setSlotId] = useState('');
   const [collectionInstructions, setCollectionInstructions] = useState('');
   const [patientConsentConfirmed, setPatientConsentConfirmed] = useState(true);
-  const [paymentMethod, setPaymentMethod] = useState<'ONLINE' | 'PAY_AT_COLLECTION'>('ONLINE');
+  const [paymentMethod] = useState<'ONLINE'>('ONLINE');
   const [submitting, setSubmitting] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(
     () => `AGT-WEB-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -794,31 +794,11 @@ export const RegisterBookOrderView: React.FC<RegisterBookOrderViewProps> = ({
 
           <div>
             <label className="mb-1 block text-xs font-bold text-[#344054]">Payment Mode</label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('ONLINE')}
-                className={`rounded-xl border px-3 py-2 text-xs font-bold ${
-                  paymentMethod === 'ONLINE'
-                    ? 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]'
-                    : 'border-[#E4E7EC] text-[#475467]'
-                }`}
-              >
-                Prepaid Online
-              </button>
-              {catalogQuery.data?.payAtCollectionEnabled ? (
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('PAY_AT_COLLECTION')}
-                  className={`rounded-xl border px-3 py-2 text-xs font-bold ${
-                    paymentMethod === 'PAY_AT_COLLECTION'
-                      ? 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]'
-                      : 'border-[#E4E7EC] text-[#475467]'
-                  }`}
-                >
-                  Pay at Doorstep
-                </button>
-              ) : null}
+            <div className="rounded-xl border border-[#0F766E] bg-[#F0FDFA] px-3 py-2.5 text-xs font-bold text-[#0F766E]">
+              Online Payment Only (Prepaid UPI / Cards / Net Banking)
+              <span className="mt-0.5 block text-[11px] font-normal text-[#475467]">
+                Doorstep and cash payment options are disabled for collection partner bookings.
+              </span>
             </div>
           </div>
 

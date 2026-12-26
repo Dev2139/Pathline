@@ -951,21 +951,16 @@ export const BookingFlowPage: React.FC = () => {
                       Demo checkout only. No payment will be collected and no real booking will be
                       created.
                     </p>
-                  ) : draft.paymentOptions.payAtCollection ? (
+                  ) : (
                     <label className="mt-3 flex items-start gap-3 text-sm text-[#344054]">
-                      <input type="radio" checked readOnly className="mt-1 accent-[#D9A900]" />
+                      <input type="radio" checked readOnly className="mt-1 accent-[#047857]" />
                       <span>
-                        <strong>Pay at collection</strong>
+                        <strong>Pay Online (UPI / Cards / Net Banking)</strong>
                         <span className="mt-1 block text-xs text-[#667085]">
-                          Payment remains pending until it is collected and verified.
+                          Only online payment is accepted for customer bookings. Pay at doorstep and cash options are disabled.
                         </span>
                       </span>
                     </label>
-                  ) : (
-                    <p className="mt-2 text-sm text-[#667085]">
-                      No payment option is currently enabled for this service. Online payment
-                      requires a configured gateway; pay-at-collection must be explicitly enabled.
-                    </p>
                   )}
                   {customer.demoAccount || draft.paymentOptions.online ? null : (
                     <p className="mt-3 text-xs text-[#667085]">

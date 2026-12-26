@@ -46,8 +46,19 @@ export interface EarningGenerationInput {
   bookingId: string | mongoose.Types.ObjectId;
   agentId: string | mongoose.Types.ObjectId;
   cancellation?: boolean;
+  autoApprove?: boolean;
   remarks?: string;
 }
+
+const DEFAULT_FALLBACK_RULE = {
+  baseFeePaise: 15000,
+  perKmPaise: 1000,
+  minDistanceKm: 0,
+  cancellationCompensationPaise: 0,
+  sampleOnlyFeePaise: 15000,
+  leadCommissionPaise: 15000,
+  minWithdrawalPaise: 10000,
+};
 
 /**
  * Idempotently generate an earning transaction for a completed assignment.
@@ -70,6 +81,14 @@ export async function generateEarningForBooking(
     bookingId,
   }).lean();
   if (existing) {
+    if (input.autoApprove && existing.status === 'PENDING') {
+      const updated = await EarningTransactionModel.findOneAndUpdate(
+        { _id: existing._id, status: 'PENDING' },
+        { $set: { status: 'APPROVED', approvedAt: new Date() } },
+        { new: true },
+      ).lean();
+      return (updated ?? existing) as unknown as IEarningTransaction;
+    }
     return existing as unknown as IEarningTransaction;
   }
 
@@ -79,10 +98,10 @@ export async function generateEarningForBooking(
     return null;
   }
 
-  const rule = await getActiveCompensationRule();
-  if (!rule) {
-    logger.warn('Earning generation: no active compensation rule configured');
-    return null;
+  const dbRule = await getActiveCompensationRule();
+  const rule = dbRule ?? DEFAULT_FALLBACK_RULE;
+  if (!dbRule) {
+    logger.info({ bookingId }, 'Earning generation: using default fallback compensation rule (₹150 base)');
   }
 
   let distanceKm = 0;
@@ -99,7 +118,7 @@ export async function generateEarningForBooking(
     distanceKm = Math.round(haversineKm(agentPoint, pickup) * 10) / 10;
   }
 
-  let baseFeePaise = rule.baseFeePaise ?? 0;
+  let baseFeePaise = rule.baseFeePaise ?? 15000;
   if (input.cancellation) {
     baseFeePaise = rule.cancellationCompensationPaise ?? 0;
   } else if (booking.leadSource === 'AGENT_SAMPLE_ONLY' && typeof rule.sampleOnlyFeePaise === 'number') {
@@ -116,6 +135,9 @@ export async function generateEarningForBooking(
     baseFeePaise + distanceFeePaise + incentivesPaise + adjustmentsPaise,
   );
 
+  const now = new Date();
+  const status = input.autoApprove ? 'APPROVED' : 'PENDING';
+
   try {
     const created = await EarningTransactionModel.create({
       agentId,
@@ -127,8 +149,9 @@ export async function generateEarningForBooking(
       incentivesPaise,
       adjustmentsPaise,
       totalPaise,
-      status: 'PENDING',
-      generatedAt: new Date(),
+      status,
+      generatedAt: now,
+      approvedAt: input.autoApprove ? now : undefined,
       remarks: input.remarks,
     });
     return created;
@@ -139,6 +162,68 @@ export async function generateEarningForBooking(
       return tx as unknown as IEarningTransaction;
     }
     throw err;
+  }
+}
+
+const EARNING_ELIGIBLE_STATUSES = [
+  'SAMPLE_COLLECTED',
+  'IN_TRANSIT_TO_LAB',
+  'HANDED_OVER_TO_LAB',
+  'RECEIVED_AT_LAB',
+  'SAMPLE_ACCEPTED',
+  'PROCESSING',
+  'REPORT_UNDER_REVIEW',
+  'REPORT_APPROVED',
+  'REPORT_PUBLISHED',
+  'COMPLETED',
+];
+
+/**
+ * Ensure every completed/collected booking owned by the agent has an APPROVED earning record
+ * so revenue and withdrawable balance stay accurate even without a separate lab QC step.
+ */
+export async function syncMissingAgentEarnings(
+  agentId: string | mongoose.Types.ObjectId,
+): Promise<void> {
+  const agentObjId =
+    typeof agentId === 'string' ? new mongoose.Types.ObjectId(agentId) : agentId;
+
+  const [completedBookings, existingTxs] = await Promise.all([
+    BookingModel.find({
+      assignedAgentId: agentObjId,
+      status: { $in: EARNING_ELIGIBLE_STATUSES },
+    })
+      .select('_id bookingNumber status')
+      .lean(),
+    EarningTransactionModel.find({ agentId: agentObjId })
+      .select('_id bookingId status payoutId')
+      .lean(),
+  ]);
+
+  if (completedBookings.length === 0) return;
+
+  const txByBooking = new Map(existingTxs.map((t) => [String(t.bookingId), t]));
+  const missingBookings = completedBookings.filter((b) => !txByBooking.has(String(b._id)));
+
+  for (const booking of missingBookings) {
+    await generateEarningForBooking({
+      bookingId: booking._id as mongoose.Types.ObjectId,
+      agentId: agentObjId,
+      autoApprove: true,
+      remarks: 'Auto-credited on completed collection',
+    }).catch((err) => {
+      logger.warn({ err, bookingId: booking._id }, 'syncMissingAgentEarnings failed for booking');
+    });
+  }
+
+  const pendingToApprove = existingTxs.filter(
+    (t) => t.status === 'PENDING' && !t.payoutId,
+  );
+  if (pendingToApprove.length > 0) {
+    await EarningTransactionModel.updateMany(
+      { _id: { $in: pendingToApprove.map((t) => t._id) }, status: 'PENDING' },
+      { $set: { status: 'APPROVED', approvedAt: new Date() } },
+    ).catch(() => undefined);
   }
 }
 
@@ -591,7 +676,7 @@ export async function getAgentWalletSummary(
     sampleOnlyFeePaise: rule?.sampleOnlyFeePaise ?? baseFeePaise,
     leadCommissionPaise: rule?.leadCommissionPaise ?? baseFeePaise,
     perKmPaise: rule?.perKmPaise ?? 1000,
-    minWithdrawalPaise: rule?.minWithdrawalPaise ?? 20000,
+    minWithdrawalPaise: rule?.minWithdrawalPaise ?? 10000,
   };
 }
 
@@ -811,6 +896,52 @@ export async function completePayout(
       { $set: { status: 'PAID', paidAt: completedAt } },
     );
   }
+
+  return payout as unknown as IPayout | null;
+}
+
+/**
+ * Reject a pending agent withdrawal request and restore reserved funds to withdrawable balance.
+ */
+export async function rejectAgentPayout(
+  payoutId: string | mongoose.Types.ObjectId,
+  reason: string,
+  adminId: string | mongoose.Types.ObjectId,
+): Promise<IPayout | null> {
+  const payoutObjId =
+    typeof payoutId === 'string' ? new mongoose.Types.ObjectId(payoutId) : payoutId;
+  const adminObjId =
+    typeof adminId === 'string' ? new mongoose.Types.ObjectId(adminId) : adminId;
+
+  const payout = await PayoutModel.findOneAndUpdate(
+    { _id: payoutObjId, status: { $in: ['PENDING', 'PROCESSING'] } },
+    {
+      $set: {
+        status: 'FAILED',
+        rejectionReason: reason,
+        updatedBy: adminObjId,
+      },
+    },
+    { new: true },
+  ).lean();
+
+  if (!payout) return null;
+
+  if (payout.carryForwardTransactionId) {
+    await EarningTransactionModel.deleteOne({
+      _id: payout.carryForwardTransactionId,
+      status: 'APPROVED',
+      $or: [{ payoutId: null }, { payoutId: { $exists: false } }],
+    }).catch(() => undefined);
+  }
+
+  await EarningTransactionModel.updateMany(
+    {
+      $or: [{ payoutId: payoutObjId }, { _id: { $in: payout.earningIds ?? [] } }],
+      status: { $in: ['PENDING', 'APPROVED'] },
+    },
+    { $unset: { payoutId: 1 } },
+  );
 
   return payout as unknown as IPayout | null;
 }

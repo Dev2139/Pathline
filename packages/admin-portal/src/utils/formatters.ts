@@ -232,6 +232,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { key: 'agents', label: 'Technicians (Phlebo)', icon: Truck },
       { key: 'area-requests', label: 'Phlebo Area Requests', icon: UserCheck },
       { key: 'rewards', label: 'Rewards, Wallets & Gifts', icon: Award },
+      { key: 'payment-settlement', label: 'Payment Settlement', icon: CreditCard },
       { key: 'activity-logs', label: 'Activity & Audit Logs', icon: Activity },
       { key: 'troubleshooting', label: 'Field Troubleshooting', icon: BookOpen },
       { key: 'reports', label: 'Report Status & Delivery', icon: FileText },
@@ -347,7 +348,7 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
     group('Catalogue Management',['categories','tests','packages','pricing-slabs','catalog-governance']),
     {label:'Website and CMS',items:[entry('website-sliders','Hero and homepage',Images),entry('studio','Pages, banners and SEO',Newspaper),entry('media','Media library',Images),...group('', ['blogs','support-settings']).items]},
     {label:'Legal and Compliance',items:[entry('policies','Policies and agreements',Scale),entry('training','SOP and training',BookOpen),entry('compliance','Acceptance register',UserCheck)]},
-    {label:'Finance and Accounts',items:[entry('ledger','Financial ledger',CreditCard),...group('', ['payouts','reconciliation','rewards']).items]},
+    {label:'Finance and Accounts',items:[entry('ledger','Financial ledger',CreditCard),entry('payment-settlement','Payment Settlement',CreditCard),...group('', ['payouts','reconciliation','rewards']).items]},
     {label:'Communication Centre',items:[entry('delivery','Delivery and OTP activity',MessageSquare)]},
     group('Administration and Security',['admins','roles','audit-logs','system-health','settings','security'])
   ];

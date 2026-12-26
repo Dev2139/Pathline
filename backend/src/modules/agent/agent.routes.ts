@@ -36,6 +36,7 @@ import {
   getPayoutHistory,
   generateEarningsCsv,
   getEarningsOverview,
+  syncMissingAgentEarnings,
 } from '../../services/earningsService.js';
 import { isOfferValid } from '../../services/dispatchService.js';
 import {
@@ -172,6 +173,7 @@ function getBookingExpectedRatePaise(
 agentRouter.get('/dashboard', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    await syncMissingAgentEarnings(principal.agentId).catch(() => undefined);
     const agent = await CollectionAgentModel.findById(principal.agentId).lean();
     const pendingAreaFilter = pendingOfferScope(agent, principal.agentId);
     const [bookings, samples, wallet, earningsOverview, recentTxs, runtimeConfig] = await Promise.all([
@@ -519,6 +521,7 @@ agentRouter.get('/assignments', async (req, res, next) => {
 agentRouter.get('/offers', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    await syncMissingAgentEarnings(principal.agentId).catch(() => undefined);
     const agent = await CollectionAgentModel.findById(principal.agentId).lean();
     if (!agent || agent.approvalStatus !== 'APPROVED' || agent.availability !== 'ONLINE') {
       sendSuccess(req, res, []);
@@ -1407,6 +1410,7 @@ agentRouter.get('/history', async (req, res, next) => {
 agentRouter.get('/earnings', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    await syncMissingAgentEarnings(principal.agentId).catch(() => undefined);
     const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const [overview, wallet, transactions, payouts, runtimeConfig, todayBookings] = await Promise.all([
       getEarningsOverview(principal.agentId),
@@ -1534,6 +1538,7 @@ agentRouter.get('/earnings/export', async (req, res, next) => {
 agentRouter.get('/service-area', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    await syncMissingAgentEarnings(principal.agentId).catch(() => undefined);
     const agent = await CollectionAgentModel.findById(principal.agentId).lean();
     const pincodes = agent?.pincodes ?? [];
     const [requests, areas] = await Promise.all([

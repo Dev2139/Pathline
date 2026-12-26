@@ -187,7 +187,7 @@ export async function getAgentPortalRuntimeConfig(): Promise<AgentPortalRuntimeC
       parsePositiveInt(map.get('agent_dispatch_pool_minutes'), 10),
     minWithdrawalPaise:
       rule?.minWithdrawalPaise ??
-      parsePositiveInt(map.get('agent_min_withdrawal_paise'), 20000),
+      parsePositiveInt(map.get('agent_min_withdrawal_paise'), 10000),
     supportPhone:
       map.get('agent_support_phone')?.trim() ||
       map.get('support_phone')?.trim() ||

@@ -83,6 +83,11 @@ export interface IBooking extends Document {
   paymentCollectionMode?: DoorstepPaymentMode;
   paymentCollectionRef?: string;
   paymentCollectedAt?: Date;
+  cashSettledToLab?: boolean;
+  cashSettledAt?: Date;
+  cashSettlementRef?: string;
+  cashSettlementNote?: string;
+  cashSettledBy?: string;
   collectionFailureReason?: string;
   handover?: {
     receiverName: string;
@@ -210,6 +215,11 @@ const bookingSchema = new Schema<IBooking>(
     paymentCollectionMode: { type: String, enum: ['CASH', 'UPI'] },
     paymentCollectionRef: { type: String, trim: true },
     paymentCollectedAt: { type: Date },
+    cashSettledToLab: { type: Boolean, default: false, index: true },
+    cashSettledAt: { type: Date },
+    cashSettlementRef: { type: String, trim: true },
+    cashSettlementNote: { type: String, trim: true },
+    cashSettledBy: { type: String, trim: true },
     collectionFailureReason: { type: String, trim: true },
     handover: {
       type: {

@@ -1370,10 +1370,50 @@ export const BookPatientOrderErpPage: React.FC = () => {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block font-semibold text-[#344054]">Payment Mode</label>
-                  {(['PAY_AT_COLLECTION','CASH_PAID','MANUAL_UPI'] as const).map((mode,i)=><label key={mode} className="mt-2 block rounded-xl border p-3"><input type="radio" name="mode" checked={patientForm.paymentMode===mode} onChange={()=>{setReceipt('');setPatientForm(f=>({...f,paymentMode:mode}))}}/> {['Cash / UPI at Home','Cash (Paid)','Manual UPI / UTR ? pending verification'][i]}</label>)}
-                  <label className="mt-2 block rounded-xl border p-3 text-slate-500"><input type="radio" disabled/> Online payment unavailable</label>
-                  {patientForm.paymentMode!=='PAY_AT_COLLECTION'&&<input className="mt-2 rounded-xl border p-3" placeholder="Receipt number / UTR" value={receipt} onChange={e=>setReceipt(e.target.value)}/>}
+                  <label className="block font-semibold text-[#344054]">Payment Mode (Admin — 3 Options)</label>
+                  <div className="mt-2 space-y-2">
+                    {([
+                      { mode: 'MANUAL_UPI', title: 'Online Payment (UPI / UTR)', desc: 'Mark booking as paid online via UPI, card, or bank transfer.' },
+                      { mode: 'CASH_PAID', title: 'Cash (Collected by Admin)', desc: 'Counted in Payment Settlement so admin can settle with partner labs.' },
+                      { mode: 'PAY_AT_COLLECTION', title: 'Pay at Doorstep', desc: 'Collect payment at sample collection time.' },
+                    ] as const).map((opt) => (
+                      <label
+                        key={opt.mode}
+                        className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs transition ${
+                          patientForm.paymentMode === opt.mode
+                            ? 'border-[#047857] bg-[#ECFDF5] ring-1 ring-[#047857]/20'
+                            : 'border-[#E4E7EC] hover:border-[#CBD5E1]'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="mode"
+                          className="mt-0.5 accent-[#047857]"
+                          checked={patientForm.paymentMode === opt.mode}
+                          onChange={() => {
+                            setReceipt('');
+                            setPatientForm((f) => ({ ...f, paymentMode: opt.mode }));
+                          }}
+                        />
+                        <span>
+                          <strong className="block text-[#101828]">{opt.title}</strong>
+                          <span className="text-[11px] text-[#667085]">{opt.desc}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  {patientForm.paymentMode !== 'PAY_AT_COLLECTION' && (
+                    <input
+                      className="mt-2 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 text-xs"
+                      placeholder={
+                        patientForm.paymentMode === 'CASH_PAID'
+                          ? 'Cash receipt number (optional)'
+                          : 'Online UPI / UTR / payment reference'
+                      }
+                      value={receipt}
+                      onChange={(e) => setReceipt(e.target.value)}
+                    />
+                  )}
                 </div>
                 <div>
                   <label className="block font-semibold text-[#344054]">

@@ -751,7 +751,7 @@ adminRouter.post(
         }
         return new BookingModel({
         submissionKey,sourceCallbackId:body.sourceCallbackId,manualSlotId:slot._id,manualPayment:body.paymentMode,
-        paymentCollectionRef:body.receipt,paymentCollectedAt:body.paymentMode==='CASH_PAID'?new Date():undefined,
+        paymentCollectionRef:body.receipt,paymentCollectedAt:body.paymentMode==='CASH_PAID'||body.paymentMode==='MANUAL_UPI'?new Date():undefined,
         customerId: customerAccount?._id,
         customerName: body.customerName,
         customerPhoneMasked: maskedDisplay,
@@ -770,8 +770,13 @@ adminRouter.post(
         bookingNumber,
         acceptanceStatus: 'ACCEPTED',
         status: initialStatus,
-        paymentStatus: body.paymentMode === 'CASH_PAID' ? 'PAID' : 'PENDING',
-        paymentCollectionMode: body.paymentMode === 'CASH_PAID' ? 'CASH' : undefined,
+        paymentStatus: body.paymentMode === 'CASH_PAID' || body.paymentMode === 'MANUAL_UPI' ? 'PAID' : 'PENDING',
+        paymentCollectionMode:
+          body.paymentMode === 'CASH_PAID'
+            ? 'CASH'
+            : body.paymentMode === 'MANUAL_UPI'
+              ? 'UPI'
+              : undefined,
         assignedAgentId: assignedAgent?._id,
         assignedAgentName: assignedAgent?.fullName,
         dispatchEligibleAt: new Date(),

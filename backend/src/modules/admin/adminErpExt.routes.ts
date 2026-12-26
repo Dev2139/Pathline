@@ -35,6 +35,7 @@ import {
   CompensationRuleModel,
   PayoutModel,
 } from '../../models/Earnings.js';
+import { completePayout, rejectAgentPayout } from '../../services/earningsService.js';
 import { AccountInvitationModel } from '../../models/Identity.js';
 import { UserModel } from '../../models/User.js';
 
@@ -1319,6 +1320,358 @@ adminErpExtRouter.post(
         summary: `Re-sent SMS/app report notification for ${report.reportNumber}`,
       });
       sendSuccess(req, res, { notified: true, reportNumber: report.reportNumber });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+/* -------------------------------------------------------------------------- */
+/* 7. Payment Settlement (Cash-to-Lab & Agent Withdrawal Payouts)             */
+/* -------------------------------------------------------------------------- */
+
+adminErpExtRouter.get(
+  '/payment-settlements/summary',
+  requirePermission('payments.read'),
+  async (req, res, next) => {
+    try {
+      const region = getReqRegion(req.query);
+      const bookingFilter = buildRegionQuery(req.principal, region, { entityKind: 'BOOKING' });
+      const agentFilter = buildRegionQuery(req.principal, region, { entityKind: 'AGENT' });
+
+      const [cashBookings, agents] = await Promise.all([
+        BookingModel.find({
+          ...bookingFilter,
+          $or: [
+            { manualPayment: 'CASH_PAID' },
+            { paymentCollectionMode: 'CASH' },
+            { manualPayment: 'PAY_AT_COLLECTION' },
+          ],
+        })
+          .sort({ createdAt: -1 })
+          .limit(200)
+          .select(
+            'bookingNumber patientName customerName customerPhoneMasked city state laboratoryId laboratoryName assignedAgentName totalPaise paymentStatus manualPayment paymentCollectionMode paymentCollectionRef paymentCollectedAt cashSettledToLab cashSettledAt cashSettlementRef cashSettlementNote appointmentDate status createdAt',
+          )
+          .lean(),
+        CollectionAgentModel.find(agentFilter)
+          .select('fullName phone employeeCode state city payoutAccount')
+          .lean(),
+      ]);
+
+      const agentIds = agents.map((a) => a._id);
+      const agentMap = new Map(agents.map((a) => [String(a._id), a]));
+
+      const payouts = await PayoutModel.find(
+        agentIds.length > 0 ? { agentId: { $in: agentIds } } : { _id: null },
+      )
+        .sort({ createdAt: -1 })
+        .limit(150)
+        .lean();
+
+      let totalCashCollectedPaise = 0;
+      let totalDoorstepPendingPaise = 0;
+      let labSettledPaise = 0;
+      let labUnsettledPaise = 0;
+
+      const labSummaryMap = new Map<
+        string,
+        {
+          laboratoryName: string;
+          laboratoryId?: string;
+          orderCount: number;
+          cashCollectedPaise: number;
+          settledPaise: number;
+          unsettledPaise: number;
+          doorstepPendingPaise: number;
+        }
+      >();
+
+      for (const b of cashBookings) {
+        const isCashPaid =
+          b.manualPayment === 'CASH_PAID' ||
+          (b.paymentCollectionMode === 'CASH' && b.paymentStatus === 'PAID');
+        const amount = b.totalPaise ?? 0;
+        const labKey = b.laboratoryName || 'Unassigned Lab';
+        const labRow = labSummaryMap.get(labKey) ?? {
+          laboratoryName: labKey,
+          laboratoryId: b.laboratoryId ? String(b.laboratoryId) : undefined,
+          orderCount: 0,
+          cashCollectedPaise: 0,
+          settledPaise: 0,
+          unsettledPaise: 0,
+          doorstepPendingPaise: 0,
+        };
+        labRow.orderCount += 1;
+
+        if (isCashPaid) {
+          totalCashCollectedPaise += amount;
+          labRow.cashCollectedPaise += amount;
+          if (b.cashSettledToLab) {
+            labSettledPaise += amount;
+            labRow.settledPaise += amount;
+          } else {
+            labUnsettledPaise += amount;
+            labRow.unsettledPaise += amount;
+          }
+        } else {
+          totalDoorstepPendingPaise += amount;
+          labRow.doorstepPendingPaise += amount;
+        }
+
+        labSummaryMap.set(labKey, labRow);
+      }
+
+      const enrichedPayouts = payouts.map((p) => {
+        const ag = agentMap.get(String(p.agentId));
+        return {
+          _id: String(p._id),
+          agentId: String(p.agentId),
+          agentName: ag?.fullName ?? 'Collection Partner',
+          agentPhone: ag?.phone ?? '',
+          employeeCode: ag?.employeeCode ?? '',
+          state: ag?.state ?? '',
+          city: ag?.city ?? '',
+          periodLabel: p.periodLabel,
+          totalPaise: p.totalPaise,
+          status: p.status,
+          payoutMethod: p.payoutMethod ?? 'UPI',
+          destinationMasked: p.destinationMasked ?? ag?.payoutAccount?.upiId ?? '',
+          utr: p.utr,
+          rejectionReason: p.rejectionReason,
+          requestedAt: p.requestedAt,
+          completedAt: p.completedAt,
+          createdAt: (p as { createdAt?: Date }).createdAt,
+        };
+      });
+
+      const pendingAgentPayoutsPaise = enrichedPayouts
+        .filter((p) => p.status === 'PENDING' || p.status === 'PROCESSING')
+        .reduce((s, p) => s + (p.totalPaise ?? 0), 0);
+      const paidAgentPayoutsPaise = enrichedPayouts
+        .filter((p) => p.status === 'COMPLETED')
+        .reduce((s, p) => s + (p.totalPaise ?? 0), 0);
+
+      sendSuccess(req, res, {
+        kpis: {
+          totalCashCollectedPaise,
+          totalDoorstepPendingPaise,
+          labSettledPaise,
+          labUnsettledPaise,
+          cashOrdersCount: cashBookings.length,
+          pendingAgentRequestsCount: enrichedPayouts.filter(
+            (p) => p.status === 'PENDING' || p.status === 'PROCESSING',
+          ).length,
+          pendingAgentPayoutsPaise,
+          paidAgentPayoutsPaise,
+        },
+        labSummaries: Array.from(labSummaryMap.values()).sort(
+          (a, b) => b.unsettledPaise - a.unsettledPaise,
+        ),
+        cashOrders: cashBookings,
+        agentPayouts: enrichedPayouts,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.post(
+  '/payment-settlements/cash/:bookingId/settle-lab',
+  requirePermission('payments.read'),
+  async (req, res, next) => {
+    try {
+      const bookingId = req.params.bookingId;
+      if (!mongoose.isValidObjectId(bookingId)) {
+        throw new AppError('Invalid booking ID', 400, 'INVALID_ID');
+      }
+      const body = z
+        .object({
+          reference: z.string().trim().min(2).max(120),
+          note: z.string().trim().max(300).optional(),
+        })
+        .parse(req.body);
+
+      const booking = await BookingModel.findById(bookingId);
+      if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, booking)) {
+        throw new AppError('Booking is outside your assigned region', 403, 'FORBIDDEN_REGION');
+      }
+
+      booking.cashSettledToLab = true;
+      booking.cashSettledAt = new Date();
+      booking.cashSettlementRef = body.reference;
+      booking.cashSettlementNote = body.note;
+      booking.cashSettledBy = req.principal?.userId;
+      await booking.save();
+
+      await recordAuditLog(req, {
+        action: 'CASH_SETTLED_TO_LAB',
+        resourceType: 'Booking',
+        resourceId: String(booking._id),
+        summary: `Settled cash ₹${((booking.totalPaise ?? 0) / 100).toFixed(2)} for ${booking.bookingNumber} with ${booking.laboratoryName} (Ref: ${body.reference})`,
+      });
+
+      sendSuccess(req, res, booking);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.post(
+  '/payment-settlements/cash/bulk-settle-lab',
+  requirePermission('payments.read'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          laboratoryName: z.string().trim().min(1),
+          reference: z.string().trim().min(2).max(120),
+          note: z.string().trim().max(300).optional(),
+        })
+        .parse(req.body);
+
+      const bookingFilter = buildRegionQuery(req.principal, getReqRegion(req.query), {
+        entityKind: 'BOOKING',
+      });
+
+      const result = await BookingModel.updateMany(
+        {
+          ...bookingFilter,
+          laboratoryName: body.laboratoryName,
+          $or: [
+            { manualPayment: 'CASH_PAID' },
+            { paymentCollectionMode: 'CASH', paymentStatus: 'PAID' },
+          ],
+          cashSettledToLab: { $ne: true },
+        },
+        {
+          $set: {
+            cashSettledToLab: true,
+            cashSettledAt: new Date(),
+            cashSettlementRef: body.reference,
+            cashSettlementNote: body.note,
+            cashSettledBy: req.principal?.userId,
+          },
+        },
+      );
+
+      await recordAuditLog(req, {
+        action: 'CASH_BULK_SETTLED_TO_LAB',
+        resourceType: 'Laboratory',
+        resourceId: body.laboratoryName,
+        summary: `Bulk settled ${result.modifiedCount} cash bookings for ${body.laboratoryName} (Ref: ${body.reference})`,
+      });
+
+      sendSuccess(req, res, { settledCount: result.modifiedCount });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.post(
+  '/payment-settlements/agent-payouts/:payoutId/pay',
+  requirePermission('payments.read'),
+  async (req, res, next) => {
+    try {
+      const payoutId = String(req.params.payoutId ?? '');
+      if (!mongoose.isValidObjectId(payoutId)) {
+        throw new AppError('Invalid payout ID', 400, 'INVALID_ID');
+      }
+      const body = z
+        .object({
+          utr: z.string().trim().min(2).max(120),
+        })
+        .parse(req.body);
+
+      const existing = await PayoutModel.findById(payoutId).lean();
+      if (!existing) throw new AppError('Payout request not found', 404, 'NOT_FOUND');
+
+      const agent = await CollectionAgentModel.findById(existing.agentId).lean();
+      if (agent && !isResourceInRegion(req.principal, agent)) {
+        throw new AppError('Agent is outside your assigned region', 403, 'FORBIDDEN_REGION');
+      }
+
+      const updated = await completePayout(payoutId, body.utr, req.principal!.userId);
+      if (!updated) {
+        throw new AppError('Payout request is already processed.', 409, 'ALREADY_PROCESSED');
+      }
+
+      await dispatchNotification({
+        recipientUserId: agent?.userId ?? undefined,
+        recipientPortalScope: 'agent',
+        type: 'PAYOUT_COMPLETED',
+        title: `Payout Sent: ₹${(updated.totalPaise / 100).toFixed(2)}`,
+        message: `Admin paid your withdrawal request (${updated.periodLabel}). Ref / UTR: ${body.utr}.`,
+        entityType: 'Payout',
+        entityId: String(updated._id),
+      }).catch(() => undefined);
+
+      emitSyncEvent('notification:new', { type: 'PAYOUT_COMPLETED', payoutId }, { agentId: String(existing.agentId) });
+
+      await recordAuditLog(req, {
+        action: 'AGENT_PAYOUT_PAID',
+        resourceType: 'Payout',
+        resourceId: String(updated._id),
+        summary: `Marked withdrawal ₹${(updated.totalPaise / 100).toFixed(2)} paid for ${agent?.fullName ?? existing.agentId} (UTR: ${body.utr})`,
+      });
+
+      sendSuccess(req, res, updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.post(
+  '/payment-settlements/agent-payouts/:payoutId/reject',
+  requirePermission('payments.read'),
+  async (req, res, next) => {
+    try {
+      const payoutId = String(req.params.payoutId ?? '');
+      if (!mongoose.isValidObjectId(payoutId)) {
+        throw new AppError('Invalid payout ID', 400, 'INVALID_ID');
+      }
+      const body = z
+        .object({
+          reason: z.string().trim().min(2).max(300),
+        })
+        .parse(req.body);
+
+      const existing = await PayoutModel.findById(payoutId).lean();
+      if (!existing) throw new AppError('Payout request not found', 404, 'NOT_FOUND');
+
+      const agent = await CollectionAgentModel.findById(existing.agentId).lean();
+      if (agent && !isResourceInRegion(req.principal, agent)) {
+        throw new AppError('Agent is outside your assigned region', 403, 'FORBIDDEN_REGION');
+      }
+
+      const updated = await rejectAgentPayout(payoutId, body.reason, req.principal!.userId);
+      if (!updated) {
+        throw new AppError('Payout request is already processed.', 409, 'ALREADY_PROCESSED');
+      }
+
+      await dispatchNotification({
+        recipientUserId: agent?.userId ?? undefined,
+        recipientPortalScope: 'agent',
+        type: 'PAYOUT_REJECTED',
+        title: `Withdrawal Request Returned`,
+        message: `Your withdrawal request (${updated.periodLabel}) was rejected: ${body.reason}. Funds are restored to your wallet.`,
+        entityType: 'Payout',
+        entityId: String(updated._id),
+      }).catch(() => undefined);
+
+      await recordAuditLog(req, {
+        action: 'AGENT_PAYOUT_REJECTED',
+        resourceType: 'Payout',
+        resourceId: String(updated._id),
+        summary: `Rejected withdrawal for ${agent?.fullName ?? existing.agentId}: ${body.reason}`,
+      });
+
+      sendSuccess(req, res, updated);
     } catch (err) {
       next(err);
     }

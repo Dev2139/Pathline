@@ -5,6 +5,9 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage.js';
 const AdminSmsGatewayPage = lazy(() =>
   import('./pages/AdminSmsGatewayPage.js').then((m) => ({ default: m.AdminSmsGatewayPage })),
 );
+const PaymentSettlementPage = lazy(() =>
+  import('./pages/erp/PaymentSettlementPage.js').then((m) => ({ default: m.PaymentSettlementPage })),
+);
 const CollectionApplicationsPage = lazy(() =>
   import('./pages/CollectionApplicationsPage.js').then((m) => ({
     default: m.CollectionApplicationsPage,
@@ -352,6 +355,10 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       case 'super/payouts':
       case 'super-admin/payouts':
         return <SuperAdminPayoutsPage />;
+      case 'payment-settlement':
+      case 'super/payment-settlement':
+      case 'super-admin/payment-settlement':
+        return <PaymentSettlementPage />;
       case 'categories':
       case 'super/categories':
       case 'super-admin/categories':
@@ -530,6 +537,8 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       return <PhleboAreaRequestsErpPage />;
     case 'rewards':
       return <RewardsWalletsErpPage />;
+    case 'payment-settlement':
+      return <PaymentSettlementPage />;
     case 'activity-logs':
       return <ActivityLogsErpPage />;
     case 'troubleshooting':

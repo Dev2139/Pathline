@@ -139,9 +139,9 @@ export const AgentEarningsView: React.FC<AgentEarningsViewProps> = ({
           <button
             type="button"
             onClick={() => setShowWithdrawModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FDEC00] px-4 py-2 text-xs font-extrabold text-[#101828] shadow-sm hover:bg-[#F59E0B]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#22C55E] px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[#16A34A]"
           >
-            <Wallet className="h-3.5 w-3.5" /> Request Withdrawal
+            <Wallet className="h-3.5 w-3.5 text-white" /> Ask for Payment / Withdraw
           </button>
         </div>
       </div>

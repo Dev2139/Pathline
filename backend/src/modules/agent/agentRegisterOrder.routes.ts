@@ -241,7 +241,7 @@ agentRegisterOrderRouter.get('/catalog', async (req, res, next) => {
       items: combined,
       agentPincodes: agent?.pincodes ?? [],
       serviceableAreas: serviceAreas,
-      payAtCollectionEnabled: env.PAY_AT_COLLECTION_ENABLED,
+      payAtCollectionEnabled: false,
     });
   } catch (err) {
     next(err);
@@ -399,8 +399,12 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
       throw new AppError('Enter a valid 10-digit Indian mobile number.', 400, 'INVALID_PHONE');
     }
 
-    if (body.paymentMethod === 'PAY_AT_COLLECTION' && !env.PAY_AT_COLLECTION_ENABLED) {
-      throw new AppError('Pay at collection is currently disabled.', 409, 'PAY_AT_COLLECTION_DISABLED');
+    if (body.paymentMethod !== 'ONLINE') {
+      throw new AppError(
+        'Only online payment is allowed for collection partner bookings. Doorstep and cash options are disabled.',
+        400,
+        'ONLINE_PAYMENT_ONLY',
+      );
     }
 
     const today = todayIst();
