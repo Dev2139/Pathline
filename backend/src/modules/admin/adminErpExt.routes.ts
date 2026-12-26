@@ -13,6 +13,7 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { dispatchNotification } from '../../services/notificationService.js';
+import { NotificationEventHandler } from '../../services/sms/NotificationEventHandler.js';
 import { generateOpaqueToken, sha256Hex } from '../../services/identityService.js';
 import {
   HealthCategoryModel,
@@ -1292,6 +1293,14 @@ adminErpExtRouter.post(
         throw new AppError('Report is outside your assigned region', 403, 'FORBIDDEN_REGION');
       }
 
+      if (booking && report.status === 'PUBLISHED') {
+        await NotificationEventHandler.onReportDelivered({
+          bookingId: booking._id,
+          reportId: report._id,
+          redeliveryKey: String(Date.now()),
+        });
+      }
+
       await dispatchNotification({
         recipientUserId: booking?.customerId ?? undefined,
         recipientPortalScope: 'customer',
@@ -1300,7 +1309,7 @@ adminErpExtRouter.post(
         message: `Your report for ${report.testName} (${report.bookingNumber}) from ${report.laboratoryName} is ${report.status.replace(/_/g, ' ')}.`,
         entityType: 'MedicalReport',
         entityId: String(report._id),
-        channels: ['IN_APP', 'SMS'],
+        channels: ['IN_APP'],
       });
 
       await recordAuditLog(req, {
