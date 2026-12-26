@@ -258,9 +258,7 @@ export function App() {
     const apiBaseUrl =
       import.meta.env.DEV
         ? (configuredApiBaseUrl || 'http://localhost:5000/api/v1')
-        : !configuredApiBaseUrl || /pathlinebackend\.vercel\.app/i.test(configuredApiBaseUrl)
-          ? window.location.origin
-          : configuredApiBaseUrl;
+        : (configuredApiBaseUrl || 'https://pathlinebackend.vercel.app/api/v1');
     const socketUrl = apiBaseUrl.replace(/\/api\/v1\/?$/, '');
     if (!socketUrl.startsWith('http') || socketUrl.includes('.vercel.app')) return undefined;
     const socket = io(socketUrl, { withCredentials: true, auth:{token:accessToken} });
