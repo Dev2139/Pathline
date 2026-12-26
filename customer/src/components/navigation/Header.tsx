@@ -206,8 +206,8 @@ export const Header: React.FC = () => {
         {/* Primary Navigation Row (white background) */}
         <div className="bg-white">
         <div
-          className={`mx-auto flex max-w-[1440px] items-center gap-2 px-3 transition-[padding] duration-300 sm:gap-3 sm:px-5 lg:px-7 motion-reduce:transition-none ${
-            scrolled ? 'pb-1.5 pt-0.5' : 'pb-2 pt-0.5'
+          className={`mx-auto flex max-w-[1440px] items-center gap-2 px-1 transition-[padding] duration-300 sm:gap-3 sm:px-2 lg:px-3 motion-reduce:transition-none ${
+            scrolled ? 'pb-1.5 pt-0' : 'pb-2 pt-0'
           }`}
         >
           <button
@@ -219,7 +219,7 @@ export const Header: React.FC = () => {
             <Menu className="h-5 w-5" />
           </button>
 
-          <BrandMark />
+          <BrandMark className="self-start -mt-1" />
           <LocationSelector onOpen={() => setLocationOpen(true)} variant="desktop" />
 
           <div className="hidden min-w-0 flex-1 justify-center px-6 lg:flex">
