@@ -201,11 +201,13 @@ export const Header: React.FC = () => {
             : 'border-[#E8E3D7] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.04)]'
         }`}
       >
-        {/* Primary Navigation Row */}
-        <div className="bg-[#F97316]">
+        {/* Thin orange top brand strip */}
+        <div className="h-1.5 w-full bg-[#F97316]" aria-hidden="true" />
+        {/* Primary Navigation Row (white background) */}
+        <div className="bg-white">
         <div
           className={`mx-auto flex max-w-[1400px] items-center gap-1.5 px-2 transition-[padding] duration-300 sm:gap-3 sm:px-6 lg:px-10 motion-reduce:transition-none ${
-            scrolled ? 'py-2' : 'py-3'
+            scrolled ? 'py-2' : 'py-2.5'
           }`}
         >
           <button

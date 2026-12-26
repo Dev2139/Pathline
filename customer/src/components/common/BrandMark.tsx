@@ -18,8 +18,8 @@ export function SuperLogo({ size = 'sidebar' }: { size?: 'header' | 'sidebar' | 
       : size === 'footer'
         ? 'h-12 w-auto max-w-[205px] sm:h-14'
         : size === 'header'
-          ? 'h-10 w-auto max-w-[135px] sm:h-12 sm:max-w-[175px]'
-          : 'h-9 w-auto max-w-[160px]';
+          ? 'h-12 w-auto max-w-[170px] sm:h-14 sm:max-w-[225px]'
+          : 'h-10 w-auto max-w-[180px]';
   return failed ? (
     <strong className="text-slate-900">Pathline Diagnostics</strong>
   ) : (
@@ -44,8 +44,8 @@ export const BrandMark: React.FC<{
       : size === 'footer'
         ? 'h-12 w-auto max-w-[170px] sm:h-14 sm:max-w-[205px]'
         : size === 'sidebar'
-          ? 'h-9 w-auto max-w-[160px]'
-          : 'h-10 w-auto max-w-[132px] sm:h-11 sm:max-w-[176px]';
+          ? 'h-10 w-auto max-w-[180px]'
+          : 'h-12 w-auto max-w-[170px] sm:h-14 sm:max-w-[225px]';
 
   return (
     <Link

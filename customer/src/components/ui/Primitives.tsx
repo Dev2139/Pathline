@@ -17,9 +17,9 @@ export const YellowButton: React.FC<YellowButtonProps> = ({
 }) => {
   const variants: Record<NonNullable<YellowButtonProps['variant']>, string> = {
     primary:
-      'bg-[#047857] hover:bg-[#065F46] active:bg-[#064E3B] text-white font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-[#059669]',
+      'bg-[#059669] hover:bg-[#047857] active:bg-[#065F46] text-white font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-[#10B981]',
     secondary:
-      'bg-[#047857] hover:bg-[#065F46] active:bg-[#064E3B] text-white font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-[#059669]',
+      'bg-[#059669] hover:bg-[#047857] active:bg-[#065F46] text-white font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-[#10B981]',
     outline:
       'border border-[#E4E7EC] bg-white hover:bg-[#FFF9E5] hover:border-[#FFCC00] text-[#101828] font-medium focus-visible:ring-2 focus-visible:ring-[#101828]',
     ghost:

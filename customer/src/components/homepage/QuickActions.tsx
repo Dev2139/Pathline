@@ -232,8 +232,13 @@ export function QuickActions({
               selectedLabel === action.label ||
               (action.label === 'Home Collection' && open) ||
               (!!routePath && pathname === routePath);
+            const isHomeCollection = action.label === 'Home Collection';
             const tile = `group relative flex min-w-0 items-center gap-2.5 rounded-xl border-2 px-2.5 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC700] sm:gap-3 sm:px-4 ${
-              isSelected ? highlightedTileClasses : interactiveTileClasses
+              isHomeCollection
+                ? 'border-[#7DD3FC] bg-[#E0F2FE] text-[#0369A1] hover:border-[#38BDF8] hover:bg-[#BAE6FD]'
+                : isSelected
+                  ? highlightedTileClasses
+                  : interactiveTileClasses
             }`;
             const body = (
               <>

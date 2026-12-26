@@ -244,7 +244,7 @@ export const PopularTestsSection: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleBookNow(test)}
-                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-4 text-xs font-bold text-[#101828] transition hover:bg-[#FB8B3C]"
+                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#059669] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#047857]"
                     >
                       Book Now
                       <ArrowRight className="h-3.5 w-3.5" />
