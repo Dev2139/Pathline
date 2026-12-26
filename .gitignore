@@ -1,13 +1,22 @@
+# Dependencies
 node_modules/
+
+# Build outputs
 dist/
 build/
-.vite/
 coverage/
+
+# Environment variables & secrets (NEVER commit)
 .env
 .env.local
 .env.*.local
+backend/.env
+customer/.env
+customer/.env.local
+
+# Logs & OS files
 *.log
+npm-debug.log*
 .DS_Store
 Thumbs.db
-.playwright-report/
-test-results/
+.vercel/
