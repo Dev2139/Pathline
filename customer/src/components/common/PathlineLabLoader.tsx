@@ -153,13 +153,13 @@ export const RouteLoadingOverlay: React.FC = () => {
 
       const minTimer = window.setTimeout(() => {
         setMinElapsed(true);
-      }, 280);
+      }, 120);
 
       // Safety cap so slow optional endpoints/polls can never block the screen forever
       const maxTimer = window.setTimeout(() => {
         setTransitioning(false);
         setMinElapsed(true);
-      }, 5500);
+      }, 2500);
 
       return () => {
         window.clearTimeout(minTimer);
@@ -172,7 +172,7 @@ export const RouteLoadingOverlay: React.FC = () => {
     if (transitioning && minElapsed && isFetching === 0) {
       const settleTimer = window.setTimeout(() => {
         setTransitioning(false);
-      }, 120);
+      }, 60);
       return () => window.clearTimeout(settleTimer);
     }
   }, [transitioning, minElapsed, isFetching]);

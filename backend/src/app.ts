@@ -15,6 +15,7 @@ import { env } from './config/env.js';
 import { openApiSpec } from './config/swagger.js';
 import { correlationIdMiddleware } from './middleware/correlationId.js';
 import { AppError, errorHandler } from './middleware/errorHandler.js';
+import { publicResponseCache } from './middleware/publicResponseCache.js';
 import { sendSuccess } from './utils/response.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
@@ -141,6 +142,8 @@ export function createApp({ manageDatabase = false } = {}): Express {
       timestamp: new Date().toISOString(),
     });
   });
+
+  apiV1.use(publicResponseCache);
 
   if (manageDatabase) {
     apiV1.use(async (req, res, next) => {

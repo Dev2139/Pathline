@@ -3,10 +3,15 @@ import { useQuery } from '@tanstack/react-query';
 import { marketplaceService } from '../services/marketplaceService';
 import type { CategoryType, PackageSortOption } from '../types/marketplace';
 
+const CATALOG_STALE_MS = 5 * 60_000;
+const CATALOG_GC_MS = 30 * 60_000;
+
 export function useCategories(type?: CategoryType) {
   return useQuery({
     queryKey: ['categories', type ?? 'ALL'],
     queryFn: () => marketplaceService.getCategories(type),
+    staleTime: CATALOG_STALE_MS,
+    gcTime: CATALOG_GC_MS,
   });
 }
 
@@ -14,6 +19,8 @@ export function useDiseaseCategories() {
   return useQuery({
     queryKey: ['disease-categories'],
     queryFn: () => marketplaceService.getDiseaseCategories(),
+    staleTime: CATALOG_STALE_MS,
+    gcTime: CATALOG_GC_MS,
   });
 }
 
@@ -25,6 +32,8 @@ export function useDiseaseCategoryBySlug(
     queryKey: ['disease-category', slug, location?.city ?? '', location?.pincode ?? ''],
     queryFn: () => marketplaceService.getDiseaseCategoryBySlug(slug, location),
     enabled: Boolean(slug),
+    staleTime: CATALOG_STALE_MS,
+    gcTime: CATALOG_GC_MS,
   });
 }
 
@@ -32,6 +41,8 @@ export function useTests(params?: { category?: string; q?: string; labId?: strin
   return useQuery({
     queryKey: ['tests', params],
     queryFn: () => marketplaceService.getTests(params),
+    staleTime: CATALOG_STALE_MS,
+    gcTime: CATALOG_GC_MS,
   });
 }
 
@@ -40,6 +51,8 @@ export function useTestBySlug(slug: string, location?: { city?: string; pincode?
     queryKey: ['test', slug, location?.city ?? '', location?.pincode ?? ''],
     queryFn: () => marketplaceService.getTestBySlug(slug, location),
     enabled: Boolean(slug),
+    staleTime: CATALOG_STALE_MS,
+    gcTime: CATALOG_GC_MS,
   });
 }
 
@@ -54,6 +67,8 @@ export function usePackages(params?: {
   return useQuery({
     queryKey: ['packages', params],
     queryFn: () => marketplaceService.getPackages(params),
+    staleTime: CATALOG_STALE_MS,
+    gcTime: CATALOG_GC_MS,
   });
 }
 
@@ -68,6 +83,8 @@ export function usePackageDiscovery(params?: {
   return useQuery({
     queryKey: ['package-discovery', params],
     queryFn: () => marketplaceService.getPackageDiscovery(params),
+    staleTime: CATALOG_STALE_MS,
+    gcTime: CATALOG_GC_MS,
   });
 }
 
@@ -79,6 +96,8 @@ export function usePackageBySlug(
     queryKey: ['package', slug, location?.city ?? '', location?.pincode ?? ''],
     queryFn: () => marketplaceService.getPackageBySlug(slug, location),
     enabled: Boolean(slug),
+    staleTime: CATALOG_STALE_MS,
+    gcTime: CATALOG_GC_MS,
   });
 }
 
@@ -86,6 +105,8 @@ export function useLabs(params?: { city?: string; pincode?: string; q?: string }
   return useQuery({
     queryKey: ['labs', params],
     queryFn: () => marketplaceService.getLabs(params),
+    staleTime: CATALOG_STALE_MS,
+    gcTime: CATALOG_GC_MS,
   });
 }
 
@@ -94,6 +115,8 @@ export function useLabBySlug(slug: string) {
     queryKey: ['lab', slug],
     queryFn: () => marketplaceService.getLabBySlug(slug),
     enabled: Boolean(slug),
+    staleTime: CATALOG_STALE_MS,
+    gcTime: CATALOG_GC_MS,
   });
 }
 
@@ -126,5 +149,7 @@ export function usePublicReviews() {
   return useQuery({
     queryKey: ['public-reviews'],
     queryFn: () => marketplaceService.getPublicReviews(),
+    staleTime: CATALOG_STALE_MS,
+    gcTime: CATALOG_GC_MS,
   });
 }
