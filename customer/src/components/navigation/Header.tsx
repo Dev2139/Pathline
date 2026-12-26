@@ -201,13 +201,13 @@ export const Header: React.FC = () => {
             : 'border-[#E8E3D7] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.04)]'
         }`}
       >
-        {/* Thin orange top brand strip */}
-        <div className="h-1.5 w-full bg-[#F97316]" aria-hidden="true" />
+        {/* Solid orange top brand strip touching the header logo row */}
+        <div className="h-2.5 w-full bg-[#F97316]" aria-hidden="true" />
         {/* Primary Navigation Row (white background) */}
         <div className="bg-white">
         <div
-          className={`mx-auto flex max-w-[1400px] items-center gap-1.5 px-2 transition-[padding] duration-300 sm:gap-3 sm:px-6 lg:px-10 motion-reduce:transition-none ${
-            scrolled ? 'py-2' : 'py-2.5'
+          className={`mx-auto flex max-w-[1440px] items-center gap-2 px-3 transition-[padding] duration-300 sm:gap-3 sm:px-5 lg:px-7 motion-reduce:transition-none ${
+            scrolled ? 'pb-1.5 pt-0.5' : 'pb-2 pt-0.5'
           }`}
         >
           <button
@@ -326,14 +326,14 @@ export const Header: React.FC = () => {
         <nav
           ref={navRef}
           aria-label="Primary categories"
-          className="relative hidden border-t border-[#E8E3D7] bg-[#FFFCF3] lg:block"
+          className="relative hidden border-t border-[#D6E7F5] bg-[#EAF5FF] lg:block"
         >
           <div
-            className={`mx-auto flex max-w-[1400px] items-center justify-between px-6 transition-[padding] duration-300 lg:px-10 motion-reduce:transition-none ${
+            className={`mx-auto flex max-w-[1440px] items-center justify-between px-3 transition-[padding] duration-300 sm:px-5 lg:px-7 motion-reduce:transition-none ${
               scrolled ? 'py-1' : 'py-1.5'
             }`}
           >
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <NavLink
                 to="/"
                 end
@@ -347,8 +347,8 @@ export const Header: React.FC = () => {
                 className={({ isActive }) =>
                   `inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
                     isActive
-                      ? 'bg-[#FFF5CC] text-[#946200] ring-1 ring-[#FFC700]/60'
-                      : 'text-[#101828] hover:bg-[#FFF5CC]/60'
+                      ? 'bg-[#D6E7F5] text-[#0F172A] ring-1 ring-[#93C5FD]'
+                      : 'text-[#0F172A] hover:bg-[#D6E7F5]/70'
                   }`
                 }
               >
@@ -364,9 +364,9 @@ export const Header: React.FC = () => {
                   }}>
                   <button type="button" aria-expanded={desktopMenu === kind}
                     onClick={() => setDesktopMenu(kind)}
-                    className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold hover:bg-[#FFF5CC] aria-expanded:bg-[#FFF5CC] aria-expanded:ring-1 aria-expanded:ring-[#FFC700]">
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold text-[#0F172A] hover:bg-[#D6E7F5]/70 aria-expanded:bg-[#D6E7F5] aria-expanded:ring-1 aria-expanded:ring-[#93C5FD]">
                     {kind === 'tests' ? 'Popular Tests' : 'Health Packages'}
-                    <ChevronDown className="h-3.5 w-3.5 text-[#946200]" />
+                    <ChevronDown className="h-3.5 w-3.5 text-[#0369A1]" />
                   </button>
                   {desktopMenu === kind && (
                     <CatalogueMenu kind={kind} tests={tests} packages={packages}
@@ -379,10 +379,10 @@ export const Header: React.FC = () => {
               <NavLink
                 to="/labs"
                 className={({ isActive }) =>
-                  `rounded-xl px-3.5 py-2 text-[13px] font-semibold transition ${
+                  `rounded-xl px-3 py-2 text-[13px] font-semibold transition ${
                     isActive
-                      ? 'bg-[#FFF5CC] text-[#101828]'
-                      : 'text-[#101828] hover:bg-[#FFF5CC]/60'
+                      ? 'bg-[#D6E7F5] text-[#0F172A]'
+                      : 'text-[#0F172A] hover:bg-[#D6E7F5]/70'
                   }`
                 }
               >
@@ -393,7 +393,7 @@ export const Header: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleProtectedNav('/account/bookings')}
-                className="rounded-xl px-3.5 py-2 text-[13px] font-semibold text-[#101828] transition hover:bg-[#FFF5CC]/60"
+                className="rounded-xl px-3 py-2 text-[13px] font-semibold text-[#0F172A] transition hover:bg-[#D6E7F5]/70"
               >
                 My Bookings
               </button>
@@ -402,14 +402,21 @@ export const Header: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleProtectedNav('/account/reports')}
-                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold text-[#101828] transition hover:bg-[#FFF5CC]/60"
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold text-[#0F172A] transition hover:bg-[#D6E7F5]/70"
               >
                 <FileText className="h-3.5 w-3.5" />
                 <span>My Reports</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
+              <NavLink
+                to="/packages"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#15803D] active:bg-[#166534]"
+              >
+                <Home className="h-3.5 w-3.5 text-white" />
+                <span className="text-white">Book Home Collection</span>
+              </NavLink>
               {/* Partner with us dropdown */}
               <div
                 className="relative -my-2 py-2"
