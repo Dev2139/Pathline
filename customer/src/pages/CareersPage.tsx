@@ -30,9 +30,7 @@ import { SkeletonJobCards } from '../components/ui/SkeletonSystem';
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 export const CAREERS_API_BASE = import.meta.env.DEV
   ? configuredApiBaseUrl || 'http://localhost:5000/api/v1'
-  : !configuredApiBaseUrl || /pathlinebackend\.vercel\.app/i.test(configuredApiBaseUrl)
-    ? '/api/v1'
-    : configuredApiBaseUrl;
+  : configuredApiBaseUrl || 'https://pathlinebackend.vercel.app/api/v1';
 
 export interface JobOpening {
   _id: string;

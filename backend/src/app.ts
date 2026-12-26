@@ -45,6 +45,7 @@ const REQUIRED_PRODUCTION_ORIGINS = [
   'https://pathlinediagnostics.com',
   'https://www.pathlinediagnostics.com',
   'https://pathlinecustomer.netlify.app',
+  'https://plush-mediumseagreen-walrus-02.hostingersite.com',
 ];
 
 export function createApp({ manageDatabase = false } = {}): Express {
