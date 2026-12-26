@@ -34,6 +34,10 @@ export interface IBooking extends Document {
   status: BookingState;
   paymentStatus: 'PAID' | 'PENDING' | 'FAILED' | 'REFUNDED';
   totalPaise: number;
+  originalTotalPaise?: number;
+  adminDiscountPercent?: number;
+  adminDiscountPaise?: number;
+  adminDiscountRemark?: string;
   packageId?: string;
   orderId?: mongoose.Types.ObjectId;
   isInternalTest?: boolean;
@@ -151,6 +155,10 @@ const bookingSchema = new Schema<IBooking>(
       default: 'PAID',
     },
     totalPaise: { type: Number, required: true, min: 0 },
+    originalTotalPaise: { type: Number, min: 0 },
+    adminDiscountPercent: { type: Number, min: 0, max: 100 },
+    adminDiscountPaise: { type: Number, min: 0 },
+    adminDiscountRemark: { type: String, trim: true, maxlength: 300 },
     packageId: { type: String },
     orderId: { type: Schema.Types.ObjectId, ref: 'CustomerOrder', index: true },
     isInternalTest: { type: Boolean, default: false, index: true },

@@ -1326,6 +1326,53 @@ superAdminRouter.patch('/settings/catalog-availability', requirePermission('sett
   }
 });
 
+superAdminRouter.get('/settings/admin-discount-limit', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    const setting = await PlatformSettingModel.findOne({ key: 'admin_max_discount_percent' }).lean();
+    const raw = setting ? Number(setting.value) : 20;
+    const maxDiscountPercent = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 20;
+    sendSuccess(req, res, { maxDiscountPercent, updatedAt: (setting as { updatedAt?: Date } | null)?.updatedAt ?? null });
+  } catch (err) {
+    next(err);
+  }
+});
+
+superAdminRouter.patch('/settings/admin-discount-limit', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    const body = z
+      .object({ maxDiscountPercent: z.coerce.number().min(0).max(100) })
+      .parse(req.body);
+
+    const rounded = Math.round(body.maxDiscountPercent * 100) / 100;
+    const updated = await PlatformSettingModel.findOneAndUpdate(
+      { key: 'admin_max_discount_percent' },
+      {
+        $set: {
+          key: 'admin_max_discount_percent',
+          category: 'FINANCE',
+          value: String(rounded),
+          description: 'Maximum additional percentage discount an Admin can apply when booking a manual order.',
+        },
+      },
+      { upsert: true, new: true },
+    ).lean();
+
+    await recordAuditLog(req, {
+      action: 'UPDATE_ADMIN_MAX_DISCOUNT_LIMIT',
+      resourceType: 'PlatformSetting',
+      resourceId: 'admin_max_discount_percent',
+      summary: `Set maximum Admin manual booking discount to ${rounded}%`,
+    });
+
+    sendSuccess(req, res, {
+      maxDiscountPercent: rounded,
+      updatedAt: (updated as { updatedAt?: Date } | null)?.updatedAt ?? new Date(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 superAdminRouter.get('/settings', requirePermission('settings.manage'), async (req, res, next) => {
   try {
     const settings = await PlatformSettingModel.find().sort({ category: 1, key: 1 }).lean();

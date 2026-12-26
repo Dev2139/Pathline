@@ -490,6 +490,8 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     return opts.client.get<BookingRecord[]>(`/admin/bookings?${qs.toString()}`);
   },
   availableSlots:(laboratoryId:string,date:string,pincode:string)=>opts.client.get<Array<{startTime:string;endTime:string;isActive:boolean;capacity:number;bookedCount:number;reservedCount:number}>>('/admin/collection-slots?'+new URLSearchParams({laboratoryId,date,pincode})),
+  getAdminDiscountLimit: () =>
+    opts.client.get<{ maxDiscountPercent: number }>('/admin/settings/admin-discount-limit'),
   createManualBooking: (payload: {
     submissionKey:string;sourceCallbackId?:string;receipt?:string;confirmed?:boolean;email?:string;
     customerName: string;
@@ -507,6 +509,8 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     appointmentDate: string;
     appointmentSlot: string;
     totalPaise?: number;
+    discountPercent?: number;
+    discountRemark?: string;
     paymentMode: 'CASH_PAID' | 'MANUAL_UPI' | 'PAY_AT_COLLECTION';
     assignedAgentId?: string;
   }) => opts.client.post<BookingRecord>('/admin/bookings/manual', payload),

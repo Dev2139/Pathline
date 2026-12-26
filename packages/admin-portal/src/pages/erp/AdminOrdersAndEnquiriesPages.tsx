@@ -808,6 +808,16 @@ export const BookPatientOrderErpPage: React.FC = () => {
     }
   }, []);
 
+  const [discountPercentInput, setDiscountPercentInput] = useState('0');
+  const [discountRemark, setDiscountRemark] = useState('');
+
+  const { data: discountLimitData } = useQuery({
+    queryKey: ['admin', 'discount-limit'],
+    queryFn: adminApi.getAdminDiscountLimit,
+    staleTime: 60_000,
+  });
+  const maxDiscountPercent = discountLimitData?.maxDiscountPercent ?? 20;
+
   const { data: options, isLoading } = useQuery({
     queryKey: ['admin', 'order-builder-options'],
     queryFn: adminApi.getOrderBuilderOptions,
@@ -832,15 +842,26 @@ export const BookPatientOrderErpPage: React.FC = () => {
     const mrpPaise =
       selectedPackages.reduce((s, p) => s + p.mrpPaise, 0) +
       selectedTests.reduce((s, t) => s + t.mrpPaise, 0);
-    const payablePaise =
+    const basePayablePaise =
       selectedPackages.reduce((s, p) => s + p.pricePaise, 0) +
       selectedTests.reduce((s, t) => s + t.pricePaise, 0);
+    const rawPct = Number(discountPercentInput);
+    const discountPercent = Number.isFinite(rawPct) && rawPct > 0 ? rawPct : 0;
+    const discountExceedsLimit = discountPercent > maxDiscountPercent;
+    const effectivePct = discountExceedsLimit ? 0 : discountPercent;
+    const adminDiscountPaise =
+      effectivePct > 0 ? Math.round((basePayablePaise * effectivePct) / 100) : 0;
+    const payablePaise = Math.max(100, basePayablePaise - adminDiscountPaise);
     return {
       mrpPaise,
+      basePayablePaise,
+      discountPercent,
+      discountExceedsLimit,
+      adminDiscountPaise,
       payablePaise,
-      savingsPaise: Math.max(0, mrpPaise - payablePaise),
+      savingsPaise: Math.max(0, mrpPaise - basePayablePaise),
     };
-  }, [selectedPackages, selectedTests]);
+  }, [selectedPackages, selectedTests, discountPercentInput, maxDiscountPercent]);
 
   const createOrderMutation = useMutation({
     mutationFn: () => {
@@ -870,6 +891,12 @@ export const BookPatientOrderErpPage: React.FC = () => {
         appointmentDate: patientForm.appointmentDate,
         appointmentSlot: patientForm.appointmentSlot,
         totalPaise: totals.payablePaise,
+        ...(totals.discountPercent > 0
+          ? {
+              discountPercent: totals.discountPercent,
+              discountRemark: discountRemark.trim(),
+            }
+          : {}),
         paymentMode: patientForm.paymentMode,
         assignedAgentId: patientForm.assignedAgentId || undefined,
       });
@@ -1439,6 +1466,52 @@ export const BookPatientOrderErpPage: React.FC = () => {
                   </select>
                 </div>
               </div>
+
+              <div className="rounded-xl border border-[#FDE68A] bg-[#FFFCF2] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-extrabold text-[#101828]">
+                    Additional Admin Discount (Optional)
+                  </h3>
+                  <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10.5px] font-bold text-[#047857]">
+                    Max allowed: {maxDiscountPercent}% (set by Super Admin)
+                  </span>
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#344054]">
+                      Discount (%)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={maxDiscountPercent}
+                      step="0.5"
+                      value={discountPercentInput}
+                      onChange={(e) => setDiscountPercentInput(e.target.value)}
+                      placeholder="0"
+                      className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-bold text-[#101828] outline-none focus:border-[#22C55E]"
+                    />
+                    {totals.discountExceedsLimit ? (
+                      <p className="mt-1 text-[10.5px] font-semibold text-rose-600">
+                        Exceeds Super Admin limit ({maxDiscountPercent}%).
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-semibold text-[#344054]">
+                      Discount Remarks {totals.discountPercent > 0 ? '*' : '(Optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={discountRemark}
+                      onChange={(e) => setDiscountRemark(e.target.value)}
+                      maxLength={300}
+                      placeholder="e.g. Senior citizen / repeat patient courtesy discount"
+                      className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs text-[#101828] outline-none focus:border-[#22C55E]"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -1486,6 +1559,12 @@ export const BookPatientOrderErpPage: React.FC = () => {
                 <span>Catalog Discount</span>
                 <span>-{formatInr(totals.savingsPaise)}</span>
               </div>
+              {totals.adminDiscountPaise > 0 ? (
+                <div className="flex justify-between text-[#16A34A] font-semibold">
+                  <span>Admin Discount ({totals.discountPercent}%)</span>
+                  <span>-{formatInr(totals.adminDiscountPaise)}</span>
+                </div>
+              ) : null}
               <div className="flex justify-between text-sm font-extrabold text-[#101828] pt-1">
                 <span>Final Payable</span>
                 <span>{formatInr(totals.payablePaise)}</span>
@@ -1509,8 +1588,12 @@ export const BookPatientOrderErpPage: React.FC = () => {
                     className="w-full bg-[#FFCC00] font-bold text-[#101828]"
                     disabled={
                       !patientForm.customerName.trim() ||
-                      !/^[6-9]\d{9}$/.test(patientForm.phone) || !slotOptions.includes(patientForm.appointmentSlot) || !names.length&&!selectedPackages.length || (patientForm.paymentMode!=='PAY_AT_COLLECTION'&&receipt.trim().length<4) ||
-
+                      !/^[6-9]\d{9}$/.test(patientForm.phone) ||
+                      !slotOptions.includes(patientForm.appointmentSlot) ||
+                      (!names.length && !selectedPackages.length) ||
+                      (patientForm.paymentMode !== 'PAY_AT_COLLECTION' && receipt.trim().length < 4) ||
+                      totals.discountExceedsLimit ||
+                      (totals.discountPercent > 0 && discountRemark.trim().length < 3) ||
                       !patientForm.addressSummary.trim() ||
                       createOrderMutation.isPending
                     }

@@ -257,6 +257,15 @@ export function createSuperAdminApi(opts: { client: HttpClientLike; adminApi: Ad
       source: 'database';
       updatedAt?: string;
     }>('/super-admin/settings/catalog-availability', { mode }),
+  getAdminDiscountLimit: () =>
+    opts.client.get<{ maxDiscountPercent: number; updatedAt?: string | null }>(
+      '/super-admin/settings/admin-discount-limit',
+    ),
+  setAdminDiscountLimit: (maxDiscountPercent: number) =>
+    opts.client.patch<{ maxDiscountPercent: number; updatedAt?: string }>(
+      '/super-admin/settings/admin-discount-limit',
+      { maxDiscountPercent },
+    ),
   updateSettings: (
     settings: Array<{ key: string; category?: string; value: string; description?: string }>,
   ) => opts.client.patch('/super-admin/settings', { settings }),

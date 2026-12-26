@@ -327,6 +327,25 @@ export const SuperAdminPlatformSettingsPage: React.FC = () => {
     queryKey: ['sa', 'catalog-availability'],
     queryFn: superAdminApi.getCatalogAvailabilityMode,
   });
+  const { data: discountLimit } = useQuery({
+    queryKey: ['sa', 'admin-discount-limit'],
+    queryFn: superAdminApi.getAdminDiscountLimit,
+  });
+  const [discountLimitInput, setDiscountLimitInput] = useState<string>('');
+  const effectiveDiscountInput =
+    discountLimitInput !== '' ? discountLimitInput : String(discountLimit?.maxDiscountPercent ?? 20);
+
+  const discountLimitMut = useMutation({
+    mutationFn: (pct: number) => superAdminApi.setAdminDiscountLimit(pct),
+    onSuccess: (res) => {
+      toast.success(`Maximum Admin manual booking discount updated to ${res.maxDiscountPercent}%.`);
+      setDiscountLimitInput(String(res.maxDiscountPercent));
+      void qc.invalidateQueries({ queryKey: ['sa', 'admin-discount-limit'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'discount-limit'] });
+    },
+    onError: (err) =>
+      toast.error(err instanceof Error ? err.message : 'Unable to update discount limit'),
+  });
 
   const catalogModeMut = useMutation({
     mutationFn: (mode: 'universal' | 'territory_based') =>
@@ -378,6 +397,54 @@ export const SuperAdminPlatformSettingsPage: React.FC = () => {
           Centralized operational policies, SLAs, commercial splits, notifications & feature flags.
         </p>
       </div>
+
+      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-[#111827]">Admin Manual Booking Discount Limit</h2>
+            <p className="mt-0.5 text-xs text-[#667085]">
+              Control the maximum additional percentage discount an Admin can apply (with remarks)
+              when booking an order for a patient.
+            </p>
+          </div>
+          <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#047857]">
+            Current cap: {discountLimit?.maxDiscountPercent ?? 20}%
+          </span>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const parsed = Number(effectiveDiscountInput);
+            if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+              toast.error('Enter a percentage between 0 and 100.');
+              return;
+            }
+            discountLimitMut.mutate(parsed);
+          }}
+          className="mt-4 flex flex-wrap items-end gap-3"
+        >
+          <label className="text-xs font-semibold text-[#344054]">
+            Maximum Discount (%)
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step="0.5"
+              value={effectiveDiscountInput}
+              onChange={(e) => setDiscountLimitInput(e.target.value)}
+              className="mt-1 block h-10 w-36 rounded-xl border border-[#E5E7EB] px-3 text-sm font-bold text-[#111827] outline-none focus:border-[#22C55E]"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={discountLimitMut.isPending}
+            className="inline-flex h-10 items-center rounded-xl bg-[#22C55E] px-5 text-xs font-extrabold text-white transition hover:bg-[#16A34A] disabled:opacity-50"
+          >
+            {discountLimitMut.isPending ? 'Saving...' : 'Save Discount Limit'}
+          </button>
+        </form>
+      </section>
 
       <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">

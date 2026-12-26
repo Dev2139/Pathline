@@ -6,6 +6,7 @@ import {validateBranch,validateListing,network,guardListing,packagePrice,checkPa
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
+import { PlatformSettingModel } from '../../models/Governance.js';
 import { canTransitionBookingState, type BookingState } from '@pathline/shared-types';
 import {
   authenticatePortal,
@@ -618,8 +619,21 @@ const manualBookingSchema = z.object({
   appointmentDate: z.string().min(4),
   appointmentSlot: z.string().min(3),
   totalPaise: z.coerce.number().int().min(100).optional(),
+  discountPercent: z.coerce.number().min(0).max(100).optional(),
+  discountRemark: z.string().trim().max(300).optional(),
   paymentMode: z.enum(['CASH_PAID','MANUAL_UPI','PAY_AT_COLLECTION']),
   assignedAgentId: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
+});
+
+adminRouter.get('/settings/admin-discount-limit', requirePermission('bookings.manage'), async (req, res, next) => {
+  try {
+    const setting = await PlatformSettingModel.findOne({ key: 'admin_max_discount_percent' }).lean();
+    const raw = setting ? Number(setting.value) : 20;
+    const maxDiscountPercent = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 20;
+    sendSuccess(req, res, { maxDiscountPercent });
+  } catch (err) {
+    next(err);
+  }
 });
 
 adminRouter.post(
@@ -696,8 +710,38 @@ adminRouter.post(
       const catalogTotal =
         selectedTests.reduce((sum, t) => sum + t.pricePaise, 0) +
         selectedPackages.reduce((sum, p) => sum + p.pricePaise, 0);
-      const finalTotalPaise = catalogTotal;
-      if(catalogTotal<100 || body.totalPaise!==catalogTotal) throw new AppError('Catalog price changed. Refresh and review.',409,'PRICE_CHANGED');
+      if (catalogTotal < 100) {
+        throw new AppError('Catalog price changed. Refresh and review.', 409, 'PRICE_CHANGED');
+      }
+
+      const discountPercent = Number(body.discountPercent ?? 0);
+      const discountRemark = body.discountRemark?.trim() || undefined;
+      if (discountPercent > 0) {
+        if (!discountRemark || discountRemark.length < 3) {
+          throw new AppError(
+            'Please enter a remark explaining the additional discount.',
+            400,
+            'DISCOUNT_REMARK_REQUIRED',
+          );
+        }
+        const limitDoc = await PlatformSettingModel.findOne({ key: 'admin_max_discount_percent' }).lean();
+        const rawLimit = limitDoc ? Number(limitDoc.value) : 20;
+        const maxDiscountPercent = Number.isFinite(rawLimit) ? Math.min(100, Math.max(0, rawLimit)) : 20;
+        if (discountPercent > maxDiscountPercent) {
+          throw new AppError(
+            `Additional discount cannot exceed ${maxDiscountPercent}% (maximum allowed by Super Admin).`,
+            400,
+            'DISCOUNT_LIMIT_EXCEEDED',
+          );
+        }
+      }
+
+      const adminDiscountPaise =
+        discountPercent > 0 ? Math.round((catalogTotal * discountPercent) / 100) : 0;
+      const finalTotalPaise = Math.max(100, catalogTotal - adminDiscountPaise);
+      if (typeof body.totalPaise === 'number' && Math.abs(body.totalPaise - finalTotalPaise) > 1) {
+        throw new AppError('Catalog price or discount changed. Refresh and review.', 409, 'PRICE_CHANGED');
+      }
       let assignedAgent: {
         _id: mongoose.Types.ObjectId;
         fullName: string;
@@ -767,6 +811,10 @@ adminRouter.post(
         appointmentDate: body.appointmentDate,
         appointmentSlot: body.appointmentSlot,
         totalPaise: finalTotalPaise,
+        originalTotalPaise: catalogTotal,
+        adminDiscountPercent: discountPercent > 0 ? discountPercent : undefined,
+        adminDiscountPaise: adminDiscountPaise > 0 ? adminDiscountPaise : undefined,
+        adminDiscountRemark: discountPercent > 0 ? discountRemark : undefined,
         bookingNumber,
         acceptanceStatus: 'ACCEPTED',
         status: initialStatus,
