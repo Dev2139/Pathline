@@ -276,7 +276,9 @@ export async function isOfferValid(
     return { valid: false, reason: 'Booking not found' };
   }
 
-  if (booking.collectionMethod === 'LAB_VISIT' || booking.acceptanceStatus !== 'ACCEPTED' || booking.status !== 'AGENT_ASSIGNMENT_PENDING') {
+  const isAssignableStatus =
+    booking.status === 'AGENT_ASSIGNMENT_PENDING' || booking.status === 'CONFIRMED';
+  if (booking.collectionMethod === 'LAB_VISIT' || !isAssignableStatus) {
     return { valid: false, reason: `Booking status is ${booking.status}, not assignable` };
   }
 
