@@ -222,16 +222,24 @@ export const SuperAdminStatesPage: React.FC = () => {
                   <td className="py-3 pr-3">
                     <span className="font-bold text-[#101828]">{st.totalBookings}</span> ({formatInr(st.revenuePaise)})
                   </td>
-                  <td className="py-3 pr-3">
-                    <EnterpriseBadge tone={st.slaCompliancePct >= 95 ? 'success' : 'warning'}>
-                      {st.slaCompliancePct}% • {st.slaAcceptanceMinutes}m SLA
-                    </EnterpriseBadge>
+                  <td className="py-3 pr-3 whitespace-nowrap">
+                    {st.totalBookings === 0 ? (
+                      <EnterpriseBadge tone="neutral">No data</EnterpriseBadge>
+                    ) : (
+                      <EnterpriseBadge tone={st.slaCompliancePct >= 95 ? 'success' : 'warning'}>
+                        {st.slaCompliancePct}% •{' '}
+                        {st.slaAcceptanceMinutes
+                          ? `${st.slaAcceptanceMinutes}m SLA`
+                          : 'SLA not set'}
+                      </EnterpriseBadge>
+                    )}
                   </td>
-                  <td className="py-3">
-                    <div className="flex items-center gap-2">
+                  <td className="py-3 whitespace-nowrap">
+                    <div className="flex items-center gap-2 whitespace-nowrap">
                       <Button
                         size="sm"
                         variant="outline"
+                        className="whitespace-nowrap shrink-0"
                         onClick={() => onNavigate(`super/states/${st.code}`)}
                       >
                         View Detail
@@ -239,6 +247,7 @@ export const SuperAdminStatesPage: React.FC = () => {
                       <Button
                         size="sm"
                         variant={st.operationalStatus === 'ACTIVE' ? 'outline' : 'primary'}
+                        className="whitespace-nowrap shrink-0"
                         onClick={() =>
                           st.operationalStatus === 'ACTIVE'
                             ? setPauseTarget(st)

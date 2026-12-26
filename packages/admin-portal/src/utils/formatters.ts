@@ -332,8 +332,6 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
           icon: CreditCard,
           badge: counts?.settlements && counts.settlements > 0 ? counts.settlements : undefined,
         },
-        { key: 'super/roles', label: 'Roles & Permissions', icon: KeyRound },
-        { key: 'super-admin/system-health', label: 'System Health', icon: Server },
         { key: 'super/settings', label: 'Platform Settings', icon: Settings },
       ],
     },

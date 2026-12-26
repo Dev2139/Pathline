@@ -292,21 +292,6 @@ export const SuperAdminAdminsView: React.FC = () => {
         </div>
       </div>
 
-      <div className="rounded-xl border border-[#E4E7EC] bg-white p-5">
-        <h2 className="font-heading text-base font-bold text-[#101828]">Role Permission Matrix</h2>
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {roles.map((r) => (
-            <div key={r._id} className="rounded-xl border border-[#E4E7EC] p-4">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-bold text-[#101828]">{r.name}</p>
-                <EnterpriseBadge tone="yellow">{r.portal}</EnterpriseBadge>
-              </div>
-              <p className="mt-2 text-xs text-[#667085]">{r.permissions.join(', ')}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
       <SideDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Provision Regional Administrator">
         <form
           onSubmit={(e) => {

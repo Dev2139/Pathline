@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import * as Icons from "lucide-react";
@@ -31,7 +31,7 @@ export function CustomerAdminWorkspace({scope, routePath, onLogout, userName, on
 }
 
 function mapLegacySuper(clean:string){
-  const m:Record<string,string>={"super/dashboard":"super-admin/dashboard","super/control-tower":"super-admin/bookings","super/analytics":"super-admin/analytics","super/states":"super-admin/locations","super/admins":"super-admin/admins","super/approvals":"super-admin/approvals","super/agents":"super-admin/agents","super/reports-quality":"super-admin/reports","super/payouts":"super-admin/payments","super/settings":"super-admin/settings","super/roles":"super-admin/roles","super/audit-logs":"super-admin/activity-logs","super-admin/bi":"super-admin/analytics","super-admin/reconciliation":"super-admin/settlements","super-admin/refunds":"super-admin/settlements","super-admin/grievances":"super-admin/complaints","super/catalog-governance":"super-admin/tests","super-admin/catalog-governance":"super-admin/tests","super-admin/system-health":"super-admin/settings","super-admin/live":"super-admin/dashboard","super-admin/customers":"super-admin/patients"};
+  const m:Record<string,string>={"super/dashboard":"super-admin/dashboard","super/control-tower":"super-admin/bookings","super/analytics":"super-admin/analytics","super/states":"super-admin/locations","super/admins":"super-admin/admins","super/approvals":"super-admin/approvals","super/agents":"super-admin/agents","super/reports-quality":"super-admin/reports","super/payouts":"super-admin/payments","super/settings":"super-admin/settings","super/roles":"super-admin/admins","super/audit-logs":"super-admin/activity-logs","super-admin/bi":"super-admin/analytics","super-admin/reconciliation":"super-admin/settlements","super-admin/refunds":"super-admin/settlements","super-admin/grievances":"super-admin/complaints","super/catalog-governance":"super-admin/tests","super-admin/catalog-governance":"super-admin/tests","super-admin/system-health":"super-admin/settings","super-admin/live":"super-admin/dashboard","super-admin/customers":"super-admin/patients"};
   if (m[clean]) return m[clean];
   if (clean.startsWith("super/states/")) return "super-admin/locations";
   if (clean.startsWith("super-admin/labs/") || clean.startsWith("labs/")) return clean.startsWith("super-admin/")?clean:`super-admin/${clean}`;
@@ -57,7 +57,8 @@ function SuperContent({activeKey,onNavigate}:{activeKey:string; onNavigate:(k:st
   if (activeKey === "super-admin/website-content") return <WebsiteContentPage/>;
   if (activeKey === "super-admin/policies") return <PoliciesPage/>;
   if (activeKey === "super-admin/announcements") return <AnnouncementsPage/>;
-  if (activeKey === "super-admin/roles") return <RolesPage/>;
+  if (activeKey === "super-admin/roles") return <AdminsPage/>;
+  if (activeKey === "super-admin/system-health") return <DashboardPage scope="super-admin" onNavigate={onNavigate}/>;
   if (activeKey === "super-admin/settings") return <SettingsPage/>;
   if (activeKey === "super-admin/activity-logs") return <ActivityLogsPage scope="super-admin"/>;
   if (activeKey.startsWith("super-admin/control-tower") || activeKey.startsWith("super-admin/live")) return <DashboardPage scope="super-admin" onNavigate={onNavigate}/>;

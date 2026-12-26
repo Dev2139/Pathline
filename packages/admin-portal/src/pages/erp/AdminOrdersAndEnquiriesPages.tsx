@@ -1670,22 +1670,25 @@ export const PrescriptionsAppointmentsPage: React.FC<{appointments?:boolean}> = 
                       <option value="CLOSED">CLOSED</option>
                     </select>
                   </td>
-                  <td className="p-3.5 text-right">
-                    <div className="inline-flex items-center gap-1.5">
+                  <td className="p-3.5 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-2 whitespace-nowrap">
                       <a
                         href={`https://wa.me/91${c.phone.replace(/\D/g, '').slice(-10)}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-bold text-[#047857] hover:bg-[#D1FAE5]"
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-3 text-xs font-bold text-[#047857] transition hover:bg-[#D1FAE5]"
                       >
-                        <MessageSquare className="h-3 w-3" /> WhatsApp <ExternalLink className="h-2.5 w-2.5" />
+                        <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+                        <span>WhatsApp</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
                       </a>
                       <Button
                         size="sm"
-                        className="bg-[#FFCC00] text-[#101828] font-bold"
+                        className="h-9 shrink-0 whitespace-nowrap bg-[#16A34A] px-3.5 text-xs font-bold text-white hover:bg-[#15803D]"
                         onClick={() => convertToOrder(c)}
                       >
-                        <UserPlus className="mr-1 h-3 w-3" /> Convert to Order
+                        <UserPlus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                        <span>Convert to Order</span>
                       </Button>
                     </div>
                   </td>
