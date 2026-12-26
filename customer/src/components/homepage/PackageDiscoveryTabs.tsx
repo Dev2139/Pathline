@@ -84,7 +84,7 @@ export function PackageDiscoveryTabs({
             </button>
           </div>
         </div>
-        <Link to="/packages" className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#047857] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-[#065F46] active:bg-[#064E3B] sm:text-sm">
+        <Link to="/packages" className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#22C55E] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-[#16A34A] active:bg-[#15803D] sm:text-sm">
           View All Health Packages <ArrowRight className="h-4 w-4 text-white" />
         </Link>
       </div>

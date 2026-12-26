@@ -108,7 +108,7 @@ export const PopularTestsSection: React.FC = () => {
           </div>
           <Link
             to="/tests"
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#047857] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-[#065F46] active:bg-[#064E3B] sm:text-sm"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#22C55E] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-[#16A34A] active:bg-[#15803D] sm:text-sm"
           >
             <span>View All Tests</span>
             <ArrowRight className="h-4 w-4 text-white" />
@@ -244,7 +244,7 @@ export const PopularTestsSection: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleBookNow(test)}
-                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#15803D] active:bg-[#166534]"
+                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#EA580C] active:bg-[#C2410C]"
                     >
                       <span className="text-white">Book Now</span>
                       <ArrowRight className="h-3.5 w-3.5 text-white" />

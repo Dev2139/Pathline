@@ -129,7 +129,7 @@ export const HealthCalculatorsSection: React.FC = () => {
               type="button"
               aria-label="Scroll calculators left"
               onClick={() => scrollByCard(-1)}
-              className="hidden h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition hover:border-[#059669] hover:bg-[#ECFDF5] hover:text-[#047857] sm:inline-flex"
+              className="hidden h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white text-[#101828] shadow-sm transition hover:border-[#22C55E] hover:bg-[#ECFDF5] hover:text-[#16A34A] sm:inline-flex"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -137,7 +137,7 @@ export const HealthCalculatorsSection: React.FC = () => {
               type="button"
               aria-label="Scroll calculators right"
               onClick={() => scrollByCard(1)}
-              className="hidden h-10 w-10 items-center justify-center rounded-full bg-[#047857] text-white shadow-sm transition hover:bg-[#065F46] sm:inline-flex"
+              className="hidden h-10 w-10 items-center justify-center rounded-full bg-[#22C55E] text-white shadow-sm transition hover:bg-[#16A34A] active:bg-[#15803D] sm:inline-flex"
             >
               <ArrowRight className="h-4 w-4" />
             </button>

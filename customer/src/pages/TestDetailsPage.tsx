@@ -713,14 +713,14 @@ export const TestDetailsPage: React.FC = () => {
                 </div>
 
                 <div className="mt-5 space-y-2.5">
-                  <YellowButton
-                    className="w-full"
-                    size="lg"
+                  <button
+                    type="button"
                     disabled={!isAvailable}
                     onClick={handleBookNow}
+                    className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] px-5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#EA580C] active:bg-[#C2410C] disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {isAvailable ? 'Book Now' : 'Unavailable Here'}
-                  </YellowButton>
+                  </button>
                   <YellowButton
                     variant="outline"
                     className="w-full"
@@ -751,9 +751,14 @@ export const TestDetailsPage: React.FC = () => {
           </p>
           <p className="text-lg font-extrabold text-[#101828]">{formatInr(displayTotalPayable)}</p>
         </div>
-        <YellowButton disabled={!isAvailable} onClick={handleBookNow}>
+        <button
+          type="button"
+          disabled={!isAvailable}
+          onClick={handleBookNow}
+          className="inline-flex h-10 items-center justify-center rounded-xl bg-[#F97316] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#EA580C] active:bg-[#C2410C] disabled:cursor-not-allowed disabled:opacity-45"
+        >
           {isAvailable ? 'Book Now' : 'Unavailable'}
-        </YellowButton>
+        </button>
       </div>
     </MainLayout>
   );

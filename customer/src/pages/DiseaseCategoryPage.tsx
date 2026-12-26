@@ -250,7 +250,7 @@ export const DiseaseCategoryPage: React.FC = () => {
                           type="button"
                           disabled={unavailableHere}
                           onClick={() => navigate(`/booking?testId=${test.id}&memberCount=1`)}
-                          className="inline-flex h-10 items-center justify-center rounded-xl bg-[#FDEC00] px-3 text-xs font-bold text-[#101828] transition hover:bg-[#FFD000] disabled:cursor-not-allowed disabled:opacity-45"
+                          className="inline-flex h-10 items-center justify-center rounded-xl bg-[#F97316] px-3 text-xs font-bold text-white transition hover:bg-[#EA580C] active:bg-[#C2410C] disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           Book Now
                         </button>

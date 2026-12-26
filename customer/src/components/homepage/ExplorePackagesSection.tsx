@@ -126,7 +126,7 @@ export const ExplorePackagesSection: React.FC = () => {
           {/* 2. Fixed Full Body Checkups Featured Card */}
           <Link
             to="/packages?category=full-body-checkup"
-            className="group relative mt-3.5 block overflow-hidden rounded-[18px] bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#0F766E] p-5 text-white shadow-[0_12px_30px_rgba(6,78,59,0.26)] transition-all active:scale-[0.995] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]"
+            className="group relative mt-3.5 block overflow-hidden rounded-[18px] bg-gradient-to-br from-[#22C55E] via-[#34D399] to-[#10B981] p-5 text-white shadow-[0_12px_30px_rgba(34,197,94,0.24)] transition-all active:scale-[0.995] focus:outline-none focus:ring-2 focus:ring-[#FDEC00]"
           >
             <span
               aria-hidden="true"
@@ -138,7 +138,7 @@ export const ExplorePackagesSection: React.FC = () => {
             <h3 className="relative mt-2.5 font-heading text-[18px] font-extrabold leading-snug text-white">
               Full Body Checkups
             </h3>
-            <p className="relative mt-1 text-[12.5px] leading-[1.45] text-white/70">
+            <p className="relative mt-1 text-[12.5px] leading-[1.45] text-white/90">
               Explore comprehensive health checkup packages designed to assess key aspects of your
               overall health.
             </p>
@@ -309,7 +309,7 @@ export const ExplorePackagesSection: React.FC = () => {
             {/* Left Side — Fixed Featured Full Body Checkups Card */}
             <Link
               to="/packages?category=full-body-checkup"
-              className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[28px] bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#0F766E] p-8 text-white shadow-[0_20px_50px_rgba(6,78,59,0.28)] transition-all hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#FDEC00] lg:col-span-4"
+              className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[28px] bg-gradient-to-br from-[#22C55E] via-[#34D399] to-[#10B981] p-8 text-white shadow-[0_20px_50px_rgba(34,197,94,0.28)] transition-all hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#FDEC00] lg:col-span-4"
             >
               <span
                 aria-hidden="true"
@@ -325,7 +325,7 @@ export const ExplorePackagesSection: React.FC = () => {
               />
               <HeartPulse
                 aria-hidden="true"
-                className="pointer-events-none absolute -bottom-8 -right-8 h-48 w-48 text-white/[0.05] transition-transform duration-500 group-hover:scale-110"
+                className="pointer-events-none absolute -bottom-8 -right-8 h-48 w-48 text-white/[0.08] transition-transform duration-500 group-hover:scale-110"
                 strokeWidth={1.25}
               />
               <div className="relative">
@@ -337,11 +337,11 @@ export const ExplorePackagesSection: React.FC = () => {
                 <h3 className="mt-4 font-heading text-[28px] font-extrabold leading-tight text-white">
                   Full Body Checkups
                 </h3>
-                <p className="mt-3 text-sm leading-relaxed text-white/70">
+                <p className="mt-3 text-sm leading-relaxed text-white/90">
                   Explore comprehensive health checkup packages designed to assess key aspects of
                   your overall health across verified partner laboratories.
                 </p>
-                <ul className="mt-5 space-y-2 text-[13px] font-medium text-white/85">
+                <ul className="mt-5 space-y-2 text-[13px] font-medium text-white/95">
                   {['Home sample collection', 'Secure digital reports', 'Verified partner labs'].map(
                     (item) => (
                       <li key={item} className="flex items-center gap-2">
@@ -359,7 +359,7 @@ export const ExplorePackagesSection: React.FC = () => {
                   Explore Packages <ArrowRight className="h-4 w-4" />
                 </span>
                 {startingPricePaise !== undefined ? (
-                  <span className="text-[12px] leading-tight text-white/60">
+                  <span className="text-[12px] leading-tight text-white/85">
                     Packages from
                     <strong className="block text-[17px] font-extrabold text-white">
                       {formatInr(startingPricePaise)}

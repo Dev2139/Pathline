@@ -944,15 +944,14 @@ export const PackageDetailsPage: React.FC = () => {
                         </>
                       )}
                     </button>
-                    <YellowButton
-                      variant="outline"
-                      className="w-full"
-                      size="lg"
+                    <button
+                      type="button"
                       disabled={!isAvailable}
                       onClick={handleBook}
+                      className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] px-5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#EA580C] active:bg-[#C2410C] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       {isAvailable ? 'Book Now →' : 'Unavailable Here'}
-                    </YellowButton>
+                    </button>
                   </div>
                 </div>
 
@@ -1012,9 +1011,14 @@ export const PackageDetailsPage: React.FC = () => {
           >
             <ShoppingCart className="h-4 w-4" />
           </button>
-          <YellowButton disabled={!isAvailable} onClick={handleBook}>
+          <button
+            type="button"
+            disabled={!isAvailable}
+            onClick={handleBook}
+            className="inline-flex h-10 items-center justify-center rounded-xl bg-[#F97316] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#EA580C] active:bg-[#C2410C] disabled:cursor-not-allowed disabled:opacity-45"
+          >
             {isAvailable ? 'Book Now →' : 'Unavailable'}
-          </YellowButton>
+          </button>
         </div>
       </div>
 
