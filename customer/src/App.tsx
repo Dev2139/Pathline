@@ -6,7 +6,11 @@ import { io } from 'socket.io-client';
 import { Toaster } from 'sonner';
 import { ApiClientError } from '@pathline/api-client';
 import { BRAND } from './config/brand';
-import { LoadingSkeleton } from './components/ui/Primitives';
+import {
+  PathlineLabLoader,
+  RouteErrorBoundary,
+  RouteLoadingOverlay,
+} from './components/common/PathlineLabLoader';
 import { CookieConsentProvider } from './context/CookieConsentContext';
 import { CookieConsentBanner } from './components/privacy/CookieConsentBanner';
 import { CookiePreferencesModal } from './components/privacy/CookiePreferencesModal';
@@ -303,14 +307,10 @@ export function App() {
         <Toaster position="top-right" richColors closeButton toastOptions={{ duration: 3500 }} />
         <BrowserRouter>
           <ScrollManager />
-          <Suspense
-            fallback={
-              <div className="mx-auto max-w-[1440px] p-8">
-                <LoadingSkeleton count={4} />
-              </div>
-            }
-          >
-            <Routes>
+          <RouteLoadingOverlay />
+          <RouteErrorBoundary>
+            <Suspense fallback={<PathlineLabLoader />}>
+              <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/login" element={<AuthPage mode="login" />} />
               <Route path="/register" element={<AuthPage mode="register" />} />
@@ -466,7 +466,8 @@ export function App() {
               <Route path="/package-information" element={<PackageInformationPage />} />
               <Route path="*" element={<HomePage />} />
             </Routes>
-          </Suspense>
+            </Suspense>
+          </RouteErrorBoundary>
           <CookieConsentBanner />
           <CookiePreferencesModal />
         </BrowserRouter>
