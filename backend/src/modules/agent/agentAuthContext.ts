@@ -104,6 +104,71 @@ export function getTodayIstDate(): string {
   return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 }
 
+export function normalizePinList(pincodes?: Array<string | number> | null): string[] {
+  if (!Array.isArray(pincodes)) return [];
+  return Array.from(
+    new Set(
+      pincodes
+        .map((p) => String(p ?? '').replace(/\D/g, '').slice(0, 6))
+        .filter((p) => /^[1-9]\d{5}$/.test(p)),
+    ),
+  );
+}
+
+export function evaluateAgentEligibility(
+  agent: Pick<
+    ICollectionAgent,
+    | 'approvalStatus'
+    | 'kycVerified'
+    | 'availability'
+    | 'agentType'
+    | 'qualification'
+    | 'pincodes'
+  > | null,
+): {
+  isEligible: boolean;
+  reasons: string[];
+  primaryReason: string | null;
+  approvedPincodes: string[];
+} {
+  const reasons: string[] = [];
+  const approvedPincodes = normalizePinList(agent?.pincodes);
+  if (!agent) {
+    return {
+      isEligible: false,
+      reasons: ['Collection agent profile not found.'],
+      primaryReason: 'Collection agent profile not found.',
+      approvedPincodes: [],
+    };
+  }
+  const approval = String(agent.approvalStatus ?? '').trim().toUpperCase();
+  if (approval !== 'APPROVED') {
+    reasons.push(
+      approval === 'SUSPENDED'
+        ? 'Account is suspended by administrator.'
+        : 'Account approval is pending with your state admin.',
+    );
+  }
+  if (!agent.kycVerified) {
+    reasons.push('KYC verification is pending approval.');
+  }
+  if (approvedPincodes.length === 0) {
+    reasons.push('No approved coverage PIN codes assigned yet.');
+  }
+  if (String(agent.agentType ?? 'PHLEBOTOMIST').trim().toUpperCase() !== 'PHLEBOTOMIST') {
+    reasons.push('Only phlebotomist accounts can receive home collection dispatches.');
+  }
+  if (String(agent.availability ?? '').trim().toUpperCase() !== 'ONLINE') {
+    reasons.push('Switch your availability to ONLINE to receive live pickup requests.');
+  }
+  return {
+    isEligible: reasons.length === 0,
+    reasons,
+    primaryReason: reasons[0] ?? null,
+    approvedPincodes,
+  };
+}
+
 export function pendingOfferScope(
   agent: Pick<
     ICollectionAgent,
@@ -118,27 +183,29 @@ export function pendingOfferScope(
   > | null,
   agentId: string,
 ) {
-  if (
-    !agent?.kycVerified ||
-    agent.approvalStatus !== 'APPROVED' ||
-    agent.availability !== 'ONLINE' ||
-    agent.agentType !== 'PHLEBOTOMIST' ||
-    !agent.qualification?.trim()
-  ) {
+  const eligibility = evaluateAgentEligibility(agent);
+  if (!eligibility.isEligible || !agent) {
     return { _id: null };
   }
 
+  const normalizedPins = eligibility.approvedPincodes;
   return {
-    status: 'AGENT_ASSIGNMENT_PENDING',
-    acceptanceStatus: 'ACCEPTED',
+    $and: [
+      {
+        $or: [
+          { status: 'AGENT_ASSIGNMENT_PENDING', acceptanceStatus: 'ACCEPTED' },
+          { status: 'CONFIRMED', acceptanceStatus: { $in: ['PENDING', 'ACCEPTED', null] } },
+          { status: 'AGENT_ASSIGNMENT_PENDING', acceptanceStatus: { $in: ['PENDING', null] } },
+        ],
+      },
+      {
+        $or: [{ acceptanceDeadline: { $gt: new Date() } }, { acceptanceDeadline: null }],
+      },
+    ],
     assignedAgentId: null,
     declinedAgentIds: { $ne: agentId },
     collectionMethod: { $ne: 'LAB_VISIT' },
-    ...(agent.authorizedLaboratoryIds?.length
-      ? { laboratoryId: { $in: agent.authorizedLaboratoryIds } }
-      : {}),
-    ...(agent.pincodes?.length ? { pincode: { $in: agent.pincodes } } : { city: agent.city }),
+    pincode: { $in: normalizedPins },
     appointmentDate: { $gte: getTodayIstDate() },
-    $or: [{ acceptanceDeadline: { $gt: new Date() } }, { acceptanceDeadline: null }],
   };
 }

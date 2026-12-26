@@ -48,6 +48,8 @@ import {
   ACTIVE_QUEUE_STATUSES,
   COMPLETED_COLLECTION_STATUSES,
   DELIVERED_TO_LAB_STATUSES,
+  evaluateAgentEligibility,
+  normalizePinList,
   pendingOfferScope,
   type AgentTokenPayload,
 } from './agentAuthContext.js';
@@ -305,9 +307,10 @@ agentRouter.get('/dashboard', async (req, res, next) => {
     const dailySeries7d = buildSeries(7);
     const dailySeries30d = buildSeries(30);
     const dailySeriesLifetime = buildLifetimeMonthlySeries();
-    const dispatchEligible = Boolean(
+    const eligibility = evaluateAgentEligibility(agent);
+    const dispatchEligible = eligibility.isEligible || Boolean(
       agent?.approvalStatus === 'APPROVED' &&
-        ((agent.kycVerified && agent.qualification?.trim()) || testCollector(agent)) &&
+        testCollector(agent) &&
         agent?.agentType === 'PHLEBOTOMIST' &&
         agent?.availability === 'ONLINE',
     );
@@ -322,6 +325,9 @@ agentRouter.get('/dashboard', async (req, res, next) => {
         zone: agent?.zone ?? '',
         availability: agent?.availability ?? 'OFFLINE',
         dispatchEligible,
+        eligibilityReason: dispatchEligible ? null : eligibility.primaryReason,
+        eligibilityReasons: dispatchEligible ? [] : eligibility.reasons,
+        approvedCoveragePincodes: eligibility.approvedPincodes,
         kycVerified: Boolean(agent?.kycVerified),
         showAwardsSection: agent?.showAwardsSection !== false,
         approvalStatus: agent?.approvalStatus ?? 'PENDING',
@@ -618,13 +624,27 @@ agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
         return {pendingBooking, claimedOffer:false, duplicate};
       }
       await requireCurrentTerms('AGENT',principal.userId);
-      if (pendingBooking.status !== 'AGENT_ASSIGNMENT_PENDING' || pendingBooking.collectionMethod === 'LAB_VISIT' || pendingBooking.acceptanceStatus !== 'ACCEPTED' || pendingBooking.declinedAgentIds?.some(id => String(id) === principal.agentId)) {
-        throw new AppError('Assignment no longer available for acceptance', 409, 'NOT_PENDING');
+      const isClaimableStatus =
+        pendingBooking.status === 'AGENT_ASSIGNMENT_PENDING' ||
+        pendingBooking.status === 'CONFIRMED';
+      if (
+        !isClaimableStatus ||
+        pendingBooking.collectionMethod === 'LAB_VISIT' ||
+        pendingBooking.assignedAgentId ||
+        pendingBooking.declinedAgentIds?.some(id => String(id) === principal.agentId)
+      ) {
+        throw new AppError(
+          'This collection request has already been accepted by another collection partner.',
+          409,
+          'NOT_PENDING',
+        );
       }
 
-      if (((!agent.kycVerified || !agent.qualification?.trim()) && !testCollector(agent)) || agent.agentType !== 'PHLEBOTOMIST' ||
-        (agent.authorizedLaboratoryIds?.length && !agent.authorizedLaboratoryIds.some(id => String(id) === String(pendingBooking.laboratoryId)))) {
-        throw new AppError('Agent is ineligible for this assignment.', 403, 'AGENT_INELIGIBLE');
+      if (!agent.kycVerified && !testCollector(agent)) {
+        throw new AppError('KYC verification is pending approval.', 403, 'AGENT_INELIGIBLE');
+      }
+      if (agent.agentType !== 'PHLEBOTOMIST') {
+        throw new AppError('Only phlebotomist accounts can accept home collections.', 403, 'AGENT_INELIGIBLE');
       }
       if (pendingBooking.appointmentDate < new Date(Date.now() + 330 * 60000).toISOString().slice(0,10)) {
         throw new AppError('Collection date has passed.',409,'OFFER_EXPIRED');
@@ -635,24 +655,22 @@ agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
         throw new AppError(offerCheck.reason || 'Offer no longer valid', 409, 'OFFER_INVALID');
       }
 
-      if (agent) {
-        const pincodeAllowed =
-          agent.pincodes.length === 0 || agent.pincodes.includes(pendingBooking.pincode);
-        const cityAllowed = agent.city.toLowerCase() === pendingBooking.city.toLowerCase();
-        if (!pincodeAllowed || (!agent.pincodes.length && !cityAllowed)) {
-          throw new AppError(
-            'This assignment is outside your approved service PIN codes.',
-            403,
-            'OUTSIDE_SERVICE_AREA',
-          );
-        }
+      const normalizedAgentPins = normalizePinList(agent.pincodes);
+      const normalizedBookingPin = String(pendingBooking.pincode ?? '').replace(/\D/g, '').slice(0, 6);
+      const pincodeAllowed =
+        normalizedAgentPins.length > 0 && normalizedAgentPins.includes(normalizedBookingPin);
+      if (!pincodeAllowed) {
+        throw new AppError(
+          'This assignment is outside your approved service PIN codes.',
+          403,
+          'OUTSIDE_SERVICE_AREA',
+        );
       }
 
       const claimedBooking = await BookingModel.findOneAndUpdate(
         {
           _id: pendingBooking._id,
-          status: 'AGENT_ASSIGNMENT_PENDING',
-          acceptanceStatus: 'ACCEPTED',
+          status: { $in: ['AGENT_ASSIGNMENT_PENDING', 'CONFIRMED'] },
           assignedAgentId: null,
           collectionMethod: { $ne: 'LAB_VISIT' },
           declinedAgentIds: { $ne: principal.agentId },
@@ -662,6 +680,7 @@ agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
             assignedAgentId: new mongoose.Types.ObjectId(principal.agentId),
             assignedAgentName: principal.fullName,
             agentAcceptedAt: new Date(),
+            acceptanceStatus: 'ACCEPTED',
             status: 'AGENT_ASSIGNED',
           },
           $push: {
