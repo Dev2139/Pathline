@@ -24,7 +24,7 @@ import { RecommendationRibbon, type RecommendationTier } from '../common/Recomme
 
 interface PackageCardProps {
   pkg: HealthPackage;
-  variant?: 'carousel' | 'grid' | 'menu';
+  variant?: 'carousel' | 'compact-grid' | 'grid' | 'menu';
   onAddedToCart?: (pkg: HealthPackage, memberCount: 1 | 2 | 3 | 4) => void;
 }
 
@@ -208,7 +208,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
     );
   }
 
-  if (variant === 'carousel') {
+  if (variant === 'carousel' || variant === 'compact-grid') {
     const inlineTestSummary = buildCompactTestSummary(pkg.includedTests);
     const fastingText = pkg.fastingRequired
       ? pkg.fastingHours
@@ -225,7 +225,11 @@ export const PackageCard: React.FC<PackageCardProps> = ({
     return (
       <article
         data-package-card
-        className="group/card relative flex min-h-[325px] w-[86%] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FDEC00] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:min-h-[340px] sm:w-[48%] lg:w-[calc((100%-40px)/3)]"
+        className={`group/card relative flex min-h-[325px] flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FDEC00] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:min-h-[340px] ${
+          variant === 'carousel'
+            ? 'w-[86%] shrink-0 snap-start sm:w-[48%] lg:w-[calc((100%-40px)/3)]'
+            : 'h-full w-full'
+        }`}
       >
         <RecommendationRibbon tier={ribbonTier} />
         {/* Title + test-count corner badge */}

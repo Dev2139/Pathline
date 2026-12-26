@@ -159,7 +159,7 @@ export const PopularTestsSection: React.FC = () => {
               return (
                 <article
                   key={test.id}
-                  className="group relative flex w-[86%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-[#F3DC9A] bg-[#FFFCF2] p-4 shadow-[0_3px_14px_rgba(16,24,40,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#FDEC00] hover:shadow-[0_10px_28px_rgba(184,128,0,0.10)] sm:w-[48%] lg:w-auto"
+                  className="group relative flex min-h-[310px] w-[86%] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-[#F3DC9A] bg-[#FFFCF2] shadow-[0_4px_18px_rgba(16,24,40,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#FDEC00] hover:shadow-[0_18px_40px_rgba(16,24,40,0.12)] sm:min-h-[325px] sm:w-[48%] lg:w-auto"
                 >
                   {ribbonTier ? (
                     <RecommendationRibbon
@@ -167,87 +167,104 @@ export const PopularTestsSection: React.FC = () => {
                       className="absolute right-0 top-0 z-10"
                     />
                   ) : null}
-                  <div>
-                    <div className={`flex items-start justify-between gap-3 ${ribbonTier ? 'pt-4' : ''}`}>
-                      <div className="flex min-w-0 items-start gap-3">
-                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
-                          <Icon className="h-5 w-5" />
-                        </span>
-                        <div className="min-w-0">
-                          <Link to={`/tests/${test.slug}`} className="block">
-                            <h3 className="font-heading text-[15.5px] font-bold leading-snug text-[#101828] transition-colors group-hover:text-[#A16207] line-clamp-2">
-                              {test.name}
-                            </h3>
-                          </Link>
-                          {test.homeCollection ? (
-                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#ECFDF3] px-2 py-0.5 text-[10.5px] font-semibold text-[#15803D]">
-                              <Home className="h-3 w-3" />
-                              Home Collection
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
 
-                      <div className="shrink-0 text-right">
-                        <p className="font-heading text-[19px] font-extrabold leading-none text-[#101828]">
-                          {formatInr(test.pricePaise)}
-                        </p>
-                        {test.mrpPaise > test.pricePaise ? (
-                          <p className="mt-1 text-[11px] text-[#667085] line-through">
-                            {formatInr(test.mrpPaise)}
-                          </p>
+                  {/* Header: icon + title + corner parameter count badge */}
+                  <div className="flex items-stretch">
+                    <div className={`flex min-w-0 flex-1 items-start gap-3 px-5 pb-4 ${ribbonTier ? 'pt-7' : 'pt-5'}`}>
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <Link to={`/tests/${test.slug}`} className="block">
+                          <h3 className="font-heading text-[17px] font-bold leading-[1.3] text-[#101828] transition-colors group-hover:text-[#A16207] line-clamp-2">
+                            {test.name}
+                          </h3>
+                        </Link>
+                        {test.homeCollection ? (
+                          <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#ECFDF3] px-2 py-0.5 text-[10.5px] font-semibold text-[#15803D]">
+                            <Home className="h-3 w-3" />
+                            Home Collection
+                          </span>
                         ) : null}
                       </div>
                     </div>
 
-                    {summaryText ? (
-                      <p className="mt-3 text-[12.5px] leading-relaxed text-[#475467] line-clamp-2">
-                        {summaryText}
-                      </p>
-                    ) : null}
-
-                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11.5px] font-medium text-[#344054]">
-                      {hasSampleInfo ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-[#F3DC9A]/70 bg-[#FBF7EE] px-2.5 py-1">
-                          <Droplets className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
-                          <span className="truncate max-w-[150px]">{test.sampleType}</span>
-                        </span>
-                      ) : null}
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-1">
-                        <Clock className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
-                        <span>
-                          {test.fastingRequired
-                            ? `Fasting ${test.fastingHours ?? 8}h`
-                            : 'No fasting'}
-                          {test.reportTurnaroundHours
-                            ? ` • ${formatTurnaround(test.reportTurnaroundHours)}`
-                            : ''}
-                        </span>
+                    <div className="flex w-[86px] shrink-0 flex-col items-center justify-center rounded-bl-[20px] bg-gradient-to-b from-[#FFE380] via-[#FFF1C2] to-[#FFFCF2] px-2 text-center">
+                      <strong className="font-heading text-[26px] font-extrabold leading-none text-[#101828]">
+                        {Math.max(1, test.parameterCount ?? 1)}
+                      </strong>
+                      <span className="mt-1 text-[11px] font-bold text-[#8A5A00]">
+                        {(test.parameterCount ?? 1) === 1 ? 'Test' : 'Params'}
                       </span>
-                      {test.parameterCount > 1 ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-1">
-                          <Layers className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
-                          <span>{test.parameterCount} Parameters</span>
-                        </span>
-                      ) : null}
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#F2F4F7] pt-3.5">
-                    <Link
-                      to={`/tests/${test.slug}`}
-                      className="inline-flex h-9 items-center px-1 text-xs font-semibold text-[#475467] underline-offset-2 hover:text-[#101828] hover:underline"
-                    >
-                      Know More
-                    </Link>
+                  {/* Body: dashed divider + summary + inline Know More + quick facts */}
+                  <div className="flex flex-1 flex-col px-5">
+                    <div className="border-t border-dashed border-[#E4D9B8] pt-4">
+                      <p className="min-h-[42px] text-[12.5px] leading-[1.55] text-[#475467] line-clamp-3">
+                        {summaryText ? `${summaryText} ` : 'Individual diagnostic laboratory test with verified digital report. '}
+                        <Link
+                          to={`/tests/${test.slug}`}
+                          className="inline whitespace-nowrap font-bold text-[#F97316] hover:text-[#EA580C] hover:underline"
+                        >
+                          + Know More
+                        </Link>
+                      </p>
+                    </div>
+
+                    <div className="mt-auto space-y-1.5 py-4 text-[11.5px] leading-tight text-[#475467]">
+                      {hasSampleInfo ? (
+                        <span className="flex items-center gap-1.5">
+                          <Droplets className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
+                          <span className="truncate">Sample: {test.sampleType}</span>
+                        </span>
+                      ) : null}
+                      <span className="flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 shrink-0 text-[#A16207]" />
+                        <span className="truncate">
+                          {test.fastingRequired
+                            ? `Fasting ${test.fastingHours ?? 8} hrs Required`
+                            : 'No Fasting Required'}
+                          {test.reportTurnaroundHours
+                            ? ` • Reports within ${formatTurnaround(test.reportTurnaroundHours)}`
+                            : ''}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Bottom price bar matching PackageCard carousel design */}
+                  <div className="flex items-center justify-between gap-3 border-t border-[#F3DC9A] bg-[#FFF8E1] px-5 py-4">
+                    <div className="min-w-0">
+                      <p className="leading-tight">
+                        <strong className="text-[19px] font-extrabold text-[#101828]">
+                          {formatInr(test.pricePaise)}
+                        </strong>{' '}
+                        {test.mrpPaise > test.pricePaise ? (
+                          <del className="text-[13px] text-[#98A2B3]">
+                            {formatInr(test.mrpPaise)}
+                          </del>
+                        ) : null}
+                      </p>
+                      {test.mrpPaise > test.pricePaise ? (
+                        <p className="text-[12px] font-bold text-[#15803D]">
+                          {Math.round(((test.mrpPaise - test.pricePaise) / test.mrpPaise) * 100)}% OFF
+                        </p>
+                      ) : (
+                        <p className="text-[11px] font-medium text-[#8A5A00]">
+                          Standardized Price
+                        </p>
+                      )}
+                    </div>
 
                     <button
                       type="button"
                       onClick={() => handleBookNow(test)}
-                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#EA580C] active:bg-[#C2410C]"
+                      className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-4 text-[14px] font-extrabold text-white shadow-[0_6px_16px_rgba(249,115,22,0.35)] transition hover:bg-[#EA580C] active:bg-[#C2410C]"
                     >
                       <span className="text-white">Book Now</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-white" />
+                      <ArrowRight className="h-4 w-4 text-white" />
                     </button>
                   </div>
                 </article>

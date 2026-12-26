@@ -1,11 +1,11 @@
 import { AUDIENCE_CATEGORIES } from '../components/navigation/SearchAutocomplete';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Filter, MapPin, ShoppingCart, SlidersHorizontal, X } from 'lucide-react';
+import { CheckCircle2, Filter, MapPin, Search, ShoppingCart, SlidersHorizontal, X } from 'lucide-react';
 import { MainLayout } from '../layouts/MainLayout';
 import { EmptyState, LoadingSkeleton, Modal, YellowButton } from '../components/ui/Primitives';
 import { PackageCard } from '../components/packages/PackageCard';
-import { usePackageDiscovery } from '../hooks/useMarketplace';
+import { useCategories, usePackageDiscovery } from '../hooks/useMarketplace';
 import { useLocationStore } from '../stores/locationStore';
 import type { PackageSortOption } from '../types/marketplace';
 
@@ -24,7 +24,8 @@ export const PackagesPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const audience = AUDIENCE_CATEGORIES.find((item) => item.query === params.get('q'))?.query ?? '';
   const navigate = useNavigate();
-  const [category, setCategory] = useState('ALL');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [fastingFilter, setFastingFilter] = useState<'all' | 'fasting' | 'no-fasting'>('all');
   const [sortBy, setSortBy] = useState<PackageSortOption>('recommended');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
@@ -34,24 +35,62 @@ export const PackagesPage: React.FC = () => {
   } | null>(null);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
 
+  const { data: allCategories = [] } = useCategories();
   const { data: discovery, isLoading } = usePackageDiscovery({
-    category,
+    category: 'ALL',
     audience: audience || undefined,
     sort: sortBy,
     city: selectedLocation?.cityName,
     pincode: selectedLocation?.pincode,
   });
 
+  const categoryOptions = useMemo(() => {
+    const rawPackages = discovery?.packages ?? [];
+    const counts = new Map<string, number>();
+    for (const pkg of rawPackages) {
+      if (pkg.categorySlug) {
+        counts.set(pkg.categorySlug, (counts.get(pkg.categorySlug) ?? 0) + 1);
+      }
+    }
+    const merged = new Map<string, { slug: string; label: string; count: number }>();
+    for (const tab of discovery?.filterTabs ?? []) {
+      if (tab.slug !== 'ALL') {
+        merged.set(tab.slug, { slug: tab.slug, label: tab.label, count: counts.get(tab.slug) ?? tab.count ?? 0 });
+      }
+    }
+    for (const cat of allCategories) {
+      if (!merged.has(cat.slug)) {
+        merged.set(cat.slug, { slug: cat.slug, label: cat.name, count: counts.get(cat.slug) ?? 0 });
+      }
+    }
+    return Array.from(merged.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }, [allCategories, discovery?.filterTabs, discovery?.packages]);
+
+  const toggleCategory = (slug: string) => {
+    setSelectedCategories((prev) =>
+      prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug],
+    );
+  };
+
   const packages = useMemo(() => {
     const raw = discovery?.packages ?? [];
-    if (fastingFilter === 'fasting') return raw.filter((p) => p.fastingRequired);
-    if (fastingFilter === 'no-fasting') return raw.filter((p) => !p.fastingRequired);
-    return raw;
-  }, [discovery?.packages, fastingFilter]);
-
-  const filterTabs = discovery?.filterTabs ?? [
-    { slug: 'ALL', label: 'All Packages', count: packages.length },
-  ];
+    const q = searchQuery.trim().toLowerCase();
+    return raw.filter((p) => {
+      if (selectedCategories.length > 0 && !selectedCategories.includes(p.categorySlug)) {
+        return false;
+      }
+      if (fastingFilter === 'fasting' && !p.fastingRequired) return false;
+      if (fastingFilter === 'no-fasting' && p.fastingRequired) return false;
+      if (q) {
+        const hay = [p.name, p.shortDescription, p.categorySlug, p.labName, ...(p.includedTests ?? [])]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [discovery?.packages, selectedCategories, fastingFilter, searchQuery]);
 
   const filterPanel = (
     <div className="space-y-6">
@@ -74,26 +113,63 @@ export const PackagesPage: React.FC = () => {
       )}
 
       <div>
-        <h3 className="text-sm font-bold text-[#101828]">Package Category</h3>
-        <div className="mt-2.5 space-y-1.5">
-          {filterTabs.map((tab) => {
-            const active = category === tab.slug;
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-[#101828]">Package Category</h3>
+          {selectedCategories.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setSelectedCategories([])}
+              className="text-[11px] font-bold text-[#F97316] hover:underline"
+            >
+              Clear ({selectedCategories.length})
+            </button>
+          ) : null}
+        </div>
+        <div className="mt-2.5 max-h-[360px] space-y-1.5 overflow-y-auto pr-1">
+          <label
+            className={`flex cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-xs transition ${
+              selectedCategories.length === 0
+                ? 'bg-[#FFF4C2] font-bold text-[#101828]'
+                : 'text-[#344054] hover:bg-[#F8FAFC]'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={selectedCategories.length === 0}
+                onChange={() => setSelectedCategories([])}
+                className="h-3.5 w-3.5 accent-[#22C55E]"
+              />
+              <span>All Packages</span>
+            </span>
+            <span className="ml-2 shrink-0 text-[11px] tabular-nums text-[#667085]">
+              {(discovery?.packages ?? []).length}
+            </span>
+          </label>
+          {categoryOptions.map((tab) => {
+            const active = selectedCategories.includes(tab.slug);
             return (
-              <button
+              <label
                 key={tab.slug}
-                type="button"
-                onClick={() => setCategory(tab.slug)}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs font-medium transition ${
+                className={`flex cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-xs transition ${
                   active
                     ? 'bg-[#FFF4C2] font-bold text-[#101828]'
                     : 'text-[#344054] hover:bg-[#F8FAFC]'
                 }`}
               >
-                <span className="truncate">{tab.label}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={active}
+                    onChange={() => toggleCategory(tab.slug)}
+                    className="h-3.5 w-3.5 shrink-0 accent-[#22C55E]"
+                  />
+                  <span className="truncate">{tab.label}</span>
+                </span>
                 <span className="ml-2 shrink-0 text-[11px] tabular-nums text-[#667085]">
                   {tab.count}
                 </span>
-              </button>
+              </label>
             );
           })}
         </div>
@@ -113,6 +189,7 @@ export const PackagesPage: React.FC = () => {
                 name="package-fasting"
                 checked={fastingFilter === opt.value}
                 onChange={() => setFastingFilter(opt.value as typeof fastingFilter)}
+                className="accent-[#22C55E]"
               />
               <span>{opt.label}</span>
             </label>
@@ -154,12 +231,32 @@ export const PackagesPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E5DF] pb-3">
-            <p className="text-xs font-semibold text-[#475467]">
-              Showing <strong className="text-[#101828]">{packages.length}</strong>{' '}
-              {packages.length === 1 ? 'Package' : 'Packages'}
-            </p>
-            <div className="flex items-center gap-3">
+          <div className="mt-4 flex flex-col gap-3 border-b border-[#E7E5DF] pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-md">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search health packages or included tests..."
+                className="h-10 w-full rounded-xl border border-[#E7E5DF] bg-white pl-10 pr-8 text-xs font-medium text-[#101828] outline-none transition focus:border-[#FDEC00] focus:ring-2 focus:ring-[#FDEC00]/30"
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  aria-label="Clear package search"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#667085] hover:text-[#101828]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+              <p className="text-xs font-semibold text-[#475467]">
+                Showing <strong className="text-[#101828]">{packages.length}</strong>{' '}
+                {packages.length === 1 ? 'Package' : 'Packages'}
+              </p>
               <YellowButton
                 variant="outline"
                 size="sm"
@@ -232,12 +329,13 @@ export const PackagesPage: React.FC = () => {
                 <LoadingSkeleton count={3} className="lg:grid-cols-3" />
               ) : packages.length === 0 ? (
                 <EmptyState
-                  title="No packages in this category"
+                  title="No packages match your filters"
                   description="Explore all preventive health checkups across partner laboratories."
                   action={
                     <YellowButton
                       onClick={() => {
-                        setCategory('ALL');
+                        setSelectedCategories([]);
+                        setSearchQuery('');
                         setFastingFilter('all');
                         if (audience) setParams({ browse: 'audience' });
                       }}
@@ -252,7 +350,7 @@ export const PackagesPage: React.FC = () => {
                     <PackageCard
                       key={pkg.id}
                       pkg={pkg}
-                      variant="grid"
+                      variant="compact-grid"
                       onAddedToCart={(added, count) =>
                         setCartConfirmation({ name: added.name, memberCount: count })
                       }

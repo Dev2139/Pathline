@@ -133,7 +133,7 @@ export function HomeCallbackBar() {
             </div>
             <button
               type="submit"
-              className="h-10 whitespace-nowrap rounded-xl bg-[#047857] px-4 text-[13px] font-extrabold text-white shadow-sm transition hover:bg-[#065F46] active:bg-[#064E3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:h-11 lg:rounded-l-none lg:px-6 lg:text-sm"
+              className="h-10 whitespace-nowrap rounded-xl bg-[#22C55E] px-4 text-[13px] font-extrabold text-white shadow-sm transition hover:bg-[#16A34A] active:bg-[#15803D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:h-11 lg:rounded-l-none lg:px-6 lg:text-sm"
             >
               Get a Call Back
             </button>
