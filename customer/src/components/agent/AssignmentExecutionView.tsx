@@ -18,6 +18,7 @@ import { formatInr, agentPortalService } from '../../services/agentPortalService
 import type { AgentAssignmentDto, AgentGeoPoint } from '../../types/agent';
 import { AgentMapRoute } from './AgentMapRoute';
 import { WorkflowOtpBox } from './WorkflowOtpBox';
+import { PatientProofVerificationCard } from './PatientProofVerificationCard';
 
 interface AssignmentExecutionViewProps {
   assignment: AgentAssignmentDto;
@@ -249,6 +250,15 @@ export const AssignmentExecutionView: React.FC<AssignmentExecutionViewProps> = (
                   const res = await agentPortalService.verifySamplePickupOtp(assignment._id, otp);
                   await onPickupOtpVerified?.();
                   return res;
+                }}
+              />
+
+              <PatientProofVerificationCard
+                bookingId={assignment._id}
+                patientName={assignment.patientName}
+                disabled={busy}
+                onVerified={async () => {
+                  await onPickupOtpVerified?.();
                 }}
               />
 

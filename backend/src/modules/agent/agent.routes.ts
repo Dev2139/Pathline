@@ -842,6 +842,79 @@ agentRouter.post('/assignments/:id/verify-pin', async (req, res, next) => {
   }
 });
 
+agentRouter.post('/assignments/:id/verify-proof', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const body = z
+      .object({
+        proofType: z.enum(['PHOTO', 'SIGNATURE']),
+        dataUrl: z
+          .string()
+          .min(64)
+          .max(4_000_000)
+          .refine((val) => /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(val), {
+            message: 'Proof must be a valid PNG, JPEG, or WebP image.',
+          }),
+        note: z.string().trim().max(300).optional(),
+      })
+      .parse(req.body);
+
+    const booking = await BookingModel.findById(req.params.id);
+    if (!booking) throw new AppError('Assignment not found', 404, 'NOT_FOUND');
+    const isOwner =
+      booking.assignedAgentId && String(booking.assignedAgentId) === principal.agentId;
+    if (!isOwner) {
+      throw new AppError('This assignment is not assigned to you.', 403, 'NOT_ASSIGNED_TO_AGENT');
+    }
+    if (booking.status !== 'AGENT_ARRIVED') {
+      throw new AppError(
+        'Photo or signature verification is allowed only after arrival.',
+        409,
+        'INVALID_STAGE',
+      );
+    }
+
+    const verifiedAt = new Date();
+    booking.$where = { status: 'AGENT_ARRIVED', assignedAgentId: booking.assignedAgentId };
+    booking.pinVerifiedAt = verifiedAt;
+    booking.pinVerifiedByAgentId = booking.assignedAgentId;
+    const proofLabel = body.proofType === 'PHOTO' ? 'customer photo' : 'customer signature';
+    transition(
+      booking,
+      'PATIENT_VERIFIED',
+      {
+        actorId: principal.userId,
+        actorRole: 'COLLECTION_AGENT',
+        reason: `Verified via ${proofLabel} (SMS OTP fallback)${body.note ? ` — ${body.note}` : ''}`,
+      },
+      verifiedAt,
+    );
+    await booking.save();
+
+    await recordAuditLog(req, {
+      action:
+        body.proofType === 'PHOTO'
+          ? 'PATIENT_VERIFIED_BY_PHOTO'
+          : 'PATIENT_VERIFIED_BY_SIGNATURE',
+      resourceType: 'Booking',
+      resourceId: String(booking._id),
+      summary: `Patient verified via ${proofLabel} fallback (${body.dataUrl.length} bytes)`,
+    });
+    emitSyncEvent('booking:updated', {
+      bookingNumber: booking.bookingNumber,
+      status: booking.status,
+    });
+    sendSuccess(req, res, {
+      verified: true,
+      proofType: body.proofType,
+      status: booking.status,
+      verifiedAt: verifiedAt.toISOString(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 agentRouter.post('/assignments/:id/status', async (req, res, next) => {
   try {
     const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;

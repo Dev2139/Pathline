@@ -114,6 +114,16 @@ export const agentPortalService = {
       bookingId,
       otp,
     }),
+  verifyPatientByProof: (
+    bookingId: string,
+    payload: { proofType: 'PHOTO' | 'SIGNATURE'; dataUrl: string; note?: string },
+  ) =>
+    agentApiClient.post<{
+      verified: boolean;
+      proofType: 'PHOTO' | 'SIGNATURE';
+      status: string;
+      verifiedAt: string;
+    }>(`/agent/assignments/${encodeURIComponent(bookingId)}/verify-proof`, payload),
   sendSampleDropOtp: (bookingId: string, sampleId?: string) =>
     agentApiClient.post<WorkflowOtpChallengeViewDto>('/otp/sample-drop/send', {
       bookingId,
