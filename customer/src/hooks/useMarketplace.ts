@@ -138,9 +138,10 @@ export function useReports() {
   const account = useAuthStore((s) => s.user?.id);
   return useQuery({
     queryKey: ['reports', account],
-    refetchInterval: 30000,
-    gcTime: 0,
-    refetchOnMount: 'always',
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    staleTime: 30_000,
+    gcTime: 5 * 60_000,
     queryFn: () => marketplaceService.getReports(),
   });
 }

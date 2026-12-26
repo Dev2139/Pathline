@@ -257,6 +257,8 @@ const agentSchema = new Schema<ICollectionAgent>(
   { timestamps: true },
 );
 
+agentSchema.index({ approvalStatus: 1, kycVerified: 1, availability: 1, pincodes: 1 });
+agentSchema.index({ state: 1, approvalStatus: 1, city: 1 });
 agentSchema.index({ dispatchLocation: '2dsphere' });
 
 export const CollectionAgentModel = mongoose.model<ICollectionAgent>('CollectionAgent', agentSchema);

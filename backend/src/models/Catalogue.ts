@@ -324,6 +324,8 @@ const testSchema = new Schema<ITest>(
   { timestamps: true },
 );
 
+testSchema.index({ isActive: 1, categorySlug: 1, name: 1 });
+testSchema.index({ isActive: 1, isRecommended: -1, pricePaise: 1 });
 export const TestModel = mongoose.model<ITest>('Test', testSchema);
 
 export interface IDiseaseCategoryTestMap extends Document {

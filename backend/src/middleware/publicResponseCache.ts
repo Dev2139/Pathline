@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 
 interface CacheEntry {
   body: string;
+  etag: string;
   contentType: string;
   statusCode: number;
   expiresAt: number;
@@ -15,6 +17,17 @@ const CACHEABLE_PREFIXES = [
   '/customer/reviews',
   '/content/published',
 ];
+const INVALIDATION_PREFIXES = [
+  '/admin/catalogue',
+  '/admin/laboratories',
+  '/admin/territories',
+  '/admin/packages',
+  '/admin/tests',
+  '/super-admin/settings',
+  '/super-admin/catalog',
+  '/cms/',
+  '/content/',
+];
 
 const cache = new Map<string, CacheEntry>();
 
@@ -22,6 +35,15 @@ function isCacheablePublicGet(req: Request): boolean {
   if (req.method !== 'GET') return false;
   if (req.headers.authorization) return false;
   return CACHEABLE_PREFIXES.some((prefix) => req.path.startsWith(prefix));
+}
+
+function shouldInvalidateOnMutation(req: Request): boolean {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return false;
+  return INVALIDATION_PREFIXES.some((prefix) => req.path.startsWith(prefix));
+}
+
+function computeEtag(body: string): string {
+  return `W/"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`;
 }
 
 function pruneIfNeeded(): void {
@@ -42,11 +64,22 @@ export function clearPublicResponseCache(): void {
 }
 
 /**
- * Lightweight in-memory + CDN Cache-Control middleware for unauthenticated
+ * Lightweight in-memory + ETag + CDN Cache-Control middleware for unauthenticated
  * public GET catalog, location, review, and CMS endpoints.
+ * Automatically invalidates on successful Admin/Super Admin mutations to those resources.
  * Mounted before ensureDatabase() so cache hits skip MongoDB completely.
  */
 export function publicResponseCache(req: Request, res: Response, next: NextFunction): void {
+  if (shouldInvalidateOnMutation(req)) {
+    res.on('finish', () => {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        clearPublicResponseCache();
+      }
+    });
+    next();
+    return;
+  }
+
   if (!isCacheablePublicGet(req)) {
     next();
     return;
@@ -59,7 +92,12 @@ export function publicResponseCache(req: Request, res: Response, next: NextFunct
   res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
 
   if (hit && hit.expiresAt > now) {
+    res.setHeader('ETag', hit.etag);
     res.setHeader('X-Cache', 'HIT');
+    if (req.headers['if-none-match'] === hit.etag) {
+      res.status(304).end();
+      return;
+    }
     res.setHeader('Content-Type', hit.contentType);
     res.status(hit.statusCode).send(hit.body);
     return;
@@ -73,12 +111,15 @@ export function publicResponseCache(req: Request, res: Response, next: NextFunct
       try {
         const serialized = JSON.stringify(payload);
         if (serialized.length < 512_000) {
+          const etag = computeEtag(serialized);
           cache.set(key, {
             body: serialized,
+            etag,
             contentType: 'application/json; charset=utf-8',
             statusCode: res.statusCode,
             expiresAt: Date.now() + TTL_MS,
           });
+          res.setHeader('ETag', etag);
           pruneIfNeeded();
         }
       } catch {
