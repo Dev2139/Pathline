@@ -399,7 +399,7 @@ export const SearchAutocomplete: React.FC<{
           }}
           placeholder={placeholder}
           aria-label="Search diagnostic tests, packages, and laboratories"
-          className={`h-12 w-full rounded-xl border border-[#CBD5E1] bg-white pl-10 pr-32 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFC700] focus:outline-none focus:ring-2 focus:ring-[#FFF4C2] ${inputClassName}`}
+          className={`h-12 w-full rounded-xl border border-[#CBD5E1] bg-white pl-10 pr-36 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#FFC700] focus:outline-none focus:ring-2 focus:ring-[#FFF4C2] ${inputClassName}`}
         />
         {query && (
           <button
@@ -409,14 +409,14 @@ export const SearchAutocomplete: React.FC<{
               showSearch();
             }}
             aria-label="Clear search"
-            className="absolute right-24 rounded-md p-1 text-[#667085] hover:text-[#101828]"
+            className="absolute right-32 rounded-md p-1 text-[#667085] hover:text-[#101828]"
           >
             <X className="h-4 w-4" />
           </button>
         )}
         <button
           type="submit"
-          className="absolute right-1.5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#FFC700] px-5 text-sm font-extrabold text-[#101828] shadow-sm transition hover:bg-[#FFB800]"
+          className="absolute right-1.5 inline-flex h-9 min-w-[116px] items-center justify-center gap-1.5 rounded-lg bg-[#FFC700] px-8 text-sm font-extrabold text-[#101828] shadow-sm transition hover:bg-[#FFB800]"
         >
           Search
         </button>

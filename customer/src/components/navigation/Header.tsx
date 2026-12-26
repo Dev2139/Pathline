@@ -410,13 +410,6 @@ export const Header: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-3">
-              <NavLink
-                to="/packages"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#15803D] active:bg-[#166534]"
-              >
-                <Home className="h-3.5 w-3.5 text-white" />
-                <span className="text-white">Book Home Collection</span>
-              </NavLink>
               {/* Partner with us dropdown */}
               <div
                 className="relative -my-2 py-2"
