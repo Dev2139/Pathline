@@ -291,7 +291,7 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
       : undefined;
   const {
     index,
-    timeline,
+    timeline: rawTimeline,
     success,
     ready,
     issue,
@@ -300,6 +300,14 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
     done: completedStages,
     timestamps,
   } = bookingProgress(booking);
+  const HIDDEN_LAB_STAGES = new Set<Status>([
+    'SAMPLE_ACCEPTED',
+    'PROCESSING',
+    'REPORT_UNDER_REVIEW',
+    'REPORT_APPROVED',
+    'REPORT_PUBLISHED',
+  ]);
+  const timeline = rawTimeline.filter((stage) => !HIDDEN_LAB_STAGES.has(stage));
   const collected =
     timestamps.has('SAMPLE_COLLECTED') ||
     (index >= timeline.indexOf('SAMPLE_COLLECTED') && index >= 0);
