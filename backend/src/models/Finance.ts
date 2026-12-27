@@ -27,6 +27,7 @@ const transactionSchema = new Schema<ITransaction>(
   { timestamps: true },
 );
 
+transactionSchema.index({ createdAt: -1 });
 export const TransactionModel = mongoose.model<ITransaction>('Transaction', transactionSchema);
 
 export interface ISettlement extends Document {
@@ -56,6 +57,7 @@ const settlementSchema = new Schema<ISettlement>(
   { timestamps: true },
 );
 
+settlementSchema.index({ createdAt: -1 });
 export const SettlementModel = mongoose.model<ISettlement>('Settlement', settlementSchema);
 
 export interface ICoupon extends Document {

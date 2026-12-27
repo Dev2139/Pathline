@@ -29,6 +29,9 @@ const auditLogSchema = new Schema<IAuditLog>(
   { timestamps: true },
 );
 
+auditLogSchema.index({ createdAt: -1 });
+auditLogSchema.index({ result: 1, createdAt: -1 });
+auditLogSchema.index({ portal: 1, createdAt: -1 });
 export const AuditLogModel = mongoose.model<IAuditLog>('AuditLog', auditLogSchema);
 
 export interface IFeatureFlag extends Document {

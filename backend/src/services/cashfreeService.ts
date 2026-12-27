@@ -100,6 +100,7 @@ export async function fetchCashfreeOrderStatus(orderId: string): Promise<{
   order_amount: number;
   order_currency: string;
   cf_order_id?: string;
+  customer_details?: { customer_id?: string };
 }> {
   const cfg = getCashfreeConfig();
   if (!cfg.configured) {
@@ -121,6 +122,7 @@ export async function fetchCashfreeOrderStatus(orderId: string): Promise<{
     order_amount?: number;
     order_currency?: string;
     cf_order_id?: string;
+    customer_details?: { customer_id?: string };
     message?: string;
   };
   if (!resp.ok || !data.order_id) {
@@ -133,6 +135,7 @@ export async function fetchCashfreeOrderStatus(orderId: string): Promise<{
     order_amount: Number(data.order_amount || 0),
     order_currency: String(data.order_currency || 'INR'),
     cf_order_id: data.cf_order_id,
+    customer_details: data.customer_details,
   };
 }
 

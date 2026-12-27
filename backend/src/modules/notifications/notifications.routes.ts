@@ -1,5 +1,4 @@
 import { Router, type Router as RouterType } from 'express';
-import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { env } from '../../config/env.js';
 import { extractBearerOrCookieToken } from '../../middleware/auth.js';
@@ -8,6 +7,7 @@ import { NotificationModel } from '../../models/Identity.js';
 import { sendSuccess } from '../../utils/response.js';
 import { getAuthenticatedCustomer } from '../../middleware/customerAuth.js';
 import type { Request } from 'express';
+import { verifySessionToken } from '../../middleware/sessionToken.js';
 
 export const notificationsRouter: RouterType = Router();
 
@@ -28,7 +28,7 @@ function decodeAnyPrincipal(req: Parameters<RouterType['get']>[1] extends (a: in
     null;
   if (!token) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
 
-  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as {
+  const decoded = verifySessionToken(token) as {
     userId?: string;
     sub?: string;
     stage?:string;

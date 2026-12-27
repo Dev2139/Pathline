@@ -247,7 +247,6 @@ adminRouter.get('/dashboard', requirePermission('analytics.read'), async (req, r
     const labFilter = buildRegionQuery(req.principal, reqRegion, { entityKind: 'LAB' });
     const agentFilter = buildRegionQuery(req.principal, reqRegion, { entityKind: 'AGENT' });
     const slaCutoff = new Date(Date.now() - DEFAULT_SLA_MINUTES * 60_000);
-    const scopedBookingNumbers = await BookingModel.find(bookingFilter).distinct('bookingNumber');
 
     const [
       assignedAgents,
@@ -263,6 +262,7 @@ adminRouter.get('/dashboard', requirePermission('analytics.read'), async (req, r
       slaBreachCount,
       recentBookings,
       statusGroups,
+      revenueAgg,
     ] = await Promise.all([
       CollectionAgentModel.countDocuments(agentFilter),
       LaboratoryModel.countDocuments(labFilter),
@@ -280,10 +280,12 @@ adminRouter.get('/dashboard', requirePermission('analytics.read'), async (req, r
         ...bookingFilter,
         status: { $in: ['COMPLETED', 'REPORT_PUBLISHED'] },
       }),
-      MedicalReportModel.countDocuments({
-        bookingNumber: { $in: scopedBookingNumbers },
-        status: { $in: ['PROCESSING', 'AWAITING_CLINICAL_REVIEW', 'DELAYED'] },
-      }),
+      BookingModel.find(bookingFilter).distinct('bookingNumber').then((bookingNumbers) =>
+        MedicalReportModel.countDocuments({
+          bookingNumber: { $in: bookingNumbers },
+          status: { $in: ['PROCESSING', 'AWAITING_CLINICAL_REVIEW', 'DELAYED'] },
+        }),
+      ),
       LaboratoryModel.countDocuments({
         ...labFilter,
         verificationStatus: 'APPROVED',
@@ -304,11 +306,10 @@ adminRouter.get('/dashboard', requirePermission('analytics.read'), async (req, r
         { $match: bookingFilter },
         { $group: { _id: '$status', count: { $sum: 1 } } },
       ]),
-    ]);
-
-    const revenueAgg = await BookingModel.aggregate([
-      { $match: { ...bookingFilter, paymentStatus: 'PAID' } },
-      { $group: { _id: null, totalPaise: { $sum: '$totalPaise' } } },
+      BookingModel.aggregate([
+        { $match: { ...bookingFilter, paymentStatus: 'PAID' } },
+        { $group: { _id: null, totalPaise: { $sum: '$totalPaise' } } },
+      ]),
     ]);
 
     sendSuccess(req, res, {
@@ -352,17 +353,28 @@ adminRouter.get('/sla-breaches', requirePermission('bookings.read'), async (req,
       .lean();
 
     const nowMs = Date.now();
+    // Many breaches share a pincode and city, so count matching agents once per pair.
+    const agentCounts = new Map<string, Promise<number>>();
+    const countAgents = (pincode: string, city: string) => {
+      const key = `${pincode}|${city}`;
+      let count = agentCounts.get(key);
+      if (!count) {
+        count = Promise.resolve(CollectionAgentModel.countDocuments({
+          approvalStatus: 'APPROVED',
+          agentType: 'PHLEBOTOMIST',
+          $or: [{ pincodes: pincode }, { city }],
+        }));
+        agentCounts.set(key, count);
+      }
+      return count;
+    };
     const enriched = await Promise.all(
       breached.map(async (b) => {
         const elapsedMinutes = Math.max(
           1,
           Math.floor((nowMs - new Date(b.dispatchEligibleAt).getTime()) / 60_000),
         );
-        const matchingCount = await CollectionAgentModel.countDocuments({
-          approvalStatus: 'APPROVED',
-          agentType: 'PHLEBOTOMIST',
-          $or: [{ pincodes: b.pincode }, { city: b.city }],
-        });
+        const matchingCount = await countAgents(b.pincode, b.city);
         return {
           ...b,
           elapsedMinutes,

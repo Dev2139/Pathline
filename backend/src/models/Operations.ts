@@ -272,6 +272,7 @@ bookingSchema.index({ state: 1, status: 1, appointmentDate: -1 });
 bookingSchema.index({ manualPayment: 1, paymentCollectionMode: 1, cashSettledToLab: 1 });
 bookingSchema.index({ createdByAgentId: 1, leadSource: 1, status: 1 });
 bookingSchema.index({ laboratoryId: 1, status: 1, appointmentDate: -1 });
+bookingSchema.index({ status: 1, dispatchEligibleAt: 1 });
 bookingSchema.index({createdAt:-1,_id:-1});
 bookingSchema.index({ collectionLocation: '2dsphere' });
 

@@ -985,35 +985,35 @@ superAdminRouter.get('/bookings', requirePermission('bookings.read'), async (req
 
 superAdminRouter.get('/finance/summary', requirePermission('settlements.manage'), async (req, res, next) => {
   try {
-    const [txs, settlements, bookings] = await Promise.all([
-      TransactionModel.find().lean(),
-      SettlementModel.find().lean(),
-      BookingModel.find({ paymentStatus: 'PAID' }).select('totalPaise status').lean(),
+    const when = (field: string, matches: object, value: string) =>
+      ({ [field]: { $sum: { $cond: [matches, value, 0] } } });
+    const success = { $eq: ['$status', 'SUCCESS'] };
+    const paid = { $eq: ['$status', 'PAID'] };
+    const [[txs], [settlements], [bookings]] = await Promise.all([
+      TransactionModel.aggregate([{ $group: {
+        _id: null,
+        ...when('collected', success, '$amountPaise'),
+        ...when('refunds', { $eq: ['$status', 'REFUNDED'] }, '$amountPaise'),
+        ...when('commission', success, '$commissionPaise'),
+      } }]),
+      SettlementModel.aggregate([{ $group: {
+        _id: null,
+        ...when('liabilities', { $not: [paid] }, '$netPayablePaise'),
+        ...when('payouts', paid, '$netPayablePaise'),
+      } }]),
+      BookingModel.aggregate([
+        { $match: { paymentStatus: 'PAID' } },
+        { $group: { _id: null, gross: { $sum: '$totalPaise' } } },
+      ]),
     ]);
-    const grossBookingValuePaise = bookings.reduce((sum, b) => sum + (b.totalPaise ?? 0), 0);
-    const collectedPaymentsPaise = txs
-      .filter((t) => t.status === 'SUCCESS')
-      .reduce((sum, t) => sum + (t.amountPaise ?? 0), 0);
-    const refundsPaise = txs
-      .filter((t) => t.status === 'REFUNDED')
-      .reduce((sum, t) => sum + (t.amountPaise ?? 0), 0);
-    const platformCommissionPaise = txs
-      .filter((t) => t.status === 'SUCCESS')
-      .reduce((sum, t) => sum + (t.commissionPaise ?? 0), 0);
-    const labLiabilitiesPaise = settlements
-      .filter((s) => s.status !== 'PAID')
-      .reduce((sum, s) => sum + (s.netPayablePaise ?? 0), 0);
-    const completedPayoutsPaise = settlements
-      .filter((s) => s.status === 'PAID')
-      .reduce((sum, s) => sum + (s.netPayablePaise ?? 0), 0);
 
     sendSuccess(req, res, {
-      grossBookingValuePaise,
-      collectedPaymentsPaise,
-      refundsPaise,
-      platformCommissionPaise,
-      labLiabilitiesPaise,
-      completedPayoutsPaise,
+      grossBookingValuePaise: bookings?.gross ?? 0,
+      collectedPaymentsPaise: txs?.collected ?? 0,
+      refundsPaise: txs?.refunds ?? 0,
+      platformCommissionPaise: txs?.commission ?? 0,
+      labLiabilitiesPaise: settlements?.liabilities ?? 0,
+      completedPayoutsPaise: settlements?.payouts ?? 0,
     });
   } catch (err) {
     next(err);
