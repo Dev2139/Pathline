@@ -57,6 +57,7 @@ import {
 import { agentClinicalRouter } from './agentClinical.routes.js';
 import { agentRegisterOrderRouter } from './agentRegisterOrder.routes.js';
 import { agentErpMetaRouter } from './agentErpMeta.routes.js';
+import { VerificationProofModel } from '../../models/VerificationProof.js';
 
 export const agentRouter: RouterType = Router();
 
@@ -893,6 +894,12 @@ agentRouter.post('/assignments/:id/verify-proof', async (req, res, next) => {
       verifiedAt,
     );
     await booking.save();
+    await VerificationProofModel.create({
+      bookingId: booking._id,
+      agentId: booking.assignedAgentId,
+      proofType: body.proofType,
+      dataUrl: body.dataUrl,
+    });
 
     await recordAuditLog(req, {
       action:

@@ -40,6 +40,8 @@ vi.mock('../src/services/cashfreeService.js', async (original) => ({
   }),
 }));
 
+import { VerificationProofModel } from '../src/models/VerificationProof.js';
+
 describe.runIf(process.env.PATHLINE_TEST_MONGO)(
   'Paid checkout',
   () => {
@@ -269,6 +271,22 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
     it('refuses a payment created by another customer', async () => {
       const response = await pay('ORDER-OTHER', [item(test)], String(new mongoose.Types.ObjectId()));
       expect(response.status, JSON.stringify(response.body)).toBe(403);
+    });
+
+    it('keeps the proof an agent submits instead of the patient OTP', async () => {
+      const booking = await BookingModel.findOne().orFail();
+      await BookingModel.collection.updateOne(
+        { _id: booking._id },
+        { $set: { status: 'AGENT_ARRIVED', assignedAgentId: agent } },
+      );
+      const dataUrl = 'data:image/png;base64,' + 'A'.repeat(80);
+      const response = await post(collector, `agent/assignments/${booking._id}/verify-proof`, {
+        proofType: 'PHOTO',
+        dataUrl,
+      });
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      expect(await VerificationProofModel.findOne({ bookingId: booking._id }).lean())
+        .toMatchObject({ proofType: 'PHOTO', dataUrl });
     });
   },
 );
