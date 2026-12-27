@@ -266,6 +266,15 @@ export function createSuperAdminApi(opts: { client: HttpClientLike; adminApi: Ad
       '/super-admin/settings/admin-discount-limit',
       { maxDiscountPercent },
     ),
+  getCollectionFeePolicy: () =>
+    opts.client.get<{ freeThresholdPaise: number; feePaise: number; updatedAt?: string | null }>(
+      '/super-admin/settings/collection-fee',
+    ),
+  setCollectionFeePolicy: (payload: { freeThresholdPaise: number; feePaise: number }) =>
+    opts.client.patch<{ freeThresholdPaise: number; feePaise: number; updatedAt?: string | null }>(
+      '/super-admin/settings/collection-fee',
+      payload,
+    ),
   updateSettings: (
     settings: Array<{ key: string; category?: string; value: string; description?: string }>,
   ) => opts.client.patch('/super-admin/settings', { settings }),

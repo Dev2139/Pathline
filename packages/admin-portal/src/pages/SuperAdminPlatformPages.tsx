@@ -331,6 +331,36 @@ export const SuperAdminPlatformSettingsPage: React.FC = () => {
     queryKey: ['sa', 'admin-discount-limit'],
     queryFn: superAdminApi.getAdminDiscountLimit,
   });
+  const { data: collectionFee } = useQuery({
+    queryKey: ['sa', 'collection-fee-policy'],
+    queryFn: superAdminApi.getCollectionFeePolicy,
+  });
+  const [feeThresholdInrInput, setFeeThresholdInrInput] = useState('');
+  const [feeChargeInrInput, setFeeChargeInrInput] = useState('');
+  const effectiveFeeThreshold =
+    feeThresholdInrInput !== ''
+      ? feeThresholdInrInput
+      : String(Math.round((collectionFee?.freeThresholdPaise ?? 99900) / 100));
+  const effectiveFeeCharge =
+    feeChargeInrInput !== ''
+      ? feeChargeInrInput
+      : String(Math.round((collectionFee?.feePaise ?? 20000) / 100));
+
+  const collectionFeeMut = useMutation({
+    mutationFn: (payload: { freeThresholdPaise: number; feePaise: number }) =>
+      superAdminApi.setCollectionFeePolicy(payload),
+    onSuccess: (res) => {
+      toast.success(
+        `Home collection fee updated: ₹${Math.round(res.feePaise / 100)} below ₹${Math.round(res.freeThresholdPaise / 100)} (FREE at/above).`,
+      );
+      setFeeThresholdInrInput(String(Math.round(res.freeThresholdPaise / 100)));
+      setFeeChargeInrInput(String(Math.round(res.feePaise / 100)));
+      void qc.invalidateQueries({ queryKey: ['sa', 'collection-fee-policy'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'collection-fee-policy'] });
+    },
+    onError: (err) =>
+      toast.error(err instanceof Error ? err.message : 'Unable to update collection fee policy'),
+  });
   const [discountLimitInput, setDiscountLimitInput] = useState<string>('');
   const effectiveDiscountInput =
     discountLimitInput !== '' ? discountLimitInput : String(discountLimit?.maxDiscountPercent ?? 20);
@@ -397,6 +427,69 @@ export const SuperAdminPlatformSettingsPage: React.FC = () => {
           Centralized operational policies, SLAs, commercial splits, notifications & feature flags.
         </p>
       </div>
+
+      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-[#111827]">Home Collection Fee Policy</h2>
+            <p className="mt-0.5 text-xs text-[#667085]">
+              Orders below the minimum amount are charged the home sample collection fee. Orders at
+              or above the threshold get <strong>FREE</strong> home collection.
+            </p>
+          </div>
+          <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#047857]">
+            ₹{Math.round((collectionFee?.feePaise ?? 20000) / 100)} below ₹
+            {Math.round((collectionFee?.freeThresholdPaise ?? 99900) / 100)}
+          </span>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const threshold = Number(effectiveFeeThreshold);
+            const fee = Number(effectiveFeeCharge);
+            if (!Number.isFinite(threshold) || threshold < 0 || !Number.isFinite(fee) || fee < 0) {
+              toast.error('Enter valid non-negative rupee amounts.');
+              return;
+            }
+            collectionFeeMut.mutate({
+              freeThresholdPaise: Math.round(threshold * 100),
+              feePaise: Math.round(fee * 100),
+            });
+          }}
+          className="mt-4 flex flex-wrap items-end gap-3"
+        >
+          <label className="text-xs font-semibold text-[#344054]">
+            Free Collection Threshold (₹)
+            <input
+              type="number"
+              min={0}
+              step="1"
+              value={effectiveFeeThreshold}
+              onChange={(e) => setFeeThresholdInrInput(e.target.value)}
+              className="mt-1 block h-10 w-44 rounded-xl border border-[#E5E7EB] px-3 text-sm font-bold text-[#111827] outline-none focus:border-[#22C55E]"
+            />
+          </label>
+          <label className="text-xs font-semibold text-[#344054]">
+            Collection Fee Below Threshold (₹)
+            <input
+              type="number"
+              min={0}
+              step="1"
+              value={effectiveFeeCharge}
+              onChange={(e) => setFeeChargeInrInput(e.target.value)}
+              className="mt-1 block h-10 w-44 rounded-xl border border-[#E5E7EB] px-3 text-sm font-bold text-[#111827] outline-none focus:border-[#22C55E]"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={collectionFeeMut.isPending}
+            className="inline-flex h-10 items-center rounded-xl bg-[#22C55E] px-5 text-xs font-extrabold text-white transition hover:bg-[#16A34A] disabled:opacity-50"
+          >
+            {collectionFeeMut.isPending ? 'Saving...' : 'Save Collection Fee'}
+          </button>
+        </form>
+      </section>
 
       <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">

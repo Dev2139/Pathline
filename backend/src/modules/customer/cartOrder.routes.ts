@@ -30,6 +30,10 @@ import { NotificationEventHandler } from '../../services/sms/NotificationEventHa
 import { routeCollection, notifyCollectionTeam } from '../../services/dedicatedCollection.js';
 import { fetchCashfreeOrderStatus, getCashfreeConfig } from '../../services/cashfreeService.js';
 import { isUniversalCatalogEnabled } from '../../services/catalogAvailabilityService.js';
+import {
+  computeHomeCollectionFeePaise,
+  getHomeCollectionFeePolicy,
+} from '../../services/collectionFeeService.js';
 import { sendSuccess } from '../../utils/response.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { resolvePackageOffering } from '../../utils/catalogHelpers.js';
@@ -417,8 +421,13 @@ async function evaluateCartServerSide(
   const allHome = evaluatedItems.every((i) => i.collectionMethod === 'HOME');
   const allLab = evaluatedItems.every((i) => i.collectionMethod === 'LAB_VISIT');
   const hasFasting = evaluatedItems.some((i) => i.fastingRequired);
-  const collectionChargesPaise =
-    allLab || evaluatedItems.length === 0 ? 0 : (await mappedHomeFee(location?.pincode))??maxCollectionChargePaise;
+  const feePolicy = await getHomeCollectionFeePolicy();
+  const netSubtotalForFee = Math.max(0, subtotalPaise - couponDiscountPaise);
+  const collectionChargesPaise = computeHomeCollectionFeePaise(
+    netSubtotalForFee,
+    allLab || evaluatedItems.length === 0,
+    feePolicy,
+  );
   const taxPaise = 0; // Diagnostic laboratory services exempt in India
   const totalPayablePaise = Math.max(
     0,
@@ -441,6 +450,8 @@ async function evaluateCartServerSide(
       groupDiscountPaise,
       couponDiscountPaise,
       collectionChargesPaise,
+      freeCollectionThresholdPaise: feePolicy.freeThresholdPaise,
+      collectionFeePolicyPaise: feePolicy.feePaise,
       taxPaise,
       totalPayablePaise,
       couponCode: couponDiscountPaise > 0 ? normalizedCoupon : undefined,

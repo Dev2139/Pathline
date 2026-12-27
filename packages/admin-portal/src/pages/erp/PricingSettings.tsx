@@ -460,7 +460,106 @@ export function PricingSettings() {
         Internal platform fees await settlement approval. Verify proposed gateway rates against the
         provider contract. Only mapped home fees change future checkout totals.
       </p>
+      <AdminCollectionFeePolicyCard />
       {editing && <RuleEditor rule={editing} close={() => set(undefined)} />}
     </div>
+  );
+}
+
+function AdminCollectionFeePolicyCard() {
+  const { adminApi, hasPermission } = useAdminPortal();
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['admin', 'collection-fee-policy'],
+    queryFn: () => adminApi.getCollectionFeePolicy(),
+  });
+  const [thresholdInr, setThresholdInr] = useState('');
+  const [feeInr, setFeeInr] = useState('');
+  const effectiveThreshold =
+    thresholdInr !== '' ? thresholdInr : String(Math.round((data?.freeThresholdPaise ?? 99900) / 100));
+  const effectiveFee =
+    feeInr !== '' ? feeInr : String(Math.round((data?.feePaise ?? 20000) / 100));
+
+  const saveMut = useMutation({
+    mutationFn: (payload: { freeThresholdPaise: number; feePaise: number }) =>
+      adminApi.setCollectionFeePolicy(payload),
+    onSuccess: (res) => {
+      toast.success(
+        `Collection fee saved: ₹${Math.round(res.feePaise / 100)} below ₹${Math.round(res.freeThresholdPaise / 100)} (FREE at/above).`,
+      );
+      setThresholdInr(String(Math.round(res.freeThresholdPaise / 100)));
+      setFeeInr(String(Math.round(res.feePaise / 100)));
+      void qc.invalidateQueries({ queryKey: ['admin', 'collection-fee-policy'] });
+      void qc.invalidateQueries({ queryKey: ['sa', 'collection-fee-policy'] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Unable to save policy'),
+  });
+
+  return (
+    <section className={card}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">Home Collection Fee Policy</h2>
+          <p className="text-xs text-slate-600">
+            Charge a collection fee when the order total is below the minimum threshold. Orders at
+            or above the threshold get <strong>FREE</strong> home collection.
+          </p>
+        </div>
+        <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+          ₹{Math.round((data?.feePaise ?? 20000) / 100)} below ₹
+          {Math.round((data?.freeThresholdPaise ?? 99900) / 100)}
+        </span>
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const t = Number(effectiveThreshold);
+          const f = Number(effectiveFee);
+          if (!Number.isFinite(t) || t < 0 || !Number.isFinite(f) || f < 0) {
+            toast.error('Enter valid non-negative rupee amounts.');
+            return;
+          }
+          saveMut.mutate({
+            freeThresholdPaise: Math.round(t * 100),
+            feePaise: Math.round(f * 100),
+          });
+        }}
+        className="flex flex-wrap items-end gap-3"
+      >
+        <label className="text-xs font-semibold text-slate-700">
+          Free Collection Threshold (₹)
+          <input
+            type="number"
+            min={0}
+            step="1"
+            disabled={!hasPermission('bookings.manage')}
+            value={effectiveThreshold}
+            onChange={(e) => setThresholdInr(e.target.value)}
+            className="mt-1 block h-10 w-44 rounded-lg border border-slate-300 px-3 text-sm font-bold text-slate-900"
+          />
+        </label>
+        <label className="text-xs font-semibold text-slate-700">
+          Collection Fee Below Threshold (₹)
+          <input
+            type="number"
+            min={0}
+            step="1"
+            disabled={!hasPermission('bookings.manage')}
+            value={effectiveFee}
+            onChange={(e) => setFeeInr(e.target.value)}
+            className="mt-1 block h-10 w-44 rounded-lg border border-slate-300 px-3 text-sm font-bold text-slate-900"
+          />
+        </label>
+        {hasPermission('bookings.manage') ? (
+          <button
+            type="submit"
+            disabled={saveMut.isPending}
+            className="inline-flex h-10 items-center rounded-lg bg-[#22C55E] px-5 text-xs font-bold text-white hover:bg-[#16A34A] disabled:opacity-50"
+          >
+            {saveMut.isPending ? 'Saving...' : 'Save Collection Fee'}
+          </button>
+        ) : null}
+      </form>
+    </section>
   );
 }

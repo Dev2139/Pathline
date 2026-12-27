@@ -7,6 +7,10 @@ import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { PlatformSettingModel } from '../../models/Governance.js';
+import {
+  getHomeCollectionFeePolicy,
+  setHomeCollectionFeePolicy,
+} from '../../services/collectionFeeService.js';
 import { canTransitionBookingState, type BookingState } from '@pathline/shared-types';
 import {
   authenticatePortal,
@@ -631,6 +635,36 @@ adminRouter.get('/settings/admin-discount-limit', requirePermission('bookings.ma
     const raw = setting ? Number(setting.value) : 20;
     const maxDiscountPercent = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 20;
     sendSuccess(req, res, { maxDiscountPercent });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/settings/collection-fee', requirePermission('bookings.read'), async (req, res, next) => {
+  try {
+    const policy = await getHomeCollectionFeePolicy();
+    sendSuccess(req, res, policy);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/settings/collection-fee', requirePermission('bookings.manage'), async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        freeThresholdPaise: z.coerce.number().int().min(0).max(100_000_000),
+        feePaise: z.coerce.number().int().min(0).max(10_000_000),
+      })
+      .parse(req.body);
+    const updated = await setHomeCollectionFeePolicy(body);
+    await recordAuditLog(req, {
+      action: 'UPDATE_COLLECTION_FEE_POLICY',
+      resourceType: 'PlatformSetting',
+      resourceId: 'home_collection_fee',
+      summary: `Updated home collection fee: ₹${(updated.feePaise / 100).toFixed(0)} below ₹${(updated.freeThresholdPaise / 100).toFixed(0)} (free at/above)`,
+    });
+    sendSuccess(req, res, updated);
   } catch (err) {
     next(err);
   }

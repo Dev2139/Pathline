@@ -492,6 +492,15 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
   availableSlots:(laboratoryId:string,date:string,pincode:string)=>opts.client.get<Array<{startTime:string;endTime:string;isActive:boolean;capacity:number;bookedCount:number;reservedCount:number}>>('/admin/collection-slots?'+new URLSearchParams({laboratoryId,date,pincode})),
   getAdminDiscountLimit: () =>
     opts.client.get<{ maxDiscountPercent: number }>('/admin/settings/admin-discount-limit'),
+  getCollectionFeePolicy: () =>
+    opts.client.get<{ freeThresholdPaise: number; feePaise: number; updatedAt?: string | null }>(
+      '/admin/settings/collection-fee',
+    ),
+  setCollectionFeePolicy: (payload: { freeThresholdPaise: number; feePaise: number }) =>
+    opts.client.patch<{ freeThresholdPaise: number; feePaise: number; updatedAt?: string | null }>(
+      '/admin/settings/collection-fee',
+      payload,
+    ),
   createManualBooking: (payload: {
     submissionKey:string;sourceCallbackId?:string;receipt?:string;confirmed?:boolean;email?:string;
     customerName: string;

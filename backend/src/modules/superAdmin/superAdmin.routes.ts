@@ -1373,6 +1373,38 @@ superAdminRouter.patch('/settings/admin-discount-limit', requirePermission('sett
   }
 });
 
+superAdminRouter.get('/settings/collection-fee', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    const { getHomeCollectionFeePolicy } = await import('../../services/collectionFeeService.js');
+    const policy = await getHomeCollectionFeePolicy();
+    sendSuccess(req, res, policy);
+  } catch (err) {
+    next(err);
+  }
+});
+
+superAdminRouter.patch('/settings/collection-fee', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        freeThresholdPaise: z.coerce.number().int().min(0).max(100_000_000),
+        feePaise: z.coerce.number().int().min(0).max(10_000_000),
+      })
+      .parse(req.body);
+    const { setHomeCollectionFeePolicy } = await import('../../services/collectionFeeService.js');
+    const updated = await setHomeCollectionFeePolicy(body);
+    await recordAuditLog(req, {
+      action: 'UPDATE_COLLECTION_FEE_POLICY',
+      resourceType: 'PlatformSetting',
+      resourceId: 'home_collection_fee',
+      summary: `Updated home collection fee: ₹${(updated.feePaise / 100).toFixed(0)} below ₹${(updated.freeThresholdPaise / 100).toFixed(0)} (free at/above)`,
+    });
+    sendSuccess(req, res, updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
 superAdminRouter.get('/settings', requirePermission('settings.manage'), async (req, res, next) => {
   try {
     const settings = await PlatformSettingModel.find().sort({ category: 1, key: 1 }).lean();
