@@ -811,6 +811,7 @@ export function LaboratoryPartnerPage() {
                     </div>
 
                     <ServicePinSelector
+                      variant="laboratory"
                       selectedPincodes={selectedServicePincodes}
                       onChange={setSelectedServicePincodes}
                     />

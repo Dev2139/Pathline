@@ -16,14 +16,17 @@ import type { ServicePinOption } from './types';
 interface ServicePinSelectorProps {
   selectedPincodes: string[];
   error?: string;
+  variant?: 'collection' | 'laboratory';
   onChange: (nextPincodes: string[]) => void;
 }
 
 export function ServicePinSelector({
   selectedPincodes,
   error,
+  variant = 'collection',
   onChange,
 }: ServicePinSelectorProps) {
+  const isLab = variant === 'laboratory';
   const [searchQuery, setSearchQuery] = useState('');
   const [stateFilter, setStateFilter] = useState('ALL');
   const [allPins, setAllPins] = useState<ServicePinOption[]>([]);
@@ -109,10 +112,12 @@ export function ServicePinSelector({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-heading text-sm font-bold text-[#101828] sm:text-base">
-            Select Preferred Service PIN Codes
+            {isLab ? 'Select Serviceable PIN Codes (Optional)' : 'Select Preferred Service PIN Codes'}
           </h3>
           <p className="mt-0.5 text-xs text-[#667085]">
-            Choose as many serviceable PIN codes as you can cover for doorstep sample collection.
+            {isLab
+              ? 'Choose additional PIN codes where your laboratory can process samples and serve customers.'
+              : 'Choose as many serviceable PIN codes as you can cover for doorstep sample collection.'}
           </p>
         </div>
 
@@ -269,6 +274,7 @@ export function ServicePinSelector({
                   <ServicePinCard
                     key={pin.id}
                     pin={pin}
+                    hideLabNames={isLab}
                     selected={selectedPincodes.includes(pin.pincode)}
                     onToggle={handleToggle}
                   />
@@ -286,8 +292,9 @@ export function ServicePinSelector({
       <p className="mt-4 flex items-start gap-2 rounded-[10px] bg-white px-3.5 py-2.5 text-xs leading-relaxed text-[#475467] ring-1 ring-[#E5E7EB]">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#A16207]" aria-hidden="true" />
         <span>
-          Need to expand coverage to more areas later? You can request access for additional PIN
-          codes from your Technician Portal after account approval.
+          {isLab
+            ? 'Need to add more serviceable PIN codes later? Your assigned regional admin can update your laboratory coverage after onboarding approval.'
+            : 'Need to expand coverage to more areas later? You can request access for additional PIN codes from your Technician Portal after account approval.'}
         </span>
       </p>
     </div>

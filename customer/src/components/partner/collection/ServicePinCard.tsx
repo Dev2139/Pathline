@@ -4,16 +4,22 @@ import type { ServicePinOption } from './types';
 interface ServicePinCardProps {
   pin: ServicePinOption;
   selected: boolean;
+  hideLabNames?: boolean;
   onToggle: (pin: ServicePinOption) => void;
 }
+
+const LAB_NAME_PATTERN = /\b(labs?|laborator(y|ies)|diagnostics?|pathology|healthcare|clinic|hospital)\b/i;
 
 export function ServicePinCard({
   pin,
   selected,
+  hideLabNames = false,
   onToggle,
 }: ServicePinCardProps) {
   const unavailable = !pin.isActive || !pin.homeCollectionAvailable;
   const isDisabled = unavailable;
+  const cleanLocality =
+    hideLabNames && LAB_NAME_PATTERN.test(pin.locality || '') ? '' : pin.locality;
 
   return (
     <button
@@ -57,10 +63,12 @@ export function ServicePinCard({
           </span>
         </div>
 
-        <p className="mt-1 truncate text-xs font-medium text-[#344054]">
-          {pin.locality}
-        </p>
-        <p className="mt-0.5 truncate text-[11px] text-[#667085]">
+        {cleanLocality ? (
+          <p className="mt-1 truncate text-xs font-medium text-[#344054]">
+            {cleanLocality}
+          </p>
+        ) : null}
+        <p className={`${cleanLocality ? 'mt-0.5' : 'mt-1'} truncate text-[11px] text-[#667085]`}>
           {pin.cityName}, {pin.state}
         </p>
       </div>
