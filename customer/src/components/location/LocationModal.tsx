@@ -8,6 +8,7 @@ import { locationService } from '../../services/location.service';
 import { useLocationStore } from '../../stores/locationStore';
 import type { City, SelectedLocation, ServiceabilityResult } from '../../types/location.types';
 import { DetectLocationButton } from './DetectLocationButton';
+import { CityLandmarkIcon } from './CityLandmarkIcon';
 
 export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   open,
@@ -59,41 +60,53 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
   }, [open, onClose]);
 
   useEffect(() => {
-    const key = 'pathline-location-attempt-v1';
+    const key = 'pathline-auto-geo-prompted-v1';
+    let cancelled = false;
     const canDetect = () => {
       const state = useLocationStore.getState();
-      return !state.selectedLocation?.cityId && !state.modalOpen;
+      return !cancelled && !state.selectedLocation?.cityId;
     };
-    async function detect() {
-      if (!navigator.geolocation || !canDetect() || localStorage.getItem(key)) return;
-      const permission = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
-      if (!canDetect() || localStorage.getItem(key)) return;
-      localStorage.setItem(key, '1');
-      if (permission?.state === 'denied') return;
-      navigator.geolocation.getCurrentPosition(
-        ({ coords }) => {
-          if (!canDetect()) return;
-          void locationService
-            .reverseGeocode(coords.latitude, coords.longitude)
-            .then((result) => {
-              if (!canDetect() || !result.serviceable || !result.cityId) return;
-              setSelectedLocation({
-                cityId: result.cityId,
-                cityName: result.cityName,
-                state: result.state ?? '',
-                pincode: result.pincode,
-                serviceabilityStatus: 'available',
-              });
-              void queryClient.invalidateQueries({ queryKey: ['labs'] });
-              void queryClient.invalidateQueries({ queryKey: ['package-discovery'] });
-            })
-            .catch(() => undefined);
-        },
-        () => undefined,
-        { timeout: 8000, maximumAge: 60000 },
-      );
-    }
-    void detect().catch(() => undefined);
+
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        if (!navigator.geolocation || !canDetect() || localStorage.getItem(key)) return;
+        const permission = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
+        if (!canDetect() || localStorage.getItem(key)) return;
+        localStorage.setItem(key, '1');
+        if (permission?.state === 'denied') return;
+        navigator.geolocation.getCurrentPosition(
+          ({ coords }) => {
+            if (!canDetect()) return;
+            void locationService
+              .reverseGeocode(coords.latitude, coords.longitude)
+              .then((result) => {
+                if (!canDetect() || !result.cityName) return;
+                const cityId =
+                  result.cityId ??
+                  `city-${result.cityName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+                setSelectedLocation({
+                  cityId,
+                  cityName: result.cityName,
+                  state: result.state ?? '',
+                  pincode: result.pincode ?? '',
+                  serviceabilityStatus: 'available',
+                });
+                void queryClient.invalidateQueries({ queryKey: ['labs'] });
+                void queryClient.invalidateQueries({ queryKey: ['package-discovery'] });
+                toast.success(`Location detected: ${result.cityName}`);
+              })
+              .catch(() => undefined);
+          },
+          () => undefined,
+          { timeout: 10000, maximumAge: 60000 },
+        );
+      })().catch(() => undefined);
+    }, 600);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [queryClient, setSelectedLocation]);
 
   const selectCity = (city: City, override?: Partial<SelectedLocation>) => {
@@ -161,7 +174,7 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 6 }}
             transition={{ duration: 0.18 }}
-            className="relative z-10 flex max-h-[82vh] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-[#E8E3D7] bg-white shadow-2xl"
+            className="relative z-10 flex max-h-[84vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-[#E8E3D7] bg-white shadow-2xl"
           >
             {/* Compact Header */}
             <div className="flex items-center justify-between gap-3 border-b border-[#E4E7EC] px-5 py-3.5">
@@ -253,24 +266,48 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
                       <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
                         Popular Cities
                       </p>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                         {popularCities.map((city) => {
                           const active =
                             selectedLocation?.cityId === city.id ||
                             selectedLocation?.cityName?.toLowerCase() === city.name.toLowerCase();
+                          const iconKey = (city.landmarkIconKey || city.name || '')
+                            .trim()
+                            .toLowerCase()
+                            .replace(/\s+/g, '-');
                           return (
                             <button
                               key={city.id}
                               type="button"
                               onClick={() => selectCity(city)}
-                              className={`flex items-center justify-between gap-1.5 rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ${
+                              aria-pressed={active}
+                              title={city.landmarkName ? `${city.name} • ${city.landmarkName}` : city.name}
+                              className={`group relative flex h-[96px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-center transition-all duration-150 ${
                                 active
-                                  ? 'border-[#FDEC00] bg-[#FFF4C2] text-[#101828]'
-                                  : 'border-[#E4E7EC] bg-white text-[#344054] hover:border-[#FDEC00] hover:bg-[#FFFCF2]'
+                                  ? 'border-[#FDEC00] bg-[#FFF4C2] text-[#101828] shadow-sm ring-1 ring-[#FDEC00]'
+                                  : 'border-[#E4E7EC] bg-[#FFFCF5]/80 text-[#344054] hover:-translate-y-0.5 hover:border-[#FDEC00] hover:bg-[#FFF9E5]'
                               }`}
                             >
-                              <span className="truncate">{city.name}</span>
-                              {active ? <Check className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" /> : null}
+                              {active ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#FDEC00] text-[#101828]"
+                                >
+                                  <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                </span>
+                              ) : null}
+                              <CityLandmarkIcon
+                                iconKey={iconKey}
+                                selected={active}
+                                className="h-11 w-11 shrink-0 text-[#344054] transition-transform duration-150 group-hover:scale-105 group-hover:text-[#101828]"
+                              />
+                              <span
+                                className={`w-full truncate text-[12px] leading-tight ${
+                                  active ? 'font-extrabold text-[#101828]' : 'font-semibold text-[#344054]'
+                                }`}
+                              >
+                                {city.name}
+                              </span>
                             </button>
                           );
                         })}

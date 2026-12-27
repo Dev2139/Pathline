@@ -121,6 +121,17 @@ export const CityLandmarkIcon: React.FC<CityLandmarkIconProps> = ({
             <path d="M44 76V64a4 4 0 0 1 8 0v12" stroke={stroke} />
           </>
         );
+      case 'surat':
+        // Surat Diamond Pavilion & Tapi Suspension Bridge
+        return (
+          <>
+            <path d="M12 72c8-2 16 2 24 0s16 2 24 0 14 2 24 0" stroke={accent} />
+            <path d="M14 62h68" stroke={stroke} />
+            <path d="M32 42l16-16 16 16-16 18-16-18z" fill={accent} fillOpacity="0.22" stroke={stroke} />
+            <path d="M32 42h32M48 26l-6 16 6 18 6-18-6-16z" stroke={stroke} />
+            <path d="M16 62c8-8 12-10 16-12M80 62c-8-8-12-10-16-12" stroke={accent} />
+          </>
+        );
       case 'ahmedabad':
         return (
           <>
