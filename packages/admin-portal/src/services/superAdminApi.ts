@@ -106,23 +106,47 @@ export function createSuperAdminApi(opts: { client: HttpClientLike; adminApi: Ad
       Array<{
         _id: string;
         email: string;
+        phone?: string;
         fullName: string;
         role: string;
         portalScope: string;
         status: string;
         mfaEnabled: boolean;
+        assignedStates?: string[];
+        assignedCities?: string[];
+        permissions?: string[];
+        canGiveDiscount?: boolean;
+        maxDiscountPercent?: number;
       }>
     >('/super-admin/admins'),
   createAdmin: (payload: {
     email: string;
+    phone?: string;
     fullName: string;
     role: string;
     portalScope: 'admin' | 'super-admin';
     assignedStates?: string[];
     assignedCities?: string[];
+    permissions?: string[];
+    canGiveDiscount?: boolean;
+    maxDiscountPercent?: number;
     password?: string;
     sendInvite?: boolean;
   }) => opts.client.post('/super-admin/admins', payload),
+  updateAdmin: (
+    id: string,
+    payload: {
+      fullName?: string;
+      phone?: string;
+      role?: string;
+      assignedStates?: string[];
+      assignedCities?: string[];
+      permissions?: string[];
+      canGiveDiscount?: boolean;
+      maxDiscountPercent?: number;
+      password?: string;
+    },
+  ) => opts.client.patch(`/super-admin/admins/${id}`, payload),
   updateAdminStatus: (id: string, status: 'ACTIVE' | 'SUSPENDED') =>
     opts.client.patch(`/super-admin/admins/${id}/status`, { status }),
   revokeAdminSessions: (id: string) =>

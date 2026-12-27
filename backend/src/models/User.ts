@@ -24,6 +24,8 @@ export interface IUser extends Document {
   assignedAgentIds: mongoose.Types.ObjectId[];
   permissions: string[];
   assignedRegions: string[];
+  canGiveDiscount?: boolean;
+  maxDiscountPercent?: number;
   mfaEnabled: boolean;
   mfaSecret?: string;
   status: AccountStatus;
@@ -72,6 +74,8 @@ const userSchema = new Schema<IUser>(
     },
     permissions: { type: [String], default: [] },
     assignedRegions: { type: [String], default: [] },
+    canGiveDiscount: { type: Boolean, default: false },
+    maxDiscountPercent: { type: Number, min: 0, max: 100, default: 0 },
     mfaEnabled: { type: Boolean, default: false },
     mfaSecret: { type: String },
     status: {

@@ -304,6 +304,8 @@ superAdminRouter.post('/admins', requirePermission('admins.manage'), async (req,
         assignedLaboratoryIds: z.array(z.string()).default([]),
         assignedAgentIds: z.array(z.string()).default([]),
         permissions: z.array(z.string()).default([...(DEFAULT_ROLE_PERMISSIONS.ADMIN ?? [])]),
+        canGiveDiscount: z.boolean().default(false),
+        maxDiscountPercent: z.coerce.number().min(0).max(100).default(0),
         password: z.string().min(8).optional(),
         sendInvite: z.boolean().default(false),
       })
@@ -350,6 +352,8 @@ superAdminRouter.post('/admins', requirePermission('admins.manage'), async (req,
       assignedLaboratoryIds: labObjectIds,
       assignedAgentIds: agentObjectIds,
       permissions: body.permissions,
+      canGiveDiscount: body.canGiveDiscount,
+      maxDiscountPercent: body.canGiveDiscount ? body.maxDiscountPercent : 0,
       mfaEnabled: false,
       status: useInviteFlow ? 'INVITED' : 'ACTIVE',
     });
@@ -425,6 +429,7 @@ superAdminRouter.patch('/admins/:id', requirePermission('admins.manage'), async 
     const body = z
       .object({
         fullName: z.string().min(2).optional(),
+        phone: z.string().regex(/^[6-9]\d{9}$/).optional().or(z.literal('')),
         role: z.string().min(2).optional(),
         scopeType: z.enum(['GLOBAL', 'REGIONAL']).optional(),
         assignedStates: z.array(z.string()).optional(),
@@ -432,6 +437,9 @@ superAdminRouter.patch('/admins/:id', requirePermission('admins.manage'), async 
         assignedPincodes: z.array(z.string()).optional(),
         assignedRegions: z.array(z.string()).optional(),
         permissions: z.array(z.string()).optional(),
+        canGiveDiscount: z.boolean().optional(),
+        maxDiscountPercent: z.coerce.number().min(0).max(100).optional(),
+        password: z.string().min(8).optional(),
       })
       .parse(req.body);
 
@@ -443,7 +451,19 @@ superAdminRouter.patch('/admins/:id', requirePermission('admins.manage'), async 
       );
     }
 
-    const updated = await UserModel.findByIdAndUpdate(req.params.id, body, { new: true })
+    const updatePayload: Record<string, unknown> = { ...body };
+    delete updatePayload.password;
+    if (body.phone === '') {
+      delete updatePayload.phone;
+    }
+    if (body.canGiveDiscount === false) {
+      updatePayload.maxDiscountPercent = 0;
+    }
+    if (body.password) {
+      updatePayload.passwordHash = await argon2.hash(body.password);
+    }
+
+    const updated = await UserModel.findByIdAndUpdate(req.params.id, updatePayload, { new: true })
       .select('-passwordHash -mfaSecret')
       .lean();
     if (!updated) throw new AppError('Administrator not found', 404, 'NOT_FOUND');

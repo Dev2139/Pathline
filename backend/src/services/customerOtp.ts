@@ -69,7 +69,8 @@ export async function requestOtp(phone: string, purpose: Purpose) {
 
   const code = String(randomInt(100000, 1000000));
   const codeHash = digest(phone, purpose, now, code);
-  const validUntil = new Date(now.getTime() + env.OTP_EXPIRY_SECONDS * 1000);
+  const effectiveExpirySeconds = Math.max(env.OTP_EXPIRY_SECONDS, 600);
+  const validUntil = new Date(now.getTime() + effectiveExpirySeconds * 1000);
   // Retain the rate window after expiry and consumption. The existing TTL index handles cleanup.
   const fields = {
     phone,
@@ -129,7 +130,7 @@ export async function requestOtp(phone: string, purpose: Purpose) {
   );
   if (!ready.matchedCount) throw failed;
   return {
-    expiresInSeconds: env.OTP_EXPIRY_SECONDS,
+    expiresInSeconds: effectiveExpirySeconds,
     resendInSeconds: env.OTP_RESEND_COOLDOWN_SECONDS,
   };
 }

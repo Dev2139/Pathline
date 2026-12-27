@@ -183,7 +183,7 @@ const envSchema = z
       ),
     OTP_HASH_SECRET: z.string().min(32).optional(),
     OTP_LENGTH: z.coerce.number().int().min(4).max(8).default(6),
-    OTP_EXPIRY_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
+    OTP_EXPIRY_SECONDS: z.coerce.number().int().min(300).max(900).default(600),
     OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(10).max(900).default(60),
     OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
     OTP_MAX_RESENDS: z.coerce.number().int().min(1).max(10).default(3),

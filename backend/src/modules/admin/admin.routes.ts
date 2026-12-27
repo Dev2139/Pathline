@@ -643,10 +643,24 @@ const manualBookingSchema = z.object({
 
 adminRouter.get('/settings/admin-discount-limit', requirePermission('bookings.manage'), async (req, res, next) => {
   try {
+    if (req.principal?.role === 'SUPER_ADMIN' || req.principal?.portalScope === 'super-admin') {
+      sendSuccess(req, res, { canGiveDiscount: true, maxDiscountPercent: 100 });
+      return;
+    }
+    const adminUser = req.principal?.userId
+      ? await UserModel.findById(req.principal.userId).select('canGiveDiscount maxDiscountPercent').lean()
+      : null;
+    if (adminUser && typeof adminUser.canGiveDiscount === 'boolean') {
+      const cap = adminUser.canGiveDiscount
+        ? Math.min(100, Math.max(0, Number(adminUser.maxDiscountPercent ?? 0)))
+        : 0;
+      sendSuccess(req, res, { canGiveDiscount: adminUser.canGiveDiscount, maxDiscountPercent: cap });
+      return;
+    }
     const setting = await PlatformSettingModel.findOne({ key: 'admin_max_discount_percent' }).lean();
     const raw = setting ? Number(setting.value) : 20;
     const maxDiscountPercent = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 20;
-    sendSuccess(req, res, { maxDiscountPercent });
+    sendSuccess(req, res, { canGiveDiscount: maxDiscountPercent > 0, maxDiscountPercent });
   } catch (err) {
     next(err);
   }
@@ -770,9 +784,32 @@ adminRouter.post(
             'DISCOUNT_REMARK_REQUIRED',
           );
         }
-        const limitDoc = await PlatformSettingModel.findOne({ key: 'admin_max_discount_percent' }).lean();
-        const rawLimit = limitDoc ? Number(limitDoc.value) : 20;
-        const maxDiscountPercent = Number.isFinite(rawLimit) ? Math.min(100, Math.max(0, rawLimit)) : 20;
+        let maxDiscountPercent = 20;
+        let canGiveDiscount = true;
+        if (req.principal?.role === 'SUPER_ADMIN' || req.principal?.portalScope === 'super-admin') {
+          maxDiscountPercent = 100;
+        } else {
+          const adminUser = req.principal?.userId
+            ? await UserModel.findById(req.principal.userId).select('canGiveDiscount maxDiscountPercent').lean()
+            : null;
+          if (adminUser && typeof adminUser.canGiveDiscount === 'boolean') {
+            canGiveDiscount = adminUser.canGiveDiscount;
+            maxDiscountPercent = canGiveDiscount
+              ? Math.min(100, Math.max(0, Number(adminUser.maxDiscountPercent ?? 0)))
+              : 0;
+          } else {
+            const limitDoc = await PlatformSettingModel.findOne({ key: 'admin_max_discount_percent' }).lean();
+            const rawLimit = limitDoc ? Number(limitDoc.value) : 20;
+            maxDiscountPercent = Number.isFinite(rawLimit) ? Math.min(100, Math.max(0, rawLimit)) : 20;
+          }
+        }
+        if (!canGiveDiscount || maxDiscountPercent <= 0) {
+          throw new AppError(
+            'Your account is not permitted to apply manual discounts. Contact Super Admin.',
+            403,
+            'DISCOUNT_NOT_ALLOWED',
+          );
+        }
         if (discountPercent > maxDiscountPercent) {
           throw new AppError(
             `Additional discount cannot exceed ${maxDiscountPercent}% (maximum allowed by Super Admin).`,

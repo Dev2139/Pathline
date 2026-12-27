@@ -406,30 +406,37 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
     if (dob && dob.getTime() > Date.now()) {
       throw new AppError('Date of birth cannot be in the future.', 400, 'INVALID_DATE_OF_BIRTH');
     }
+    const normalizedEmail = body.email.trim().toLowerCase();
+    const normalizedPhone = normalizePhone(body.phone);
+
+    // Check duplicates BEFORE consuming the OTP so users don't lose a valid OTP on email/phone conflicts
+    const [existingByEmail, existingByPhone, customerByEmail, customerByPhone] = await Promise.all([
+      UserModel.exists({ email: normalizedEmail }),
+      UserModel.exists({ phone: normalizedPhone }),
+      CustomerAccountModel.exists({ email: normalizedEmail }),
+      CustomerAccountModel.exists({ phone: normalizedPhone }),
+    ]);
+    if (existingByEmail || customerByEmail) {
+      throw new AppError(
+        'This email address is already registered. Please use a different email or sign in.',
+        409,
+        'EMAIL_ALREADY_EXISTS',
+      );
+    }
+    if (existingByPhone || customerByPhone) {
+      throw new AppError(
+        'This mobile number is already registered. Please sign in instead.',
+        409,
+        'PHONE_ALREADY_EXISTS',
+      );
+    }
+
     if (body.code) {
       await limitOtpIp(req.ip, 'verify');
       await consumeOtp(body.phone, 'register', body.code);
     }
-    const normalizedEmail = body.email.toLowerCase();
-    const normalizedPhone = normalizePhone(body.phone);
-
-    const existingUser = await UserModel.findOne({
-      $or: [{ email: normalizedEmail }, { phone: normalizedPhone }],
-    });
-    if (existingUser) {
-      throw new AppError(
-        'Unable to register. Try signing in.',
-        409,
-        'ACCOUNT_ALREADY_EXISTS',
-      );
-    }
 
     const passwordHash = await argon2.hash(body.password);
-
-    const conflict = await CustomerAccountModel.exists({
-      $or: [{ phone: normalizedPhone }, { email: normalizedEmail }],
-    });
-    if (conflict) throw new AppError('Unable to register. Try signing in.', 409, 'ACCOUNT_ALREADY_EXISTS');
     const customer = await CustomerAccountModel.create({
         ...(body.code ? { phoneVerifiedAt: new Date() } : {}),
         phone: normalizedPhone,
@@ -1050,6 +1057,20 @@ const requestOtpSchema = z.object({
 authRouter.post(['/send-otp', '/resend-otp'], otpRateLimit, async (req, res, next) => {
   try {
     const { phone, purpose } = requestOtpSchema.parse(req.body);
+    if (purpose === 'register') {
+      const normalizedPhone = normalizePhone(phone);
+      const [existingUser, existingCustomer] = await Promise.all([
+        UserModel.exists({ phone: normalizedPhone }),
+        CustomerAccountModel.exists({ phone: normalizedPhone }),
+      ]);
+      if (existingUser || existingCustomer) {
+        throw new AppError(
+          'This mobile number is already registered. Please sign in instead.',
+          409,
+          'PHONE_ALREADY_EXISTS',
+        );
+      }
+    }
     await limitOtpIp(req.ip, 'send');
     sendSuccess(req, res, await requestOtp(phone, purpose));
   } catch (error) {
