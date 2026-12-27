@@ -419,6 +419,9 @@ export function LaboratoryPartnerPage() {
   return (
     <MainLayout>
       <div className="bg-white">
+        {/* Laboratory Collaboration Application Form (immediately visible like Collection Partner page) */}
+        <LaboratoryApplicationSection />
+
         {/* 2. Partnership Hero Banner */}
         <section className="border-b border-[#F3DC9A]/60 bg-white py-7 lg:py-7">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
@@ -942,9 +945,6 @@ export function LaboratoryPartnerPage() {
             </div>
           </div>
         </section>
-
-        {/* 13. Laboratory Application Form */}
-        <LaboratoryApplicationSection />
 
         {/* 14. Frequently Asked Questions */}
         <section className="border-t border-[#F3DC9A]/60 bg-white py-7 sm:py-8">
