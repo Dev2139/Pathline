@@ -39,6 +39,7 @@ import {
   findEligibleFranchiseLabs,
   isStateOperational,
 } from '../../utils/franchiseCatalogue.js';
+import { afterResponse } from '../../utils/afterResponse.js';
 
 export const cartOrderRouter: RouterType = Router();
 
@@ -1360,8 +1361,12 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       const firstBk = createdBookings.find(b => !b.dedicatedAgentUserId);
       for (const bk of createdBookings) {
         await notifyCollectionTeam(bk);
-        await NotificationEventHandler.onBookingConfirmed(bk._id).catch(() => undefined);
       }
+      await afterResponse(async () => {
+        for (const bk of createdBookings) {
+          await NotificationEventHandler.onBookingConfirmed(bk._id).catch(() => undefined);
+        }
+      });
       await dispatchNotification({
         recipientUserId: customer.userId??customer._id,
         recipientPortalScope: 'customer',

@@ -37,6 +37,7 @@ import { resolvePackageOffering } from '../../utils/catalogHelpers.js';
 import { emitSyncEvent } from '../../sockets/realtime.js';
 import { sendSuccess } from '../../utils/response.js';
 import { getAgentPrincipal } from './agentAuthContext.js';
+import { afterResponse } from '../../utils/afterResponse.js';
 
 export const agentRegisterOrderRouter: RouterType = Router();
 
@@ -889,19 +890,21 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
       }
     }
 
-    for (const bk of result.createdBookings) {
-      await NotificationEventHandler.onBookingConfirmed(bk._id).catch(() => undefined);
-      if (
-        (body.routingMode === 'SELF_COLLECT' || body.routingMode === 'SAMPLE_ONLY') &&
-        bk.assignedAgentId
-      ) {
-        await NotificationEventHandler.onPhleboAssigned({
-          bookingId: bk._id,
-          agentId: bk.assignedAgentId,
-          assignmentRevision: 'agent-register',
-        }).catch(() => undefined);
+    await afterResponse(async () => {
+      for (const bk of result.createdBookings) {
+        await NotificationEventHandler.onBookingConfirmed(bk._id).catch(() => undefined);
+        if (
+          (body.routingMode === 'SELF_COLLECT' || body.routingMode === 'SAMPLE_ONLY') &&
+          bk.assignedAgentId
+        ) {
+          await NotificationEventHandler.onPhleboAssigned({
+            bookingId: bk._id,
+            agentId: bk.assignedAgentId,
+            assignmentRevision: 'agent-register',
+          }).catch(() => undefined);
+        }
       }
-    }
+    });
 
     await recordAuditLog(req, {
       action: 'AGENT_REGISTER_ORDER',
