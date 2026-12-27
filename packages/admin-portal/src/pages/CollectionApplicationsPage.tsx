@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Building2,
   CheckCircle2,
   Clock,
   Eye,
@@ -20,6 +21,8 @@ import { useAdminPortal } from '../context/AdminPortalContext.js';
 import type {
   CollectionApplicationDetail,
   CollectionApplicationRecord,
+  PartnerApplicationRecord,
+  PartnerApplicationStatus,
 } from '../services/adminApi.js';
 
 const STATUS_OPTIONS = [
@@ -54,9 +57,24 @@ function statusTone(status: string): 'warning' | 'info' | 'success' | 'error' | 
   }
 }
 
+const LAB_STATUS_OPTIONS: Array<{ value: PartnerApplicationStatus | 'ALL'; label: string }> = [
+  { value: 'ALL', label: 'All Statuses' },
+  { value: 'SUBMITTED', label: 'Submitted' },
+  { value: 'UNDER_REVIEW', label: 'Under Review' },
+  { value: 'CONTACTED', label: 'Contacted' },
+  { value: 'DOCUMENTS_PENDING', label: 'Documents Pending' },
+  { value: 'VERIFICATION_IN_PROGRESS', label: 'Verification in Progress' },
+  { value: 'COMMERCIAL_DISCUSSION', label: 'Commercial Discussion' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'ONBOARDING_IN_PROGRESS', label: 'Onboarding in Progress' },
+  { value: 'ACTIVATED', label: 'Activated' },
+  { value: 'REJECTED', label: 'Rejected' },
+];
+
 export const CollectionApplicationsPage: React.FC = () => {
   const { adminApi } = useAdminPortal();
   const qc = useQueryClient();
+  const [activeTab, setActiveTab] = useState<'collection' | 'laboratory'>('collection');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [engagementFilter, setEngagementFilter] = useState('ALL');
@@ -171,23 +189,68 @@ export const CollectionApplicationsPage: React.FC = () => {
     [approvedPinsInput],
   );
 
+  const { data: labApplications = [] } = useQuery({
+    queryKey: ['admin', 'partner-applications'],
+    queryFn: () => adminApi.getPartnerApplications(),
+  });
+  const labRequestCount = labApplications.filter((a) => a.partnerType === 'LABORATORY_PARTNER').length;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-extrabold text-[#101828]">
-            Collection Partner Onboarding
+            Partner Onboarding &amp; Requests
           </h1>
           <p className="text-xs text-[#667085]">
-            Review phlebotomist applications, verify encrypted KYC credentials, assign approved PIN
-            coverage, and activate Technician Portal accounts.
+            Review collection partner KYC applications and laboratory collaboration requests routed
+            to your assigned state &amp; territory.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE68A] bg-[#FFF9E5] px-3 py-1 text-xs font-bold text-[#A16207]">
-          <UserCheck className="h-4 w-4" />
-          <span>{rows.length} Applications</span>
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE68A] bg-[#FFF9E5] px-3 py-1 text-xs font-bold text-[#A16207]">
+            <UserCheck className="h-4 w-4" />
+            <span>{rows.length} Agents</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-1 text-xs font-bold text-[#15803D]">
+            <Building2 className="h-4 w-4" />
+            <span>{labRequestCount} Labs</span>
+          </span>
+        </div>
       </div>
+
+      {/* Tab Switcher */}
+      <div className="flex flex-wrap gap-2 border-b border-[#E4E7EC] pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('collection')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+            activeTab === 'collection'
+              ? 'bg-[#047857] text-white shadow-sm'
+              : 'bg-white text-[#344054] border border-[#E4E7EC] hover:bg-[#F8FAFC]'
+          }`}
+        >
+          <UserCheck className="h-4 w-4" />
+          Collection Agent Requests ({rows.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('laboratory')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+            activeTab === 'laboratory'
+              ? 'bg-[#047857] text-white shadow-sm'
+              : 'bg-white text-[#344054] border border-[#E4E7EC] hover:bg-[#F8FAFC]'
+          }`}
+        >
+          <Building2 className="h-4 w-4" />
+          Lab Collaboration Requests ({labRequestCount})
+        </button>
+      </div>
+
+      {activeTab === 'laboratory' ? (
+        <LabCollaborationRequestsPanel />
+      ) : (
+      <>
 
       {/* Filters */}
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E4E7EC] bg-white p-4 sm:grid-cols-2 lg:grid-cols-12">
@@ -717,6 +780,173 @@ export const CollectionApplicationsPage: React.FC = () => {
           </div>
         </div>
       ) : null}
+      </>
+      )}
+    </div>
+  );
+};
+
+const LabCollaborationRequestsPanel: React.FC = () => {
+  const { adminApi } = useAdminPortal();
+  const qc = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<PartnerApplicationStatus | 'ALL'>('ALL');
+
+  const { data: allApps = [], isLoading } = useQuery({
+    queryKey: ['admin', 'partner-applications'],
+    queryFn: () => adminApi.getPartnerApplications(),
+  });
+
+  const labApps = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allApps.filter((app: PartnerApplicationRecord) => {
+      if (app.partnerType !== 'LABORATORY_PARTNER') return false;
+      if (statusFilter !== 'ALL' && app.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        (app.organizationName ?? '').toLowerCase().includes(q) ||
+        app.applicantName.toLowerCase().includes(q) ||
+        app.applicationCode.toLowerCase().includes(q) ||
+        app.city.toLowerCase().includes(q) ||
+        app.state.toLowerCase().includes(q) ||
+        (app.primaryPincode ?? '').includes(q) ||
+        app.phone.includes(q)
+      );
+    });
+  }, [allApps, search, statusFilter]);
+
+  const statusMut = useMutation({
+    mutationFn: (payload: { id: string; status: PartnerApplicationStatus }) =>
+      adminApi.updatePartnerApplicationStatus(payload.id, { status: payload.status }),
+    onSuccess: (updated) => {
+      toast.success(`Updated ${updated.applicationCode} to ${updated.status.replace(/_/g, ' ')}`);
+      void qc.invalidateQueries({ queryKey: ['admin', 'partner-applications'] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : 'Unable to update lab request status.');
+    },
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E4E7EC] bg-white p-4 sm:grid-cols-12">
+        <div className="relative sm:col-span-8">
+          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#667085]" />
+          <input
+            type="search"
+            placeholder="Search lab name, contact, code, city, state, or PIN..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-10 w-full rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] pl-9 pr-3 text-xs text-[#101828] focus:border-[#FFCC00] focus:bg-white focus:outline-none"
+          />
+        </div>
+        <div className="sm:col-span-4">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as PartnerApplicationStatus | 'ALL')}
+            aria-label="Filter lab requests by status"
+            className="h-10 w-full rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#101828]"
+          >
+            {LAB_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center rounded-xl border border-[#E4E7EC] bg-white py-12 text-xs text-[#667085]">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading laboratory collaboration requests...
+        </div>
+      ) : labApps.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-[#E4E7EC] bg-white p-10 text-center text-xs text-[#667085]">
+          No laboratory collaboration requests found for your assigned region.
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-[#E4E7EC] bg-white shadow-sm">
+          <table className="min-w-[820px] w-full text-left text-xs">
+            <thead className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#475467]">
+              <tr>
+                <th className="px-4 py-3 whitespace-nowrap">Ref &amp; Laboratory</th>
+                <th className="px-4 py-3 whitespace-nowrap">Contact Person</th>
+                <th className="px-4 py-3 whitespace-nowrap">Location &amp; PIN</th>
+                <th className="px-4 py-3 whitespace-nowrap">Accreditation</th>
+                <th className="px-4 py-3 whitespace-nowrap">Status</th>
+                <th className="px-4 py-3 whitespace-nowrap">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F2F4F7]">
+              {labApps.map((app) => (
+                <tr key={app._id} className="hover:bg-[#FFFCF2]/60">
+                  <td className="px-4 py-3">
+                    <p className="font-bold text-[#101828] whitespace-nowrap">
+                      {app.organizationName || 'Unnamed Laboratory'}
+                    </p>
+                    <p className="text-[11px] text-[#667085] whitespace-nowrap">
+                      {app.applicationCode} {app.laboratoryType ? `• ${app.laboratoryType}` : ''}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="font-semibold text-[#101828] whitespace-nowrap">
+                      {app.applicantName}
+                    </p>
+                    <p className="text-[11px] text-[#667085] whitespace-nowrap">
+                      {app.phone} • {app.email}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="flex items-center gap-1 font-semibold text-[#101828] whitespace-nowrap">
+                      <MapPin className="h-3.5 w-3.5 text-[#047857]" />
+                      {app.city}, {app.state}
+                    </p>
+                    <p className="text-[11px] text-[#667085] whitespace-nowrap">
+                      PIN: {app.primaryPincode || app.pincodes[0] || '—'}
+                      {app.pincodes.length > 1 ? ` (+${app.pincodes.length - 1} more)` : ''}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <p className="font-medium text-[#344054]">
+                      {app.accreditationStatus || '—'}
+                    </p>
+                    {app.branchCount ? (
+                      <p className="text-[11px] text-[#667085]">
+                        {app.branchCount} Branch{app.branchCount > 1 ? 'es' : ''}
+                      </p>
+                    ) : null}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <EnterpriseBadge tone={statusTone(app.status)}>
+                      {app.status.replace(/_/g, ' ')}
+                    </EnterpriseBadge>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <select
+                      aria-label={`Update status for ${app.applicationCode}`}
+                      value={app.status}
+                      disabled={statusMut.isPending}
+                      onChange={(e) =>
+                        statusMut.mutate({
+                          id: app._id,
+                          status: e.target.value as PartnerApplicationStatus,
+                        })
+                      }
+                      className="h-8 rounded-lg border border-[#D0D5DD] bg-white px-2 text-[11px] font-semibold text-[#101828] focus:border-[#047857] focus:outline-none"
+                    >
+                      {LAB_STATUS_OPTIONS.filter((o) => o.value !== 'ALL').map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };

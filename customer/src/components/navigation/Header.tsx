@@ -41,9 +41,14 @@ const PARTNER_LINKS = [
     hint: 'Join our sample collection network',
   },
   {
+    to: '/partner/laboratory',
+    label: 'Laboratory Partner',
+    hint: 'Collaborate with Pathline Diagnostic Lab',
+  },
+  {
     to: '/partner-with-us',
     label: 'Partnership Overview',
-    hint: 'Franchise & collection opportunities',
+    hint: 'Laboratory & collection opportunities',
   },
 ];
 

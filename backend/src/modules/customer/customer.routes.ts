@@ -1667,11 +1667,17 @@ customerRouter.post('/partner-applications', async (req, res, next) => {
       })
       .parse(req.body);
 
-    if (body.partnerType === 'LABORATORY_PARTNER') {
+    const validPincodes = Array.from(
+      new Set([
+        ...(body.primaryPincode ? [body.primaryPincode] : []),
+        ...body.pincodes.filter((p) => /^[1-9][0-9]{5}$/.test(p)),
+      ]),
+    );
+    if (!body.state.trim() || !body.city.trim() || validPincodes.length === 0) {
       throw new AppError(
-        'Public independent laboratory registration is disabled. PATHLINE operates as a centrally managed franchise diagnostic network.',
-        410,
-        'MARKETPLACE_ONBOARDING_DISABLED',
+        'Location (state, city, and at least one valid 6-digit PIN code) is required so your request can be routed to the assigned regional admin.',
+        400,
+        'LOCATION_REQUIRED',
       );
     }
 

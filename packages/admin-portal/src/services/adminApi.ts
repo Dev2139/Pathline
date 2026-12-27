@@ -830,6 +830,16 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
       `/admin/collection-applications?${qs.toString()}`,
     );
   },
+  getPartnerApplications: () =>
+    opts.client.get<PartnerApplicationRecord[]>('/admin/partner-applications'),
+  updatePartnerApplicationStatus: (
+    id: string,
+    payload: { status: PartnerApplicationStatus },
+  ) =>
+    opts.client.patch<PartnerApplicationRecord>(
+      `/admin/partner-applications/${encodeURIComponent(id)}/status`,
+      payload,
+    ),
   getCollectionApplicationById: (id: string) =>
     opts.client.get<CollectionApplicationDetail>(`/admin/collection-applications/${id}`),
   verifyCollectionDocument: (
@@ -1407,6 +1417,44 @@ export interface StateSettlementRecord {
 export interface PaginatedBookingsResponse {
   items: BookingRecord[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
+}
+
+export type PartnerApplicationStatus =
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'CONTACTED'
+  | 'DOCUMENTS_PENDING'
+  | 'VERIFICATION_IN_PROGRESS'
+  | 'COMMERCIAL_DISCUSSION'
+  | 'APPROVED'
+  | 'ONBOARDING_IN_PROGRESS'
+  | 'ACTIVATED'
+  | 'REJECTED'
+  | 'WITHDRAWN';
+
+export interface PartnerApplicationRecord {
+  _id: string;
+  applicationCode: string;
+  partnerType: 'COLLECTION_PARTNER' | 'LABORATORY_PARTNER';
+  applicantName: string;
+  designation?: string;
+  organizationName?: string;
+  laboratoryType?: string;
+  branchCount?: number;
+  phone: string;
+  alternatePhone?: string;
+  email: string;
+  state: string;
+  city: string;
+  primaryPincode?: string;
+  laboratoryAddress?: string;
+  pincodes: string[];
+  accreditationStatus?: string;
+  testingCategories?: string[];
+  dailyTestingCapacity?: number;
+  additionalInformation?: string;
+  status: PartnerApplicationStatus;
+  createdAt: string;
 }
 
 export interface CollectionApplicationDocSummary {

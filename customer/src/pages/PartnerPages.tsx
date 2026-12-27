@@ -26,13 +26,13 @@ export const PartnerOverviewPage: React.FC = () => {
             <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
               <Building2 className="h-6 w-6" />
             </span>
-            <h2 className="mt-4 text-xl font-bold text-[#101828]">Franchise Network Enquiries</h2>
+            <h2 className="mt-4 text-xl font-bold text-[#101828]">Collaborate as a Laboratory</h2>
             <p className="mt-2 text-sm text-[#667085]">
-              Public third-party laboratory marketplace onboarding is closed. All PATHLINE centers
-              operate under centralized franchise governance and unified test pricing.
+              Diagnostic laboratories can apply to collaborate with Pathline Diagnostic Lab.
+              Select your state, city, and PIN code so your request is routed to your regional admin.
             </p>
-            <YellowButton className="mt-6" onClick={() => navigate('/contact')}>
-              Contact Corporate Team
+            <YellowButton className="mt-6" onClick={() => navigate('/partner/laboratory')}>
+              Apply as Laboratory Partner
             </YellowButton>
           </div>
 
