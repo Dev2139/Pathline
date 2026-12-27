@@ -112,7 +112,16 @@ export const Footer: React.FC = () => {
                   Registered Office
                 </p>
                 <p className="mt-1 leading-relaxed">
-                  Doon Tent House Building, Near Sushila Tiwari Hospital, Dahariya, Haldwani, Uttarakhand – 263139, India.
+                  RU-1459/2, Doon Tent House, Near Dr. Sushila Tiwari Hospital, Rampur Road, Haldwani, (Nainital) U.K.
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3">
+                <p className="flex items-center gap-1.5 font-bold text-[#9A6B12]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#047857]" />
+                  Empanelled With
+                </p>
+                <p className="mt-1 font-semibold leading-relaxed text-[#101828]">
+                  ESIS, CGHS &amp; Uttarakhand Government Panel and Other Government Organizations.
                 </p>
               </div>
               <div className="rounded-xl border border-[#E4E7EC] bg-white/80 p-3">

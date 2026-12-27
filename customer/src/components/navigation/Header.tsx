@@ -16,6 +16,7 @@ import {
   Menu,
   Package,
   Phone,
+  ShieldCheck,
   User,
   X,
 } from 'lucide-react';
@@ -234,18 +235,29 @@ export const Header: React.FC = () => {
             </div>
           </div>
 
-          {supportContact.telHref ? (
-            <a
-              href={supportContact.telHref}
-              aria-label={`Call support ${supportContact.phone}`}
-              className="ml-auto flex shrink-0 items-center gap-2 text-[#101828] lg:ml-0"
+          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+            {/* NABL Accredited trust badge */}
+            <div
+              title="NABL Accredited Diagnostic Standards"
+              className="hidden items-center gap-1 rounded-lg border border-[#1E3A8A]/20 bg-[#EFF6FF] px-2 py-1 text-[10px] font-extrabold tracking-wide text-[#1E3A8A] sm:inline-flex"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white">
-                <Phone className="h-4 w-4" />
-              </span>
-              <span className="hidden text-sm font-bold xl:inline">{supportContact.phone}</span>
-            </a>
-          ) : null}
+              <ShieldCheck className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              <span>NABL</span>
+            </div>
+
+            {supportContact.telHref ? (
+              <a
+                href={supportContact.telHref}
+                aria-label={`Call support ${supportContact.phone}`}
+                className="flex shrink-0 items-center gap-2 text-[#101828]"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FDEC00] text-[#101828] shadow-sm transition hover:bg-[#F5E000]">
+                  <Phone className="h-4 w-4 text-[#101828]" />
+                </span>
+                <span className="hidden text-sm font-bold xl:inline">{supportContact.phone}</span>
+              </a>
+            ) : null}
+          </div>
 
           {isAuthenticated && user ? (
             <div ref={profileMenuRef} className="relative">

@@ -86,10 +86,14 @@ export const LabsPage: React.FC = () => {
     q: debouncedQuery || undefined,
   });
 
+  const cleanAreaName = (raw?: string): string =>
+    (raw ?? '').replace(/\s+main\s+branch\b/gi, '').trim();
+
   const availableAreas = useMemo(() => {
     const set = new Set<string>();
     labs.forEach((l) => {
-      if (l.branchArea) set.add(l.branchArea);
+      const cleaned = cleanAreaName(l.branchArea);
+      if (cleaned) set.add(cleaned);
     });
     const list = Array.from(set).sort();
     const q = areaSearch.trim().toLowerCase();
@@ -100,7 +104,7 @@ export const LabsPage: React.FC = () => {
 
   const filteredLabs = useMemo(() => {
     const base = labs.filter((lab) => {
-      if (selectedAreas.length > 0 && !selectedAreas.includes(lab.branchArea)) return false;
+      if (selectedAreas.length > 0 && !selectedAreas.includes(cleanAreaName(lab.branchArea))) return false;
       if (onlyHomeCollection && !lab.homeCollection) return false;
       if (onlyOpenNow && !isLabOpenNow(lab.operatingHours)) return false;
       if (onlyNabl && !lab.accreditations.some((a) => a.toUpperCase().includes('NABL'))) return false;

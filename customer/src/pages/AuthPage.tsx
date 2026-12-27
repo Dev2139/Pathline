@@ -1,5 +1,5 @@
 import {SiteStrip} from '../features/admin/Published';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, Phone, ShieldCheck, User } from 'lucide-react';
 import { toast } from 'sonner';
@@ -53,6 +53,22 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [dateOfBirth, setDateOfBirth] = useState(''); // Displayed in DD/MM/YYYY format
+
+  const computedAge = useMemo(() => {
+    const match = dateOfBirth.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!match) return null;
+    const dd = Number(match[1]);
+    const mm = Number(match[2]);
+    const yyyy = Number(match[3]);
+    if (yyyy < 1900 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+    const dobDate = new Date(Date.UTC(yyyy, mm - 1, dd));
+    if (dobDate.getUTCFullYear() !== yyyy || dobDate.getUTCMonth() !== mm - 1 || dobDate.getUTCDate() !== dd) return null;
+    const now = new Date();
+    let age = now.getUTCFullYear() - yyyy;
+    const mDiff = now.getUTCMonth() - (mm - 1);
+    if (mDiff < 0 || (mDiff === 0 && now.getUTCDate() < dd)) age -= 1;
+    return age >= 0 && age <= 130 ? age : null;
+  }, [dateOfBirth]);
 
   const formatDobInput = (raw: string): string => {
     const digits = raw.replace(/\D/g, '').slice(0, 8);
@@ -297,19 +313,20 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
       setError('Enter a valid email address.');
       return;
     }
-    let isoDob: string | undefined;
-    if (dateOfBirth.trim()) {
-      const parsed = parseDobToIso(dateOfBirth);
-      if (!parsed) {
-        setError('Enter Date of Birth in DD/MM/YYYY format (e.g. 20/12/2000).');
-        return;
-      }
-      if (new Date(`${parsed}T00:00:00.000Z`).getTime() > Date.now()) {
-        setError('Date of birth cannot be in the future.');
-        return;
-      }
-      isoDob = parsed;
+    if (!dateOfBirth.trim()) {
+      setError('Date of Birth (and Age) is required.');
+      return;
     }
+    const parsedDob = parseDobToIso(dateOfBirth);
+    if (!parsedDob) {
+      setError('Enter Date of Birth in DD/MM/YYYY format (e.g. 20/12/2000).');
+      return;
+    }
+    if (new Date(`${parsedDob}T00:00:00.000Z`).getTime() > Date.now()) {
+      setError('Date of birth cannot be in the future.');
+      return;
+    }
+    const isoDob: string = parsedDob;
     if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
       setError('Password must be at least 8 characters and include a letter and number.');
       return;
@@ -624,21 +641,22 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                         />
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
+                    <div className="grid grid-cols-12 gap-2">
+                      <div className="col-span-5">
                         <label htmlFor="reg-dob" className="block text-[11px] font-semibold text-[#344054]">
-                          Date of Birth (DD/MM/YYYY)
+                          DOB (DD/MM/YYYY) *
                         </label>
                         <div className="relative mt-0.5 flex items-center">
                           <input
                             id="reg-dob"
+                            required
                             type="text"
                             inputMode="numeric"
                             maxLength={10}
                             placeholder="DD/MM/YYYY"
                             value={dateOfBirth}
                             onChange={(e) => setDateOfBirth(formatDobInput(e.target.value))}
-                            className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-2.5 pr-9 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
+                            className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-2.5 pr-8 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
                           />
                           <input
                             type="date"
@@ -651,12 +669,25 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                                 setDateOfBirth(`${d}/${m}/${y}`);
                               }
                             }}
-                            className="absolute right-1.5 h-6 w-6 cursor-pointer opacity-70"
+                            className="absolute right-1 h-6 w-6 cursor-pointer opacity-70"
                             title="Pick date from calendar"
                           />
                         </div>
                       </div>
-                      <div>
+                      <div className="col-span-3">
+                        <label htmlFor="reg-age" className="block text-[11px] font-semibold text-[#344054]">
+                          Age *
+                        </label>
+                        <input
+                          id="reg-age"
+                          type="text"
+                          readOnly
+                          value={computedAge !== null ? `${computedAge} yrs` : ''}
+                          placeholder="Auto"
+                          className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#F2F4F7] px-2 text-center text-xs font-bold text-[#101828]"
+                        />
+                      </div>
+                      <div className="col-span-4">
                         <label htmlFor="reg-gender" className="block text-[11px] font-semibold text-[#344054]">
                           Gender
                         </label>
@@ -664,7 +695,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                           id="reg-gender"
                           value={gender}
                           onChange={(e) => setGender(e.target.value as 'Male' | 'Female' | 'Other')}
-                          className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2.5 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
+                          className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
                         >
                           <option value="Female">Female</option>
                           <option value="Male">Male</option>

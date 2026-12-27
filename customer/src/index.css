@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light only;
+}
+
 @keyframes shimmer {
   100% {
     transform: translateX(100%);

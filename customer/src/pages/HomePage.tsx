@@ -17,6 +17,7 @@ import { PackageDiscoveryTabs } from '../components/homepage/PackageDiscoveryTab
 import { PopularTestsSection } from '../components/homepage/PopularTestsSection';
 import { CustomerReviewsSection } from '../components/homepage/CustomerReviewsSection';
 import { HomeCallbackBar } from '../components/homepage/HomeCallbackBar';
+import { MobileAdvisorPopup } from '../components/homepage/MobileAdvisorPopup';
 import { LifeStageBannerCard } from '../components/homepage/HomepageCards';
 import { LoadingSkeleton } from '../components/ui/Primitives';
 import type { HealthCategory } from '../types/marketplace';
@@ -64,6 +65,7 @@ export function HomePage() {
         <ManagedHome><HeroSearchBanner />
 
         <ExplorePackagesSection />
+        <MobileAdvisorPopup />
 
         {/* 4. Popular Health Checkup Packages */}
         <section className="bg-white py-4">
