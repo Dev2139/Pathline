@@ -97,7 +97,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
       const uri = process.env.PATHLINE_TEST_MONGO!;
       if (!/^mongodb:\/\/127\.0\.0\.1:\d+\/pathline_test_\d+/.test(uri) || env.NODE_ENV !== 'test')
         throw new Error('Local database required');
-      await mongoose.connect(uri);
+      await mongoose.connect(uri, { dbName: 'pathline_test_checkout_' + Date.now() });
       logger.level = 'error';
       vi.spyOn(bhashSmsProvider, 'sendSms').mockImplementation(async (sms) => {
         if (sms.templateKey === 'SAMPLE_PICK_OTP' || sms.templateKey === 'SAMPLE_DROP_OTP')
@@ -214,6 +214,7 @@ describe.runIf(process.env.PATHLINE_TEST_MONGO)(
     afterAll(async () => {
       env.LAB_DROP_OTP_TEST_MODE = originalRouting;
       vi.restoreAllMocks();
+      await mongoose.connection.dropDatabase();
       await mongoose.disconnect();
     });
 
