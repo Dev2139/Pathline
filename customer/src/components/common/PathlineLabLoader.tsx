@@ -1,30 +1,37 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { PATHLINE_LOGO_URL } from './BrandMark';
 import { useAuthStore } from '../../stores/authStore';
 import { useLocationStore } from '../../stores/locationStore';
+import { marketplaceService } from '../../services/marketplaceService';
 import {
+  CACHE_POLICIES,
   resetPrefetchEngineState,
   startBackgroundPrefetch,
 } from '../../services/prefetchEngine';
 
 interface PathlineLabLoaderProps {
   message?: string;
+  progress?: number;
   fullScreen?: boolean;
   fadingOut?: boolean;
 }
 
 /**
  * Branded Pathline Diagnostics initialization loader.
- * Centered official logo with smooth yellow/orange/green minimal progress bar.
- * Solid opaque off-white background so nothing flashes behind it.
+ * Displays the official logo, a real 0%-100% progress bar tied to
+ * actual homepage resource readiness, and fades out smoothly when ready.
  */
 export const PathlineLabLoader: React.FC<PathlineLabLoaderProps> = ({
   message = 'Preparing your healthcare experience',
+  progress,
   fullScreen = true,
   fadingOut = false,
 }) => {
+  const clamped =
+    typeof progress === 'number' ? Math.max(0, Math.min(100, Math.round(progress))) : undefined;
+
   return (
     <div
       role="status"
@@ -32,14 +39,14 @@ export const PathlineLabLoader: React.FC<PathlineLabLoaderProps> = ({
       aria-label="Loading Pathline Diagnostics"
       className={`${
         fullScreen ? 'fixed inset-0 z-[99999]' : 'min-h-[60vh] w-full'
-      } flex flex-col items-center justify-center bg-[#FFFCF2] px-6 transition-opacity duration-300 motion-reduce:transition-none ${
+      } flex flex-col items-center justify-center bg-[#FFFFFF] px-6 transition-opacity duration-300 motion-reduce:transition-none ${
         fadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
       {/* Subtle brand glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute h-64 w-64 rounded-full bg-[#FDEC00]/18 blur-3xl"
+        className="pointer-events-none absolute h-64 w-64 rounded-full bg-[#FDEC00]/16 blur-3xl"
       />
       <div
         aria-hidden="true"
@@ -55,12 +62,24 @@ export const PathlineLabLoader: React.FC<PathlineLabLoaderProps> = ({
           fetchPriority="high"
         />
 
-        {/* Thin animated brand progress indicator */}
-        <div className="mt-6 h-1 w-52 overflow-hidden rounded-full bg-[#E5E7EB]">
-          <div className="pathline-progress-bar h-full w-1/2 rounded-full bg-gradient-to-r from-[#FDEC00] via-[#F97316] to-[#22C55E]" />
+        {/* Real progress bar (0% -> 100%) or indeterminate shimmer when used outside init */}
+        <div className="mt-6 h-1.5 w-56 overflow-hidden rounded-full bg-[#E5E7EB]">
+          {clamped !== undefined ? (
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#FDEC00] via-[#F97316] to-[#22C55E] transition-[width] duration-200 ease-out motion-reduce:transition-none"
+              style={{ width: `${clamped}%` }}
+            />
+          ) : (
+            <div className="pathline-progress-bar h-full w-1/2 rounded-full bg-gradient-to-r from-[#FDEC00] via-[#F97316] to-[#22C55E]" />
+          )}
         </div>
 
-        <p className="mt-3 text-xs font-medium tracking-wide text-[#475467]">{message}</p>
+        <div className="mt-3 flex items-center gap-2 text-xs font-medium tracking-wide text-[#475467]">
+          <span>{message}</span>
+          {clamped !== undefined ? (
+            <span className="font-bold tabular-nums text-[#101828]">{clamped}%</span>
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -69,13 +88,13 @@ export const PathlineLabLoader: React.FC<PathlineLabLoaderProps> = ({
 let initialHomepageBootCompleted = false;
 
 /**
- * Displays the branded full-screen loader ONLY on the initial visit to the homepage (`/`).
- * Never appears again during internal navigation, returning to `/`, location changes, or filters.
- * Dismisses immediately once homepage active queries settle, then starts background prefetching.
+ * Displays the branded full-screen loader ONLY on the initial browser visit to `/`.
+ * Tracks real concurrent Priority-1 homepage initialization tasks (`0% -> 100%`)
+ * using `Promise.allSettled()`, then dismisses immediately with a smooth fade-out.
+ * Background prefetching (Priority 2/3/4 + route JS chunks) runs independently without blocking.
  */
 export const HomepageInitLoader: React.FC = () => {
   const location = useLocation();
-  const isFetching = useIsFetching();
   const queryClient = useQueryClient();
   const { isAuthenticated, user } = useAuthStore();
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
@@ -83,7 +102,8 @@ export const HomepageInitLoader: React.FC = () => {
   const shouldBootOnMount = !initialHomepageBootCompleted && location.pathname === '/';
   const [visible, setVisible] = useState<boolean>(shouldBootOnMount);
   const [fadingOut, setFadingOut] = useState(false);
-  const [sawFirstFrame, setSawFirstFrame] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const startedBootRef = useRef(false);
   const prevUserIdRef = useRef<string | undefined>(user?.id);
 
   // Clear private user-scoped caches on logout or account switch
@@ -99,33 +119,94 @@ export const HomepageInitLoader: React.FC = () => {
     }
   }, [user?.id, queryClient]);
 
-  // Dismiss homepage loader the instant initial queries finish (or bounded timeout)
+  // Critical Priority-1 Homepage Initialization (real progress 0% -> 100%)
   useEffect(() => {
-    if (!visible) return;
-    const frame = window.requestAnimationFrame(() => setSawFirstFrame(true));
-    const safetyTimer = window.setTimeout(() => {
+    if (!visible || startedBootRef.current) return;
+    startedBootRef.current = true;
+    let cancelled = false;
+
+    const locationParam = selectedLocation
+      ? { city: selectedLocation.cityName, pincode: selectedLocation.pincode }
+      : undefined;
+
+    const criticalTasks: Array<() => Promise<unknown>> = [
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: ['categories', 'ALL'],
+          queryFn: () => marketplaceService.getCategories(),
+          ...CACHE_POLICIES.CATEGORIES,
+        }),
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: ['categories', 'LIFE_STAGE'],
+          queryFn: () => marketplaceService.getCategories('LIFE_STAGE'),
+          ...CACHE_POLICIES.CATEGORIES,
+        }),
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: ['disease-categories'],
+          queryFn: () => marketplaceService.getDiseaseCategories(),
+          ...CACHE_POLICIES.CATALOG,
+        }),
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: ['tests', undefined],
+          queryFn: () => marketplaceService.getTests(),
+          ...CACHE_POLICIES.CATALOG,
+        }),
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: ['packages', locationParam],
+          queryFn: () => marketplaceService.getPackages(locationParam),
+          ...CACHE_POLICIES.CATALOG,
+        }),
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: ['public-reviews'],
+          queryFn: () => marketplaceService.getPublicReviews(),
+          ...CACHE_POLICIES.REVIEWS,
+        }),
+    ];
+
+    const total = criticalTasks.length;
+    let completed = 0;
+
+    const dismiss = () => {
+      if (cancelled || initialHomepageBootCompleted) return;
       initialHomepageBootCompleted = true;
+      setProgress(100);
       setFadingOut(true);
-      window.setTimeout(() => setVisible(false), 260);
-    }, 4500);
+      window.setTimeout(() => {
+        if (!cancelled) setVisible(false);
+      }, 280);
+    };
+
+    const safetyTimer = window.setTimeout(dismiss, 5000);
+
+    const trackedPromises = criticalTasks.map((task) =>
+      task()
+        .catch(() => undefined)
+        .finally(() => {
+          completed += 1;
+          if (!cancelled) {
+            setProgress((completed / total) * 100);
+          }
+        }),
+    );
+
+    void Promise.allSettled(trackedPromises).then(() => {
+      window.clearTimeout(safetyTimer);
+      dismiss();
+    });
+
     return () => {
-      window.cancelAnimationFrame(frame);
+      cancelled = true;
       window.clearTimeout(safetyTimer);
     };
-  }, [visible]);
+  }, [visible, queryClient, selectedLocation]);
 
+  // Launch independent Background Website Prefetch Engine alongside/after homepage init
   useEffect(() => {
-    if (visible && sawFirstFrame && isFetching === 0) {
-      initialHomepageBootCompleted = true;
-      setFadingOut(true);
-      const hideTimer = window.setTimeout(() => setVisible(false), 260);
-      return () => window.clearTimeout(hideTimer);
-    }
-  }, [visible, sawFirstFrame, isFetching]);
-
-  // Start global background prefetching once homepage is ready (or on non-home initial entry)
-  useEffect(() => {
-    if (visible && !fadingOut) return;
     startBackgroundPrefetch(queryClient, {
       city: selectedLocation?.cityName,
       pincode: selectedLocation?.pincode,
@@ -133,10 +214,17 @@ export const HomepageInitLoader: React.FC = () => {
       portalScope: user?.portalScope,
       userId: user?.id,
     });
-  }, [visible, fadingOut, queryClient, selectedLocation?.cityName, selectedLocation?.pincode, isAuthenticated, user?.portalScope, user?.id]);
+  }, [
+    queryClient,
+    selectedLocation?.cityName,
+    selectedLocation?.pincode,
+    isAuthenticated,
+    user?.portalScope,
+    user?.id,
+  ]);
 
   if (!visible) return null;
-  return <PathlineLabLoader fadingOut={fadingOut} />;
+  return <PathlineLabLoader progress={progress} fadingOut={fadingOut} />;
 };
 
 interface RouteErrorBoundaryState {
@@ -189,7 +277,7 @@ export class RouteErrorBoundary extends React.Component<
     if (this.state.hasError) {
       if (this.state.isChunkError) {
         return (
-          <div className="flex min-h-screen flex-col items-center justify-center bg-[#FFFCF2] px-6 text-center">
+          <div className="flex min-h-screen flex-col items-center justify-center bg-[#FFFFFF] px-6 text-center">
             <PathlineLabLoader
               fullScreen={false}
               message="Updating Pathline Diagnostics to the latest version…"
@@ -206,7 +294,7 @@ export class RouteErrorBoundary extends React.Component<
       }
 
       return (
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[#FFFCF2] px-6 text-center">
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[#FFFFFF] px-6 text-center">
           <h1 className="font-heading text-2xl font-extrabold text-[#101828]">
             Pathline Diagnostics
           </h1>

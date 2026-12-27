@@ -362,6 +362,9 @@ export const Header: React.FC = () => {
                     setDesktopMenu(kind);
                     prefetchRouteModule(kind === 'tests' ? '/tests' : '/packages');
                   }}
+                  onTouchStart={() => {
+                    prefetchRouteModule(kind === 'tests' ? '/tests' : '/packages');
+                  }}
                   onMouseLeave={() => setDesktopMenu(null)}
                   onBlur={event => {
                     if (!event.currentTarget.contains(event.relatedTarget)) setDesktopMenu(null);
@@ -383,6 +386,7 @@ export const Header: React.FC = () => {
               <NavLink
                 to="/labs"
                 onMouseEnter={() => prefetchRouteModule('/labs')}
+                onTouchStart={() => prefetchRouteModule('/labs')}
                 onFocus={() => prefetchRouteModule('/labs')}
                 className={({ isActive }) =>
                   `rounded-xl px-3 py-2 text-[13px] font-semibold transition ${
