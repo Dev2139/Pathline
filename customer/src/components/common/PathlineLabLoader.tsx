@@ -7,6 +7,7 @@ import { useLocationStore } from '../../stores/locationStore';
 import { marketplaceService } from '../../services/marketplaceService';
 import {
   CACHE_POLICIES,
+  canonicalKeys,
   resetPrefetchEngineState,
   startBackgroundPrefetch,
 } from '../../services/prefetchEngine';
@@ -132,37 +133,37 @@ export const HomepageInitLoader: React.FC = () => {
     const criticalTasks: Array<() => Promise<unknown>> = [
       () =>
         queryClient.prefetchQuery({
-          queryKey: ['categories', 'ALL'],
+          queryKey: canonicalKeys.categories('ALL'),
           queryFn: () => marketplaceService.getCategories(),
           ...CACHE_POLICIES.CATEGORIES,
         }),
       () =>
         queryClient.prefetchQuery({
-          queryKey: ['categories', 'LIFE_STAGE'],
+          queryKey: canonicalKeys.categories('LIFE_STAGE'),
           queryFn: () => marketplaceService.getCategories('LIFE_STAGE'),
           ...CACHE_POLICIES.CATEGORIES,
         }),
       () =>
         queryClient.prefetchQuery({
-          queryKey: ['disease-categories'],
+          queryKey: canonicalKeys.diseaseCategories(),
           queryFn: () => marketplaceService.getDiseaseCategories(),
           ...CACHE_POLICIES.CATALOG,
         }),
       () =>
         queryClient.prefetchQuery({
-          queryKey: ['tests', undefined],
+          queryKey: canonicalKeys.tests(),
           queryFn: () => marketplaceService.getTests(),
           ...CACHE_POLICIES.CATALOG,
         }),
       () =>
         queryClient.prefetchQuery({
-          queryKey: ['packages', locationParam],
+          queryKey: canonicalKeys.packages(locationParam),
           queryFn: () => marketplaceService.getPackages(locationParam),
           ...CACHE_POLICIES.CATALOG,
         }),
       () =>
         queryClient.prefetchQuery({
-          queryKey: ['public-reviews'],
+          queryKey: canonicalKeys.reviews(),
           queryFn: () => marketplaceService.getPublicReviews(),
           ...CACHE_POLICIES.REVIEWS,
         }),

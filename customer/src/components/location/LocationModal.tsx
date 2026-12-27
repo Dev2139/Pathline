@@ -1,47 +1,46 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { MapPin, ShieldCheck, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, MapPin, Search, ShieldCheck, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCities } from '../../hooks/useLocationQueries';
 import { locationService } from '../../services/location.service';
 import { useLocationStore } from '../../stores/locationStore';
-import { useCartStore } from '../../stores/cartStore';
-import type {
-  City,
-  LocationSearchResult,
-  SelectedLocation,
-  ServiceabilityResult,
-} from '../../types/location.types';
-import { LocationSearch } from './LocationSearch';
+import type { City, SelectedLocation, ServiceabilityResult } from '../../types/location.types';
 import { DetectLocationButton } from './DetectLocationButton';
-import { RecentLocations } from './RecentLocations';
-import { PopularCities } from './PopularCities';
-import { AllCities } from './AllCities';
-import { AreaSelector } from './AreaSelector';
 
 export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   open,
   onClose,
 }) => {
   const queryClient = useQueryClient();
-  const { selectedLocation, recentLocations, setSelectedLocation } = useLocationStore();
-  const cartItems = useCartStore((s) => s.items);
+  const { selectedLocation, setSelectedLocation } = useLocationStore();
 
   const { data: allCities = [], isLoading: citiesLoading, isError, refetch } = useCities(false);
-  const flaggedPopular = allCities.filter((c) => c.isPopular);
-  const popularCities = flaggedPopular.length > 0 ? flaggedPopular : allCities.slice(0, 7);
-
-  const [activeCity, setActiveCity] = useState<City | null>(null);
-  const [detectedResult, setDetectedResult] = useState<ServiceabilityResult | null>(null);
-  const [pinLookupError, setPinLookupError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [detectError, setDetectError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+
+  const popularCities = useMemo(() => {
+    const flagged = allCities.filter((c) => c.isPopular);
+    return (flagged.length > 0 ? flagged : allCities).slice(0, 8);
+  }, [allCities]);
+
+  const filteredCities = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return allCities;
+    return allCities.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.state.toLowerCase().includes(q) ||
+        (c.district ?? '').toLowerCase().includes(q),
+    );
+  }, [allCities, searchQuery]);
 
   useEffect(() => {
     if (!open) {
-      setActiveCity(null);
-      setDetectedResult(null);
-      setPinLookupError(null);
+      setSearchQuery('');
+      setDetectError(null);
       return;
     }
 
@@ -49,9 +48,7 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
     document.body.style.overflow = 'hidden';
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
+      if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
 
@@ -65,7 +62,7 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
     const key = 'pathline-location-attempt-v1';
     const canDetect = () => {
       const state = useLocationStore.getState();
-      return !state.selectedLocation?.cityId && !state.selectedLocation?.pincode && !state.modalOpen;
+      return !state.selectedLocation?.cityId && !state.modalOpen;
     };
     async function detect() {
       if (!navigator.geolocation || !canDetect() || localStorage.getItem(key)) return;
@@ -73,131 +70,78 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
       if (!canDetect() || localStorage.getItem(key)) return;
       localStorage.setItem(key, '1');
       if (permission?.state === 'denied') return;
-      navigator.geolocation.getCurrentPosition(({ coords }) => {
-        if (!canDetect()) return;
-        void locationService.reverseGeocode(coords.latitude, coords.longitude).then((result) => {
-          if (!canDetect() || !result.serviceable || !result.cityId) return;
-          setSelectedLocation({
-            cityId: result.cityId,
-            cityName: result.cityName,
-            state: result.state ?? '',
-            pincode: result.pincode,
-            locality: result.locality,
-            serviceabilityStatus: 'available',
-          });
-          for (const name of ['labs', 'tests', 'packages', 'package-discovery']) {
-            void queryClient.invalidateQueries({ queryKey: [name] });
-          }
-        }).catch(() => undefined);
-      }, () => undefined, { timeout: 8000, maximumAge: 60000 });
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          if (!canDetect()) return;
+          void locationService
+            .reverseGeocode(coords.latitude, coords.longitude)
+            .then((result) => {
+              if (!canDetect() || !result.serviceable || !result.cityId) return;
+              setSelectedLocation({
+                cityId: result.cityId,
+                cityName: result.cityName,
+                state: result.state ?? '',
+                pincode: result.pincode,
+                serviceabilityStatus: 'available',
+              });
+              void queryClient.invalidateQueries({ queryKey: ['labs'] });
+              void queryClient.invalidateQueries({ queryKey: ['package-discovery'] });
+            })
+            .catch(() => undefined);
+        },
+        () => undefined,
+        { timeout: 8000, maximumAge: 60000 },
+      );
     }
     void detect().catch(() => undefined);
   }, [queryClient, setSelectedLocation]);
 
-  const applyConfirmedLocation = (nextLoc: SelectedLocation) => {
+  const selectCity = (city: City, override?: Partial<SelectedLocation>) => {
+    const nextLoc: SelectedLocation = {
+      cityId: city.id,
+      cityName: city.name,
+      state: city.state,
+      pincode: override?.pincode ?? '',
+      serviceabilityStatus: 'available',
+    };
     setSelectedLocation(nextLoc);
     void queryClient.invalidateQueries({ queryKey: ['labs'] });
-    void queryClient.invalidateQueries({ queryKey: ['tests'] });
-    void queryClient.invalidateQueries({ queryKey: ['packages'] });
-
-    if (cartItems.length > 0) {
-      toast.success(
-        `Location updated to ${nextLoc.cityName}${nextLoc.locality && nextLoc.locality !== nextLoc.cityName ? `, ${nextLoc.locality}` : ''}.`,
-      );
-    } else {
-      toast.success(
-        `Location set to ${nextLoc.cityName}${nextLoc.locality && nextLoc.locality !== nextLoc.cityName ? `, ${nextLoc.locality}` : ''}`,
-      );
-    }
+    void queryClient.invalidateQueries({ queryKey: ['package-discovery'] });
+    toast.success(`Location set to ${city.name}`);
     onClose();
   };
 
-  const handleSelectSearchResult = (res: LocationSearchResult) => {
-    setPinLookupError(null);
-    if (res.type === 'area' && res.area) {
-      setActiveCity(res.city);
-      setDetectedResult({
-        serviceable: res.area.homeCollectionAvailable,
-        cityId: res.city.id,
-        cityName: res.city.name,
-        state: res.city.state,
-        district: res.city.district ?? res.area.district,
-        locality: res.area.locality,
-        pincode: res.area.pincode,
-        availableLabCount: res.area.homeCollectionAvailable ? 1 : 0,
-        message: `Home collection & doorstep bookings available in ${res.area.locality}, ${res.city.name}.`,
-      });
-    } else {
-      setActiveCity(res.city);
-      setDetectedResult(null);
-    }
-  };
-
-  const handleDirectPincodeCheck = async (pin: string) => {
-    setPinLookupError(null);
-    try {
-      const result = await locationService.checkServiceability(pin);
-      if (result.serviceable) {
-        const matchedCity =
-          allCities.find(
-            (c) => c.id === result.cityId || c.name.toLowerCase() === result.cityName.toLowerCase(),
-          ) ?? {
-            id: result.cityId ?? `uk-${result.cityName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-            name: result.cityName,
-            slug: `uttarakhand-${result.cityName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-            state: result.state ?? 'Uttarakhand',
-            district: result.district,
-            aliases: [],
-            landmarkName: result.cityName,
-            landmarkIconKey: 'uttarakhand-hills',
-            isPopular: false,
-            isActive: true,
-            displayOrder: 50,
-          };
-        setActiveCity(matchedCity);
-        setDetectedResult(result);
-      } else {
-        setPinLookupError(result.message);
-      }
-    } catch {
-      setPinLookupError(`Unable to verify PIN ${pin}. Please select a city below.`);
-    }
-  };
-
   const handleDetected = (result: ServiceabilityResult) => {
-    setPinLookupError(null);
-    const matchedCity =
-      allCities.find((c) => c.id === result.cityId || c.name === result.cityName) ?? allCities[0];
-    if (matchedCity) {
-      setActiveCity(matchedCity);
-      setDetectedResult(result);
-    } else if (!result.serviceable) {
-      setPinLookupError(result.message);
+    setDetectError(null);
+    const matched = allCities.find(
+      (c) => c.id === result.cityId || c.name.toLowerCase() === result.cityName.toLowerCase(),
+    );
+    if (matched) {
+      selectCity(matched, { pincode: result.pincode });
+    } else if (result.serviceable && result.cityName) {
+      setSelectedLocation({
+        cityId: result.cityId ?? `city-${result.cityName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        cityName: result.cityName,
+        state: result.state ?? '',
+        pincode: result.pincode,
+        serviceabilityStatus: 'available',
+      });
+      void queryClient.invalidateQueries({ queryKey: ['labs'] });
+      void queryClient.invalidateQueries({ queryKey: ['package-discovery'] });
+      toast.success(`Location set to ${result.cityName}`);
+      onClose();
+    } else {
+      setDetectError(result.message || 'Could not detect your city. Please select it below.');
     }
   };
 
-  const handleRecentClick = async (loc: SelectedLocation) => {
-    if (loc.pincode) {
-      const check = await locationService.checkServiceability(loc.pincode);
-      if (check.serviceable) {
-        applyConfirmedLocation({
-          ...loc,
-          serviceabilityStatus: 'available',
-        });
-        return;
-      }
-    }
-    const matchedCity = allCities.find((c) => c.id === loc.cityId);
-    if (matchedCity) {
-      setActiveCity(matchedCity);
-    }
-  };
+  const isSearching = searchQuery.trim().length > 0;
 
   return (
     <AnimatePresence>
       {open ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="location-modal-title"
@@ -206,35 +150,34 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.16 }}
             onClick={onClose}
-            className="fixed inset-0 bg-[#101828]/55 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#101828]/50 backdrop-blur-[2px]"
           />
 
           <motion.div
             ref={dialogRef}
-            initial={{ opacity: 0, scale: 0.97, y: 8 }}
+            initial={{ opacity: 0, scale: 0.96, y: 6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 8 }}
-            transition={{ duration: 0.2 }}
-            className="relative z-10 flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[85vh] sm:w-[1040px] sm:max-w-[92vw] sm:rounded-[20px]"
+            exit={{ opacity: 0, scale: 0.96, y: 6 }}
+            transition={{ duration: 0.18 }}
+            className="relative z-10 flex max-h-[82vh] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-[#E8E3D7] bg-white shadow-2xl"
           >
-            {/* Header */}
-            <div className="flex items-start justify-between gap-4 border-b border-[#E4E7EC] px-5 py-5 sm:px-8 sm:py-6">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
-                  <MapPin className="h-5 w-5" />
+            {/* Compact Header */}
+            <div className="flex items-center justify-between gap-3 border-b border-[#E4E7EC] px-5 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFF4C2] text-[#A16207]">
+                  <MapPin className="h-4 w-4" />
                 </span>
                 <div>
                   <h2
                     id="location-modal-title"
-                    className="font-heading text-lg font-extrabold text-[#101828] sm:text-xl"
+                    className="font-heading text-base font-extrabold text-[#101828]"
                   >
-                    Where would you like your sample collected?
+                    Select Your City
                   </h2>
-                  <p className="mt-1 text-xs text-[#667085] sm:text-sm">
-                    Select your city or enter your PIN code to discover available laboratories and
-                    home collection services.
+                  <p className="text-[11px] text-[#667085]">
+                    Choose your city to see nearby labs &amp; home collection.
                   </p>
                 </div>
               </div>
@@ -242,109 +185,145 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close location selector"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#667085] transition-colors hover:bg-[#F8FAFC] hover:text-[#101828]"
+                aria-label="Close city selector"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#667085] transition hover:bg-[#F2F4F7] hover:text-[#101828]"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6 sm:px-8 sm:py-6">
-              {!activeCity ? (
-                <>
-                  <LocationSearch
-                    onSelectResult={handleSelectSearchResult}
-                    onCheckPincode={(pin) => void handleDirectPincodeCheck(pin)}
-                  />
+            {/* Compact Body */}
+            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+              {/* City Search Bar */}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search your city (e.g. Ahmedabad, Dehradun)"
+                  className="h-10 w-full rounded-xl border border-[#E4E7EC] bg-[#FFFCF2] pl-10 pr-8 text-xs font-medium text-[#101828] outline-none transition focus:border-[#FDEC00] focus:bg-white focus:ring-2 focus:ring-[#FDEC00]/30"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    aria-label="Clear city search"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#667085] hover:text-[#101828]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
 
-                  {pinLookupError ? (
-                    <div
-                      role="alert"
-                      className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-xs font-medium text-[#DC2626]"
-                    >
-                      {pinLookupError}
+              {detectError ? (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[11px] font-medium text-[#DC2626]"
+                >
+                  {detectError}
+                </div>
+              ) : null}
+
+              <DetectLocationButton onDetected={handleDetected} />
+
+              {isError ? (
+                <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-center text-xs text-[#DC2626]">
+                  Unable to load cities.{' '}
+                  <button
+                    type="button"
+                    onClick={() => void refetch()}
+                    className="font-bold underline"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : citiesLoading ? (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <div key={i} className="h-10 animate-pulse rounded-xl bg-[#F2F4F7]" />
+                  ))}
+                </div>
+              ) : (
+                <>
+                  {/* Popular Cities */}
+                  {!isSearching && popularCities.length > 0 ? (
+                    <div>
+                      <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+                        Popular Cities
+                      </p>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {popularCities.map((city) => {
+                          const active =
+                            selectedLocation?.cityId === city.id ||
+                            selectedLocation?.cityName?.toLowerCase() === city.name.toLowerCase();
+                          return (
+                            <button
+                              key={city.id}
+                              type="button"
+                              onClick={() => selectCity(city)}
+                              className={`flex items-center justify-between gap-1.5 rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ${
+                                active
+                                  ? 'border-[#FDEC00] bg-[#FFF4C2] text-[#101828]'
+                                  : 'border-[#E4E7EC] bg-white text-[#344054] hover:border-[#FDEC00] hover:bg-[#FFFCF2]'
+                              }`}
+                            >
+                              <span className="truncate">{city.name}</span>
+                              {active ? <Check className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" /> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   ) : null}
 
-                  <DetectLocationButton onDetected={handleDetected} />
-
-                  <RecentLocations locations={recentLocations} onSelect={handleRecentClick} />
-
-                  <div className="border-t border-[#E4E7EC] pt-5">
-                    {isError ? (
-                      <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-center text-xs text-[#DC2626]">
-                        Unable to load supported cities.{' '}
-                        <button
-                          type="button"
-                          onClick={() => void refetch()}
-                          className="font-bold underline"
-                        >
-                          Retry
-                        </button>
+                  {/* All Cities (or filtered search results) */}
+                  <div>
+                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+                      {isSearching
+                        ? `Matching Cities (${filteredCities.length})`
+                        : `All Cities (${allCities.length})`}
+                    </p>
+                    {filteredCities.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-[#E4E7EC] bg-[#FFFCF2] p-5 text-center text-xs text-[#667085]">
+                        No city found for &ldquo;{searchQuery}&rdquo;.
                       </div>
                     ) : (
-                      <>
-                        <PopularCities
-                          cities={popularCities}
-                          selectedCityId={selectedLocation?.cityId}
-                          isLoading={citiesLoading}
-                          onSelectCity={(city) => {
-                            setActiveCity(city);
-                            setDetectedResult(null);
-                            setPinLookupError(null);
-                          }}
-                        />
-
-                        <AllCities
-                          cities={allCities}
-                          selectedCityId={selectedLocation?.cityId}
-                          onSelectCity={(city) => {
-                            setActiveCity(city);
-                            setDetectedResult(null);
-                            setPinLookupError(null);
-                          }}
-                        />
-                      </>
+                      <div className="grid max-h-[220px] grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3">
+                        {filteredCities.map((city) => {
+                          const active =
+                            selectedLocation?.cityId === city.id ||
+                            selectedLocation?.cityName?.toLowerCase() === city.name.toLowerCase();
+                          return (
+                            <button
+                              key={city.id}
+                              type="button"
+                              onClick={() => selectCity(city)}
+                              className={`flex items-center justify-between gap-1 rounded-lg border px-2.5 py-2 text-left text-xs transition ${
+                                active
+                                  ? 'border-[#FDEC00] bg-[#FFF4C2] font-bold text-[#101828]'
+                                  : 'border-[#F2F4F7] bg-white font-medium text-[#344054] hover:border-[#FDEC00] hover:bg-[#FFFCF2]'
+                              }`}
+                            >
+                              <span className="truncate">{city.name}</span>
+                              {active ? (
+                                <Check className="h-3 w-3 shrink-0 text-[#16A34A]" />
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
                 </>
-              ) : (
-                <AreaSelector
-                  city={activeCity}
-                  initialResult={detectedResult}
-                  onChangeCity={() => {
-                    setActiveCity(null);
-                    setDetectedResult(null);
-                  }}
-                  onConfirmLocation={(res) => {
-                    const matchedCity = res.cityId
-                      ? allCities.find((c) => c.id === res.cityId)
-                      : allCities.find(
-                          (c) => c.name.toLowerCase() === res.cityName.toLowerCase(),
-                        );
-                    applyConfirmedLocation({
-                      cityId: matchedCity?.id ?? res.cityId ?? activeCity.id,
-                      cityName: matchedCity?.name ?? res.cityName ?? activeCity.name,
-                      state: matchedCity?.state ?? res.state ?? activeCity.state,
-                      landmarkIconKey:
-                        matchedCity?.landmarkIconKey ?? activeCity.landmarkIconKey,
-                      locality: res.locality,
-                      pincode: res.pincode,
-                      serviceabilityStatus: 'available',
-                    });
-                  }}
-                />
               )}
             </div>
 
-            {/* Privacy Footer */}
-            <div className="flex items-center justify-center gap-2 border-t border-[#E4E7EC] bg-[#F8FAFC] px-5 py-3 text-center text-xs text-[#667085] sm:px-8">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[#15803D]" />
-              <span>
-                Your location helps us find available home collection services. Precise GPS
-                coordinates are never stored unnecessarily.
-              </span>
+            {/* Subtle Footer */}
+            <div className="flex items-center justify-center gap-1.5 border-t border-[#E4E7EC] bg-[#F8FAFC] px-4 py-2.5 text-[11px] text-[#667085]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+              <span>All tests &amp; packages are available in every listed city.</span>
             </div>
           </motion.div>
         </div>

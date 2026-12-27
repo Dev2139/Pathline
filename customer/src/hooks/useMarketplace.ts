@@ -1,21 +1,39 @@
 import { useAuthStore } from '../stores/authStore';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { marketplaceService } from '../services/marketplaceService';
-import { CACHE_POLICIES } from '../services/prefetchEngine';
-import type { CategoryType, PackageSortOption } from '../types/marketplace';
+import {
+  CACHE_POLICIES,
+  canonicalKeys,
+  readPublicCache,
+  writePublicCache,
+} from '../services/prefetchEngine';
+import type { CategoryType, CustomerReviewsResponse, DiagnosticTest, HealthCategory, PackageSortOption, PartnerLab } from '../types/marketplace';
 
 export function useCategories(type?: CategoryType) {
+  const slot = `categories_${type || 'ALL'}`;
   return useQuery({
-    queryKey: ['categories', type ?? 'ALL'],
-    queryFn: () => marketplaceService.getCategories(type),
+    queryKey: canonicalKeys.categories(type),
+    queryFn: async () => {
+      const data = await marketplaceService.getCategories(type);
+      writePublicCache(slot, data);
+      return data;
+    },
+    initialData: () => readPublicCache<HealthCategory[]>(slot),
+    initialDataUpdatedAt: 0,
     ...CACHE_POLICIES.CATEGORIES,
   });
 }
 
 export function useDiseaseCategories() {
   return useQuery({
-    queryKey: ['disease-categories'],
-    queryFn: () => marketplaceService.getDiseaseCategories(),
+    queryKey: canonicalKeys.diseaseCategories(),
+    queryFn: async () => {
+      const data = await marketplaceService.getDiseaseCategories();
+      writePublicCache('disease_categories', data);
+      return data;
+    },
+    initialData: () => readPublicCache<HealthCategory[]>('disease_categories'),
+    initialDataUpdatedAt: 0,
     ...CACHE_POLICIES.CATALOG,
   });
 }
@@ -25,24 +43,33 @@ export function useDiseaseCategoryBySlug(
   location?: { city?: string; pincode?: string },
 ) {
   return useQuery({
-    queryKey: ['disease-category', slug, location?.city ?? '', location?.pincode ?? ''],
+    queryKey: ['disease-category', slug, location?.city || '', location?.pincode || ''],
     queryFn: () => marketplaceService.getDiseaseCategoryBySlug(slug, location),
     enabled: Boolean(slug),
+    placeholderData: keepPreviousData,
     ...CACHE_POLICIES.CATALOG,
   });
 }
 
 export function useTests(params?: { category?: string; q?: string; labId?: string }) {
+  const isUnfiltered = !params?.category && !params?.q && !params?.labId;
   return useQuery({
-    queryKey: ['tests', params],
-    queryFn: () => marketplaceService.getTests(params),
+    queryKey: canonicalKeys.tests(params),
+    queryFn: async () => {
+      const data = await marketplaceService.getTests(params);
+      if (isUnfiltered) writePublicCache('tests_all', data);
+      return data;
+    },
+    initialData: isUnfiltered ? () => readPublicCache<DiagnosticTest[]>('tests_all') : undefined,
+    initialDataUpdatedAt: isUnfiltered ? 0 : undefined,
+    placeholderData: keepPreviousData,
     ...CACHE_POLICIES.CATALOG,
   });
 }
 
 export function useTestBySlug(slug: string, location?: { city?: string; pincode?: string }) {
   return useQuery({
-    queryKey: ['test', slug, location?.city ?? '', location?.pincode ?? ''],
+    queryKey: ['test', slug, location?.city || '', location?.pincode || ''],
     queryFn: () => marketplaceService.getTestBySlug(slug, location),
     enabled: Boolean(slug),
     ...CACHE_POLICIES.CATALOG,
@@ -58,8 +85,9 @@ export function usePackages(params?: {
   pincode?: string;
 }) {
   return useQuery({
-    queryKey: ['packages', params],
+    queryKey: canonicalKeys.packages(params),
     queryFn: () => marketplaceService.getPackages(params),
+    placeholderData: keepPreviousData,
     ...CACHE_POLICIES.CATALOG,
   });
 }
@@ -73,8 +101,9 @@ export function usePackageDiscovery(params?: {
   pincode?: string;
 }) {
   return useQuery({
-    queryKey: ['package-discovery', params],
+    queryKey: canonicalKeys.packageDiscovery(params),
     queryFn: () => marketplaceService.getPackageDiscovery(params),
+    placeholderData: keepPreviousData,
     ...CACHE_POLICIES.CATALOG,
   });
 }
@@ -84,7 +113,7 @@ export function usePackageBySlug(
   location?: { city?: string; pincode?: string },
 ) {
   return useQuery({
-    queryKey: ['package', slug, location?.city ?? '', location?.pincode ?? ''],
+    queryKey: ['package', slug, location?.city || '', location?.pincode || ''],
     queryFn: () => marketplaceService.getPackageBySlug(slug, location),
     enabled: Boolean(slug),
     ...CACHE_POLICIES.CATALOG,
@@ -92,9 +121,17 @@ export function usePackageBySlug(
 }
 
 export function useLabs(params?: { city?: string; pincode?: string; q?: string }) {
+  const isUnfiltered = !params?.city && !params?.pincode && !params?.q;
   return useQuery({
-    queryKey: ['labs', params],
-    queryFn: () => marketplaceService.getLabs(params),
+    queryKey: canonicalKeys.labs(params),
+    queryFn: async () => {
+      const data = await marketplaceService.getLabs(params);
+      if (isUnfiltered) writePublicCache('labs_all', data);
+      return data;
+    },
+    initialData: isUnfiltered ? () => readPublicCache<PartnerLab[]>('labs_all') : undefined,
+    initialDataUpdatedAt: isUnfiltered ? 0 : undefined,
+    placeholderData: keepPreviousData,
     ...CACHE_POLICIES.LABS,
   });
 }
@@ -137,8 +174,14 @@ export function useReports() {
 
 export function usePublicReviews() {
   return useQuery({
-    queryKey: ['public-reviews'],
-    queryFn: () => marketplaceService.getPublicReviews(),
+    queryKey: canonicalKeys.reviews(),
+    queryFn: async () => {
+      const data = await marketplaceService.getPublicReviews();
+      writePublicCache('public_reviews', data);
+      return data;
+    },
+    initialData: () => readPublicCache<CustomerReviewsResponse>('public_reviews'),
+    initialDataUpdatedAt: 0,
     ...CACHE_POLICIES.REVIEWS,
   });
 }
