@@ -1,17 +1,14 @@
 import { useAuthStore } from '../stores/authStore';
 import { useQuery } from '@tanstack/react-query';
 import { marketplaceService } from '../services/marketplaceService';
+import { CACHE_POLICIES } from '../services/prefetchEngine';
 import type { CategoryType, PackageSortOption } from '../types/marketplace';
-
-const CATALOG_STALE_MS = 5 * 60_000;
-const CATALOG_GC_MS = 30 * 60_000;
 
 export function useCategories(type?: CategoryType) {
   return useQuery({
     queryKey: ['categories', type ?? 'ALL'],
     queryFn: () => marketplaceService.getCategories(type),
-    staleTime: CATALOG_STALE_MS,
-    gcTime: CATALOG_GC_MS,
+    ...CACHE_POLICIES.CATEGORIES,
   });
 }
 
@@ -19,8 +16,7 @@ export function useDiseaseCategories() {
   return useQuery({
     queryKey: ['disease-categories'],
     queryFn: () => marketplaceService.getDiseaseCategories(),
-    staleTime: CATALOG_STALE_MS,
-    gcTime: CATALOG_GC_MS,
+    ...CACHE_POLICIES.CATALOG,
   });
 }
 
@@ -32,8 +28,7 @@ export function useDiseaseCategoryBySlug(
     queryKey: ['disease-category', slug, location?.city ?? '', location?.pincode ?? ''],
     queryFn: () => marketplaceService.getDiseaseCategoryBySlug(slug, location),
     enabled: Boolean(slug),
-    staleTime: CATALOG_STALE_MS,
-    gcTime: CATALOG_GC_MS,
+    ...CACHE_POLICIES.CATALOG,
   });
 }
 
@@ -41,8 +36,7 @@ export function useTests(params?: { category?: string; q?: string; labId?: strin
   return useQuery({
     queryKey: ['tests', params],
     queryFn: () => marketplaceService.getTests(params),
-    staleTime: CATALOG_STALE_MS,
-    gcTime: CATALOG_GC_MS,
+    ...CACHE_POLICIES.CATALOG,
   });
 }
 
@@ -51,8 +45,7 @@ export function useTestBySlug(slug: string, location?: { city?: string; pincode?
     queryKey: ['test', slug, location?.city ?? '', location?.pincode ?? ''],
     queryFn: () => marketplaceService.getTestBySlug(slug, location),
     enabled: Boolean(slug),
-    staleTime: CATALOG_STALE_MS,
-    gcTime: CATALOG_GC_MS,
+    ...CACHE_POLICIES.CATALOG,
   });
 }
 
@@ -67,8 +60,7 @@ export function usePackages(params?: {
   return useQuery({
     queryKey: ['packages', params],
     queryFn: () => marketplaceService.getPackages(params),
-    staleTime: CATALOG_STALE_MS,
-    gcTime: CATALOG_GC_MS,
+    ...CACHE_POLICIES.CATALOG,
   });
 }
 
@@ -83,8 +75,7 @@ export function usePackageDiscovery(params?: {
   return useQuery({
     queryKey: ['package-discovery', params],
     queryFn: () => marketplaceService.getPackageDiscovery(params),
-    staleTime: CATALOG_STALE_MS,
-    gcTime: CATALOG_GC_MS,
+    ...CACHE_POLICIES.CATALOG,
   });
 }
 
@@ -96,8 +87,7 @@ export function usePackageBySlug(
     queryKey: ['package', slug, location?.city ?? '', location?.pincode ?? ''],
     queryFn: () => marketplaceService.getPackageBySlug(slug, location),
     enabled: Boolean(slug),
-    staleTime: CATALOG_STALE_MS,
-    gcTime: CATALOG_GC_MS,
+    ...CACHE_POLICIES.CATALOG,
   });
 }
 
@@ -105,8 +95,7 @@ export function useLabs(params?: { city?: string; pincode?: string; q?: string }
   return useQuery({
     queryKey: ['labs', params],
     queryFn: () => marketplaceService.getLabs(params),
-    staleTime: CATALOG_STALE_MS,
-    gcTime: CATALOG_GC_MS,
+    ...CACHE_POLICIES.LABS,
   });
 }
 
@@ -115,8 +104,7 @@ export function useLabBySlug(slug: string) {
     queryKey: ['lab', slug],
     queryFn: () => marketplaceService.getLabBySlug(slug),
     enabled: Boolean(slug),
-    staleTime: CATALOG_STALE_MS,
-    gcTime: CATALOG_GC_MS,
+    ...CACHE_POLICIES.LABS,
   });
 }
 
@@ -125,11 +113,12 @@ export function useBookings() {
   return useQuery({
     queryKey: ['bookings', account],
     refetchOnWindowFocus: 'always',
-    refetchInterval: query => query.state.data?.some(
-      booking => !['CANCELLED', 'COMPLETED'].includes(booking.status),
-    ) ? 10_000 : false,
-    gcTime: 0,
-    staleTime: 25_000,
+    refetchInterval: (query) =>
+      query.state.data?.some((booking) => !['CANCELLED', 'COMPLETED'].includes(booking.status))
+        ? 10_000
+        : false,
+    refetchIntervalInBackground: false,
+    ...CACHE_POLICIES.BOOKINGS,
     queryFn: () => marketplaceService.getBookings(),
   });
 }
@@ -150,7 +139,6 @@ export function usePublicReviews() {
   return useQuery({
     queryKey: ['public-reviews'],
     queryFn: () => marketplaceService.getPublicReviews(),
-    staleTime: CATALOG_STALE_MS,
-    gcTime: CATALOG_GC_MS,
+    ...CACHE_POLICIES.REVIEWS,
   });
 }

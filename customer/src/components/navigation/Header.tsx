@@ -1,6 +1,7 @@
 import { CatalogueMenu } from './CatalogueMenu';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { prefetchRouteModule } from '../../services/prefetchEngine';
 import {
   CalendarCheck,
   ChevronDown,
@@ -357,7 +358,10 @@ export const Header: React.FC = () => {
 
               {(['tests', 'packages'] as const).map(kind => (
                 <div key={kind} className="-my-2 py-2"
-                  onMouseEnter={() => setDesktopMenu(kind)}
+                  onMouseEnter={() => {
+                    setDesktopMenu(kind);
+                    prefetchRouteModule(kind === 'tests' ? '/tests' : '/packages');
+                  }}
                   onMouseLeave={() => setDesktopMenu(null)}
                   onBlur={event => {
                     if (!event.currentTarget.contains(event.relatedTarget)) setDesktopMenu(null);
@@ -378,6 +382,8 @@ export const Header: React.FC = () => {
               {/* 3. Nearby Labs */}
               <NavLink
                 to="/labs"
+                onMouseEnter={() => prefetchRouteModule('/labs')}
+                onFocus={() => prefetchRouteModule('/labs')}
                 className={({ isActive }) =>
                   `rounded-xl px-3 py-2 text-[13px] font-semibold transition ${
                     isActive

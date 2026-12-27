@@ -1,181 +1,142 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useIsFetching } from '@tanstack/react-query';
+import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { PATHLINE_LOGO_URL } from './BrandMark';
+import { useAuthStore } from '../../stores/authStore';
+import { useLocationStore } from '../../stores/locationStore';
+import {
+  resetPrefetchEngineState,
+  startBackgroundPrefetch,
+} from '../../services/prefetchEngine';
 
 interface PathlineLabLoaderProps {
   message?: string;
   fullScreen?: boolean;
+  fadingOut?: boolean;
 }
 
 /**
- * Brand-themed Pathline Diagnostic Lab loader with an animated
- * laboratory test tube, rising reagent bubbles, and analyzer scan line.
+ * Branded Pathline Diagnostics initialization loader.
+ * Centered official logo with smooth yellow/orange/green minimal progress bar.
+ * Solid opaque off-white background so nothing flashes behind it.
  */
 export const PathlineLabLoader: React.FC<PathlineLabLoaderProps> = ({
-  message = 'Preparing your diagnostic results…',
+  message = 'Preparing your healthcare experience',
   fullScreen = true,
+  fadingOut = false,
 }) => {
   return (
     <div
       role="status"
       aria-live="polite"
-      aria-label="Loading Pathline Diagnostic Lab"
+      aria-label="Loading Pathline Diagnostics"
       className={`${
         fullScreen ? 'fixed inset-0 z-[99999]' : 'min-h-[60vh] w-full'
-      } flex flex-col items-center justify-center bg-[#FFFCF2] px-6`}
+      } flex flex-col items-center justify-center bg-[#FFFCF2] px-6 transition-opacity duration-300 motion-reduce:transition-none ${
+        fadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'
+      }`}
     >
-      {/* Ambient brand glow */}
+      {/* Subtle brand glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute h-64 w-64 rounded-full bg-[#FDEC00]/20 blur-3xl"
+        className="pointer-events-none absolute h-64 w-64 rounded-full bg-[#FDEC00]/18 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute translate-x-16 translate-y-10 h-52 w-52 rounded-full bg-[#22C55E]/15 blur-3xl"
+        className="pointer-events-none absolute translate-x-12 translate-y-8 h-52 w-52 rounded-full bg-[#22C55E]/12 blur-3xl"
       />
 
-      <div className="relative flex flex-col items-center">
-        {/* Orbit ring + Animated Test Tube */}
-        <div className="relative flex h-28 w-28 items-center justify-center">
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 rounded-full border-2 border-dashed border-[#22C55E]/40 animate-[spin_9s_linear_infinite]"
-          />
-          <span
-            aria-hidden="true"
-            className="absolute inset-2 rounded-full border-[3px] border-transparent border-t-[#FDEC00] border-r-[#22C55E] animate-[spin_1.6s_linear_infinite]"
-          />
+      <div className="relative flex flex-col items-center text-center">
+        <img
+          src={PATHLINE_LOGO_URL}
+          alt="Pathline Diagnostics"
+          className="h-16 w-auto max-w-[240px] object-contain sm:h-20"
+          decoding="sync"
+          fetchPriority="high"
+        />
 
-          <svg
-            width="58"
-            height="72"
-            viewBox="0 0 58 72"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-            className="relative drop-shadow-sm"
-          >
-            <defs>
-              <clipPath id="pathline-tube-clip">
-                <path d="M19 15 H39 V51 C39 56.5228 34.5228 61 29 61 C23.4772 61 19 56.5228 19 51 V15 Z" />
-              </clipPath>
-              <linearGradient id="pathline-reagent" x1="29" y1="22" x2="29" y2="61" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#34D399" />
-                <stop offset="55%" stopColor="#22C55E" />
-                <stop offset="100%" stopColor="#16A34A" />
-              </linearGradient>
-            </defs>
-
-            {/* Glass tube body */}
-            <path
-              d="M19 15 H39 V51 C39 56.5228 34.5228 61 29 61 C23.4772 61 19 56.5228 19 51 V15 Z"
-              fill="#FFFFFF"
-            />
-
-            {/* Animated filling reagent + bubbles */}
-            <g clipPath="url(#pathline-tube-clip)">
-              <rect
-                x="18"
-                y="26"
-                width="22"
-                height="38"
-                fill="url(#pathline-reagent)"
-                className="pathline-tube-fill"
-              />
-              <circle cx="25" cy="52" r="2.2" fill="#FDEC00" className="pathline-bubble pathline-bubble-1" />
-              <circle cx="32" cy="56" r="1.8" fill="#FFFFFF" opacity="0.85" className="pathline-bubble pathline-bubble-2" />
-              <circle cx="29" cy="48" r="1.5" fill="#FFF3B0" className="pathline-bubble pathline-bubble-3" />
-
-              {/* Measurement ticks */}
-              <line x1="20" y1="30" x2="24" y2="30" stroke="#101828" strokeOpacity="0.25" strokeWidth="1.2" />
-              <line x1="20" y1="38" x2="25" y2="38" stroke="#101828" strokeOpacity="0.25" strokeWidth="1.2" />
-              <line x1="20" y1="46" x2="24" y2="46" stroke="#101828" strokeOpacity="0.25" strokeWidth="1.2" />
-
-              {/* Analyzer scan beam */}
-              <rect
-                x="17"
-                y="20"
-                width="24"
-                height="2.5"
-                rx="1.25"
-                fill="#FDEC00"
-                className="pathline-scan-beam"
-              />
-            </g>
-
-            {/* Tube glass outline & rim */}
-            <path
-              d="M19 15 H39 V51 C39 56.5228 34.5228 61 29 61 C23.4772 61 19 56.5228 19 51 V15 Z"
-              stroke="#101828"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            <rect x="15" y="10" width="28" height="5" rx="2.5" fill="#FDEC00" stroke="#101828" strokeWidth="2.2" />
-          </svg>
+        {/* Thin animated brand progress indicator */}
+        <div className="mt-6 h-1 w-52 overflow-hidden rounded-full bg-[#E5E7EB]">
+          <div className="pathline-progress-bar h-full w-1/2 rounded-full bg-gradient-to-r from-[#FDEC00] via-[#F97316] to-[#22C55E]" />
         </div>
 
-        {/* Brand Lockup */}
-        <h2 className="mt-5 font-heading text-xl font-extrabold tracking-tight text-[#101828] sm:text-2xl">
-          Pathline Diagnostic Lab
-        </h2>
-        <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-[#16A34A]">
-          Tested with Trust, Delivered with Care
-        </p>
-
-        {/* Progress shimmer bar */}
-        <div className="mt-4 h-1.5 w-52 overflow-hidden rounded-full bg-[#E5E7EB]">
-          <div className="pathline-progress-bar h-full w-1/2 rounded-full bg-gradient-to-r from-[#22C55E] via-[#FDEC00] to-[#22C55E]" />
-        </div>
-
-        <p className="mt-2.5 text-xs font-medium text-[#475467]">{message}</p>
+        <p className="mt-3 text-xs font-medium tracking-wide text-[#475467]">{message}</p>
       </div>
     </div>
   );
 };
 
+let initialHomepageBootCompleted = false;
+
 /**
- * Keeps the Pathline Diagnostic Lab loader visible on every route transition
- * until the route renders and its active initial data queries finish loading.
+ * Displays the branded full-screen loader ONLY on the initial visit to the homepage (`/`).
+ * Never appears again during internal navigation, returning to `/`, location changes, or filters.
+ * Dismisses immediately once homepage active queries settle, then starts background prefetching.
  */
-export const RouteLoadingOverlay: React.FC = () => {
+export const HomepageInitLoader: React.FC = () => {
   const location = useLocation();
   const isFetching = useIsFetching();
-  const prevPathRef = useRef<string | null>(null);
-  const [transitioning, setTransitioning] = useState(true);
-  const [sawReadyFrame, setSawReadyFrame] = useState(false);
+  const queryClient = useQueryClient();
+  const { isAuthenticated, user } = useAuthStore();
+  const selectedLocation = useLocationStore((s) => s.selectedLocation);
+
+  const shouldBootOnMount = !initialHomepageBootCompleted && location.pathname === '/';
+  const [visible, setVisible] = useState<boolean>(shouldBootOnMount);
+  const [fadingOut, setFadingOut] = useState(false);
+  const [sawFirstFrame, setSawFirstFrame] = useState(false);
+  const prevUserIdRef = useRef<string | undefined>(user?.id);
+
+  // Clear private user-scoped caches on logout or account switch
+  useEffect(() => {
+    const prevId = prevUserIdRef.current;
+    prevUserIdRef.current = user?.id;
+    if (prevId && prevId !== user?.id) {
+      resetPrefetchEngineState();
+      queryClient.removeQueries({ queryKey: ['bookings'] });
+      queryClient.removeQueries({ queryKey: ['reports'] });
+      queryClient.removeQueries({ queryKey: ['customer-profile-checkout'] });
+      queryClient.removeQueries({ queryKey: ['workspace-notifications'] });
+    }
+  }, [user?.id, queryClient]);
+
+  // Dismiss homepage loader the instant initial queries finish (or bounded timeout)
+  useEffect(() => {
+    if (!visible) return;
+    const frame = window.requestAnimationFrame(() => setSawFirstFrame(true));
+    const safetyTimer = window.setTimeout(() => {
+      initialHomepageBootCompleted = true;
+      setFadingOut(true);
+      window.setTimeout(() => setVisible(false), 260);
+    }, 4500);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(safetyTimer);
+    };
+  }, [visible]);
 
   useEffect(() => {
-    if (prevPathRef.current !== location.pathname) {
-      prevPathRef.current = location.pathname;
-      setTransitioning(true);
-      setSawReadyFrame(false);
-
-      // Give React one animation frame so the new route mounts and kicks off its queries
-      const frame = window.requestAnimationFrame(() => {
-        setSawReadyFrame(true);
-      });
-
-      // Emergency ceiling only so a dead network request can never lock the screen forever
-      const maxTimer = window.setTimeout(() => {
-        setTransitioning(false);
-        setSawReadyFrame(true);
-      }, 15000);
-
-      return () => {
-        window.cancelAnimationFrame(frame);
-        window.clearTimeout(maxTimer);
-      };
+    if (visible && sawFirstFrame && isFetching === 0) {
+      initialHomepageBootCompleted = true;
+      setFadingOut(true);
+      const hideTimer = window.setTimeout(() => setVisible(false), 260);
+      return () => window.clearTimeout(hideTimer);
     }
-  }, [location.pathname]);
+  }, [visible, sawFirstFrame, isFetching]);
 
+  // Start global background prefetching once homepage is ready (or on non-home initial entry)
   useEffect(() => {
-    if (transitioning && sawReadyFrame && isFetching === 0) {
-      setTransitioning(false);
-    }
-  }, [transitioning, sawReadyFrame, isFetching]);
+    if (visible && !fadingOut) return;
+    startBackgroundPrefetch(queryClient, {
+      city: selectedLocation?.cityName,
+      pincode: selectedLocation?.pincode,
+      isAuthenticated,
+      portalScope: user?.portalScope,
+      userId: user?.id,
+    });
+  }, [visible, fadingOut, queryClient, selectedLocation?.cityName, selectedLocation?.pincode, isAuthenticated, user?.portalScope, user?.id]);
 
-  if (!transitioning) return null;
-  return <PathlineLabLoader message="Loading tests, packages & lab details…" />;
+  if (!visible) return null;
+  return <PathlineLabLoader fadingOut={fadingOut} />;
 };
 
 interface RouteErrorBoundaryState {
@@ -231,7 +192,7 @@ export class RouteErrorBoundary extends React.Component<
           <div className="flex min-h-screen flex-col items-center justify-center bg-[#FFFCF2] px-6 text-center">
             <PathlineLabLoader
               fullScreen={false}
-              message="Updating Pathline Diagnostic Lab to the latest version…"
+              message="Updating Pathline Diagnostics to the latest version…"
             />
             <button
               type="button"
@@ -247,7 +208,7 @@ export class RouteErrorBoundary extends React.Component<
       return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-[#FFFCF2] px-6 text-center">
           <h1 className="font-heading text-2xl font-extrabold text-[#101828]">
-            Pathline Diagnostic Lab
+            Pathline Diagnostics
           </h1>
           <p className="mt-2 max-w-md text-sm text-[#475467]">
             Something went wrong while loading this page. Please reload to continue smoothly.

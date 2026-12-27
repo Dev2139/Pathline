@@ -7,9 +7,8 @@ import { Toaster } from 'sonner';
 import { ApiClientError } from '@pathline/api-client';
 import { BRAND } from './config/brand';
 import {
-  PathlineLabLoader,
+  HomepageInitLoader,
   RouteErrorBoundary,
-  RouteLoadingOverlay,
 } from './components/common/PathlineLabLoader';
 import { CookieConsentProvider } from './context/CookieConsentContext';
 import { CookieConsentBanner } from './components/privacy/CookieConsentBanner';
@@ -305,9 +304,9 @@ export function App() {
         <Toaster position="top-right" richColors closeButton toastOptions={{ duration: 3500 }} />
         <BrowserRouter>
           <ScrollManager />
-          <RouteLoadingOverlay />
+          <HomepageInitLoader />
           <RouteErrorBoundary>
-            <Suspense fallback={<PathlineLabLoader />}>
+            <Suspense fallback={<div className="min-h-[60vh] bg-[#FFFCF2]" />}>
               <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/login" element={<AuthPage mode="login" />} />
