@@ -115,7 +115,11 @@ export const locationService = {
     return {
       serviceable: res.serviceable,
       cityId: res.city?._id,
-      cityName: res.city?.name ?? 'Unsupported Area',
+      cityName:
+        res.city?.name ||
+        res.locality ||
+        res.district ||
+        (res.pincode ? `PIN ${res.pincode}` : 'Select location'),
       state: res.city?.state,
       district: res.district ?? res.city?.district,
       locality: res.locality,

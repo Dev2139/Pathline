@@ -8,15 +8,20 @@ export const LocationSelector: React.FC<{
 }> = ({ onOpen, variant = 'desktop' }) => {
   const selected = useLocationStore((s) => s.selectedLocation);
 
-  const fullLocation = selected
-    ? `${selected.cityName}${selected.locality && selected.locality !== selected.cityName ? `, ${selected.locality}` : ''}${
+  const rawCityName = selected?.cityName?.trim() || '';
+  const isValidCity = Boolean(rawCityName) && rawCityName.toLowerCase() !== 'unsupported area';
+
+  const fullLocation = isValidCity && selected
+    ? `${rawCityName}${selected.locality && selected.locality !== rawCityName ? `, ${selected.locality}` : ''}${
         selected.pincode ? ` · ${selected.pincode}` : ''
       }`
     : 'Select your location';
 
-  const shortLocation = selected
-    ? selected.cityName || selected.locality || 'Select location'
-    : 'Select location';
+  const shortLocation = isValidCity
+    ? rawCityName
+    : selected?.locality && selected.locality.toLowerCase() !== 'unsupported area'
+      ? selected.locality
+      : 'Select location';
 
   if (variant === 'mobile') {
     return (
