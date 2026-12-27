@@ -1102,6 +1102,10 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
           'PAYMENT_NOT_VERIFIED',
         );
       }
+      const payerId = cfStatus.customer_details?.customer_id;
+      if (payerId && payerId !== String(customer._id)) {
+        throw new AppError('This payment belongs to another account.', 403, 'PAYMENT_NOT_OWNED');
+      }
       if (cfStatus.order_currency !== 'INR') {
         throw new AppError('Invalid payment currency.', 400, 'INVALID_PAYMENT_CURRENCY');
       }
@@ -1216,6 +1220,9 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       const coupon = await CouponModel.updateOne({code: evaluated.summary.couponCode, isActive: true}, {$inc: { usageCount: 1 }}, {session});
       if (!coupon.matchedCount) throw new AppError('Coupon unavailable.',409,'INVALID_COUPON');
     }
+    // One payment order can confirm one checkout only, with or without the unique index.
+    if (verifiedCashfreeOrder && await CustomerPaymentModel.exists({ gatewayOrderId: verifiedCashfreeOrder.orderId }).session(session))
+      throw new AppError('This payment has already been used for an order.', 409, 'PAYMENT_ALREADY_USED');
     const createdBookings = [];
     let allocated = 0;
     let cumulative = 0;
@@ -1304,6 +1311,8 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         }).save({ session });
       }
 
+      // Gateway IDs are unique per record: the first booking keeps the real IDs, the rest are numbered.
+      const paymentSuffix = createdBookings.length > 0 ? `-${createdBookings.length + 1}` : '';
       await new CustomerPaymentModel({
         bookingId: bk._id,
         customerId: customer._id,
@@ -1312,12 +1321,12 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         currency: 'INR',
         status: isOnlinePaid ? 'SUCCEEDED' : 'PENDING',
         gatewayOrderId: verifiedCashfreeOrder
-          ? verifiedCashfreeOrder.orderId
+          ? `${verifiedCashfreeOrder.orderId}${paymentSuffix}`
           : isOnlinePaid
             ? `DEMO-ORD-${bookingNumber}`
             : undefined,
         gatewayPaymentId: verifiedCashfreeOrder
-          ? verifiedCashfreeOrder.cfOrderId || verifiedCashfreeOrder.orderId
+          ? `${verifiedCashfreeOrder.cfOrderId || verifiedCashfreeOrder.orderId}${paymentSuffix}`
           : isOnlinePaid
             ? `DEMO-TXN-${bookingNumber}`
             : undefined,
