@@ -161,6 +161,7 @@ laboratoryWorkspaceRouter.get('/overview', async (req, res, next) => {
       };
     }
 
+    const labEntity = resolveLabEntity(principal);
     const [
       labDoc,
       settingsDoc,
@@ -174,7 +175,7 @@ laboratoryWorkspaceRouter.get('/overview', async (req, res, next) => {
       settlements,
       auditEvents,
     ] = await Promise.all([
-      resolveLabEntity(principal),
+      labEntity,
       LabSettingsModel.findOne({ laboratoryName: principal.laboratoryName }).lean(),
       BookingModel.find(scopeQuery).sort({ createdAt: -1 }).lean(),
       BookingModel.find(bookingDateMatch).sort({ createdAt: -1 }).lean(),
@@ -198,7 +199,7 @@ laboratoryWorkspaceRouter.get('/overview', async (req, res, next) => {
         .sort({ createdAt: -1 })
         .lean(),
       EscalationModel.find({
-        state: (await resolveLabEntity(principal))?.state ?? { $exists: true },
+        state: (await labEntity)?.state ?? { $exists: true },
         status: { $ne: 'RESOLVED' },
       })
         .sort({ createdAt: -1 })
