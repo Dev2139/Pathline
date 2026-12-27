@@ -52,7 +52,28 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState(''); // Displayed in DD/MM/YYYY format
+
+  const formatDobInput = (raw: string): string => {
+    const digits = raw.replace(/\D/g, '').slice(0, 8);
+    if (digits.length <= 2) return digits;
+    if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+  };
+
+  const parseDobToIso = (dmy: string): string | null => {
+    const match = dmy.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!match) return null;
+    const dd = Number(match[1]);
+    const mm = Number(match[2]);
+    const yyyy = Number(match[3]);
+    if (yyyy < 1900 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+    const dt = new Date(Date.UTC(yyyy, mm - 1, dd));
+    if (dt.getUTCFullYear() !== yyyy || dt.getUTCMonth() !== mm - 1 || dt.getUTCDate() !== dd) {
+      return null;
+    }
+    return `${String(yyyy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+  };
   const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>('Female');
   const [recoveryIdentifier, setRecoveryIdentifier] = useState('');
   const [recoverySent, setRecoverySent] = useState(false);
@@ -276,9 +297,18 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
       setError('Enter a valid email address.');
       return;
     }
-    if (dateOfBirth && new Date(`${dateOfBirth}T00:00:00.000Z`).getTime() > Date.now()) {
-      setError('Date of birth cannot be in the future.');
-      return;
+    let isoDob: string | undefined;
+    if (dateOfBirth.trim()) {
+      const parsed = parseDobToIso(dateOfBirth);
+      if (!parsed) {
+        setError('Enter Date of Birth in DD/MM/YYYY format (e.g. 20/12/2000).');
+        return;
+      }
+      if (new Date(`${parsed}T00:00:00.000Z`).getTime() > Date.now()) {
+        setError('Date of birth cannot be in the future.');
+        return;
+      }
+      isoDob = parsed;
     }
     if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
       setError('Password must be at least 8 characters and include a letter and number.');
@@ -298,7 +328,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
         email: email.trim(),
         phone: phone.trim(),
         password,
-        dateOfBirth: dateOfBirth || undefined,
+        dateOfBirth: isoDob,
         gender,
       });
       await completeAuthenticatedRouting(result.user, result.accessToken);
@@ -597,16 +627,34 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
                         <label htmlFor="reg-dob" className="block text-[11px] font-semibold text-[#344054]">
-                          Date of Birth
+                          Date of Birth (DD/MM/YYYY)
                         </label>
-                        <input
-                          id="reg-dob"
-                          type="date"
-                          max={new Date().toISOString().slice(0, 10)}
-                          value={dateOfBirth}
-                          onChange={(e) => setDateOfBirth(e.target.value)}
-                          className="mt-0.5 h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] px-2.5 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
-                        />
+                        <div className="relative mt-0.5 flex items-center">
+                          <input
+                            id="reg-dob"
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={10}
+                            placeholder="DD/MM/YYYY"
+                            value={dateOfBirth}
+                            onChange={(e) => setDateOfBirth(formatDobInput(e.target.value))}
+                            className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-2.5 pr-9 text-xs text-[#101828] focus:border-[#FDEC00] focus:bg-white focus:outline-none sm:text-sm"
+                          />
+                          <input
+                            type="date"
+                            aria-label="Pick Date of Birth"
+                            max={new Date().toISOString().slice(0, 10)}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+                                const [y, m, d] = v.split('-');
+                                setDateOfBirth(`${d}/${m}/${y}`);
+                              }
+                            }}
+                            className="absolute right-1.5 h-6 w-6 cursor-pointer opacity-70"
+                            title="Pick date from calendar"
+                          />
+                        </div>
                       </div>
                       <div>
                         <label htmlFor="reg-gender" className="block text-[11px] font-semibold text-[#344054]">

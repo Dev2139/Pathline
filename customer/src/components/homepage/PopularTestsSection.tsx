@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   ArrowRight,
+  Check,
   Clock,
   Droplets,
   FlaskConical,
@@ -10,9 +11,13 @@ import {
   Home,
   Layers,
   ShieldCheck,
+  ShoppingCart,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useTests } from '../../hooks/useMarketplace';
 import { useCartStore } from '../../stores/cartStore';
+import { useAuthStore } from '../../stores/authStore';
+import { marketplaceService } from '../../services/marketplaceService';
 import type { DiagnosticTest } from '../../types/marketplace';
 import { formatInr, formatTurnaround } from '../../utils/format';
 import { RecommendationRibbon, type RecommendationTier } from '../common/RecommendationRibbon';
@@ -73,9 +78,34 @@ function selectPopularTests(tests: DiagnosticTest[], limit = 3): DiagnosticTest[
 export const PopularTestsSection: React.FC = () => {
   const { data: tests = [], isLoading, isError, refetch } = useTests();
   const navigate = useNavigate();
-  const addItem = useCartStore((s) => s.addItem);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const { items, addItem, removeItem } = useCartStore();
 
   const popularTests = useMemo(() => selectPopularTests(tests), [tests]);
+
+  const handleToggleCart = (test: DiagnosticTest, inCart: boolean) => {
+    if (inCart) {
+      removeItem(test.id);
+      if (isAuthenticated) {
+        void marketplaceService.removeServerCartItem(`TEST:${test.id}`).catch(() => undefined);
+      }
+      toast.success(`${test.name} removed from cart`);
+      return;
+    }
+    addItem({
+      id: test.id,
+      kind: 'test',
+      slug: test.slug,
+      name: test.name,
+      labId: test.labId,
+      labName: test.labName,
+      pricePaise: test.pricePaise,
+      mrpPaise: test.mrpPaise,
+      fastingRequired: test.fastingRequired,
+      preparation: test.preparation,
+    });
+    toast.success(`${test.name} added to cart`);
+  };
 
   const handleBookNow = (test: DiagnosticTest) => {
     addItem({
@@ -258,14 +288,38 @@ export const PopularTestsSection: React.FC = () => {
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleBookNow(test)}
-                      className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-4 text-[14px] font-extrabold text-white shadow-[0_6px_16px_rgba(249,115,22,0.35)] transition hover:bg-[#EA580C] active:bg-[#C2410C]"
-                    >
-                      <span className="text-white">Book Now</span>
-                      <ArrowRight className="h-4 w-4 text-white" />
-                    </button>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {(() => {
+                        const inCart = items.some((i) => i.id === test.id || i.itemKey === `TEST:${test.id}`);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleCart(test, inCart)}
+                            aria-label={inCart ? `Remove ${test.name} from cart` : `Add ${test.name} to cart`}
+                            title={inCart ? 'Click to remove from cart' : 'Add to cart'}
+                            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition ${
+                              inCart
+                                ? 'border-[#16A34A] bg-[#F0FDF4] text-[#15803D] hover:border-[#DC2626] hover:bg-[#FEF2F2] hover:text-[#DC2626]'
+                                : 'border-[#E4D9B8] bg-white text-[#101828] hover:border-[#FDEC00] hover:bg-[#FFF9E5]'
+                            }`}
+                          >
+                            {inCart ? (
+                              <Check className="h-4 w-4 stroke-[2.75]" />
+                            ) : (
+                              <ShoppingCart className="h-4 w-4" />
+                            )}
+                          </button>
+                        );
+                      })()}
+                      <button
+                        type="button"
+                        onClick={() => handleBookNow(test)}
+                        className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-4 text-[14px] font-extrabold text-white shadow-[0_6px_16px_rgba(249,115,22,0.35)] transition hover:bg-[#EA580C] active:bg-[#C2410C]"
+                      >
+                        <span className="text-white">Book Now</span>
+                        <ArrowRight className="h-4 w-4 text-white" />
+                      </button>
+                    </div>
                   </div>
                 </article>
               );

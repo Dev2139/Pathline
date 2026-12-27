@@ -54,8 +54,34 @@ const RELATIONSHIPS = [
   'Other',
 ] as const;
 
+function currentMinutesIst(): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date());
+  const timeParts = parts.split(':');
+  const h = Number(timeParts[0] ?? 0);
+  const m = Number(timeParts[1] ?? 0);
+  return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+function defaultCollectionDateIst(): string {
+  // Last slot starts at 16:00 (4 PM) and requires 1-hour advance booking => after 15:00 default to tomorrow
+  const offsetDays = currentMinutesIst() > 15 * 60 ? 1 : 0;
+  const d = new Date(Date.now() + offsetDays * 86400000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+}
+
 function todayInIndia(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+}
+
+function tomorrowInIndia(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+    new Date(Date.now() + 86400000),
+  );
 }
 
 function getNextDatesIst(count = 7) {
@@ -99,7 +125,7 @@ export const CheckoutPage: React.FC = () => {
 
   const [step, setStep] = useState(0);
   const [selectedAddressId, setSelectedAddressId] = useState('');
-  const [selectedDate, setSelectedDate] = useState(todayInIndia());
+  const [selectedDate, setSelectedDate] = useState(defaultCollectionDateIst);
   const [selectedSlotId, setSelectedSlotId] = useState('');
   const [slots, setSlots] = useState<Array<BookingSlotOption & { laboratoryName?: string }>>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
@@ -347,9 +373,15 @@ export const CheckoutPage: React.FC = () => {
       .getCollectionSlotsByPincode(selectedDate, activeAddress.pincode, slotLab)
       .then((rows) => {
         if (!active) return;
-        setSlots(rows);
+        const filtered = rows.filter((r) => r.startTime <= '16:00' && r.endTime <= '17:00');
+        // If today has no remaining slots (>= 1 hr lead time before 4-5 PM last slot), automatically jump to tomorrow
+        if (filtered.length === 0 && selectedDate === todayInIndia()) {
+          setSelectedDate(tomorrowInIndia());
+          return;
+        }
+        setSlots(filtered);
         setSelectedSlotId((current) =>
-          rows.some((row) => row.id === current) ? current : rows[0]?.id ?? '',
+          filtered.some((row) => row.id === current) ? current : filtered[0]?.id ?? '',
         );
       })
       .catch(() => {

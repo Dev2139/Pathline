@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  Calculator,
   CalendarCheck,
   CreditCard,
   FileText,
@@ -149,6 +150,12 @@ export const AccountLayout: React.FC<{
                     onSwitch={handleSwitchWorkspace}
                   />
                 ) : null}
+                <Link
+                  to="/health-calculators"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-extrabold text-[#047857] shadow-sm transition hover:bg-[#F0FDF4]"
+                >
+                  <Calculator className="h-3.5 w-3.5" /> Health Calculators
+                </Link>
                 <Link
                   to="/tests"
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#FDEC00] px-3.5 text-xs font-extrabold text-[#101828] shadow-sm transition hover:bg-[#F5E000]"

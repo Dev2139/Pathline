@@ -904,7 +904,6 @@ cartOrderRouter.get('/collection-slots', async (req, res, next) => {
         { startTime: '09:30', endTime: '10:30', capacity: 6 },
         { startTime: '11:00', endTime: '12:00', capacity: 6 },
         { startTime: '16:00', endTime: '17:00', capacity: 6 },
-        { startTime: '17:30', endTime: '18:30', capacity: 6 },
       ];
       for (const s of defaults) {
         await CollectionSlotModel.updateOne(
@@ -936,8 +935,16 @@ cartOrderRouter.get('/collection-slots', async (req, res, next) => {
     }
 
     const nowTime = nowTimeIst();
+    const toMinutes = (hhmm: string) => {
+      const parts = (hhmm || '00:00').split(':');
+      const h = Number(parts[0] ?? 0);
+      const m = Number(parts[1] ?? 0);
+      return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+    };
+    const minTodayStartMinutes = toMinutes(nowTime) + 60;
     const available = slots
-      .filter((s) => (date === today ? s.startTime > nowTime : true))
+      .filter((s) => s.startTime <= '16:00' && s.endTime <= '17:00')
+      .filter((s) => (date === today ? toMinutes(s.startTime) >= minTodayStartMinutes : true))
       .filter((s) => s.reservedCount + s.bookedCount < s.capacity)
       .map((s) => ({
         id: String(s._id),
