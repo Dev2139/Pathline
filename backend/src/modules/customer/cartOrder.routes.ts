@@ -1158,7 +1158,23 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
       { new: true, session },
     );
     if (!slot) {
-      throw new AppError('Selected collection slot is full or no longer available.', 409, 'SLOT_UNAVAILABLE');
+      throw new AppError('Selected collection slot is full or unavailable. Please choose another slot.', 409, 'SLOT_UNAVAILABLE');
+    }
+    const recentDupBooking = await BookingModel.findOne({
+      customerId: customer._id,
+      appointmentDate: slot.date,
+      appointmentSlot: `${slot.startTime} – ${slot.endTime}`,
+      status: { $nin: ['CANCELLED', 'COLLECTION_FAILED', 'ASSIGNMENT_FAILED'] },
+      createdAt: { $gte: new Date(Date.now() - 2 * 60 * 1000) },
+    })
+      .session(session)
+      .lean();
+    if (recentDupBooking) {
+      throw new AppError(
+        `A booking (${recentDupBooking.bookingNumber}) was just placed for this exact date and slot. Please check My Bookings before booking again.`,
+        409,
+        'DUPLICATE_BOOKING_PREVENTED',
+      );
     }
 
     const addressSummary = [

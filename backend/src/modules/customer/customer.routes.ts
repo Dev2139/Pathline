@@ -344,6 +344,19 @@ customerRouter.post('/collection-pin/reset', async (req, res, next) => {
   }
 });
 
+function normalizeAddressKey(a: {
+  line1?: string;
+  area?: string;
+  pincode?: string;
+  buildingName?: string;
+}): string {
+  return [
+    (a.line1 ?? a.buildingName ?? '').trim().toLowerCase().replace(/\s+/g, ' '),
+    (a.area ?? '').trim().toLowerCase().replace(/\s+/g, ' '),
+    (a.pincode ?? '').trim(),
+  ].join('|');
+}
+
 customerRouter.get('/addresses', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
@@ -353,7 +366,17 @@ customerRouter.get('/addresses', async (req, res, next) => {
     })
       .sort({ isDefault: -1, createdAt: -1 })
       .lean();
-    sendSuccess(req, res, addresses);
+
+    // Collapse any previously created duplicate addresses into one clean entry per unique location
+    const seen = new Set<string>();
+    const unique = addresses.filter((addr) => {
+      const key = normalizeAddressKey(addr);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+    sendSuccess(req, res, unique);
   } catch (error) {
     next(error);
   }
@@ -378,10 +401,17 @@ customerRouter.post('/addresses', async (req, res, next) => {
         );
       }
     }
-    const existing = await CustomerAddressModel.exists({
+    const existingAddresses = await CustomerAddressModel.find({
       customerId: customer._id,
       isActive: true,
-    });
+    }).lean();
+    const incomingKey = normalizeAddressKey(body);
+    const duplicate = existingAddresses.find((a) => normalizeAddressKey(a) === incomingKey);
+    if (duplicate) {
+      sendSuccess(req, res, duplicate, 200);
+      return;
+    }
+    const existing = existingAddresses.length > 0;
     const address = await CustomerAddressModel.create({
       ...body,
       location:
