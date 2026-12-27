@@ -283,6 +283,27 @@ export async function aggregatePackageBookingStats(
   return statsMap;
 }
 
+const STATS_TTL_MS = 5 * 60_000;
+const STATS_MAX_KEYS = 50;
+const statsCache = new Map<string, { expiresAt: number; value: Promise<Map<string, PackageBookingStats>> }>();
+
+/** Popularity changes slowly, so public rankings reuse the booking counts for a few minutes. */
+export function cachedPackageBookingStats(
+  rollingDays: number,
+  city?: string,
+): Promise<Map<string, PackageBookingStats>> {
+  if (process.env.NODE_ENV === 'test') return aggregatePackageBookingStats(rollingDays, city);
+  const key = `${rollingDays}|${city?.trim().toLowerCase() ?? ''}`;
+  const hit = statsCache.get(key);
+  if (hit && hit.expiresAt > Date.now()) return hit.value;
+  const value = aggregatePackageBookingStats(rollingDays, city);
+  statsCache.delete(key);
+  statsCache.set(key, { expiresAt: Date.now() + STATS_TTL_MS, value });
+  if (statsCache.size > STATS_MAX_KEYS) statsCache.delete(statsCache.keys().next().value!);
+  value.catch(() => statsCache.delete(key));
+  return value;
+}
+
 export async function enrichAndRankPackages(
   rawPackages: RankablePackageInput[],
   options: {
@@ -293,7 +314,7 @@ export async function enrichAndRankPackages(
 ): Promise<{ packages: EnrichedRankedPackage[]; config: PackageRankingConfig }> {
   const config = await getPackageRankingConfig();
   const [bookingStatsMap, allActiveTests] = await Promise.all([
-    aggregatePackageBookingStats(config.mostBooked.rollingDays, options.city),
+    cachedPackageBookingStats(config.mostBooked.rollingDays, options.city),
     TestModel.find({ isActive: true }).select('_id name pricePaise parameterCount').lean(),
   ]);
 
