@@ -1341,12 +1341,11 @@ adminErpExtRouter.get(
 
       const [cashBookings, agents] = await Promise.all([
         BookingModel.find({
-          ...bookingFilter,
-          $or: [
+          $and: [bookingFilter, { $or: [
             { manualPayment: 'CASH_PAID' },
             { paymentCollectionMode: 'CASH' },
             { manualPayment: 'PAY_AT_COLLECTION' },
-          ],
+          ] }],
         })
           .sort({ createdAt: -1 })
           .limit(200)
@@ -1539,12 +1538,11 @@ adminErpExtRouter.post(
 
       const result = await BookingModel.updateMany(
         {
-          ...bookingFilter,
           laboratoryName: body.laboratoryName,
-          $or: [
+          $and: [bookingFilter, { $or: [
             { manualPayment: 'CASH_PAID' },
             { paymentCollectionMode: 'CASH', paymentStatus: 'PAID' },
-          ],
+          ] }],
           cashSettledToLab: { $ne: true },
         },
         {
