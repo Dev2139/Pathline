@@ -1086,8 +1086,16 @@ export const marketplaceService = {
     return customerApiClient.post('/auth/send-otp', { phone, purpose: 'register' });
   },
 
+  async verifyRegisterOtp(
+    phone: string,
+    code: string,
+  ): Promise<{ verified: boolean; verificationToken: string; expiresInSeconds: number }> {
+    return customerApiClient.post('/auth/register/verify-otp', { phone, code });
+  },
+
   async registerPatientAccount(payload: {
     code?: string;
+    verificationToken?: string;
     fullName: string;
     email: string;
     phone: string;

@@ -7,49 +7,35 @@ import {
   FileText,
   FlaskConical,
   HelpCircle,
+  Home,
   LayoutDashboard,
   Lock,
+  LogOut,
   MapPin,
   PlusCircle,
   Settings,
   User,
   Users,
 } from 'lucide-react';
-import { EnterpriseShell, WorkspaceSwitcher, type NavGroup } from '@pathline/shared-ui';
+import { WorkspaceSwitcher } from '@pathline/shared-ui';
 import { resolveDashboardPath, type PortalAudience } from '@pathline/shared-types';
 import { toast } from 'sonner';
+import { MainLayout } from './MainLayout';
 import { useAuthStore } from '../stores/authStore';
 import { marketplaceService } from '../services/marketplaceService';
 import { getPortalOrigin } from '../config/portals';
-import { PATHLINE_LOGO_URL } from '../components/common/BrandMark';
 
-const CUSTOMER_NAV_GROUPS: NavGroup[] = [
-  {
-    label: 'OVERVIEW',
-    items: [
-      { key: '/account', label: 'Dashboard Overview', icon: LayoutDashboard },
-      { key: '/account/bookings', label: 'My Bookings', icon: CalendarCheck },
-      { key: '/account/reports', label: 'My Reports', icon: FileText },
-    ],
-  },
-  {
-    label: 'HEALTH & FAMILY',
-    items: [
-      { key: '/account/patients', label: 'Family Members', icon: Users },
-      { key: '/account/addresses', label: 'Saved Addresses', icon: MapPin },
-      { key: '/account/payments', label: 'Payments & Invoices', icon: CreditCard },
-    ],
-  },
-  {
-    label: 'ACCOUNT & SUPPORT',
-    items: [
-      { key: '/account/notifications', label: 'Notifications', icon: Bell },
-      { key: '/account/profile', label: 'Profile', icon: User },
-      { key: '/account/settings', label: 'Account Settings', icon: Settings },
-      { key: '/account/privacy', label: 'Privacy', icon: Lock },
-      { key: '/support', label: 'Help & Support', icon: HelpCircle },
-    ],
-  },
+const PATIENT_TABS = [
+  { key: '/account', label: 'Overview', icon: LayoutDashboard },
+  { key: '/account/bookings', label: 'Bookings', icon: CalendarCheck },
+  { key: '/account/reports', label: 'Reports', icon: FileText },
+  { key: '/account/patients', label: 'Family', icon: Users },
+  { key: '/account/addresses', label: 'Addresses', icon: MapPin },
+  { key: '/account/payments', label: 'Payments', icon: CreditCard },
+  { key: '/account/notifications', label: 'Alerts', icon: Bell },
+  { key: '/account/profile', label: 'Profile', icon: User },
+  { key: '/account/settings', label: 'Settings', icon: Settings },
+  { key: '/account/privacy', label: 'Privacy', icon: Lock },
 ];
 
 export const AccountLayout: React.FC<{
@@ -118,87 +104,121 @@ export const AccountLayout: React.FC<{
   };
 
   const activeKey = location.pathname.startsWith('/account/')
-    ? CUSTOMER_NAV_GROUPS.flatMap((g) => g.items).find((item) =>
-        item.key !== '/account' && location.pathname.startsWith(item.key),
-      )?.key ?? '/account'
+    ? PATIENT_TABS.find((item) => item.key !== '/account' && location.pathname.startsWith(item.key))
+        ?.key ?? '/account'
     : '/account';
 
+  const initials = (user.name || 'P')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('');
+
   return (
-    <EnterpriseShell
-      portalTitle="PATIENT PORTAL"
-      variant="admin-modern"
-      collapsibleSidebar={false}
-      showThemeToggle={false}
-      profilePlacement="header"
-      profileLabel="Patient Account"
-      brandLogo={
-        <Link
-          to="/"
-          aria-label="Go to Pathline Diagnostics homepage"
-          title="Home"
-          className="inline-flex cursor-pointer items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDEC00]"
-        >
-          <img
-            src={PATHLINE_LOGO_URL}
-            alt="Pathline Diagnostics"
-            className="h-9 w-auto max-w-[162px] object-contain"
-          />
-        </Link>
-      }
-      userName={user.name}
-      userRole="Patient Account"
-      navGroups={CUSTOMER_NAV_GROUPS}
-      activeKey={activeKey}
-      onSelectNav={(key) => navigate(key)}
-      headerLeft={
-        <div className="min-w-0">
-          <p className="truncate text-xs font-extrabold text-[#101828]">
-            Welcome, {user.name}
-          </p>
-          <p className="truncate text-[10px] font-semibold text-[#667085]">
-            {user.email || user.phone || 'Pathline Patient Portal'}
-          </p>
+    <MainLayout>
+      <div className="min-h-screen bg-gradient-to-b from-[#F0FDF4]/60 via-[#FFFCF2]/40 to-[#F8FAFC] pb-12">
+        <div className="mx-auto max-w-[1280px] px-4 pt-5 sm:px-6 lg:px-8">
+          {/* Friendly Patient Hero Banner (distinct from Admin/Super Admin/Phlebo sidebar UI) */}
+          <div className="relative overflow-hidden rounded-3xl border border-[#BBF7D0]/80 bg-gradient-to-r from-[#047857] via-[#059669] to-[#0F766E] p-5 text-white shadow-md sm:p-7">
+            <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#FDEC00]/20 blur-2xl" />
+            <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+
+            <div className="relative flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#FDEC00] text-lg font-extrabold text-[#101828] shadow-sm sm:h-16 sm:w-16 sm:text-xl">
+                  {initials}
+                </div>
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FEF08A]">
+                    <FlaskConical className="h-3 w-3" /> My Health Space
+                  </span>
+                  <h1 className="mt-1 truncate font-heading text-xl font-extrabold sm:text-2xl">
+                    Hello, {user.name}
+                  </h1>
+                  <p className="truncate text-xs text-white/85">
+                    {user.email || user.phone || 'Manage your bookings, reports, and family health records.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {user.portalScopes && user.portalScopes.length > 1 ? (
+                  <WorkspaceSwitcher
+                    activeScope={user.portalScope ?? 'customer'}
+                    availableScopes={user.portalScopes}
+                    onSwitch={handleSwitchWorkspace}
+                  />
+                ) : null}
+                <Link
+                  to="/tests"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#FDEC00] px-3.5 text-xs font-extrabold text-[#101828] shadow-sm transition hover:bg-[#F5E000]"
+                >
+                  <PlusCircle className="h-3.5 w-3.5" /> Book Test
+                </Link>
+                <Link
+                  to="/support"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 text-xs font-semibold text-white transition hover:bg-white/20"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" /> Help
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 text-xs font-semibold text-white transition hover:bg-[#DC2626] hover:border-[#DC2626]"
+                >
+                  <LogOut className="h-3.5 w-3.5" /> Sign Out
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Horizontal Scrollable Pill Tab Bar (replaces admin-style left sidebar) */}
+          <div className="mt-4 overflow-x-auto pb-1">
+            <nav
+              aria-label="Patient account navigation"
+              className="inline-flex min-w-full gap-1.5 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-sm"
+            >
+              <Link
+                to="/"
+                className="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#475569] transition hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+              >
+                <Home className="h-3.5 w-3.5" /> Home
+              </Link>
+              {PATIENT_TABS.map(({ key, label, icon: Icon }) => {
+                const active = activeKey === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => navigate(key)}
+                    className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition whitespace-nowrap ${
+                      active
+                        ? 'bg-[#047857] text-white shadow-sm'
+                        : 'text-[#475569] hover:bg-[#F0FDF4] hover:text-[#047857]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {label}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Page Title & Content */}
+          <div className="mt-5">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="font-heading text-xl font-extrabold text-[#0F172A] sm:text-2xl">
+                  {title}
+                </h2>
+                {subtitle ? <p className="mt-0.5 text-xs text-[#64748B]">{subtitle}</p> : null}
+              </div>
+            </div>
+            {children}
+          </div>
         </div>
-      }
-      breadcrumbs={[
-        { label: 'Patient Portal', onClick: () => navigate('/account') },
-        { label: title },
-      ]}
-      storageKey="pathline_customer_shell_collapsed"
-      onLogout={() => void handleLogout()}
-      headerRight={
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => navigate('/tests')}
-            className="hidden items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FDEC00] sm:inline-flex"
-          >
-            <FlaskConical className="h-3.5 w-3.5 text-[#0F766E]" /> Browse Tests
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/packages')}
-            className="hidden items-center gap-1.5 rounded-xl bg-[#047857] px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#065F46] sm:inline-flex"
-          >
-            <PlusCircle className="h-3.5 w-3.5" /> Book Package
-          </button>
-          {(user.portalScopes?.length ?? 0) > 1 ? (
-            <WorkspaceSwitcher
-              activeScope="customer"
-              availableScopes={user.portalScopes ?? ['customer']}
-              onSwitch={(scope) => void handleSwitchWorkspace(scope)}
-            />
-          ) : null}
-        </div>
-      }
-    >
-      <div className="space-y-5">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold text-[#101828]">{title}</h1>
-          {subtitle ? <p className="mt-1 text-xs text-[#667085]">{subtitle}</p> : null}
-        </div>
-        {children}
       </div>
-    </EnterpriseShell>
+    </MainLayout>
   );
 };

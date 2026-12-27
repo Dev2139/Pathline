@@ -157,3 +157,42 @@ export async function consumeOtp(phone: string, purpose: Purpose, code: string) 
   );
   if (!result.modifiedCount) throw new AppError('Request a new code.', 400, 'OTP_NOT_VALID');
 }
+
+const REG_TOKEN_TTL_SECONDS = 900; // 15 minutes to finish Step 3 details
+
+export function issueRegistrationVerificationToken(phone: string): {
+  verificationToken: string;
+  expiresInSeconds: number;
+} {
+  const secret = env.OTP_HASH_SECRET ?? env.JWT_ACCESS_SECRET;
+  const exp = Math.floor(Date.now() / 1000) + REG_TOKEN_TTL_SECONDS;
+  const payload = Buffer.from(JSON.stringify({ phone, purpose: 'register', exp })).toString('base64url');
+  const sig = createHmac('sha256', secret).update(payload).digest('base64url');
+  return { verificationToken: `${payload}.${sig}`, expiresInSeconds: REG_TOKEN_TTL_SECONDS };
+}
+
+export function verifyRegistrationVerificationToken(token: string, expectedPhone: string): boolean {
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [payload, sig] = parts;
+  if (!payload || !sig) return false;
+  const secret = env.OTP_HASH_SECRET ?? env.JWT_ACCESS_SECRET;
+  const expectedSig = createHmac('sha256', secret).update(payload).digest('base64url');
+  if (sig.length !== expectedSig.length) return false;
+  if (!timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return false;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      phone?: string;
+      purpose?: string;
+      exp?: number;
+    };
+    return (
+      parsed.purpose === 'register' &&
+      parsed.phone === expectedPhone &&
+      typeof parsed.exp === 'number' &&
+      parsed.exp > Math.floor(Date.now() / 1000)
+    );
+  } catch {
+    return false;
+  }
+}

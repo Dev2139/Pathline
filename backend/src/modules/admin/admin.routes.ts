@@ -3282,5 +3282,45 @@ adminRouter.patch(
   },
 );
 
+adminRouter.delete(
+  '/catalogue/tests/:id',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const deleted = await TestModel.findByIdAndDelete(req.params.id).lean();
+      if (!deleted) throw new AppError('Test not found', 404, 'NOT_FOUND');
+      await recordAuditLog(req, {
+        action: 'DELETE_TEST',
+        resourceType: 'Test',
+        resourceId: String(deleted._id),
+        summary: `Deleted diagnostic test "${deleted.name}" (${deleted.code ?? ''})`,
+      });
+      sendSuccess(req, res, { id: String(deleted._id), deleted: true });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.delete(
+  '/catalogue/packages/:id',
+  requirePermission('catalogue.manage'),
+  async (req, res, next) => {
+    try {
+      const deleted = await HealthPackageModel.findByIdAndDelete(req.params.id).lean();
+      if (!deleted) throw new AppError('Package not found', 404, 'NOT_FOUND');
+      await recordAuditLog(req, {
+        action: 'DELETE_PACKAGE',
+        resourceType: 'HealthPackage',
+        resourceId: String(deleted._id),
+        summary: `Deleted health package "${deleted.name}"`,
+      });
+      sendSuccess(req, res, { id: String(deleted._id), deleted: true });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 adminRouter.use(stateOperationsExtRouter);
 adminRouter.use(adminErpExtRouter);

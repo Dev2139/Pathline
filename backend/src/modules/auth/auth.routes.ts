@@ -1,5 +1,13 @@
 import mongoose from 'mongoose';
-import { mobile, otpCode, requestOtp, consumeOtp, limitOtpIp } from '../../services/customerOtp.js';
+import {
+  consumeOtp,
+  issueRegistrationVerificationToken,
+  limitOtpIp,
+  mobile,
+  otpCode,
+  requestOtp,
+  verifyRegistrationVerificationToken,
+} from '../../services/customerOtp.js';
 import { Router, type Router as RouterType } from 'express';
 import argon2 from 'argon2';
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -379,6 +387,22 @@ authRouter.post('/verify-mfa', authAttemptRateLimit, async (req, res, next) => {
   }
 });
 
+authRouter.post('/register/verify-otp', otpRateLimit, async (req, res, next) => {
+  try {
+    const body = z.object({ phone: mobile, code: otpCode }).parse(req.body);
+    await limitOtpIp(req.ip, 'verify');
+    await consumeOtp(body.phone, 'register', body.code);
+    const issued = issueRegistrationVerificationToken(body.phone);
+    sendSuccess(req, res, {
+      verified: true,
+      verificationToken: issued.verificationToken,
+      expiresInSeconds: issued.expiresInSeconds,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
   try {
     if (
@@ -398,7 +422,11 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
     }
 
     const body = patientRegisterSchema
-      .extend({ phone: mobile, code: otpCode.optional() })
+      .extend({
+        phone: mobile,
+        code: otpCode.optional(),
+        verificationToken: z.string().min(10).optional(),
+      })
       .parse(req.body);
     const dob = body.dateOfBirth
       ? new Date(`${body.dateOfBirth}T00:00:00.000Z`)
@@ -431,14 +459,28 @@ authRouter.post('/register', authAttemptRateLimit, async (req, res, next) => {
       );
     }
 
-    if (body.code) {
+    const hasValidVerificationToken =
+      Boolean(body.verificationToken) &&
+      verifyRegistrationVerificationToken(body.verificationToken!, body.phone);
+
+    if (body.verificationToken && !hasValidVerificationToken) {
+      throw new AppError(
+        'Mobile verification session expired. Please verify your OTP again.',
+        400,
+        'OTP_VERIFICATION_EXPIRED',
+      );
+    }
+
+    if (!hasValidVerificationToken && body.code) {
       await limitOtpIp(req.ip, 'verify');
       await consumeOtp(body.phone, 'register', body.code);
     }
 
+    const phoneVerified = hasValidVerificationToken || Boolean(body.code);
+
     const passwordHash = await argon2.hash(body.password);
     const customer = await CustomerAccountModel.create({
-        ...(body.code ? { phoneVerifiedAt: new Date() } : {}),
+        ...(phoneVerified ? { phoneVerifiedAt: new Date() } : {}),
         phone: normalizedPhone,
         email: normalizedEmail,
         fullName: body.fullName,

@@ -404,14 +404,19 @@ export const Header: React.FC = () => {
                 Nearby Labs
               </NavLink>
 
-              {/* 4. My Bookings */}
-              <button
-                type="button"
-                onClick={() => handleProtectedNav('/account/bookings')}
-                className="rounded-xl px-3 py-2 text-[13px] font-semibold text-[#0F172A] transition hover:bg-[#D6E7F5]/70"
+              {/* 4. Careers */}
+              <NavLink
+                to="/careers"
+                className={({ isActive }) =>
+                  `rounded-xl px-3 py-2 text-[13px] font-semibold transition ${
+                    isActive
+                      ? 'bg-[#D6E7F5] text-[#0F172A]'
+                      : 'text-[#0F172A] hover:bg-[#D6E7F5]/70'
+                  }`
+                }
               >
-                My Bookings
-              </button>
+                Careers
+              </NavLink>
 
               {/* 5. My Reports */}
               <button

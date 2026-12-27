@@ -23,7 +23,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   const accessToken = useAuthStore((s) => s.accessToken);
 
   const rawRedirect = searchParams.get('redirect');
-  const safeRedirect = validateSafeRedirectPath(rawRedirect, '/account');
+  const safeRedirect = validateSafeRedirectPath(rawRedirect, '/');
   const redirectQuery = rawRedirect ? `?redirect=${encodeURIComponent(safeRedirect)}` : '';
 
   const pkceRedirectUri = searchParams.get('redirect_uri');
@@ -37,6 +37,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   const [phone, setPhone] = useState('');
   const [regStep, setRegStep] = useState<'MOBILE' | 'OTP' | 'DETAILS'>('MOBILE');
   const [regOtpCode, setRegOtpCode] = useState('');
+  const [regVerificationToken, setRegVerificationToken] = useState<string | null>(null);
   const [regResendIn, setRegResendIn] = useState(0);
 
   useEffect(() => {
@@ -102,7 +103,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
 
     if (user.portalScope === 'customer') {
       toast.success('Signed in securely.');
-      navigate(rawRedirect ? safeRedirect : '/account', { replace: true });
+      navigate(rawRedirect && !rawRedirect.startsWith('/account') ? safeRedirect : '/', { replace: true });
       return;
     }
 
@@ -222,6 +223,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
       await marketplaceService.sendRegisterOtp(phone.trim());
       setRegStep('OTP');
       setRegOtpCode('');
+      setRegVerificationToken(null);
       setRegResendIn(60);
       toast.success(`OTP sent to +91 ${phone.trim()}`);
     } catch (err) {
@@ -231,7 +233,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
     }
   };
 
-  const handleConfirmRegisterOtpStep = (e: React.FormEvent) => {
+  const handleConfirmRegisterOtpStep = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     const cleaned = regOtpCode.replace(/\D/g, '');
@@ -239,8 +241,18 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
       setError('Enter the 6-digit OTP sent to your mobile number.');
       return;
     }
-    setRegOtpCode(cleaned);
-    setRegStep('DETAILS');
+    setWorking(true);
+    try {
+      const res = await marketplaceService.verifyRegisterOtp(phone.trim(), cleaned);
+      setRegOtpCode(cleaned);
+      setRegVerificationToken(res.verificationToken);
+      setRegStep('DETAILS');
+      toast.success('Mobile number verified! Complete your profile details.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Incorrect verification code.');
+    } finally {
+      setWorking(false);
+    }
   };
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -251,7 +263,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
       setRegStep('MOBILE');
       return;
     }
-    if (regOtpCode.replace(/\D/g, '').length !== 6) {
+    if (!regVerificationToken && regOtpCode.replace(/\D/g, '').length !== 6) {
       setError('Verify your mobile number with the 6-digit OTP first.');
       setRegStep('OTP');
       return;
@@ -280,7 +292,8 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
     setWorking(true);
     try {
       const result = await marketplaceService.registerPatientAccount({
-        code: regOtpCode.trim(),
+        verificationToken: regVerificationToken || undefined,
+        code: regVerificationToken ? undefined : regOtpCode.trim(),
         fullName: fullName.trim(),
         email: email.trim(),
         phone: phone.trim(),

@@ -5,11 +5,13 @@ import { PATHLINE_LOGO_URL } from './BrandMark';
 import { useAuthStore } from '../../stores/authStore';
 import { useLocationStore } from '../../stores/locationStore';
 import { marketplaceService } from '../../services/marketplaceService';
+import { locationService } from '../../services/location.service';
 import {
   CACHE_POLICIES,
   canonicalKeys,
   resetPrefetchEngineState,
   startBackgroundPrefetch,
+  writePublicCache,
 } from '../../services/prefetchEngine';
 
 interface PathlineLabLoaderProps {
@@ -86,13 +88,31 @@ export const PathlineLabLoader: React.FC<PathlineLabLoaderProps> = ({
   );
 };
 
-let initialHomepageBootCompleted = false;
+const SESSION_BOOT_KEY = 'pathline-home-booted-v1';
+
+function hasBootedThisSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(SESSION_BOOT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markBootedThisSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(SESSION_BOOT_KEY, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 /**
- * Displays the branded full-screen loader ONLY on the initial browser visit to `/`.
- * Tracks real concurrent Priority-1 homepage initialization tasks (`0% -> 100%`)
- * using `Promise.allSettled()`, then dismisses immediately with a smooth fade-out.
- * Background prefetching (Priority 2/3/4 + route JS chunks) runs independently without blocking.
+ * Displays the branded full-screen loader ONLY on the first visit of a session to `/`.
+ * Fires ALL public website APIs concurrently (`Promise.allSettled()`) with a real
+ * 0% -> 100% progress bar, persists public catalog responses to localStorage,
+ * and never shows again on any internal page or subsequent visit in the same session.
  */
 export const HomepageInitLoader: React.FC = () => {
   const location = useLocation();
@@ -100,7 +120,7 @@ export const HomepageInitLoader: React.FC = () => {
   const { isAuthenticated, user } = useAuthStore();
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
 
-  const shouldBootOnMount = !initialHomepageBootCompleted && location.pathname === '/';
+  const shouldBootOnMount = !hasBootedThisSession() && location.pathname === '/';
   const [visible, setVisible] = useState<boolean>(shouldBootOnMount);
   const [fadingOut, setFadingOut] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -120,7 +140,7 @@ export const HomepageInitLoader: React.FC = () => {
     }
   }, [user?.id, queryClient]);
 
-  // Critical Priority-1 Homepage Initialization (real progress 0% -> 100%)
+  // Fire ALL public read-only APIs simultaneously on the first session homepage visit
   useEffect(() => {
     if (!visible || startedBootRef.current) return;
     startedBootRef.current = true;
@@ -130,29 +150,65 @@ export const HomepageInitLoader: React.FC = () => {
       ? { city: selectedLocation.cityName, pincode: selectedLocation.pincode }
       : undefined;
 
-    const criticalTasks: Array<() => Promise<unknown>> = [
+    const allConcurrentTasks: Array<() => Promise<unknown>> = [
       () =>
         queryClient.prefetchQuery({
           queryKey: canonicalKeys.categories('ALL'),
-          queryFn: () => marketplaceService.getCategories(),
+          queryFn: async () => {
+            const data = await marketplaceService.getCategories();
+            writePublicCache('categories_ALL', data);
+            return data;
+          },
           ...CACHE_POLICIES.CATEGORIES,
         }),
       () =>
         queryClient.prefetchQuery({
           queryKey: canonicalKeys.categories('LIFE_STAGE'),
-          queryFn: () => marketplaceService.getCategories('LIFE_STAGE'),
+          queryFn: async () => {
+            const data = await marketplaceService.getCategories('LIFE_STAGE');
+            writePublicCache('categories_LIFE_STAGE', data);
+            return data;
+          },
+          ...CACHE_POLICIES.CATEGORIES,
+        }),
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: canonicalKeys.categories('HEALTH_CONCERN'),
+          queryFn: async () => {
+            const data = await marketplaceService.getCategories('HEALTH_CONCERN');
+            writePublicCache('categories_HEALTH_CONCERN', data);
+            return data;
+          },
+          ...CACHE_POLICIES.CATEGORIES,
+        }),
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: canonicalKeys.categories('ORGAN'),
+          queryFn: async () => {
+            const data = await marketplaceService.getCategories('ORGAN');
+            writePublicCache('categories_ORGAN', data);
+            return data;
+          },
           ...CACHE_POLICIES.CATEGORIES,
         }),
       () =>
         queryClient.prefetchQuery({
           queryKey: canonicalKeys.diseaseCategories(),
-          queryFn: () => marketplaceService.getDiseaseCategories(),
+          queryFn: async () => {
+            const data = await marketplaceService.getDiseaseCategories();
+            writePublicCache('disease_categories', data);
+            return data;
+          },
           ...CACHE_POLICIES.CATALOG,
         }),
       () =>
         queryClient.prefetchQuery({
           queryKey: canonicalKeys.tests(),
-          queryFn: () => marketplaceService.getTests(),
+          queryFn: async () => {
+            const data = await marketplaceService.getTests();
+            writePublicCache('tests_all', data);
+            return data;
+          },
           ...CACHE_POLICIES.CATALOG,
         }),
       () =>
@@ -163,28 +219,54 @@ export const HomepageInitLoader: React.FC = () => {
         }),
       () =>
         queryClient.prefetchQuery({
+          queryKey: canonicalKeys.packageDiscovery(locationParam),
+          queryFn: () => marketplaceService.getPackageDiscovery(locationParam),
+          ...CACHE_POLICIES.CATALOG,
+        }),
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: canonicalKeys.labs(),
+          queryFn: async () => {
+            const data = await marketplaceService.getLabs();
+            writePublicCache('labs_all', data);
+            return data;
+          },
+          ...CACHE_POLICIES.LABS,
+        }),
+      () =>
+        queryClient.prefetchQuery({
           queryKey: canonicalKeys.reviews(),
-          queryFn: () => marketplaceService.getPublicReviews(),
+          queryFn: async () => {
+            const data = await marketplaceService.getPublicReviews();
+            writePublicCache('public_reviews', data);
+            return data;
+          },
           ...CACHE_POLICIES.REVIEWS,
+        }),
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: ['locations', 'cities', false],
+          queryFn: () => locationService.getCities({ popularOnly: false }),
+          ...CACHE_POLICIES.CATEGORIES,
         }),
     ];
 
-    const total = criticalTasks.length;
+    const total = allConcurrentTasks.length;
     let completed = 0;
 
     const dismiss = () => {
-      if (cancelled || initialHomepageBootCompleted) return;
-      initialHomepageBootCompleted = true;
+      if (cancelled || hasBootedThisSession()) return;
+      markBootedThisSession();
       setProgress(100);
       setFadingOut(true);
       window.setTimeout(() => {
         if (!cancelled) setVisible(false);
-      }, 280);
+      }, 260);
     };
 
-    const safetyTimer = window.setTimeout(dismiss, 5000);
+    const safetyTimer = window.setTimeout(dismiss, 4500);
 
-    const trackedPromises = criticalTasks.map((task) =>
+    const trackedPromises = allConcurrentTasks.map((task) =>
       task()
         .catch(() => undefined)
         .finally(() => {
