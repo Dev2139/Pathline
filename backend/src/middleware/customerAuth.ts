@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { CustomerAccountModel, type ICustomerAccount } from '../models/CustomerBooking.js';
 import { UserModel } from '../models/User.js';
 import { AppError } from './errorHandler.js';
+import { verifySessionToken } from './sessionToken.js';
 
 export const CUSTOMER_SESSION_COOKIE = 'pathline_customer_session';
 const CUSTOMER_SESSION_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
@@ -43,7 +44,7 @@ export async function getAuthenticatedCustomer(req: Request): Promise<ICustomerA
 
   let decoded: JwtPayload & { customerAccountId?: string; userId?: string; tokenVersion?: number };
   try {
-    const verified = jwt.verify(token, env.JWT_ACCESS_SECRET, { audience: 'customer' });
+    const verified = verifySessionToken(token, { audience: 'customer' });
     if (typeof verified === 'string') {
       throw new AppError('Invalid customer session', 401, 'INVALID_TOKEN');
     }

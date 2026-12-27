@@ -1,10 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { extractBearerOrCookieToken } from '../../middleware/auth.js';
 import { UserModel } from '../../models/User.js';
 import { CollectionAgentModel, type ICollectionAgent } from '../../models/Partner.js';
+import { verifySessionToken } from '../../middleware/sessionToken.js';
 
 export function authenticateAgentMiddleware(req: Request, _res: Response, next: NextFunction): void {
   const token = extractBearerOrCookieToken(req);
@@ -13,7 +13,7 @@ export function authenticateAgentMiddleware(req: Request, _res: Response, next: 
     return;
   }
   try {
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
+    const decoded = verifySessionToken(token, {
       audience: 'agent',
     }) as AgentTokenPayload;
     if (![decoded.userId, decoded.agentId].every(id => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id))) {

@@ -1,10 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { AppError } from './errorHandler.js';
 import { AuditLogModel } from '../models/Governance.js';
 import { UserModel } from '../models/User.js';
+import { verifySessionToken } from './sessionToken.js';
 
 export interface AuthPrincipal {
   userId: string;
@@ -51,7 +51,7 @@ export function authenticatePortal(allowedPortals: Array<'admin' | 'super-admin'
     }
 
     try {
-      const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as AuthPrincipal & {
+      const decoded = verifySessionToken(token) as AuthPrincipal & {
         aud?: string;
         tokenVersion?: number;
       };

@@ -1,12 +1,12 @@
 import type { NextFunction, Request, Response } from 'express';
 import mongoose from 'mongoose';
-import jwt from 'jsonwebtoken';
 import { DEFAULT_ROLE_PERMISSIONS } from '@pathline/shared-types';
 import { env } from '../../config/env.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { extractBearerOrCookieToken } from '../../middleware/auth.js';
 import { UserModel } from '../../models/User.js';
 import { LaboratoryModel } from '../../models/Partner.js';
+import { verifySessionToken } from '../../middleware/sessionToken.js';
 
 export interface LabTokenPayload {
   userId: string;
@@ -56,7 +56,7 @@ export function authenticateLab(req: Request, _res: Response, next: NextFunction
     return;
   }
   try {
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
+    const decoded = verifySessionToken(token, {
       audience: 'laboratory',
     }) as LabTokenPayload;
 

@@ -1,6 +1,6 @@
-import jwt from 'jsonwebtoken';
 import type { Server as SocketIOServer, Socket } from 'socket.io';
 import { env } from '../config/env.js';
+import { verifySessionToken } from '../middleware/sessionToken.js';
 
 let ioInstance: SocketIOServer | null = null;
 
@@ -13,7 +13,7 @@ export function setSocketServer(io: SocketIOServer): void {
 
     if (rawAuth) {
       try {
-        const decoded = jwt.verify(rawAuth, env.JWT_ACCESS_SECRET) as {
+        const decoded = verifySessionToken(rawAuth) as {
           userId?: string;
           portalScope?: string;
           laboratoryId?: string;

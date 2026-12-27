@@ -59,6 +59,7 @@ import {
   UNIFIED_REFRESH_COOKIE,
 } from '../../services/identityService.js';
 import { dispatchNotification } from '../../services/notificationService.js';
+import { verifySessionToken } from '../../middleware/sessionToken.js';
 
 export const authRouter: RouterType = Router();
 
@@ -554,7 +555,7 @@ authRouter.post('/logout', async (req, res, next) => {
     const token = extractBearerOrCookieToken(req);
     if (token) {
       try {
-        const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as { userId?: string };
+        const decoded = verifySessionToken(token) as { userId?: string };
         if (decoded.userId) {
           await recordAuditLog(req, {
             action: 'USER_LOGOUT',
@@ -587,7 +588,7 @@ async function resolveAuthenticatedUserFromRequest(req: Parameters<typeof extrac
     throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
   }
 
-  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as {
+  const decoded = verifySessionToken(token) as {
     userId?: string;
     sub?: string;
     portalScope?: PortalAudience;
@@ -745,7 +746,7 @@ authRouter.post('/switch-workspace', async (req, res, next) => {
     const token = extractBearerOrCookieToken(req);
     if (!token) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
 
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as { userId?: string; tokenVersion?: number };
+    const decoded = verifySessionToken(token) as { userId?: string; tokenVersion?: number };
     if (!decoded.userId) throw new AppError('Invalid token', 401, 'INVALID_TOKEN');
 
     const { portalScope } = workspaceSwitchSchema.parse(req.body);
@@ -944,7 +945,7 @@ authRouter.post('/pkce/authorize', async (req, res, next) => {
     const token = extractBearerOrCookieToken(req);
     if (!token) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
 
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as {
+    const decoded = verifySessionToken(token) as {
       userId?: string;
       tokenVersion?: number;
       portalScope?: PortalAudience;

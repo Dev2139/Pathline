@@ -1,6 +1,5 @@
 import { Router, type NextFunction, type Request, type Response, type Router as RouterType } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
@@ -13,6 +12,7 @@ import { sendSuccess } from '../../utils/response.js';
 import { OTPService } from '../../services/sms/OTPService.js';
 import { authenticateAgentMiddleware, getAgentPrincipal } from '../agent/agentAuthContext.js';
 import { buildLabScopeQuery, type LabTokenPayload } from '../laboratory/labAuth.js';
+import { verifySessionToken } from '../../middleware/sessionToken.js';
 
 export const otpWorkflowRouter: RouterType = Router();
 
@@ -238,7 +238,7 @@ function authenticateAnyOtpViewer(req: Request, _res: Response, next: NextFuncti
     return;
   }
   try {
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as {
+    const decoded = verifySessionToken(token) as {
       portalScope?: string;
       agentId?: string;
       userId?: string;
