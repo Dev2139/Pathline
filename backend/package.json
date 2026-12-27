@@ -10,6 +10,7 @@
     "start": "node dist/server.js",
     "seed": "tsx src/scripts/seed.ts",
     "audit:packages": "tsx src/scripts/auditPackageRelations.ts",
+    "db:indexes": "tsx src/scripts/ensureIndexes.ts",
     "test": "vitest run"
   },
   "dependencies": {
