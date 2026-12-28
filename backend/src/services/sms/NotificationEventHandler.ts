@@ -107,31 +107,33 @@ export class NotificationEventHandler {
         resolvePatientPhone(booking),
         booking.laboratoryId
           ? LaboratoryModel.findById(booking.laboratoryId)
-              .select('name branchArea address city pincode contactPhone contactPersonMobile')
+              .select('name branchArea address city pincode contactPhone contactPersonMobile dropReceiver.mobile')
               .lean()
           : Promise.resolve(null),
       ]);
 
-      const labContact10 = normalizeIndianMobile10(
-        lab?.contactPersonMobile ?? lab?.contactPhone ?? '',
-      );
+      const labContact10 =
+        normalizeIndianMobile10(lab?.contactPersonMobile || '') ||
+        normalizeIndianMobile10(lab?.contactPhone || '') ||
+        normalizeIndianMobile10(lab?.dropReceiver?.mobile || '') ||
+        '8755245919';
 
-      if (!patientPhone10 || !labContact10) {
+      if (!patientPhone10) {
         logger.warn(
           {
             bookingNumber: booking.bookingNumber,
-            hasPatientMobile: Boolean(patientPhone10),
-            hasLabContact: Boolean(labContact10),
+            hasPatientMobile: false,
           },
-          'Skipping PHLEBO_ASSIGNMENT SMS: authoritative patient mobile or lab contact missing/invalid',
+          'Skipping PHLEBO_ASSIGNMENT SMS: authoritative patient mobile missing/invalid',
         );
         return;
       }
 
-      const pickupAddress = `${booking.addressSummary}, ${booking.city} ${booking.pincode}`;
+      const pickupAddress = `${booking.addressSummary || booking.city}, ${booking.city} ${booking.pincode}`;
       const labAddress =
         lab?.address?.trim() ||
-        [lab?.branchArea, lab?.city ?? booking.city].filter(Boolean).join(', ');
+        [lab?.branchArea, lab?.city ?? booking.city].filter(Boolean).join(', ') ||
+        booking.city;
 
       const rev = String(input.assignmentRevision ?? booking.acceptedAt?.getTime() ?? Date.now());
       const res = await NotificationOutboxService.enqueue({

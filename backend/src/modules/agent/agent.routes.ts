@@ -722,7 +722,7 @@ agentRouter.post('/assignments/:id/accept', async (req, res, next) => {
         summary: `${principal.fullName} accepted ${pendingBooking.bookingNumber}`,
       });
 
-      if (claimedOffer) await NotificationEventHandler.onPhleboAssigned({
+      if (claimedOffer || !duplicate) await NotificationEventHandler.onPhleboAssigned({
         bookingId: pendingBooking._id,
         agentId: principal.agentId,
         assignmentRevision: pendingBooking.acceptedAt?.getTime() ?? Date.now(),
