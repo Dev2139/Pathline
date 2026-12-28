@@ -542,17 +542,17 @@ export const PatientBookingsErpPage: React.FC = () => {
       ) : (
         /* Individual Orders Table */
         <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC] bg-white shadow-sm">
-          <table className="w-full min-w-[940px] text-left text-xs">
+          <table className="w-full min-w-[1060px] text-left text-xs">
             <thead className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[11px] uppercase text-[#667085]">
               <tr>
-                <th className="p-3.5">Booking Code</th>
-                <th className="p-3.5">Patient &amp; Account</th>
-                <th className="p-3.5">Slot &amp; PIN</th>
-                <th className="p-3.5">Tests / Partner Lab</th>
-                <th className="p-3.5">Phlebotomist</th>
-                <th className="p-3.5">Status</th>
-                <th className="p-3.5 text-right">Amount</th>
-                <th className="p-3.5 text-right">Action</th>
+                <th className="whitespace-nowrap p-3.5">Booking Code</th>
+                <th className="whitespace-nowrap p-3.5">Patient &amp; Account</th>
+                <th className="whitespace-nowrap p-3.5">Slot &amp; PIN</th>
+                <th className="whitespace-nowrap p-3.5">Tests / Partner Lab</th>
+                <th className="whitespace-nowrap p-3.5">Phlebotomist</th>
+                <th className="whitespace-nowrap p-3.5">Status</th>
+                <th className="whitespace-nowrap p-3.5 text-right">Amount</th>
+                <th className="whitespace-nowrap p-3.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E4E7EC]">
@@ -573,7 +573,7 @@ export const PatientBookingsErpPage: React.FC = () => {
                   const st = formatLifecycleStatus(b.status);
                   return (
                     <tr key={b._id} className="hover:bg-[#FFF9E5]/40">
-                      <td className="p-3.5 font-mono font-bold text-[#1D4ED8]">{b.bookingNumber}</td>
+                      <td className="whitespace-nowrap p-3.5 font-mono font-bold text-[#1D4ED8]">{b.bookingNumber}</td>
                       <td className="p-3.5">
                         <p className="font-bold text-[#101828]">{b.patientName || b.customerName}</p>
                         <p className="text-[11px] text-[#667085]">{b.customerPhoneMasked}</p>
@@ -599,15 +599,15 @@ export const PatientBookingsErpPage: React.FC = () => {
                           <EnterpriseBadge tone="warning">Unassigned</EnterpriseBadge>
                         )}
                       </td>
-                      <td className="p-3.5">
+                      <td className="whitespace-nowrap p-3.5">
                         <EnterpriseBadge tone={toEnterpriseTone(st.tone)}>{st.label}</EnterpriseBadge>
                       </td>
-                      <td className="p-3.5 text-right tabular-nums">
+                      <td className="whitespace-nowrap p-3.5 text-right tabular-nums">
                         <p className="font-bold text-[#101828]">{formatInr(b.totalPaise)}</p>
                         <p className="text-[10px] text-[#667085]">{b.paymentStatus}</p>
                       </td>
-                      <td className="p-3.5 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                      <td className="whitespace-nowrap p-3.5 text-right">
+                        <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                           {b.status === 'SAMPLE_RECEIVED' ? (
                             <Button
                               size="sm"
@@ -616,12 +616,17 @@ export const PatientBookingsErpPage: React.FC = () => {
                                 setLabSampleRef('');
                                 setAcceptNote('');
                               }}
-                              className="bg-[#047857] text-white hover:bg-[#065F46]"
+                              className="shrink-0 whitespace-nowrap bg-[#047857] text-white hover:bg-[#065F46]"
                             >
-                              <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Accept
+                              <CheckCircle2 className="mr-1 h-3.5 w-3.5 shrink-0" /> Accept
                             </Button>
                           ) : null}
-                          <Button size="sm" variant="outline" onClick={() => openManageDrawer(b)}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openManageDrawer(b)}
+                            className="shrink-0 whitespace-nowrap"
+                          >
                             Manage
                           </Button>
                         </div>
@@ -2285,49 +2290,70 @@ export const ReportVaultErpPage: React.FC = () => {
       </div>
 
       {/* Awaiting Report Upload (Accepted Samples) */}
-      {awaitingReportBookings.length > 0 ? (
-        <div className="overflow-hidden rounded-2xl border border-[#FDE68A] bg-[#FFFBEB]/60 shadow-sm">
-          <div className="flex items-center justify-between border-b border-[#FDE68A] bg-[#FFFBEB] px-5 py-3">
-            <div>
-              <h2 className="font-heading text-sm font-extrabold text-[#92400E]">
-                Awaiting Report Upload ({awaitingReportBookings.length})
-              </h2>
-              <p className="text-[11px] text-[#B45309]">
-                Accepted samples ready for PDF/image report upload. All details auto-fill.
-              </p>
-            </div>
+      <div className="overflow-hidden rounded-2xl border border-[#FDE68A] bg-[#FFFBEB]/60 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#FDE68A] bg-[#FFFBEB] px-5 py-3">
+          <div>
+            <h2 className="font-heading text-sm font-extrabold text-[#92400E]">
+              Awaiting Report Upload ({awaitingReportBookings.length})
+            </h2>
+            <p className="text-[11px] text-[#B45309]">
+              Accepted samples from Patient Bookings appear here for PDF/image report upload. All
+              details auto-fill.
+            </p>
           </div>
-          <div className="overflow-x-auto bg-white">
-            <table className="w-full min-w-[780px] text-left text-xs">
-              <thead className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wide text-[#475467]">
+          <Button
+            size="sm"
+            onClick={() => {
+              setPrefillBooking(null);
+              setUploadDrawerOpen(true);
+            }}
+            className="shrink-0 whitespace-nowrap bg-[#047857] font-bold text-white hover:bg-[#065F46]"
+          >
+            <FilePlus2 className="mr-1.5 h-3.5 w-3.5 shrink-0" /> Add Report
+          </Button>
+        </div>
+        <div className="overflow-x-auto bg-white">
+          <table className="w-full min-w-[820px] text-left text-xs">
+            <thead className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wide text-[#475467]">
+              <tr>
+                <th className="whitespace-nowrap px-4 py-3">Booking Code</th>
+                <th className="whitespace-nowrap px-4 py-3">Patient</th>
+                <th className="whitespace-nowrap px-4 py-3">Tests / Package</th>
+                <th className="whitespace-nowrap px-4 py-3">Partner Lab</th>
+                <th className="whitespace-nowrap px-4 py-3">Stage</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E4E7EC]">
+              {awaitingReportBookings.length === 0 ? (
                 <tr>
-                  <th className="px-4 py-3">Booking Code</th>
-                  <th className="px-4 py-3">Patient</th>
-                  <th className="px-4 py-3">Tests / Package</th>
-                  <th className="px-4 py-3">Partner Lab</th>
-                  <th className="px-4 py-3">Stage</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                  <td colSpan={6} className="px-4 py-6 text-center text-xs text-[#667085]">
+                    No accepted bookings are waiting for a report right now. When you click{' '}
+                    <strong>Accept</strong> on a submitted sample in{' '}
+                    <strong>Patient Bookings</strong>, it appears here automatically.
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E4E7EC]">
-                {awaitingReportBookings.map((b: BookingRecord) => (
+              ) : (
+                awaitingReportBookings.map((b: BookingRecord) => (
                   <tr key={b._id} className="hover:bg-[#FFFBEB]/40">
-                    <td className="px-4 py-3 font-mono font-bold text-[#1D4ED8]">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono font-bold text-[#1D4ED8]">
                       {b.bookingNumber}
                     </td>
-                    <td className="px-4 py-3 font-bold text-[#101828]">
+                    <td className="whitespace-nowrap px-4 py-3 font-bold text-[#101828]">
                       {b.patientName || b.customerName}
                     </td>
                     <td className="max-w-[220px] truncate px-4 py-3 text-[#344054]">
                       {b.testsSummary.join(', ')}
                     </td>
-                    <td className="px-4 py-3 text-[#344054]">{b.laboratoryName}</td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-4 py-3 text-[#344054]">
+                      {b.laboratoryName}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
                       <EnterpriseBadge tone="warning">
                         {b.status === 'SAMPLE_ACCEPTED' ? 'Sample Accepted' : 'Processing'}
                       </EnterpriseBadge>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
                       <Button
                         size="sm"
                         onClick={() => {
@@ -2339,18 +2365,18 @@ export const ReportVaultErpPage: React.FC = () => {
                           });
                           setUploadDrawerOpen(true);
                         }}
-                        className="bg-[#047857] font-bold text-white hover:bg-[#065F46]"
+                        className="shrink-0 whitespace-nowrap bg-[#047857] font-bold text-white hover:bg-[#065F46]"
                       >
-                        <FilePlus2 className="mr-1.5 h-3.5 w-3.5" /> Add Report
+                        <FilePlus2 className="mr-1.5 h-3.5 w-3.5 shrink-0" /> Add Report
                       </Button>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
-      ) : null}
+      </div>
 
       {/* Released Medical Reports Table Card */}
       <div className="overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white shadow-sm">
@@ -2415,7 +2441,7 @@ export const ReportVaultErpPage: React.FC = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="p-4 font-mono font-bold text-[#1D4ED8]">{r.bookingNumber}</td>
+                    <td className="whitespace-nowrap p-4 font-mono font-bold text-[#1D4ED8]">{r.bookingNumber}</td>
                     <td className="p-4">
                       <p className="font-bold text-[#101828]">{r.patientReference}</p>
                     </td>
