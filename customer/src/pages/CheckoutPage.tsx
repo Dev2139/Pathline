@@ -771,30 +771,8 @@ export const CheckoutPage: React.FC = () => {
 
   return (
     <MainLayout>
-      <div className="min-h-[70vh] bg-[#F8FAFC] pb-24 pt-3 lg:pb-10">
+      <div className="min-h-[70vh] bg-[#F8FAFC] pb-24 pt-2.5 lg:pb-8">
         <div className="mx-auto max-w-[1440px] px-3 sm:px-5 lg:px-8">
-          {/* Compact Premium Checkout Header */}
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#047857]">
-                <Lock className="h-3 w-3" /> Secure Checkout
-              </span>
-              <h1 className="text-lg font-extrabold tracking-tight text-[#0F172A] sm:text-xl">
-                Complete Your Health Booking
-              </h1>
-              <Link
-                to="/cart"
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#047857] hover:underline"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" /> Back to Cart ({items.length})
-              </Link>
-            </div>
-            <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-[11px] text-[#475469]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#047857]" />
-              <span>Authoritative Server Pricing</span>
-            </div>
-          </div>
-
           {items.length === 0 ? (
             <EmptyState
               title="No packages in checkout"
@@ -831,16 +809,16 @@ export const CheckoutPage: React.FC = () => {
             </div>
           ) : (
             <>
-              <div className="mb-5">
+              <div className="mb-3">
                 <CheckoutProgressStepper
                   currentStep={step}
                   onStepClick={(target) => setStep(target)}
                 />
               </div>
 
-              <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+              <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
                 {/* Main Column (65-70%) */}
-                <div className="space-y-4 lg:col-span-8">
+                <div className="space-y-3 lg:col-span-8">
                   {/* STEP 1 — PATIENTS, CONTACT, ADDRESS & SLOT */}
                   {step === 0 ? (
                     <div className="space-y-3">
@@ -1284,7 +1262,13 @@ export const CheckoutPage: React.FC = () => {
                         </div>
                       </section>
 
-                      <div className="hidden lg:flex justify-end pt-1">
+                      <div className="hidden lg:flex items-center justify-between pt-1">
+                        <Link
+                          to="/cart"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-bold text-[#334155] transition hover:border-[#047857] hover:text-[#047857]"
+                        >
+                          <ArrowLeft className="h-3.5 w-3.5" /> Back to Cart ({items.length})
+                        </Link>
                         <YellowButton
                           disabled={!allPatientsAssigned || !activeAddress || !selectedSlotId}
                           onClick={() => setStep(1)}
