@@ -846,24 +846,6 @@ export const CheckoutPage: React.FC = () => {
               <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
                 {/* Main Column (65-70%) */}
                 <div className="space-y-4 lg:col-span-8">
-                  {/* Duplicate Overlap Banner */}
-                  {validatedCart && validatedCart.overlaps.length > 0 ? (
-                    <div className="flex items-start gap-2.5 rounded-2xl border border-[#FCD34D] bg-[#FFFBEB] p-4 text-xs text-[#92400E]">
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
-                      <div>
-                        <p className="font-bold">Overlapping tests detected for the same patient</p>
-                        <ul className="mt-1 list-disc pl-4 space-y-0.5">
-                          {validatedCart.overlaps.map((o, idx) => (
-                            <li key={`${o.patientId}-${o.testId}-${idx}`}>
-                              <strong>{o.patientName}</strong>: {o.testName} appears in{' '}
-                              {o.packageNames.join(' & ')}.
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-                  ) : null}
-
                   {/* STEP 1 — PATIENTS, CONTACT, ADDRESS & SLOT */}
                   {step === 0 ? (
                     <div className="space-y-3">

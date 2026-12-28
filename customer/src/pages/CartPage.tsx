@@ -142,28 +142,6 @@ export const CartPage: React.FC = () => {
           ) : (
             <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
               <div className="space-y-4 lg:col-span-8">
-                {validated?.overlaps && validated.overlaps.length > 0 ? (
-                  <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
-                    <div className="flex items-start gap-2.5">
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                      <div>
-                        <p className="font-bold">
-                          Some selected packages contain overlapping laboratory tests. Review your
-                          selection before continuing.
-                        </p>
-                        <ul className="mt-1.5 list-disc pl-4 space-y-0.5">
-                          {validated.overlaps.map((o) => (
-                            <li key={`${o.patientId}-${o.testId}`}>
-                              <strong>{o.patientName}</strong>: {o.testName} appears in{' '}
-                              {o.packageNames.join(' & ')}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
-
                 {items.map((item) => {
                   const maxMembers = Math.max(1, Math.min(4, item.maxMembers ?? 4));
                   const serverItem = validated?.items.find((vi) => vi.itemId === item.id);
