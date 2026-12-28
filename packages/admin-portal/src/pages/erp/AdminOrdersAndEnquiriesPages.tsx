@@ -143,6 +143,13 @@ export const PatientBookingsErpPage: React.FC = () => {
   const [page,setPage]=useState(0);
   const [ascending,setAscending]=useState(false);
   useEffect(()=>setPage(0),[pin,agent,timeframe,search,statusFilter,ascending]);
+  const { data: selectedDetail } = useQuery({
+    queryKey: ['admin', 'booking-detail', selectedOrder?._id],
+    queryFn: () => adminApi.getBookingDetail(selectedOrder!._id),
+    enabled: Boolean(selectedOrder?._id),
+    refetchInterval: 15_000,
+  });
+
   const { data: bookings = [], isLoading,isError,refetch } = useQuery({
     queryKey: ['admin', 'bookings','directory',statusFilter],
     queryFn: async ({signal})=>{
@@ -735,11 +742,164 @@ export const PatientBookingsErpPage: React.FC = () => {
               </p>
               <p className="font-semibold text-[#101828]">
                 Items: {bookingDisplayTitle(selectedOrder)} • Total{' '}
-                {formatInr(selectedOrder.totalPaise)} ({selectedOrder.paymentStatus} ? {selectedOrder.manualPayment||selectedOrder.paymentCollectionMode||'?'})
+                {formatInr(selectedOrder.totalPaise)} ({selectedOrder.paymentStatus}
+                {selectedOrder.manualPayment || selectedOrder.paymentCollectionMode
+                  ? ` • ${selectedOrder.manualPayment || selectedOrder.paymentCollectionMode}`
+                  : ''}
+                )
               </p>
-              {selectedOrder.statusHistory?.map((h,i)=><div key={i}>{formatIstDateTime(h.timestamp)} ? {h.to} {h.reason}</div>)}
-              <p>{selectedOrder.assignedAgentName}
-              </p>
+              {selectedOrder.assignedAgentName ? (
+                <p className="text-[#047857] font-semibold">
+                  Assigned Phlebotomist: {selectedOrder.assignedAgentName}
+                </p>
+              ) : null}
+            </div>
+
+            {/* Live Phlebo & Order Tracking Status */}
+            <div className="space-y-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/40 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 font-bold text-[#1E3A8A]">
+                  <History className="h-4 w-4" /> Live Phlebo &amp; Order Tracking Status
+                </p>
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8] border border-[#BFDBFE]">
+                  {formatLifecycleStatus(selectedDetail?.booking?.status ?? selectedOrder.status).label}
+                </span>
+              </div>
+
+              {(() => {
+                const liveBooking = selectedDetail?.booking ?? selectedOrder;
+                const liveStatus = liveBooking.status;
+                const history = liveBooking.statusHistory ?? [];
+                const stageOrder = [
+                  'CONFIRMED',
+                  'AGENT_ASSIGNED',
+                  'AGENT_EN_ROUTE',
+                  'AGENT_ARRIVED',
+                  'PATIENT_VERIFIED',
+                  'SAMPLE_COLLECTED',
+                  'SAMPLE_IN_TRANSIT',
+                  'SAMPLE_RECEIVED',
+                  'SAMPLE_ACCEPTED',
+                  'PROCESSING',
+                  'REPORT_PUBLISHED',
+                  'COMPLETED',
+                ];
+                const reached = new Set(history.map((h) => h.to));
+                reached.add(liveStatus);
+                const liveIdx = stageOrder.indexOf(liveStatus);
+                const milestones = [
+                  { label: 'Booking Confirmed', keys: ['CONFIRMED'] },
+                  { label: 'Phlebo Assigned', keys: ['AGENT_ASSIGNED'] },
+                  { label: 'On the Way', keys: ['AGENT_EN_ROUTE'] },
+                  { label: 'Arrived / Verified', keys: ['AGENT_ARRIVED', 'PATIENT_VERIFIED'] },
+                  { label: 'Sample Collected', keys: ['SAMPLE_COLLECTED'] },
+                  { label: 'In Transit to Lab', keys: ['SAMPLE_IN_TRANSIT'] },
+                  { label: 'Submitted to Lab', keys: ['SAMPLE_RECEIVED'] },
+                  { label: 'Lab Accepted', keys: ['SAMPLE_ACCEPTED', 'PROCESSING'] },
+                  { label: 'Report / Completed', keys: ['REPORT_PUBLISHED', 'COMPLETED'] },
+                ];
+
+                return (
+                  <>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {milestones.map((m) => {
+                        const isDone =
+                          m.keys.some((k) => reached.has(k)) ||
+                          m.keys.some((k) => liveIdx >= 0 && stageOrder.indexOf(k) <= liveIdx);
+                        const isCurrent = m.keys.includes(liveStatus);
+                        return (
+                          <div
+                            key={m.label}
+                            className={`rounded-lg border px-2 py-1.5 text-[10px] font-bold ${
+                              isCurrent
+                                ? 'border-[#1D4ED8] bg-[#DBEAFE] text-[#1E3A8A]'
+                                : isDone
+                                  ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]'
+                                  : 'border-[#E4E7EC] bg-white text-[#98A2B3]'
+                            }`}
+                          >
+                            {isDone ? '✓ ' : ''}
+                            {m.label}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {selectedDetail?.booking?.handover ? (
+                      <div className="rounded-lg border border-[#A7F3D0] bg-white p-2.5 text-[11px] space-y-1">
+                        <p className="font-bold text-[#065F46]">
+                          Lab Handover Details (
+                          {selectedDetail.booking.handover.verificationMethod === 'MANUAL_PHOTO'
+                            ? 'Manual Photo Verification'
+                            : 'OTP Verified'}
+                          )
+                        </p>
+                        <p className="text-[#344054]">
+                          Receiver: <strong>{selectedDetail.booking.handover.receiverName}</strong>
+                          {selectedDetail.booking.handover.receiverMobile
+                            ? ` • +91 ${selectedDetail.booking.handover.receiverMobile}`
+                            : ''}
+                          {selectedDetail.booking.handover.handedOverAt
+                            ? ` • ${formatIstDateTime(selectedDetail.booking.handover.handedOverAt)}`
+                            : ''}
+                        </p>
+                        {selectedDetail.booking.handover.receiverPhotoUrl ? (
+                          <img
+                            src={selectedDetail.booking.handover.receiverPhotoUrl}
+                            alt="Lab receiver proof"
+                            className="mt-1 h-20 w-20 rounded-lg border border-[#E4E7EC] object-cover"
+                          />
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {selectedDetail?.samples?.length ? (
+                      <div className="rounded-lg border border-[#E4E7EC] bg-white p-2.5 text-[11px] space-y-1">
+                        <p className="font-bold text-[#101828]">Specimen Custody Log</p>
+                        {selectedDetail.samples.map((s) => (
+                          <div key={s._id} className="space-y-0.5 text-[#475467]">
+                            <p className="font-semibold text-[#101828]">
+                              Barcode: {s.barcode || 'Pending'} • {s.status || 'LOGGED'}
+                              {s.currentCustodyHolder ? ` • Holder: ${s.currentCustodyHolder}` : ''}
+                            </p>
+                            {(s.custodyEvents ?? []).slice(-4).map((ev, idx) => (
+                              <p key={idx} className="pl-2 text-[10px] text-[#667085]">
+                                {formatIstDateTime(ev.timestamp)} —{' '}
+                                <strong>{ev.eventType.replace(/_/g, ' ')}</strong>
+                                {ev.notes ? `: ${ev.notes}` : ''}
+                              </p>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+
+                    {history.length > 0 ? (
+                      <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-[#E4E7EC] bg-white p-2.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[#667085]">
+                          Status Timeline ({history.length})
+                        </p>
+                        {[...history].reverse().map((h, i) => (
+                          <div
+                            key={i}
+                            className="flex flex-wrap items-baseline justify-between gap-1 border-b border-[#F2F4F7] pb-1 text-[10px] last:border-b-0 last:pb-0"
+                          >
+                            <span className="font-bold text-[#101828]">
+                              {formatLifecycleStatus(h.to).label}
+                              {h.reason ? (
+                                <span className="font-normal text-[#475467]"> — {h.reason}</span>
+                              ) : null}
+                            </span>
+                            <span className="shrink-0 text-[#667085]">
+                              {formatIstDateTime(h.timestamp)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </>
+                );
+              })()}
             </div>
 
             <div className="space-y-2 rounded-xl border border-[#E4E7EC] p-4">

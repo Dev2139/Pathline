@@ -524,6 +524,38 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     paymentMode: 'CASH_PAID' | 'MANUAL_UPI' | 'PAY_AT_COLLECTION';
     assignedAgentId?: string;
   }) => opts.client.post<BookingRecord>('/admin/bookings/manual', payload),
+  getBookingDetail: (bookingId: string) =>
+    opts.client.get<{
+      booking: BookingRecord & {
+        handover?: {
+          verificationMethod?: 'OTP' | 'MANUAL_PHOTO';
+          receiverName?: string;
+          receiverMobile?: string;
+          receiverPhotoUrl?: string;
+          handedOverAt?: string;
+          coldChainConfirmed?: boolean;
+          sealIntact?: boolean;
+          specimenCondition?: string;
+          notes?: string;
+        };
+      };
+      samples: Array<{
+        _id: string;
+        barcode?: string;
+        status?: string;
+        condition?: string;
+        currentCustodyHolder?: string;
+        collectedAt?: string;
+        receivedAt?: string;
+        custodyEvents?: Array<{
+          eventType: string;
+          actorName?: string;
+          actorRole?: string;
+          notes?: string;
+          timestamp: string;
+        }>;
+      }>;
+    }>(`/admin/bookings/${bookingId}`),
   assignAgent: (bookingId: string, agentId: string, allowReassign = false,reason?:string) =>
     opts.client.post<BookingRecord>(`/admin/bookings/${bookingId}/assign`, {
       agentId,
