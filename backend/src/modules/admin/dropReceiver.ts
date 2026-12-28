@@ -11,8 +11,13 @@ export const dropReceiverSchema = z
     mobile: z
       .string()
       .trim()
-      .regex(/^(?:\+91)?[6-9]\d{9}$/, 'Enter an Indian mobile number')
-      .transform((value) => '+91' + value.slice(-10)),
+      .transform((value) => value.replace(/[\s()-]/g, ''))
+      .pipe(
+        z
+          .string()
+          .regex(/^(?:\+91)?[6-9]\d{9}$/, 'Enter an Indian mobile number')
+          .transform((value) => '+91' + value.slice(-10)),
+      ),
     staffId: z
       .string()
       .trim()

@@ -182,7 +182,7 @@ export class OTPService {
     // Resolve the destination before considering a test route.
     const lab = b.laboratoryId
       ? await LaboratoryModel.findById(b.laboratoryId)
-          .select('_id name contactPersonName contactPersonMobile contactPhone +dropReceiver')
+          .select('_id name state contactPersonName contactPersonMobile contactPhone +dropReceiver')
           .lean()
       : null;
 
@@ -206,22 +206,48 @@ export class OTPService {
       phone: { $exists:true, $nin:['',null] },
     }).select('_id fullName phone').lean();
     const staffPhone = normalizeIndianMobile10(staff?.phone ?? '');
-    const phone10 = staffPhone || normalizeIndianMobile10(lab.contactPersonMobile ?? '') ||
+    let phone10 =
+      staffPhone ||
+      normalizeIndianMobile10(lab.contactPersonMobile ?? '') ||
       normalizeIndianMobile10(lab.contactPhone ?? '');
+    let recipientName =
+      (staffPhone && staff?.fullName) || lab.contactPersonName || lab.name || 'Authorized Lab Receiver';
+    let recipientId = staffPhone ? (staff?._id as mongoose.Types.ObjectId) : undefined;
+
+    if (!phone10 && lab.state) {
+      // Fallback: route lab receipt OTP to the active Regional/State Admin managing this lab's state
+      const stateAdmin = await UserModel.findOne({
+        portalScope: { $in: ['admin', 'super-admin'] },
+        status: 'ACTIVE',
+        phone: { $exists: true, $nin: ['', null] },
+        $or: [
+          { assignedStates: new RegExp(`^${lab.state.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+          { portalScope: 'super-admin' },
+        ],
+      })
+        .sort({ portalScope: 1 })
+        .select('_id fullName phone')
+        .lean();
+      const adminPhone = normalizeIndianMobile10(stateAdmin?.phone ?? '');
+      if (adminPhone) {
+        phone10 = adminPhone;
+        recipientName = stateAdmin?.fullName || 'Authorized Admin Receiver';
+        recipientId = stateAdmin?._id as mongoose.Types.ObjectId;
+      }
+    }
+
     if (!phone10) {
       logger.warn({ laboratoryId: b.laboratoryId, testRouting: routing }, 'No lab drop OTP receiver');
-      if (routing === 'invalid' || routing === 'missing-expiry') {
-        throw new AppError('Lab OTP test settings are incomplete or invalid. Contact the administrator.', 503, 'TEST_RECEIVER_INVALID');
-      }
-      if (routing === 'expired') {
-        throw new AppError('The lab OTP test window expired and this lab has no receiver.', 422, 'TEST_RECEIVER_EXPIRED');
-      }
-      throw new AppError('Ask the lab administrator to configure an active handover receiver in laboratory settings.', 422, 'LAB_RECEIVER_PHONE_MISSING');
+      throw new AppError(
+        'No receiver mobile number is configured for this laboratory or its regional admin. Contact the administrator.',
+        422,
+        'LAB_RECEIVER_PHONE_MISSING',
+      );
     }
     return {
-      recipientType:'LAB_RECEIVER',
-      recipientId: staffPhone ? staff?._id as mongoose.Types.ObjectId : undefined,
-      recipientName: (staffPhone && staff?.fullName) || lab.contactPersonName || lab.name || 'Authorized Lab Receiver',
+      recipientType: 'LAB_RECEIVER',
+      recipientId,
+      recipientName,
       phone10,
     };
   }

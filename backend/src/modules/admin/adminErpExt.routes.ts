@@ -566,7 +566,11 @@ adminErpExtRouter.patch(
           city:z.string().min(2).optional(),state:z.string().min(2).optional(),district:z.string().optional(),zoneTerritory:z.string().optional(),
           dropReceiver: dropReceiverSchema.optional(),
           contactPersonName:z.string().trim().optional(),contactPersonMobile:z.string().trim().optional(),contactPersonDesignation:z.string().trim().optional(),
-          logoUrl:z.string().max(1900000).regex(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
+          logoUrl: z
+            .string()
+            .max(1900000)
+            .regex(/^(?:https?:\/\/.+|data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/)
+            .optional(),
           accreditationStatus:z.enum(['NABL','ISO_15189','CAP','PENDING_VERIFICATION','NOT_ACCREDITED']).optional(),
           laboratoryType: z.string().trim().optional(),
           branchArea: z.string().trim().optional(),

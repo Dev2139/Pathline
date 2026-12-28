@@ -1175,7 +1175,11 @@ adminRouter.post(
           contactPersonName: z.string().trim().optional(),
           contactPersonMobile: z.string().trim().optional(),
           contactPersonDesignation: z.string().trim().optional(),
-          logoUrl:z.string().max(1900000).regex(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
+          logoUrl: z
+            .string()
+            .max(1900000)
+            .regex(/^(?:https?:\/\/.+|data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/)
+            .optional(),
           commissionBps: z.coerce.number().int().min(0).max(5000).default(1500),
           activateImmediately: z.boolean().default(true),
         })
