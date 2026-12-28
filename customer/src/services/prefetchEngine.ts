@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { marketplaceService } from './marketplaceService';
+import { locationService } from './location.service';
 import type { PackageSortOption } from '../types/marketplace';
 
 export const CACHE_POLICIES = {
@@ -64,7 +65,7 @@ export const canonicalKeys = {
 const PERSIST_PREFIX = 'pathline_pub_v1:';
 const PERSIST_TTL_MS = 30 * 60_000;
 
-export function readPublicCache<T>(slot: string): T | undefined {
+export function readPublicCacheEntry<T>(slot: string): { data: T; savedAt: number } | undefined {
   if (typeof window === 'undefined') return undefined;
   try {
     const raw = window.localStorage.getItem(`${PERSIST_PREFIX}${slot}`);
@@ -75,10 +76,14 @@ export function readPublicCache<T>(slot: string): T | undefined {
       window.localStorage.removeItem(`${PERSIST_PREFIX}${slot}`);
       return undefined;
     }
-    return parsed.data;
+    return parsed;
   } catch {
     return undefined;
   }
+}
+
+export function readPublicCache<T>(slot: string): T | undefined {
+  return readPublicCacheEntry<T>(slot)?.data;
 }
 
 export function writePublicCache<T>(slot: string, data: T): void {
@@ -112,6 +117,10 @@ const ROUTE_LOADERS: Record<string, () => Promise<unknown>> = {
   '/support': () => import('../pages/SupportPage'),
   '/contact': () => import('../pages/ContactPage'),
   '/faq': () => import('../pages/InfoPage'),
+  '/careers': () => import('../pages/CareersPage'),
+  '/health-calculators': () => import('../pages/HealthCalculatorsHubPage'),
+  '/partner/collection': () => import('../pages/CollectionPartnerPage'),
+  '/partner/laboratory': () => import('../pages/LaboratoryPartnerPage'),
 };
 
 const prefetchedModules = new Set<string>();
@@ -196,126 +205,139 @@ export function startBackgroundPrefetch(
   if (prefetchStartedForKey === runKey) return;
   prefetchStartedForKey = runKey;
 
-  scheduleIdle(() => {
-    if (shouldPauseBackgroundPrefetch()) return;
+  const locationParam = opts.city || opts.pincode
+    ? { city: opts.city, pincode: opts.pincode }
+    : undefined;
 
-    const locationParam = opts.city || opts.pincode
-      ? { city: opts.city, pincode: opts.pincode }
-      : undefined;
+  // Immediately preload every main route JS chunk in parallel (zero idle delay!)
+  const routesToPreload = [
+    '/packages',
+    '/tests',
+    '/labs',
+    '/health-packages/:slug',
+    '/tests/:slug',
+    '/search',
+    '/cart',
+    '/checkout',
+    '/account',
+    '/support',
+    '/careers',
+    '/health-calculators',
+    '/contact',
+  ];
+  routesToPreload.forEach((route) => prefetchRouteModule(route));
 
-    const apiTasks: Array<() => Promise<unknown>> = [
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: canonicalKeys.categories('ALL'),
-          queryFn: async () => {
-            const data = await marketplaceService.getCategories();
-            writePublicCache('categories_ALL', data);
-            return data;
-          },
-          ...CACHE_POLICIES.CATEGORIES,
+  // Immediately fire ALL secondary APIs concurrently right alongside the homepage!
+  const apiTasks: Array<() => Promise<unknown>> = [
+    () =>
+      queryClient.prefetchQuery({
+        queryKey: canonicalKeys.categories('HEALTH_CONCERN'),
+        queryFn: async () => {
+          const data = await marketplaceService.getCategories('HEALTH_CONCERN');
+          writePublicCache('categories_HEALTH_CONCERN', data);
+          return data;
+        },
+        ...CACHE_POLICIES.CATEGORIES,
+      }),
+    () =>
+      queryClient.prefetchQuery({
+        queryKey: canonicalKeys.categories('ORGAN'),
+        queryFn: async () => {
+          const data = await marketplaceService.getCategories('ORGAN');
+          writePublicCache('categories_ORGAN', data);
+          return data;
+        },
+        ...CACHE_POLICIES.CATEGORIES,
+      }),
+    () =>
+      queryClient.prefetchQuery({
+        queryKey: canonicalKeys.packages(),
+        queryFn: async () => {
+          const data = await marketplaceService.getPackages();
+          writePublicCache('packages_all', data);
+          return data;
+        },
+        ...CACHE_POLICIES.CATALOG,
+      }),
+    () =>
+      queryClient.prefetchQuery({
+        queryKey: canonicalKeys.packageDiscovery({
+          category: 'ALL',
+          sort: 'recommended',
+          city: opts.city,
+          pincode: opts.pincode,
         }),
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: canonicalKeys.categories('LIFE_STAGE'),
-          queryFn: async () => {
-            const data = await marketplaceService.getCategories('LIFE_STAGE');
-            writePublicCache('categories_LIFE_STAGE', data);
-            return data;
-          },
-          ...CACHE_POLICIES.CATEGORIES,
-        }),
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: canonicalKeys.diseaseCategories(),
-          queryFn: async () => {
-            const data = await marketplaceService.getDiseaseCategories();
-            writePublicCache('disease_categories', data);
-            return data;
-          },
-          ...CACHE_POLICIES.CATALOG,
-        }),
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: canonicalKeys.tests(),
-          queryFn: async () => {
-            const data = await marketplaceService.getTests();
-            writePublicCache('tests_all', data);
-            return data;
-          },
-          ...CACHE_POLICIES.CATALOG,
-        }),
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: canonicalKeys.packageDiscovery({
+        queryFn: () =>
+          marketplaceService.getPackageDiscovery({
             category: 'ALL',
             sort: 'recommended',
             city: opts.city,
             pincode: opts.pincode,
           }),
-          queryFn: () =>
-            marketplaceService.getPackageDiscovery({
-              category: 'ALL',
-              sort: 'recommended',
-              city: opts.city,
-              pincode: opts.pincode,
+        ...CACHE_POLICIES.CATALOG,
+      }),
+    () =>
+      queryClient.prefetchQuery({
+        queryKey: canonicalKeys.labs(),
+        queryFn: async () => {
+          const data = await marketplaceService.getLabs();
+          writePublicCache('labs_all', data);
+          return data;
+        },
+        ...CACHE_POLICIES.LABS,
+      }),
+    ...(opts.city
+      ? [
+          () =>
+            queryClient.prefetchQuery({
+              queryKey: canonicalKeys.labs({ city: opts.city }),
+              queryFn: () => marketplaceService.getLabs({ city: opts.city }),
+              ...CACHE_POLICIES.LABS,
             }),
-          ...CACHE_POLICIES.CATALOG,
-        }),
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: canonicalKeys.packages(locationParam),
-          queryFn: () => marketplaceService.getPackages(locationParam),
-          ...CACHE_POLICIES.CATALOG,
-        }),
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: canonicalKeys.labs(),
-          queryFn: async () => {
-            const data = await marketplaceService.getLabs();
-            writePublicCache('labs_all', data);
-            return data;
-          },
-          ...CACHE_POLICIES.LABS,
-        }),
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: canonicalKeys.reviews(),
-          queryFn: async () => {
-            const data = await marketplaceService.getPublicReviews();
-            writePublicCache('public_reviews', data);
-            return data;
-          },
-          ...CACHE_POLICIES.REVIEWS,
-        }),
-    ];
+        ]
+      : []),
+    () =>
+      queryClient.prefetchQuery({
+        queryKey: ['locations', 'cities', false],
+        queryFn: () => locationService.getCities({ popularOnly: false }),
+        ...CACHE_POLICIES.CATEGORIES,
+      }),
+    ...(locationParam
+      ? [
+          () =>
+            queryClient.prefetchQuery({
+              queryKey: canonicalKeys.packages(locationParam),
+              queryFn: () => marketplaceService.getPackages(locationParam),
+              ...CACHE_POLICIES.CATALOG,
+            }),
+        ]
+      : []),
+  ];
 
-    if (opts.isAuthenticated && opts.portalScope === 'customer' && opts.userId) {
-      apiTasks.push(() =>
+  if (opts.isAuthenticated && opts.portalScope === 'customer' && opts.userId) {
+    apiTasks.push(
+      () =>
         queryClient.prefetchQuery({
           queryKey: ['bookings', opts.userId],
           queryFn: () => marketplaceService.getBookings(),
           ...CACHE_POLICIES.BOOKINGS,
         }),
-      );
-    }
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: ['reports', opts.userId],
+          queryFn: () => marketplaceService.getReports(),
+          ...CACHE_POLICIES.CATALOG,
+        }),
+      () =>
+        queryClient.prefetchQuery({
+          queryKey: ['customer-booking-addresses', true],
+          queryFn: () => marketplaceService.getBookingAddresses(),
+          ...CACHE_POLICIES.LABS,
+        }),
+    );
+  }
 
-    void runWithConcurrency(apiTasks, 4).then(() => {
-      if (shouldPauseBackgroundPrefetch()) return;
-      scheduleIdle(() => {
-        [
-          '/packages',
-          '/tests',
-          '/labs',
-          '/health-packages/:slug',
-          '/tests/:slug',
-          '/search',
-          '/cart',
-          '/account/bookings',
-          '/support',
-        ].forEach((route) => prefetchRouteModule(route));
-      });
-    });
-  });
+  void runWithConcurrency(apiTasks, 6);
 }
 
 export function resetPrefetchEngineState(): void {

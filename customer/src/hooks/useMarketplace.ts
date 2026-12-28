@@ -4,13 +4,14 @@ import { marketplaceService } from '../services/marketplaceService';
 import {
   CACHE_POLICIES,
   canonicalKeys,
-  readPublicCache,
+  readPublicCacheEntry,
   writePublicCache,
 } from '../services/prefetchEngine';
-import type { CategoryType, CustomerReviewsResponse, DiagnosticTest, HealthCategory, PackageSortOption, PartnerLab } from '../types/marketplace';
+import type { CategoryType, CustomerReviewsResponse, DiagnosticTest, HealthCategory, HealthPackage, PackageSortOption, PartnerLab } from '../types/marketplace';
 
 export function useCategories(type?: CategoryType) {
   const slot = `categories_${type || 'ALL'}`;
+  const cached = readPublicCacheEntry<HealthCategory[]>(slot);
   return useQuery({
     queryKey: canonicalKeys.categories(type),
     queryFn: async () => {
@@ -18,13 +19,14 @@ export function useCategories(type?: CategoryType) {
       writePublicCache(slot, data);
       return data;
     },
-    initialData: () => readPublicCache<HealthCategory[]>(slot),
-    initialDataUpdatedAt: 0,
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.savedAt,
     ...CACHE_POLICIES.CATEGORIES,
   });
 }
 
 export function useDiseaseCategories() {
+  const cached = readPublicCacheEntry<HealthCategory[]>('disease_categories');
   return useQuery({
     queryKey: canonicalKeys.diseaseCategories(),
     queryFn: async () => {
@@ -32,8 +34,8 @@ export function useDiseaseCategories() {
       writePublicCache('disease_categories', data);
       return data;
     },
-    initialData: () => readPublicCache<HealthCategory[]>('disease_categories'),
-    initialDataUpdatedAt: 0,
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.savedAt,
     ...CACHE_POLICIES.CATALOG,
   });
 }
@@ -53,6 +55,7 @@ export function useDiseaseCategoryBySlug(
 
 export function useTests(params?: { category?: string; q?: string; labId?: string }) {
   const isUnfiltered = !params?.category && !params?.q && !params?.labId;
+  const cached = isUnfiltered ? readPublicCacheEntry<DiagnosticTest[]>('tests_all') : undefined;
   return useQuery({
     queryKey: canonicalKeys.tests(params),
     queryFn: async () => {
@@ -60,8 +63,8 @@ export function useTests(params?: { category?: string; q?: string; labId?: strin
       if (isUnfiltered) writePublicCache('tests_all', data);
       return data;
     },
-    initialData: isUnfiltered ? () => readPublicCache<DiagnosticTest[]>('tests_all') : undefined,
-    initialDataUpdatedAt: isUnfiltered ? 0 : undefined,
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.savedAt,
     placeholderData: keepPreviousData,
     ...CACHE_POLICIES.CATALOG,
   });
@@ -84,9 +87,17 @@ export function usePackages(params?: {
   city?: string;
   pincode?: string;
 }) {
+  const isUnfiltered = !params?.category && !params?.audience && !params?.sort && !params?.q && !params?.city && !params?.pincode;
+  const cached = isUnfiltered ? readPublicCacheEntry<HealthPackage[]>('packages_all') : undefined;
   return useQuery({
     queryKey: canonicalKeys.packages(params),
-    queryFn: () => marketplaceService.getPackages(params),
+    queryFn: async () => {
+      const data = await marketplaceService.getPackages(params);
+      if (isUnfiltered) writePublicCache('packages_all', data);
+      return data;
+    },
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.savedAt,
     placeholderData: keepPreviousData,
     ...CACHE_POLICIES.CATALOG,
   });
@@ -122,6 +133,7 @@ export function usePackageBySlug(
 
 export function useLabs(params?: { city?: string; pincode?: string; q?: string }) {
   const isUnfiltered = !params?.city && !params?.pincode && !params?.q;
+  const cached = isUnfiltered ? readPublicCacheEntry<PartnerLab[]>('labs_all') : undefined;
   return useQuery({
     queryKey: canonicalKeys.labs(params),
     queryFn: async () => {
@@ -129,8 +141,8 @@ export function useLabs(params?: { city?: string; pincode?: string; q?: string }
       if (isUnfiltered) writePublicCache('labs_all', data);
       return data;
     },
-    initialData: isUnfiltered ? () => readPublicCache<PartnerLab[]>('labs_all') : undefined,
-    initialDataUpdatedAt: isUnfiltered ? 0 : undefined,
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.savedAt,
     placeholderData: keepPreviousData,
     ...CACHE_POLICIES.LABS,
   });
@@ -173,6 +185,7 @@ export function useReports() {
 }
 
 export function usePublicReviews() {
+  const cached = readPublicCacheEntry<CustomerReviewsResponse>('public_reviews');
   return useQuery({
     queryKey: canonicalKeys.reviews(),
     queryFn: async () => {
@@ -180,8 +193,8 @@ export function usePublicReviews() {
       writePublicCache('public_reviews', data);
       return data;
     },
-    initialData: () => readPublicCache<CustomerReviewsResponse>('public_reviews'),
-    initialDataUpdatedAt: 0,
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.savedAt,
     ...CACHE_POLICIES.REVIEWS,
   });
 }

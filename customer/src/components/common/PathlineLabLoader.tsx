@@ -5,7 +5,6 @@ import { PATHLINE_LOGO_URL } from './BrandMark';
 import { useAuthStore } from '../../stores/authStore';
 import { useLocationStore } from '../../stores/locationStore';
 import { marketplaceService } from '../../services/marketplaceService';
-import { locationService } from '../../services/location.service';
 import {
   CACHE_POLICIES,
   canonicalKeys,
@@ -150,7 +149,9 @@ export const HomepageInitLoader: React.FC = () => {
       ? { city: selectedLocation.cityName, pincode: selectedLocation.pincode }
       : undefined;
 
-    const allConcurrentTasks: Array<() => Promise<unknown>> = [
+    // Phase 1 (Blocking the loader ONLY): strictly the 6 critical homepage APIs so `/` opens fast.
+    // Phase 2 (Simultaneous non-blocking): startBackgroundPrefetch runs right alongside with zero idle delay.
+    const criticalHomepageTasks: Array<() => Promise<unknown>> = [
       () =>
         queryClient.prefetchQuery({
           queryKey: canonicalKeys.categories('ALL'),
@@ -167,26 +168,6 @@ export const HomepageInitLoader: React.FC = () => {
           queryFn: async () => {
             const data = await marketplaceService.getCategories('LIFE_STAGE');
             writePublicCache('categories_LIFE_STAGE', data);
-            return data;
-          },
-          ...CACHE_POLICIES.CATEGORIES,
-        }),
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: canonicalKeys.categories('HEALTH_CONCERN'),
-          queryFn: async () => {
-            const data = await marketplaceService.getCategories('HEALTH_CONCERN');
-            writePublicCache('categories_HEALTH_CONCERN', data);
-            return data;
-          },
-          ...CACHE_POLICIES.CATEGORIES,
-        }),
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: canonicalKeys.categories('ORGAN'),
-          queryFn: async () => {
-            const data = await marketplaceService.getCategories('ORGAN');
-            writePublicCache('categories_ORGAN', data);
             return data;
           },
           ...CACHE_POLICIES.CATEGORIES,
@@ -219,22 +200,6 @@ export const HomepageInitLoader: React.FC = () => {
         }),
       () =>
         queryClient.prefetchQuery({
-          queryKey: canonicalKeys.packageDiscovery(locationParam),
-          queryFn: () => marketplaceService.getPackageDiscovery(locationParam),
-          ...CACHE_POLICIES.CATALOG,
-        }),
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: canonicalKeys.labs(),
-          queryFn: async () => {
-            const data = await marketplaceService.getLabs();
-            writePublicCache('labs_all', data);
-            return data;
-          },
-          ...CACHE_POLICIES.LABS,
-        }),
-      () =>
-        queryClient.prefetchQuery({
           queryKey: canonicalKeys.reviews(),
           queryFn: async () => {
             const data = await marketplaceService.getPublicReviews();
@@ -243,15 +208,9 @@ export const HomepageInitLoader: React.FC = () => {
           },
           ...CACHE_POLICIES.REVIEWS,
         }),
-      () =>
-        queryClient.prefetchQuery({
-          queryKey: ['locations', 'cities', false],
-          queryFn: () => locationService.getCities({ popularOnly: false }),
-          ...CACHE_POLICIES.CATEGORIES,
-        }),
     ];
 
-    const total = allConcurrentTasks.length;
+    const total = criticalHomepageTasks.length;
     let completed = 0;
 
     const dismiss = () => {
@@ -261,12 +220,12 @@ export const HomepageInitLoader: React.FC = () => {
       setFadingOut(true);
       window.setTimeout(() => {
         if (!cancelled) setVisible(false);
-      }, 260);
+      }, 240);
     };
 
-    const safetyTimer = window.setTimeout(dismiss, 4500);
+    const safetyTimer = window.setTimeout(dismiss, 4000);
 
-    const trackedPromises = allConcurrentTasks.map((task) =>
+    const trackedPromises = criticalHomepageTasks.map((task) =>
       task()
         .catch(() => undefined)
         .finally(() => {
