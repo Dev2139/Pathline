@@ -145,7 +145,11 @@ export const GovtPanelPage: React.FC = () => {
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
+    const prevTitle = document.title;
     document.title = `Govt Panel — CGHS & ESI Uttarakhand | ${BRAND.name}`;
+    return () => {
+      document.title = prevTitle;
+    };
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
