@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -90,16 +90,23 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
     staleTime: 60_000,
   });
 
+  const [showAttentionDetails, setShowAttentionDetails] = useState(true);
+
   const urgentSummary = useMemo(() => {
     const unassigned = urgentBookings.filter(
       (b) =>
         ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'].includes(b.status) && !b.assignedAgentName,
-    ).length;
-    const submittedToLab = urgentBookings.filter((b) => b.status === 'SAMPLE_RECEIVED').length;
+    );
+    const submittedToLab = urgentBookings.filter((b) => b.status === 'SAMPLE_RECEIVED');
     const awaitingReport = urgentBookings.filter((b) =>
       ['SAMPLE_ACCEPTED', 'PROCESSING'].includes(b.status),
-    ).length;
-    return { unassigned, submittedToLab, awaitingReport };
+    );
+    return {
+      unassigned,
+      submittedToLab,
+      awaitingReport,
+      total: unassigned.length + submittedToLab.length + awaitingReport.length,
+    };
   }, [urgentBookings]);
 
   const { data: territories, error: areaError, refetch: retryAreas } = useQuery({
@@ -333,50 +340,120 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
         </div>
       </div>
 
-      {/* Urgent Action Queue (shown above KPI cards) */}
-      {(urgentSummary.unassigned > 0 ||
-        urgentSummary.submittedToLab > 0 ||
-        urgentSummary.awaitingReport > 0) ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-extrabold text-[#92400E]">
-            <AlertTriangle className="h-3.5 w-3.5 text-[#D97706]" />
-            Needs Attention:
-          </span>
-          {urgentSummary.unassigned > 0 ? (
+      {/* Detailed Urgent Action Queue (shown above KPI cards) */}
+      {urgentSummary.total > 0 ? (
+        <div className="overflow-hidden rounded-xl border border-[#FDE68A] bg-[#FFFBEB] text-xs shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 font-extrabold text-[#92400E]">
+                <AlertTriangle className="h-3.5 w-3.5 text-[#D97706]" />
+                Needs Attention ({urgentSummary.total}):
+              </span>
+              {urgentSummary.unassigned.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('bookings')}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#FCD34D] bg-white px-2.5 py-0.5 font-bold text-[#B45309] transition hover:bg-[#FEF3C7]"
+                >
+                  <span className="rounded-full bg-[#D97706] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+                    {urgentSummary.unassigned.length}
+                  </span>
+                  Unassigned Order{urgentSummary.unassigned.length === 1 ? '' : 's'}
+                </button>
+              ) : null}
+              {urgentSummary.submittedToLab.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('bookings')}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#99F6E4] bg-white px-2.5 py-0.5 font-bold text-[#0F766E] transition hover:bg-[#F0FDFA]"
+                >
+                  <span className="rounded-full bg-[#0F766E] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+                    {urgentSummary.submittedToLab.length}
+                  </span>
+                  Sample{urgentSummary.submittedToLab.length === 1 ? '' : 's'} Submitted to Lab
+                </button>
+              ) : null}
+              {urgentSummary.awaitingReport.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('reports')}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-white px-2.5 py-0.5 font-bold text-[#1D4ED8] transition hover:bg-[#EFF6FF]"
+                >
+                  <span className="rounded-full bg-[#1D4ED8] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+                    {urgentSummary.awaitingReport.length}
+                  </span>
+                  Awaiting Report Upload
+                </button>
+              ) : null}
+            </div>
             <button
               type="button"
-              onClick={() => onNavigate('bookings')}
-              className="inline-flex items-center gap-1 rounded-full border border-[#FCD34D] bg-white px-2.5 py-1 font-bold text-[#B45309] transition hover:bg-[#FEF3C7]"
+              onClick={() => setShowAttentionDetails((v) => !v)}
+              className="text-[11px] font-bold text-[#92400E] hover:underline"
             >
-              <span className="rounded-full bg-[#D97706] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
-                {urgentSummary.unassigned}
-              </span>
-              Unassigned Order{urgentSummary.unassigned === 1 ? '' : 's'}
+              {showAttentionDetails ? 'Hide details' : 'Show details'}
             </button>
-          ) : null}
-          {urgentSummary.submittedToLab > 0 ? (
-            <button
-              type="button"
-              onClick={() => onNavigate('bookings')}
-              className="inline-flex items-center gap-1 rounded-full border border-[#99F6E4] bg-white px-2.5 py-1 font-bold text-[#0F766E] transition hover:bg-[#F0FDFA]"
-            >
-              <span className="rounded-full bg-[#0F766E] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
-                {urgentSummary.submittedToLab}
-              </span>
-              Sample{urgentSummary.submittedToLab === 1 ? '' : 's'} Submitted to Lab
-            </button>
-          ) : null}
-          {urgentSummary.awaitingReport > 0 ? (
-            <button
-              type="button"
-              onClick={() => onNavigate('reports')}
-              className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-white px-2.5 py-1 font-bold text-[#1D4ED8] transition hover:bg-[#EFF6FF]"
-            >
-              <span className="rounded-full bg-[#1D4ED8] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
-                {urgentSummary.awaitingReport}
-              </span>
-              Awaiting Report Upload
-            </button>
+          </div>
+
+          {showAttentionDetails ? (
+            <div className="max-h-36 divide-y divide-[#FDE68A]/70 overflow-y-auto border-t border-[#FDE68A] bg-white">
+              {[
+                ...urgentSummary.submittedToLab.map((b) => ({
+                  b,
+                  tag: 'Accept Sample',
+                  tagCls: 'bg-[#F0FDFA] text-[#0F766E] border-[#99F6E4]',
+                  actionLabel: 'Accept in Bookings',
+                  target: 'bookings',
+                })),
+                ...urgentSummary.unassigned.map((b) => ({
+                  b,
+                  tag: 'No Phlebo Assigned',
+                  tagCls: 'bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]',
+                  actionLabel: 'Assign Phlebo',
+                  target: 'bookings',
+                })),
+                ...urgentSummary.awaitingReport.map((b) => ({
+                  b,
+                  tag: 'Report Pending',
+                  tagCls: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+                  actionLabel: 'Add Report',
+                  target: 'reports',
+                })),
+              ].map(({ b, tag, tagCls, actionLabel, target }) => {
+                const title = b.packageSnapshot?.name?.trim() || b.testsSummary?.join(', ') || 'Diagnostic Order';
+                return (
+                  <div
+                    key={`${target}-${b._id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[11px] hover:bg-[#FFFBEB]/40"
+                  >
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span
+                        className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold ${tagCls}`}
+                      >
+                        {tag}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap font-mono font-bold text-[#1D4ED8]">
+                        {b.bookingNumber}
+                      </span>
+                      <span className="truncate font-bold text-[#101828]">
+                        {b.patientName || b.customerName}
+                      </span>
+                      <span className="text-[#475467]">• {title}</span>
+                      <span className="text-[#667085]">
+                        • {b.city} ({b.pincode}) • {b.appointmentDate} {b.appointmentSlot}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(target)}
+                      className="shrink-0 whitespace-nowrap rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-1 text-[10px] font-bold text-[#101828] hover:border-[#047857] hover:bg-[#ECFDF5] hover:text-[#047857]"
+                    >
+                      {actionLabel} →
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           ) : null}
         </div>
       ) : null}
