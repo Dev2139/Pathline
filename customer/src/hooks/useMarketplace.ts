@@ -120,9 +120,27 @@ export function usePackageDiscovery(params?: {
   city?: string;
   pincode?: string;
 }) {
+  const isDefaultSort = !params?.sort || params.sort === 'recommended';
+  const isBaseQuery = (!params?.category || params.category === 'ALL') && !params?.audience && !params?.q && isDefaultSort;
+  const slot = isBaseQuery
+    ? params?.city
+      ? `pkg_discovery_city_${params.city.toLowerCase()}`
+      : 'pkg_discovery_all'
+    : undefined;
+  const cached = slot
+    ? readPublicCacheEntry<{ packages: HealthPackage[]; totalCount: number; allLocationTotal: number; filterTabs: Array<{ slug: string; label: string; count: number }>; appliedSort: PackageSortOption; location: { city: string | null; pincode: string | null }; rankingConfig: { mostBookedVisible: boolean; bestValueVisible: boolean } }>(slot) ??
+      readPublicCacheEntry<{ packages: HealthPackage[]; totalCount: number; allLocationTotal: number; filterTabs: Array<{ slug: string; label: string; count: number }>; appliedSort: PackageSortOption; location: { city: string | null; pincode: string | null }; rankingConfig: { mostBookedVisible: boolean; bestValueVisible: boolean } }>('pkg_discovery_all')
+    : undefined;
   return useQuery({
     queryKey: canonicalKeys.packageDiscovery(params),
-    queryFn: () => marketplaceService.getPackageDiscovery(params),
+    queryFn: async () => {
+      const data = await marketplaceService.getPackageDiscovery(params);
+      if (slot) writePublicCache(slot, data);
+      if (isBaseQuery && !params?.city) writePublicCache('pkg_discovery_all', data);
+      return data;
+    },
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.savedAt,
     placeholderData: keepPreviousData,
     ...CACHE_POLICIES.CATALOG,
   });

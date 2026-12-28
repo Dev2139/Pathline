@@ -42,8 +42,8 @@ export function PackageDiscoveryTabs({
     pincode,
   });
 
-  const isLoading = discovery ? false : queryLoading || fallbackLoading;
-  const packages = discovery?.packages ?? fallbackPackages;
+  const packages = discovery?.packages?.length ? discovery.packages : fallbackPackages;
+  const isLoading = packages.length === 0 && (queryLoading || fallbackLoading);
 
   const scrollCarousel = (direction: -1 | 1) => {
     const element = carouselRef.current;
