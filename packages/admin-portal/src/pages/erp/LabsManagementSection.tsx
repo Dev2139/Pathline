@@ -1043,18 +1043,57 @@ export const LabsErpPage: React.FC = () => {
 
             {/* Serviceable PIN assignment */}
             <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3">
-              <div className="mb-2 flex items-center justify-between">
+              <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="font-semibold text-[#101828]">
                   Serviceable PIN Codes ({form.pincodes.length} selected)
                 </p>
-                <input
-                  type="search"
-                  value={pinSearch}
-                  onChange={(e) => setPinSearch(e.target.value)}
-                  placeholder="Filter PIN or area..."
-                  className="h-7 w-44 rounded border border-[#E4E7EC] bg-white px-2 text-[11px]"
-                />
+                <div className="flex items-center gap-2">
+                  {form.pincodes.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, pincodes: [] }))}
+                      className="text-[11px] font-semibold text-red-600 hover:underline"
+                    >
+                      Clear all
+                    </button>
+                  )}
+                  <input
+                    type="search"
+                    value={pinSearch}
+                    onChange={(e) => setPinSearch(e.target.value)}
+                    placeholder="Filter PIN or area..."
+                    className="h-7 w-44 rounded border border-[#E4E7EC] bg-white px-2 text-[11px]"
+                  />
+                </div>
               </div>
+              {form.pincodes.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {form.pincodes.map((pin) => {
+                    const known = filteredAreaOptions.some((a) => a.pincode === pin);
+                    return (
+                      <span
+                        key={pin}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                          known
+                            ? 'border-blue-200 bg-blue-50 text-blue-800'
+                            : 'border-amber-200 bg-amber-50 text-amber-800'
+                        }`}
+                        title={known ? 'Active service PIN' : 'Not in active PIN list — click × to remove'}
+                      >
+                        {pin}
+                        <button
+                          type="button"
+                          onClick={() => toggleServicePin(pin)}
+                          aria-label={`Remove PIN ${pin}`}
+                          className="ml-0.5 leading-none text-current hover:text-red-600"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
               <div className="max-h-36 overflow-y-auto rounded border border-[#E4E7EC] bg-white p-2">
                 {filteredAreaOptions.length === 0 ? (
                   <p className="py-2 text-center text-[11px] text-[#667085]">

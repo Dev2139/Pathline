@@ -42,10 +42,15 @@ export async function validateBranch(state: string, city: string, primary: strin
     .select('pincode state cityName')
     .lean();
   for (const pin of allPins) {
-    const matches = areas.filter((a) => a.pincode === pin);
-    if (matches.length > 0 && !matches.some((a) => normalized(a.state ?? '') === normalizedState)) {
+    const matchesWithState = areas.filter(
+      (a) => a.pincode === pin && normalized(a.state ?? '').length > 0,
+    );
+    if (
+      matchesWithState.length > 0 &&
+      !matchesWithState.some((a) => normalized(a.state ?? '') === normalizedState)
+    ) {
       throw new AppError(
-        `PIN code ${pin} belongs to a different state (${matches[0]?.state || 'unknown'}).`,
+        `PIN code ${pin} belongs to a different state (${matchesWithState[0]?.state}).`,
         400,
         'INVALID_COVERAGE',
       );
