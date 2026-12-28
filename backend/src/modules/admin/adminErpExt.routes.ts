@@ -607,7 +607,9 @@ adminErpExtRouter.patch(
         }
         body.accreditations = cleaned;
       }
-      if(body.brandName&&body.brandName!=='PATHLINE Diagnostics')throw new AppError('Invalid brand',400,'INVALID_BRAND')
+      if (body.brandName !== undefined && body.brandName.trim().length < 2) {
+        throw new AppError('Diagnostics centre brand name must be at least 2 characters.', 400, 'INVALID_BRAND');
+      }
       const target={...lab.toObject(),...body}
       if(!isResourceInRegion(req.principal,target))throw new AppError('Outside your assigned region',403,'FORBIDDEN_REGION')
       if(body.pincodes||body.primaryPincode||body.city||body.state) {

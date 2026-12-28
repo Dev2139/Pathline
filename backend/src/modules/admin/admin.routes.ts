@@ -1229,7 +1229,7 @@ adminRouter.post(
         }
       }
 
-      if(!body.primaryPincode||!body.laboratoryCode||!body.address||body.brandName!=='PATHLINE Diagnostics'||!body.laboratoryType)throw new AppError('Brand, code, type, address and primary PIN are required',400,'INVALID_BRANCH')
+      if(!body.primaryPincode||!body.laboratoryCode||!body.address||!body.brandName?.trim()||!body.laboratoryType)throw new AppError('Brand, code, type, address and primary PIN are required',400,'INVALID_BRANCH')
       await validateBranch(body.state,body.city,body.primaryPincode,allPins)
       const ALLOWED_ACCREDITATIONS = new Set(['NABL', 'ISO_15189', 'CAP', 'ILAC']);
       const normalizedAccreditations = Array.from(
