@@ -173,8 +173,11 @@ export const agentPortalService = {
   submitLabHandover: (
     id: string,
     payload: {
+      verificationMethod?: 'OTP' | 'MANUAL_PHOTO';
       receiverName: string;
       receiverStaffId?: string;
+      receiverMobile?: string;
+      receiverPhotoDataUrl?: string;
       sealIntact: true;
       coldChainConfirmed: boolean;
       specimenCondition: SpecimenCondition;

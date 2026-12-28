@@ -37,10 +37,15 @@ export function transition(booking: IBooking, to: BookingState, actor: Actor, at
     ].includes(to)
   )
     throw new AppError('Laboratory action required.', 403, 'FORBIDDEN');
+  const hasOtpHandover = !!booking.dropoffOtpVerifiedAt && !!booking.dropoffOtpBinding;
+  const hasManualPhotoHandover =
+    booking.handover?.verificationMethod === 'MANUAL_PHOTO' &&
+    !!booking.handover?.receiverMobile &&
+    !!booking.handover?.receiverPhotoUrl;
   if (
     to === 'SAMPLE_RECEIVED' &&
     booking.collectionMethod !== 'LAB_VISIT' &&
-    (!booking.handover?.sealIntact || !booking.dropoffOtpVerifiedAt || !booking.dropoffOtpBinding)
+    (!booking.handover?.sealIntact || (!hasOtpHandover && !hasManualPhotoHandover))
   )
     throw new AppError('Verified handover required.', 409, 'HANDOVER_REQUIRED');
   booking.statusHistory.push({ ...actor, from, to, timestamp: at });

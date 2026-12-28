@@ -39,8 +39,18 @@ const collectSampleSchema = z.object({
 });
 
 const labHandoverSchema = z.object({
+  verificationMethod: z.enum(['OTP', 'MANUAL_PHOTO']).default('OTP'),
   receiverName: z.string().trim().min(2).max(120),
   receiverStaffId: z.string().trim().max(60).optional(),
+  receiverMobile: z.string().trim().max(24).optional(),
+  receiverPhotoDataUrl: z
+    .string()
+    .max(1_500_000)
+    .regex(
+      /^(?:https?:\/\/.+|data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/,
+      'Invalid receiver photo format',
+    )
+    .optional(),
   sealIntact: z.literal(true),
   coldChainConfirmed: z.boolean(),
   specimenCondition: z.enum(SPECIMEN_CONDITIONS).default('GOOD'),
@@ -315,22 +325,49 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
     }
 
     const now = new Date();
-    if (!initialBooking.dropoffOtpVerifiedAt || !initialBooking.dropoffOtpBinding) {
+    const isManualPhoto = body.verificationMethod === 'MANUAL_PHOTO';
+    const normalizedReceiverMobile = (body.receiverMobile ?? '').replace(/\D/g, '').slice(-10);
+    if (isManualPhoto) {
+      if (!/^[6-9]\d{9}$/.test(normalizedReceiverMobile) && !/^\d{10}$/.test(normalizedReceiverMobile)) {
+        throw new AppError(
+          'Enter a valid 10-digit lab receiver mobile number.',
+          400,
+          'RECEIVER_MOBILE_REQUIRED',
+        );
+      }
+      if (!body.receiverPhotoDataUrl) {
+        throw new AppError(
+          'Upload or capture a photo of the lab receiver to complete verification without OTP.',
+          400,
+          'RECEIVER_PHOTO_REQUIRED',
+        );
+      }
+    } else if (!initialBooking.dropoffOtpVerifiedAt || !initialBooking.dropoffOtpBinding) {
       throw new AppError('Verify the laboratory receiver OTP before handover.', 409, 'DROP_OTP_REQUIRED');
     }
     const { booking, updatedSample } = await mongoose.connection.transaction(async (session) => {
       // A MongoDB transaction retry must not reuse an already mutated booking.
-      const booking = await BookingModel.findOne({
+      const bookingFilter: Record<string, unknown> = {
         _id: initialBooking._id,
         status: initialBooking.status,
         assignedAgentId: principal.agentId,
         pickupOtpVerifiedAt: initialBooking.pickupOtpVerifiedAt ?? null,
-        dropoffOtpVerifiedAt: initialBooking.dropoffOtpVerifiedAt ?? null,
-      }).session(session);
+      };
+      if (!isManualPhoto) {
+        bookingFilter.dropoffOtpVerifiedAt = initialBooking.dropoffOtpVerifiedAt ?? null;
+      }
+      const booking = await BookingModel.findOne(bookingFilter).session(session);
       if (!booking) throw new AppError('Assignment changed. Refresh before continuing.', 409, 'ASSIGNMENT_CHANGED');
-      const sample = await SampleModel.findOne({ bookingId: booking._id, bookingNumber: booking.bookingNumber,
-        laboratoryId: booking.laboratoryId, collectedByAgentId: principal.agentId,
-        dropoffOtpVerifiedAt: booking.dropoffOtpVerifiedAt }).session(session);
+      const sampleFilter: Record<string, unknown> = {
+        bookingId: booking._id,
+        bookingNumber: booking.bookingNumber,
+        laboratoryId: booking.laboratoryId,
+        collectedByAgentId: principal.agentId,
+      };
+      if (!isManualPhoto) {
+        sampleFilter.dropoffOtpVerifiedAt = booking.dropoffOtpVerifiedAt;
+      }
+      const sample = await SampleModel.findOne(sampleFilter).session(session);
       if (!sample) {
         throw new AppError(
           'Collected specimen record missing. Complete sample collection details first.',
@@ -339,9 +376,11 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
         );
       }
 
-      if (!booking.dropoffOtpBinding || dropBinding(booking,sample) !== booking.dropoffOtpBinding ||
-          !sample.dropoffOtpVerifiedAt || sample.dropoffOtpVerifiedAt.getTime() !== booking.dropoffOtpVerifiedAt?.getTime()) {
-        throw new AppError('Verify this sample with the destination laboratory before handover.',409,'DROP_OTP_REQUIRED');
+      if (!isManualPhoto) {
+        if (!booking.dropoffOtpBinding || dropBinding(booking,sample) !== booking.dropoffOtpBinding ||
+            !sample.dropoffOtpVerifiedAt || sample.dropoffOtpVerifiedAt.getTime() !== booking.dropoffOtpVerifiedAt?.getTime()) {
+          throw new AppError('Verify this sample with the destination laboratory before handover.',409,'DROP_OTP_REQUIRED');
+        }
       }
       sample.status = 'RECEIVED';
       sample.receivedAt = now;
@@ -351,14 +390,17 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
         eventType: 'LAB_HANDOVER_COMPLETED',
         actorName: principal.fullName,
         actorRole: 'COLLECTION_AGENT',
-        notes: `Handed to ${body.receiverName.trim()}${body.receiverStaffId ? ` [ID: ${body.receiverStaffId}]` : ''} • Seal: OK • Cold-chain: ${body.coldChainConfirmed ? '2–8°C Verified' : 'Ambient/Logged'}${body.notes ? ` • ${body.notes}` : ''}`,
+        notes: `Handed to ${body.receiverName.trim()}${body.receiverStaffId ? ` [ID: ${body.receiverStaffId}]` : ''}${isManualPhoto ? ` • Verified via Photo + Mobile (+91 ${normalizedReceiverMobile})` : ' • Verified via OTP'} • Seal: OK • Cold-chain: ${body.coldChainConfirmed ? '2–8°C Verified' : 'Ambient/Logged'}${body.notes ? ` • ${body.notes}` : ''}`,
         timestamp: now,
       });
       await sample.save({ session });
 
       const handover = {
+        verificationMethod: isManualPhoto ? ('MANUAL_PHOTO' as const) : ('OTP' as const),
         receiverName: body.receiverName.trim(),
         receiverStaffId: body.receiverStaffId?.trim() || undefined,
+        receiverMobile: isManualPhoto ? normalizedReceiverMobile : undefined,
+        receiverPhotoUrl: isManualPhoto ? body.receiverPhotoDataUrl : undefined,
         sealIntact: body.sealIntact,
         coldChainConfirmed: body.coldChainConfirmed,
         specimenCondition: body.specimenCondition,

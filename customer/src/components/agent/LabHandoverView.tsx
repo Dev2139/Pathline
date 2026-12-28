@@ -1,6 +1,6 @@
 import './handover.css';
 import React, { useMemo, useRef, useState } from 'react';
-import { CheckCircle2, ClipboardCheck, Eraser, Printer, ShieldCheck } from 'lucide-react';
+import { Camera, CheckCircle2, ClipboardCheck, Eraser, Printer, ShieldCheck, X } from 'lucide-react';
 import { SPECIMEN_CONDITIONS, type SpecimenCondition } from '@pathline/shared-types';
 import { EnterpriseBadge } from '@pathline/shared-ui';
 import { WorkflowOtpBox } from './WorkflowOtpBox';
@@ -12,8 +12,11 @@ interface LabHandoverViewProps {
   onSubmitHandover: (
     bookingId: string,
     payload: {
+      verificationMethod?: 'OTP' | 'MANUAL_PHOTO';
       receiverName: string;
       receiverStaffId?: string;
+      receiverMobile?: string;
+      receiverPhotoDataUrl?: string;
       sealIntact: true;
       coldChainConfirmed: boolean;
       specimenCondition: SpecimenCondition;
@@ -181,7 +184,14 @@ function HandoverDetails({
 }: Omit<LabHandoverViewProps, 'assignments'> & { activeBooking: AgentAssignmentDto }) {
   const [verified, setVerified] = useState<string>();
   const verifiedAt = activeBooking.dropoffOtpVerifiedAt || verified;
-  const needsVerification = !verifiedAt;
+  const [useManualVerification, setUseManualVerification] = useState(false);
+  const [receiverMobile, setReceiverMobile] = useState('');
+  const [receiverPhotoDataUrl, setReceiverPhotoDataUrl] = useState<string>('');
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const normalizedMobile = receiverMobile.replace(/\D/g, '').slice(-10);
+  const manualReady =
+    useManualVerification && normalizedMobile.length === 10 && !!receiverPhotoDataUrl;
+  const needsVerification = !verifiedAt && !manualReady;
   const sampleId = activeBooking.sample?._id;
   const [receiverName, setReceiverName] = useState('');
   const [receiverStaffId, setReceiverStaffId] = useState('');
@@ -193,6 +203,40 @@ function HandoverDetails({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPhotoError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Please select a valid image file (JPG, PNG, or WebP).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 800;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setPhotoError('Could not process the selected image.');
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.78);
+        setReceiverPhotoDataUrl(compressed);
+      };
+      img.onerror = () => setPhotoError('Could not read the selected image.');
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => setPhotoError('Failed to load the selected image.');
+    reader.readAsDataURL(file);
+  };
 
   const startDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -244,8 +288,12 @@ function HandoverDetails({
     const signatureDataUrl =
       hasSignature && canvasRef.current ? canvasRef.current.toDataURL('image/png') : undefined;
     await onSubmitHandover(activeBooking._id, {
+      verificationMethod: verifiedAt ? 'OTP' : 'MANUAL_PHOTO',
       receiverName: receiverName.trim(),
       receiverStaffId: receiverStaffId.trim() || undefined,
+      receiverMobile: !verifiedAt && useManualVerification ? normalizedMobile : undefined,
+      receiverPhotoDataUrl:
+        !verifiedAt && useManualVerification ? receiverPhotoDataUrl : undefined,
       sealIntact: true,
       coldChainConfirmed,
       specimenCondition,
@@ -254,6 +302,9 @@ function HandoverDetails({
     });
     setReceiverName('');
     setReceiverStaffId('');
+    setReceiverMobile('');
+    setReceiverPhotoDataUrl('');
+    setUseManualVerification(false);
     setNotes('');
     clearSignature();
   };
@@ -297,6 +348,121 @@ function HandoverDetails({
           return result;
         }}
       />
+
+      {!verifiedAt && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-extrabold text-amber-900">
+                OTP not received? Verify manually instead
+              </p>
+              <p className="text-[11px] text-amber-800">
+                Capture lab receiver name, mobile number, and a live photo as proof of handover.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUseManualVerification((prev) => !prev)}
+              className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+            >
+              {useManualVerification ? 'Hide Manual Verification' : 'Use Photo Verification'}
+            </button>
+          </div>
+
+          {useManualVerification && (
+            <div className="space-y-3 rounded-xl border border-amber-200 bg-white p-3.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="handover-manual-receiverName"
+                    className="mb-1 block text-xs font-bold text-[#344054]"
+                  >
+                    Lab Receiver Name *
+                  </label>
+                  <input
+                    type="text"
+                    id="handover-manual-receiverName"
+                    value={receiverName}
+                    onChange={(e) => setReceiverName(e.target.value)}
+                    placeholder="Full name of lab receiver"
+                    className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="handover-manual-receiverMobile"
+                    className="mb-1 block text-xs font-bold text-[#344054]"
+                  >
+                    Lab Receiver Mobile *
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={14}
+                    id="handover-manual-receiverMobile"
+                    value={receiverMobile}
+                    onChange={(e) => setReceiverMobile(e.target.value)}
+                    placeholder="10-digit mobile number"
+                    className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#344054]">
+                  Lab Receiver Photo *
+                </label>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoChange}
+                  className="hidden"
+                />
+                {receiverPhotoDataUrl ? (
+                  <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5">
+                    <img
+                      src={receiverPhotoDataUrl}
+                      alt="Lab receiver verification"
+                      className="h-16 w-16 rounded-lg border border-emerald-200 object-cover"
+                    />
+                    <div className="flex-1 text-xs">
+                      <p className="font-bold text-emerald-800">Receiver photo captured</p>
+                      <p className="text-[11px] text-emerald-700">Ready for handover verification</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReceiverPhotoDataUrl('');
+                        if (photoInputRef.current) photoInputRef.current.value = '';
+                      }}
+                      aria-label="Remove receiver photo"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#0F766E] bg-[#F0FDFA] px-4 py-3 text-xs font-bold text-[#0F766E] hover:bg-teal-100"
+                  >
+                    <Camera className="h-4 w-4" /> Capture / Upload Lab Receiver Photo
+                  </button>
+                )}
+                {photoError && <p className="mt-1 text-[11px] font-semibold text-red-600">{photoError}</p>}
+              </div>
+              {manualReady && receiverName.trim().length >= 2 && (
+                <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                  <CheckCircle2 className="h-4 w-4" /> Manual verification ready — fill the checklist below and complete handover.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <form
         onSubmit={handleSubmit}
         className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-white p-4 sm:p-5 shadow-sm min-w-0"

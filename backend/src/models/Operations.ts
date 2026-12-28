@@ -94,8 +94,11 @@ export interface IBooking extends Document {
   cashSettledBy?: string;
   collectionFailureReason?: string;
   handover?: {
+    verificationMethod?: 'OTP' | 'MANUAL_PHOTO';
     receiverName: string;
     receiverStaffId?: string;
+    receiverMobile?: string;
+    receiverPhotoUrl?: string;
     sealIntact: boolean;
     coldChainConfirmed: boolean;
     specimenCondition: SpecimenCondition;
@@ -231,8 +234,11 @@ const bookingSchema = new Schema<IBooking>(
     collectionFailureReason: { type: String, trim: true },
     handover: {
       type: {
+        verificationMethod: { type: String, enum: ['OTP', 'MANUAL_PHOTO'], default: 'OTP' },
         receiverName: { type: String, required: true },
         receiverStaffId: { type: String },
+        receiverMobile: { type: String },
+        receiverPhotoUrl: { type: String },
         sealIntact: { type: Boolean, default: true },
         coldChainConfirmed: { type: Boolean, default: true },
         specimenCondition: {
