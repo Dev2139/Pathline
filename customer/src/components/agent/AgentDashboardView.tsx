@@ -175,78 +175,88 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
 
       {/* 8 Compact Operational KPI Cards (4x2 Desktop Layout) */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          {
-            label: "TODAY'S TARGET",
-            value: summary.todayTarget,
-            hint: 'Open patient queue →',
-            icon: Target,
-            cls: 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]',
-            iconCls: 'bg-white text-[#1D4ED8]',
-            onClick: () => onNavigateSection('assignments'),
-          },
-          {
-            label: "TODAY'S DONE",
-            value: summary.todayCompleted,
-            hint: 'Completed today',
-            icon: CheckCircle2,
-            cls: 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]',
-            iconCls: 'bg-white text-[#047857]',
-          },
-          {
-            label: "TODAY'S PENDING",
-            value: summary.pending,
-            hint: 'Awaiting completion →',
-            icon: Clock,
-            cls: 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]',
-            iconCls: 'bg-white text-[#D97706]',
-            onClick: () => onNavigateSection('assignments'),
-          },
-          {
-            label: "TODAY'S EARNING",
-            value: formatInr(summary.todayCreditedPaise ?? summary.todayEarningPaise),
-            hint: `${summary.todayCompleted} done • ${summary.todayAssigned} total`,
-            icon: BadgeIndianRupee,
-            cls: 'bg-[#FFFBEB] border-[#FDE68A] text-[#A16207]',
-            iconCls: 'bg-white text-[#A16207]',
-            onClick: () => onNavigateSection('earnings'),
-          },
-          {
-            label: 'EXPECTED TODAY',
-            value: formatInr(summary.expectedTodayPaise),
-            hint: `${summary.pending} pending • ${formatInr(summary.baseFeePaise)} base`,
-            icon: TrendingUp,
-            cls: 'bg-[#F0FDFA] border-[#99F6E4] text-[#0F766E]',
-            iconCls: 'bg-white text-[#0F766E]',
-          },
-          {
-            label: 'LIFETIME DELIVERIES',
-            value: `${summary.lifetimeDeliveries}/${summary.totalAssignedLifetime}`,
-            hint: 'Completed history →',
-            icon: PackageCheck,
-            cls: 'bg-[#EEF2FF] border-[#C7D2FE] text-[#4338CA]',
-            iconCls: 'bg-white text-[#4338CA]',
-            onClick: () => onNavigateSection('history'),
-          },
-          {
-            label: 'LAST WEEK RECEIVED',
-            value: formatInr(summary.lastWeekReceivedPaise),
-            hint: 'Disbursed payouts',
-            icon: Activity,
-            cls: 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]',
-            iconCls: 'bg-white text-[#047857]',
-            onClick: () => onNavigateSection('earnings'),
-          },
-          {
-            label: 'CURRENT WEEK EXPECTED',
-            value: formatInr(summary.currentWeekExpectedPaise),
-            hint: 'Current-week forecast',
-            icon: CalendarClock,
-            cls: 'bg-[#F5F3FF] border-[#DDD6FE] text-[#6D28D9]',
-            iconCls: 'bg-white text-[#6D28D9]',
-            onClick: () => onNavigateSection('earnings'),
-          },
-        ].map((card) => {
+        {(() => {
+          const incomingCount = activeOffers.length;
+          const doneCount = summary.todayCompleted;
+          const pendingCount = summary.pending;
+          const totalTodayCount = doneCount + pendingCount + incomingCount;
+          const expectedTodayLive = Math.max(
+            summary.expectedTodayPaise,
+            (pendingCount + incomingCount) * summary.baseFeePaise,
+          );
+          return [
+            {
+              label: "TODAY'S TARGET",
+              value: totalTodayCount,
+              hint: `${doneCount} done • ${pendingCount} active • ${incomingCount} incoming`,
+              icon: Target,
+              cls: 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]',
+              iconCls: 'bg-white text-[#1D4ED8]',
+              onClick: () => onNavigateSection('assignments'),
+            },
+            {
+              label: "TODAY'S DONE",
+              value: doneCount,
+              hint: 'Completed today',
+              icon: CheckCircle2,
+              cls: 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]',
+              iconCls: 'bg-white text-[#047857]',
+            },
+            {
+              label: "TODAY'S PENDING",
+              value: pendingCount + incomingCount,
+              hint: `${pendingCount} accepted • ${incomingCount} incoming`,
+              icon: Clock,
+              cls: 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]',
+              iconCls: 'bg-white text-[#D97706]',
+              onClick: () => onNavigateSection('assignments'),
+            },
+            {
+              label: "TODAY'S EARNING",
+              value: formatInr(summary.todayCreditedPaise ?? summary.todayEarningPaise),
+              hint: `${doneCount} done • ${totalTodayCount} total`,
+              icon: BadgeIndianRupee,
+              cls: 'bg-[#FFFBEB] border-[#FDE68A] text-[#A16207]',
+              iconCls: 'bg-white text-[#A16207]',
+              onClick: () => onNavigateSection('earnings'),
+            },
+            {
+              label: 'EXPECTED TODAY',
+              value: formatInr(expectedTodayLive),
+              hint: `${pendingCount + incomingCount} pending • ${formatInr(summary.baseFeePaise)} base`,
+              icon: TrendingUp,
+              cls: 'bg-[#F0FDFA] border-[#99F6E4] text-[#0F766E]',
+              iconCls: 'bg-white text-[#0F766E]',
+            },
+            {
+              label: 'LIFETIME DELIVERIES',
+              value: `${summary.lifetimeDeliveries}/${summary.totalAssignedLifetime}`,
+              hint: 'Completed history →',
+              icon: PackageCheck,
+              cls: 'bg-[#EEF2FF] border-[#C7D2FE] text-[#4338CA]',
+              iconCls: 'bg-white text-[#4338CA]',
+              onClick: () => onNavigateSection('history'),
+            },
+            {
+              label: 'LAST WEEK RECEIVED',
+              value: formatInr(summary.lastWeekReceivedPaise),
+              hint: 'Disbursed payouts',
+              icon: Activity,
+              cls: 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]',
+              iconCls: 'bg-white text-[#047857]',
+              onClick: () => onNavigateSection('earnings'),
+            },
+            {
+              label: 'CURRENT WEEK EXPECTED',
+              value: formatInr(summary.currentWeekExpectedPaise + incomingCount * summary.baseFeePaise),
+              hint: 'Current-week forecast',
+              icon: CalendarClock,
+              cls: 'bg-[#F5F3FF] border-[#DDD6FE] text-[#6D28D9]',
+              iconCls: 'bg-white text-[#6D28D9]',
+              onClick: () => onNavigateSection('earnings'),
+            },
+          ];
+        })().map((card) => {
           const Icon = card.icon;
           const Tag = card.onClick ? 'button' : 'div';
           return (
