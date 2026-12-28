@@ -139,8 +139,8 @@ export const GovtPanelPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [panelType, setPanelType] = useState<PanelKey>('CGHS');
-  const [city, setCity] = useState('Haldwani');
-  const [testsNeeded, setTestsNeeded] = useState('');
+  const [city, setCity] = useState('');
+  const [pincode, setPincode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -170,7 +170,7 @@ export const GovtPanelPage: React.FC = () => {
         phone: cleanPhone,
         state: 'Uttarakhand',
         city: city.trim() || 'Haldwani',
-        testOrPackage: `[${panelType} Panel] ${testsNeeded.trim() || 'Panel diagnostic enquiry'}`,
+        testOrPackage: `[${panelType} Panel]${pincode.trim() ? ` PIN: ${pincode.trim()}` : ''}`,
         consentToContact: true,
       });
       setSubmitted(true);
@@ -247,7 +247,8 @@ export const GovtPanelPage: React.FC = () => {
                       setSubmitted(false);
                       setFullName('');
                       setPhone('');
-                      setTestsNeeded('');
+                      setCity('');
+                      setPincode('');
                     }}
                     className="mt-3 font-bold text-[#047857] underline"
                   >
@@ -305,9 +306,11 @@ export const GovtPanelPage: React.FC = () => {
                     />
                     <input
                       type="text"
-                      placeholder="Test / Package (optional)"
-                      value={testsNeeded}
-                      onChange={(e) => setTestsNeeded(e.target.value)}
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="Pincode"
+                      value={pincode}
+                      onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       className="h-10 w-full rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3 text-xs focus:border-[#047857] focus:bg-white focus:outline-none"
                     />
                   </div>

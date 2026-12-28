@@ -8,6 +8,8 @@ import {
   Download,
   ExternalLink,
   Eye,
+  FileEdit,
+  FilePlus2,
   FileText,
   FlaskConical,
   History,
@@ -15,12 +17,14 @@ import {
   List,
   MessageSquare,
   Package,
+  Pencil,
   Phone,
   Plus,
   Search,
   Send,
   ShieldCheck,
   ShoppingCart,
+  Trash2,
   UserPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -89,7 +93,39 @@ export const PatientBookingsErpPage: React.FC = () => {
   const { adminApi, onNavigate } = useAdminPortal();
   const qc = useQueryClient();
 
-  const [viewMode, setViewMode] = useState<'ALL_ORDERS' | 'PATIENT_WISE'>('PATIENT_WISE');
+  const [viewMode, setViewMode] = useState<'ALL_ORDERS' | 'PATIENT_WISE'>('ALL_ORDERS');
+  const [acceptTarget, setAcceptTarget] = useState<BookingRecord | null>(null);
+  const [labSampleRef, setLabSampleRef] = useState('');
+  const [acceptNote, setAcceptNote] = useState('');
+  const [acceptingSample, setAcceptingSample] = useState(false);
+
+  const handleConfirmAcceptSample = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!acceptTarget) return;
+    if (labSampleRef.trim().length < 2) {
+      toast.error('Please enter a valid Lab ID / Accession Number.');
+      return;
+    }
+    setAcceptingSample(true);
+    try {
+      await adminApi.acceptSample(acceptTarget._id, {
+        labSampleRef: labSampleRef.trim(),
+        note: acceptNote.trim() || undefined,
+      });
+      toast.success(
+        `Sample accepted for ${acceptTarget.bookingNumber} (Lab ID: ${labSampleRef.trim()}). Now ready in Reports Vault.`,
+      );
+      setAcceptTarget(null);
+      setLabSampleRef('');
+      setAcceptNote('');
+      void qc.invalidateQueries({ queryKey: ['admin', 'bookings'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reports'] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to accept sample');
+    } finally {
+      setAcceptingSample(false);
+    }
+  };
   const [patientLayout, setPatientLayout] = useState<'LIST' | 'GRID'>('LIST');
   const [timeframe, setTimeframe] = useState<'ALL' | 'TODAY' | 'WEEK' | 'MONTH'>('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -571,9 +607,24 @@ export const PatientBookingsErpPage: React.FC = () => {
                         <p className="text-[10px] text-[#667085]">{b.paymentStatus}</p>
                       </td>
                       <td className="p-3.5 text-right">
-                        <Button size="sm" variant="outline" onClick={() => openManageDrawer(b)}>
-                          Manage
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {b.status === 'SAMPLE_RECEIVED' ? (
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setAcceptTarget(b);
+                                setLabSampleRef('');
+                                setAcceptNote('');
+                              }}
+                              className="bg-[#047857] text-white hover:bg-[#065F46]"
+                            >
+                              <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Accept
+                            </Button>
+                          ) : null}
+                          <Button size="sm" variant="outline" onClick={() => openManageDrawer(b)}>
+                            Manage
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -583,6 +634,66 @@ export const PatientBookingsErpPage: React.FC = () => {
           </table>
         </div>
       )}
+
+      {/* Accept Sample Drawer */}
+      <SideDrawer
+        open={Boolean(acceptTarget)}
+        onClose={() => setAcceptTarget(null)}
+        title={`Accept Sample — ${acceptTarget?.bookingNumber ?? ''}`}
+      >
+        {acceptTarget ? (
+          <form onSubmit={handleConfirmAcceptSample} className="space-y-4 text-xs">
+            <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3.5 text-[#065F46]">
+              <p className="font-bold">Confirm Laboratory Sample Receipt</p>
+              <p className="mt-1">
+                Patient: <strong>{acceptTarget.patientName || acceptTarget.customerName}</strong> •
+                Lab: <strong>{acceptTarget.laboratoryName}</strong>
+              </p>
+              <p className="mt-0.5 text-[11px]">
+                Once accepted, this booking moves directly to <strong>Reports Vault</strong> for
+                PDF/image report upload.
+              </p>
+            </div>
+            <div>
+              <label className="mb-1 block font-bold text-[#101828]">
+                Lab ID / Sample Accession Number *
+              </label>
+              <input
+                required
+                minLength={2}
+                value={labSampleRef}
+                onChange={(e) => setLabSampleRef(e.target.value)}
+                placeholder="e.g. LAB-2026-00482"
+                className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs font-mono uppercase focus:border-[#047857] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-bold text-[#101828]">
+                Verification Remarks (Optional)
+              </label>
+              <textarea
+                rows={3}
+                value={acceptNote}
+                onChange={(e) => setAcceptNote(e.target.value)}
+                placeholder="Any temperature, tube seal, or lab intake note..."
+                className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setAcceptTarget(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={acceptingSample || labSampleRef.trim().length < 2}
+                className="bg-[#047857] font-bold text-white hover:bg-[#065F46]"
+              >
+                {acceptingSample ? 'Accepting...' : 'Accept & Move to Reports'}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </SideDrawer>
 
       {/* Order Inspector & Dispatch SideDrawer */}
       <SideDrawer
@@ -1830,14 +1941,20 @@ export const PrescriptionsAppointmentsPage: React.FC<{appointments?:boolean}> = 
 /* -------------------------------------------------------------------------- */
 
 const AdminReportUploadForm: React.FC<{
+  initialValues?: {
+    bookingNumber?: string;
+    customerId?: string;
+    patientName?: string;
+    testName?: string;
+  };
   onSuccess: () => void;
   onCancel: () => void;
-}> = ({ onSuccess, onCancel }) => {
+}> = ({ initialValues, onSuccess, onCancel }) => {
   const { adminApi } = useAdminPortal();
-  const [bookingNumber, setBookingNumber] = useState('');
-  const [customerId, setCustomerId] = useState('');
-  const [patientName, setPatientName] = useState('');
-  const [testName, setTestName] = useState('');
+  const [bookingNumber, setBookingNumber] = useState(initialValues?.bookingNumber ?? '');
+  const [customerId, setCustomerId] = useState(initialValues?.customerId ?? '');
+  const [patientName, setPatientName] = useState(initialValues?.patientName ?? '');
+  const [testName, setTestName] = useState(initialValues?.testName ?? '');
   const [note, setNote] = useState('');
   const [fileName, setFileName] = useState('');
   const [mimeType, setMimeType] = useState('');
@@ -2008,6 +2125,12 @@ export const ReportVaultErpPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
   const [uploadDrawerOpen, setUploadDrawerOpen] = useState(false);
+  const [prefillBooking, setPrefillBooking] = useState<{
+    bookingNumber?: string;
+    customerId?: string;
+    patientName?: string;
+    testName?: string;
+  } | null>(null);
   const [amendReport, setAmendReport] = useState<ReportMetadataRecord | null>(null);
   const [editReport, setEditReport] = useState<ReportMetadataRecord | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -2056,6 +2179,20 @@ export const ReportVaultErpPage: React.FC = () => {
     queryFn: adminApi.getReports,
     refetchInterval: 30_000,
   });
+
+  const { data: allBookings = [] } = useQuery({
+    queryKey: ['admin', 'bookings', 'awaiting-reports'],
+    queryFn: () => adminApi.getBookings({ status: 'ALL', page: 1 }),
+    refetchInterval: 30_000,
+  });
+
+  const awaitingReportBookings = useMemo(() => {
+    const reportedCodes = new Set(reports.map((r: ReportMetadataRecord) => r.bookingNumber));
+    return allBookings.filter(
+      (b: BookingRecord) =>
+        ['SAMPLE_ACCEPTED', 'PROCESSING'].includes(b.status) && !reportedCodes.has(b.bookingNumber),
+    );
+  }, [allBookings, reports]);
 
   const resendMutation = useMutation({
     mutationFn: (id: string) => adminApi.resendReportAlert(id),
@@ -2147,6 +2284,74 @@ export const ReportVaultErpPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Awaiting Report Upload (Accepted Samples) */}
+      {awaitingReportBookings.length > 0 ? (
+        <div className="overflow-hidden rounded-2xl border border-[#FDE68A] bg-[#FFFBEB]/60 shadow-sm">
+          <div className="flex items-center justify-between border-b border-[#FDE68A] bg-[#FFFBEB] px-5 py-3">
+            <div>
+              <h2 className="font-heading text-sm font-extrabold text-[#92400E]">
+                Awaiting Report Upload ({awaitingReportBookings.length})
+              </h2>
+              <p className="text-[11px] text-[#B45309]">
+                Accepted samples ready for PDF/image report upload. All details auto-fill.
+              </p>
+            </div>
+          </div>
+          <div className="overflow-x-auto bg-white">
+            <table className="w-full min-w-[780px] text-left text-xs">
+              <thead className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wide text-[#475467]">
+                <tr>
+                  <th className="px-4 py-3">Booking Code</th>
+                  <th className="px-4 py-3">Patient</th>
+                  <th className="px-4 py-3">Tests / Package</th>
+                  <th className="px-4 py-3">Partner Lab</th>
+                  <th className="px-4 py-3">Stage</th>
+                  <th className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC]">
+                {awaitingReportBookings.map((b: BookingRecord) => (
+                  <tr key={b._id} className="hover:bg-[#FFFBEB]/40">
+                    <td className="px-4 py-3 font-mono font-bold text-[#1D4ED8]">
+                      {b.bookingNumber}
+                    </td>
+                    <td className="px-4 py-3 font-bold text-[#101828]">
+                      {b.patientName || b.customerName}
+                    </td>
+                    <td className="max-w-[220px] truncate px-4 py-3 text-[#344054]">
+                      {b.testsSummary.join(', ')}
+                    </td>
+                    <td className="px-4 py-3 text-[#344054]">{b.laboratoryName}</td>
+                    <td className="px-4 py-3">
+                      <EnterpriseBadge tone="warning">
+                        {b.status === 'SAMPLE_ACCEPTED' ? 'Sample Accepted' : 'Processing'}
+                      </EnterpriseBadge>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setPrefillBooking({
+                            bookingNumber: b.bookingNumber,
+                            customerId: b.customerId,
+                            patientName: b.patientName || b.customerName,
+                            testName: b.testsSummary.join(', '),
+                          });
+                          setUploadDrawerOpen(true);
+                        }}
+                        className="bg-[#047857] font-bold text-white hover:bg-[#065F46]"
+                      >
+                        <FilePlus2 className="mr-1.5 h-3.5 w-3.5" /> Add Report
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+
       {/* Released Medical Reports Table Card */}
       <div className="overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-[#E4E7EC] px-5 py-3.5">
@@ -2236,39 +2441,43 @@ export const ReportVaultErpPage: React.FC = () => {
                       </EnterpriseBadge>
                     </td>
                     <td className="p-4 text-right">
-                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="outline"
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          title="Download Report"
+                          aria-label={`Download report ${r.reportNumber}`}
                           onClick={() =>
                             toast.info(
                               `Report ${r.reportNumber} PDF is encrypted in the lab vault. Use the Lab Portal to download verified PHI files.`,
                             )
                           }
-                          className="border-[#E4E7EC] text-[#344054]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E4E7EC] bg-white text-[#344054] transition hover:bg-[#F8FAFC]"
                         >
-                          <Download className="mr-1 h-3 w-3" /> Download
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
+                          <Download className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Amend Report"
+                          aria-label={`Amend report ${r.reportNumber}`}
                           onClick={() => setAmendReport(r)}
-                          className="border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] hover:bg-[#FEF3C7]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] transition hover:bg-[#FEF3C7]"
                         >
-                          Amend
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
+                          <FileEdit className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Resend SMS Alert"
+                          aria-label={`Resend SMS for report ${r.reportNumber}`}
                           disabled={resendMutation.isPending}
                           onClick={() => resendMutation.mutate(r._id)}
-                          className="border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:bg-[#D1FAE5]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] transition hover:bg-[#D1FAE5] disabled:opacity-50"
                         >
-                          <Send className="mr-1 h-3 w-3" /> Resend SMS
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
+                          <Send className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Edit Report"
+                          aria-label={`Edit report ${r.reportNumber}`}
                           onClick={() => {
                             setEditReport(r);
                             setEditTitle(r.testName || '');
@@ -2279,19 +2488,20 @@ export const ReportVaultErpPage: React.FC = () => {
                                 : 'PUBLISHED',
                             );
                           }}
-                          className="border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
                         >
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Delete Report"
+                          aria-label={`Delete report ${r.reportNumber}`}
                           disabled={deletingReportId === r._id}
                           onClick={() => void handleDeleteReport(r)}
-                          className="border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#FEE2E2]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] transition hover:bg-[#FEE2E2] disabled:opacity-50"
                         >
-                          {deletingReportId === r._id ? 'Deleting...' : 'Delete'}
-                        </Button>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -2332,16 +2542,29 @@ export const ReportVaultErpPage: React.FC = () => {
       {/* Upload New Report PDF / Image SideDrawer */}
       <SideDrawer
         open={uploadDrawerOpen}
-        onClose={() => setUploadDrawerOpen(false)}
-        title="Upload Report (PDF or Image)"
+        onClose={() => {
+          setUploadDrawerOpen(false);
+          setPrefillBooking(null);
+        }}
+        title={
+          prefillBooking?.bookingNumber
+            ? `Upload Report — ${prefillBooking.bookingNumber}`
+            : 'Upload Report (PDF or Image)'
+        }
       >
         <AdminReportUploadForm
+          key={prefillBooking?.bookingNumber ?? 'manual'}
+          initialValues={prefillBooking ?? undefined}
           onSuccess={() => {
             setUploadDrawerOpen(false);
+            setPrefillBooking(null);
             void qc.invalidateQueries({ queryKey: ['admin', 'reports'] });
             void qc.invalidateQueries({ queryKey: ['admin', 'bookings'] });
           }}
-          onCancel={() => setUploadDrawerOpen(false)}
+          onCancel={() => {
+            setUploadDrawerOpen(false);
+            setPrefillBooking(null);
+          }}
         />
       </SideDrawer>
 

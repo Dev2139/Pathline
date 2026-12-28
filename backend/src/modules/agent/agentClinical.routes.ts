@@ -433,15 +433,31 @@ agentClinicalRouter.post('/assignments/:id/handover', async (req, res, next) => 
       return { booking, updatedSample: sample };
     });
 
-    if(booking.status==='SAMPLE_RECEIVED') await dispatchNotification({
-      recipientPortalScope: booking.dedicatedAgentUserId ? 'admin' : 'laboratory',
-      recipientUserId: booking.dedicatedAgentUserId ? booking.managingAdminId : undefined,
-      type: 'SAMPLE_DELIVERED_TO_LAB',
-      title: `CoC Handover Complete (#${booking.bookingNumber})`,
-      message: `${principal.fullName} completed handover to ${body.receiverName.trim()}. Ready for lab QC acceptance.`,
-      entityType: 'Booking',
-      entityId: String(booking._id),
-    }).catch(() => undefined);
+    if (booking.status === 'SAMPLE_RECEIVED') {
+      const handoverMsg = `${principal.fullName} submitted sample #${booking.bookingNumber} to ${body.receiverName.trim()} (${booking.laboratoryName}). Ready to accept & enter Lab ID.`;
+      const notifPayload = {
+        type: 'SAMPLE_DELIVERED_TO_LAB' as const,
+        title: `Sample Submitted (#${booking.bookingNumber})`,
+        message: handoverMsg,
+        entityType: 'Booking',
+        entityId: String(booking._id),
+      };
+      await Promise.allSettled([
+        dispatchNotification({
+          ...notifPayload,
+          recipientPortalScope: 'admin',
+          recipientUserId: booking.managingAdminId,
+        }),
+        ...(!booking.dedicatedAgentUserId
+          ? [
+              dispatchNotification({
+                ...notifPayload,
+                recipientPortalScope: 'laboratory',
+              }),
+            ]
+          : []),
+      ]);
+    }
 
     await recordAuditLog(req, {
       action: 'AGENT_LAB_HANDOVER_COMPLETED',

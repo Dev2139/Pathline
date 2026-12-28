@@ -340,7 +340,7 @@ export const Header: React.FC = () => {
                     : `/login?redirect=${encodeURIComponent(current)}`;
                 navigate(target);
               }}
-              className="h-10 shrink-0 whitespace-nowrap bg-[#22C55E] hover:bg-[#16A34A] active:bg-[#15803D] sm:bg-[#16A34A] sm:hover:bg-[#15803D] px-3 text-xs text-white sm:px-4 sm:text-sm"
+              className="h-10 shrink-0 whitespace-nowrap bg-[#22C55E] hover:bg-[#16A34A] active:bg-[#15803D] px-3 text-xs text-white sm:px-4 sm:text-sm"
             >
               <span className="sm:hidden">Login</span>
               <span className="hidden sm:inline">Login / Sign Up</span>

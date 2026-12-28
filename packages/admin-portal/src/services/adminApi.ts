@@ -533,6 +533,14 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
       nextStatus,
       reason,
     }),
+  acceptSample: (bookingId: string, payload: { labSampleRef: string; note?: string }) =>
+    opts.client.post<{
+      accepted: boolean;
+      bookingId: string;
+      bookingNumber: string;
+      status: string;
+      labSampleRef: string;
+    }>(`/admin/bookings/${bookingId}/accept-sample`, payload),
   getLabs: () => opts.client.get<LabRecord[]>(`/admin/laboratories${regionQueryString()}`),
   getAgents: () => opts.client.get<AgentRecord[]>(`/admin/agents${regionQueryString()}`),
   getAreaRequests: () =>

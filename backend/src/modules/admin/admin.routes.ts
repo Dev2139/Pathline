@@ -1067,6 +1067,104 @@ adminRouter.post(
 );
 
 adminRouter.post(
+  '/bookings/:id/accept-sample',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const { labSampleRef, note } = z
+        .object({
+          labSampleRef: z.string().trim().min(2).max(100),
+          note: z.string().trim().max(400).optional(),
+        })
+        .parse(req.body);
+
+      const booking = await BookingModel.findById(req.params.id);
+      if (!booking) throw new AppError('Booking not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, booking)) {
+        throw new AppError(
+          'Booking is outside your assigned regional scope',
+          403,
+          'FORBIDDEN_REGION',
+        );
+      }
+
+      if (!['SAMPLE_RECEIVED', 'SAMPLE_ACCEPTED', 'PROCESSING'].includes(booking.status)) {
+        throw new AppError(
+          `Sample must be received at the laboratory before acceptance (current: ${booking.status}).`,
+          409,
+          'INVALID_STAGE',
+        );
+      }
+
+      const now = new Date();
+      const reason = `Lab ID / Accession: ${labSampleRef}${note ? ` • ${note}` : ''}`;
+
+      if (booking.status === 'SAMPLE_RECEIVED') {
+        booking.statusHistory.push({
+          from: booking.status,
+          to: 'SAMPLE_ACCEPTED',
+          actorId: req.principal!.userId,
+          actorName: req.principal!.fullName,
+          actorRole: req.principal!.role,
+          reason,
+          timestamp: now,
+        });
+        booking.status = 'SAMPLE_ACCEPTED';
+      } else {
+        booking.statusHistory.push({
+          from: booking.status,
+          to: booking.status,
+          actorId: req.principal!.userId,
+          actorName: req.principal!.fullName,
+          actorRole: req.principal!.role,
+          reason,
+          timestamp: now,
+        });
+      }
+      await booking.save();
+
+      await SampleModel.updateMany(
+        { bookingId: booking._id },
+        {
+          $set: { status: 'ACCEPTED', acceptedAt: now },
+          $push: {
+            custodyEvents: {
+              eventType: 'SAMPLE_ACCEPTED_BY_ADMIN',
+              actorName: req.principal!.fullName || 'Admin',
+              actorRole: req.principal!.role,
+              notes: reason,
+              timestamp: now,
+            },
+          },
+        },
+      );
+
+      await recordAuditLog(req, {
+        action: 'ADMIN_ACCEPT_SAMPLE',
+        resourceType: 'Booking',
+        resourceId: String(booking._id),
+        summary: `Accepted sample for ${booking.bookingNumber} (Lab ID: ${labSampleRef})`,
+      });
+
+      emitSyncEvent('booking:updated', {
+        bookingNumber: booking.bookingNumber,
+        status: booking.status,
+      });
+
+      sendSuccess(req, res, {
+        accepted: true,
+        bookingId: String(booking._id),
+        bookingNumber: booking.bookingNumber,
+        status: booking.status,
+        labSampleRef,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminRouter.post(
   '/bookings/:id/transition',
   requirePermission('bookings.manage'),
   async (req, res, next) => {

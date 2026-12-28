@@ -290,7 +290,7 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
                 disabled={otpSent}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="name@example.com or 9876543210"
+                placeholder="Enter email or mobile number"
                 className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] focus:border-[#059669] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#059669]/20 disabled:opacity-70"
               />
             </div>
@@ -345,7 +345,7 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="flex h-10 w-full items-center justify-center rounded-xl bg-[#047857] px-5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#065F46] active:bg-[#064E3B] disabled:opacity-60"
+            className="flex h-10 w-full items-center justify-center rounded-xl bg-[#22C55E] px-5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#16A34A] active:bg-[#15803D] disabled:opacity-60"
           >
             {loading ? (otpSent ? 'Verifying...' : 'Sending OTP...') : otpSent ? 'Verify & Login' : 'Send OTP'}
           </button>
@@ -377,7 +377,7 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
                 autoComplete="username"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="name@example.com or 9876543210"
+                placeholder="Enter email or mobile number"
                 className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#FFFCF2] pl-9 pr-3.5 text-sm text-[#101828] placeholder:text-[#98A2B3] focus:border-[#059669] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#059669]/20"
               />
             </div>
@@ -433,7 +433,7 @@ export const UnifiedLoginForm: React.FC<UnifiedLoginCardProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="flex h-10 w-full items-center justify-center rounded-xl bg-[#047857] px-5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#065F46] active:bg-[#064E3B] disabled:opacity-60"
+            className="flex h-10 w-full items-center justify-center rounded-xl bg-[#22C55E] px-5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#16A34A] active:bg-[#15803D] disabled:opacity-60"
           >
             {loading ? 'Signing in...' : 'Login'}
           </button>
