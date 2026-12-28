@@ -224,10 +224,10 @@ export const CheckoutCatalogCard: React.FC<CheckoutCatalogCardProps> = ({
         </div>
       ) : null}
 
-      {/* Patient Assignment */}
-      <div className="border-t border-[#F1F5F9] p-4">
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <p className="text-xs font-bold text-[#0F172A]">
+      {/* Patient Assignment (compact inline chips) */}
+      <div className="border-t border-[#F1F5F9] px-3.5 py-2.5">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <p className="text-[11px] font-bold text-[#0F172A]">
             Assign Patient{item.memberCount > 1 ? 's' : ''} ({item.assignedPatientIds.length}/
             {item.memberCount})
           </p>
@@ -242,14 +242,14 @@ export const CheckoutCatalogCard: React.FC<CheckoutCatalogCardProps> = ({
           </span>
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="flex flex-wrap gap-1.5">
           {patients.map((pat) => {
             const selected = item.assignedPatientIds.includes(pat._id);
             const ageLabel = computeAgeLabel(pat.dateOfBirth);
             return (
               <div
                 key={pat._id}
-                className={`flex items-center gap-2 rounded-xl border p-2.5 text-left transition ${
+                className={`inline-flex max-w-full items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-1.5 text-left transition ${
                   selected
                     ? 'border-[#047857] bg-[#ECFDF5] ring-1 ring-[#047857]/20'
                     : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'
@@ -258,25 +258,24 @@ export const CheckoutCatalogCard: React.FC<CheckoutCatalogCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onTogglePatient(pat._id)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                  className="inline-flex min-w-0 items-center gap-1.5 text-left"
                 >
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold ${
                       selected
                         ? 'bg-[#047857] text-white'
                         : 'bg-[#F1F5F9] text-[#334155]'
                     }`}
                   >
-                    {selected ? <Check className="h-4 w-4" /> : getInitials(pat.fullName)}
+                    {selected ? <Check className="h-3.5 w-3.5" /> : getInitials(pat.fullName)}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-bold text-[#0F172A]">{pat.fullName}</p>
-                    <p className="text-[10px] text-[#64748B]">
-                      {pat.relationship}
-                      {pat.gender ? ` • ${pat.gender}` : ''}
-                      {ageLabel ? ` • ${ageLabel}` : ''}
-                    </p>
-                  </div>
+                  <span className="truncate text-[11px] font-bold text-[#0F172A]">
+                    {pat.fullName}
+                  </span>
+                  <span className="whitespace-nowrap text-[10px] text-[#64748B]">
+                    ({pat.relationship}
+                    {ageLabel ? ` • ${ageLabel}` : ''})
+                  </span>
                 </button>
                 {onEditPatient ? (
                   <button
@@ -287,9 +286,9 @@ export const CheckoutCatalogCard: React.FC<CheckoutCatalogCardProps> = ({
                     }}
                     title={`Edit ${pat.fullName}`}
                     aria-label={`Edit ${pat.fullName}`}
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] transition hover:border-[#047857] hover:text-[#047857]"
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#475569] transition hover:border-[#047857] hover:text-[#047857]"
                   >
-                    <Edit3 className="h-3.5 w-3.5" />
+                    <Edit3 className="h-3 w-3" />
                   </button>
                 ) : null}
               </div>
