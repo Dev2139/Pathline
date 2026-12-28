@@ -136,111 +136,147 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
     activeMilestone.remaining ?? Math.max(0, activeMilestone.target - activeMilestone.current);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Compact Welcome & Eligibility Banner */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#FDE68A] bg-gradient-to-r from-[#FFFCF2] via-[#FFF9E5] to-[#F0FDFA] p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 rounded-2xl border border-[#FDE68A] bg-gradient-to-r from-[#FFFCF2] via-[#FFF9E5] to-[#F0FDFA] px-4 py-2.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-[#A16207]">
-            Field Operations • {todayDate}
-          </p>
-          <h2 className="mt-0.5 font-heading text-xl font-extrabold text-[#101828]">
+          <h2 className="font-heading text-lg font-extrabold text-[#101828]">
             Welcome, {profile.name}
           </h2>
-          <p className="mt-0.5 text-xs text-[#475467]">
-            {profile.availability === 'ONLINE'
-              ? profile.dispatchEligible
-                ? 'You are online and eligible to receive live pickup requests in your approved PIN zones.'
-                : `You are online, but dispatch is paused: ${(profile as { eligibilityReason?: string }).eligibilityReason || 'Check KYC approval and assigned coverage PINs with your state admin.'}`
-              : 'You are currently offline. Toggle availability when ready to accept pickups.'}
-          </p>
+          {profile.availability !== 'ONLINE' ? (
+            <p className="text-[11px] font-medium text-[#B45309]">
+              You are currently offline. Toggle availability when ready to accept pickups.
+            </p>
+          ) : !profile.dispatchEligible ? (
+            <p className="text-[11px] font-medium text-[#B45309]">
+              Dispatch paused:{' '}
+              {(profile as { eligibilityReason?: string }).eligibilityReason ||
+                'Check KYC approval and assigned coverage PINs with your state admin.'}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onNavigateSection('register-order')}
-            className="inline-flex h-9 items-center rounded-xl bg-[#101828] px-3.5 text-xs font-bold text-[#FDEC00] transition hover:bg-[#1D2939]"
+            className="inline-flex h-8 items-center rounded-xl bg-[#101828] px-3 text-xs font-bold text-[#FDEC00] transition hover:bg-[#1D2939]"
           >
             + Book Order
           </button>
           <button
             type="button"
             onClick={() => onNavigateSection('assignments')}
-            className="inline-flex h-9 items-center rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-xs font-bold text-[#101828] transition hover:border-[#FDEC00]"
+            className="inline-flex h-8 items-center rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-bold text-[#101828] transition hover:border-[#FDEC00]"
           >
             Patient Queue
           </button>
         </div>
       </div>
 
-      {/* 8 Operational KPI Cards (4x2 Desktop Layout) */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          label="Today's Target"
-          value={summary.todayTarget}
-          hint="Open today's patient queue →"
-          icon={Target}
-          tone="info"
-          onClick={() => onNavigateSection('assignments')}
-        />
-        <KpiCard
-          label="Today's Done"
-          value={summary.todayCompleted}
-          hint="Qualifying collections completed today"
-          icon={CheckCircle2}
-          tone="success"
-        />
-        <KpiCard
-          label="Today's Pending"
-          value={summary.pending}
-          hint="Accepted visits awaiting completion →"
-          icon={Clock}
-          tone="warning"
-          onClick={() => onNavigateSection('assignments')}
-        />
-        <KpiCard
-          label="Today's Earning"
-          value={formatInr(summary.todayCreditedPaise ?? summary.todayEarningPaise)}
-          hint={`${summary.todayCompleted} done • ${summary.todayAssigned} total • ${summary.pending} pending`}
-          icon={BadgeIndianRupee}
-          tone="yellow"
-          onClick={() => onNavigateSection('earnings')}
-        />
-        <KpiCard
-          label="Expected Today"
-          value={formatInr(summary.expectedTodayPaise)}
-          hint={`${summary.pending} pending • ${formatInr(summary.baseFeePaise)}/order base`}
-          icon={TrendingUp}
-          tone="teal"
-        />
-        <KpiCard
-          label="Lifetime Deliveries"
-          value={`${summary.lifetimeDeliveries}/${summary.totalAssignedLifetime}`}
-          hint="View completed history →"
-          icon={PackageCheck}
-          tone="indigo"
-          onClick={() => onNavigateSection('history')}
-        />
-        <KpiCard
-          label="Last Week Received"
-          value={formatInr(summary.lastWeekReceivedPaise)}
-          hint="Disbursed payouts last week"
-          icon={Activity}
-          tone="success"
-          onClick={() => onNavigateSection('earnings')}
-        />
-        <KpiCard
-          label="Current Week Expected"
-          value={formatInr(summary.currentWeekExpectedPaise)}
-          hint="Eligible current-week forecast"
-          icon={CalendarClock}
-          tone="purple"
-          onClick={() => onNavigateSection('earnings')}
-        />
+      {/* 8 Compact Operational KPI Cards (4x2 Desktop Layout) */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          {
+            label: "TODAY'S TARGET",
+            value: summary.todayTarget,
+            hint: 'Open patient queue →',
+            icon: Target,
+            cls: 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]',
+            iconCls: 'bg-white text-[#1D4ED8]',
+            onClick: () => onNavigateSection('assignments'),
+          },
+          {
+            label: "TODAY'S DONE",
+            value: summary.todayCompleted,
+            hint: 'Completed today',
+            icon: CheckCircle2,
+            cls: 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]',
+            iconCls: 'bg-white text-[#047857]',
+          },
+          {
+            label: "TODAY'S PENDING",
+            value: summary.pending,
+            hint: 'Awaiting completion →',
+            icon: Clock,
+            cls: 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]',
+            iconCls: 'bg-white text-[#D97706]',
+            onClick: () => onNavigateSection('assignments'),
+          },
+          {
+            label: "TODAY'S EARNING",
+            value: formatInr(summary.todayCreditedPaise ?? summary.todayEarningPaise),
+            hint: `${summary.todayCompleted} done • ${summary.todayAssigned} total`,
+            icon: BadgeIndianRupee,
+            cls: 'bg-[#FFFBEB] border-[#FDE68A] text-[#A16207]',
+            iconCls: 'bg-white text-[#A16207]',
+            onClick: () => onNavigateSection('earnings'),
+          },
+          {
+            label: 'EXPECTED TODAY',
+            value: formatInr(summary.expectedTodayPaise),
+            hint: `${summary.pending} pending • ${formatInr(summary.baseFeePaise)} base`,
+            icon: TrendingUp,
+            cls: 'bg-[#F0FDFA] border-[#99F6E4] text-[#0F766E]',
+            iconCls: 'bg-white text-[#0F766E]',
+          },
+          {
+            label: 'LIFETIME DELIVERIES',
+            value: `${summary.lifetimeDeliveries}/${summary.totalAssignedLifetime}`,
+            hint: 'Completed history →',
+            icon: PackageCheck,
+            cls: 'bg-[#EEF2FF] border-[#C7D2FE] text-[#4338CA]',
+            iconCls: 'bg-white text-[#4338CA]',
+            onClick: () => onNavigateSection('history'),
+          },
+          {
+            label: 'LAST WEEK RECEIVED',
+            value: formatInr(summary.lastWeekReceivedPaise),
+            hint: 'Disbursed payouts',
+            icon: Activity,
+            cls: 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]',
+            iconCls: 'bg-white text-[#047857]',
+            onClick: () => onNavigateSection('earnings'),
+          },
+          {
+            label: 'CURRENT WEEK EXPECTED',
+            value: formatInr(summary.currentWeekExpectedPaise),
+            hint: 'Current-week forecast',
+            icon: CalendarClock,
+            cls: 'bg-[#F5F3FF] border-[#DDD6FE] text-[#6D28D9]',
+            iconCls: 'bg-white text-[#6D28D9]',
+            onClick: () => onNavigateSection('earnings'),
+          },
+        ].map((card) => {
+          const Icon = card.icon;
+          const Tag = card.onClick ? 'button' : 'div';
+          return (
+            <Tag
+              key={card.label}
+              {...(card.onClick ? { type: 'button' as const, onClick: card.onClick } : {})}
+              className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left shadow-sm transition ${
+                card.onClick ? 'cursor-pointer hover:-translate-y-0.5' : ''
+              } ${card.cls}`}
+            >
+              <div className="min-w-0">
+                <p className="truncate text-[10px] font-extrabold tracking-wide">{card.label}</p>
+                <p className="mt-0.5 font-heading text-xl font-extrabold leading-tight tabular-nums">
+                  {card.value}
+                </p>
+                <p className="truncate text-[10px] font-medium text-[#475467]">{card.hint}</p>
+              </div>
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-black/5 shadow-sm ${card.iconCls}`}
+              >
+                <Icon className="h-4 w-4" />
+              </span>
+            </Tag>
+          );
+        })}
       </div>
 
       {/* Live Dispatch Pool */}
-      <section className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-4">
+      <section className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
           <div>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEE2E2] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#DC2626]">
