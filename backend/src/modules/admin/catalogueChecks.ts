@@ -19,26 +19,38 @@ import {
   type ListingScope,
 } from '../../utils/listingCoverage.js';
 
+const PIN_REGEX = /^[1-9]\d{5}$/;
+
 export async function validateBranch(state: string, city: string, primary: string, pins: string[]) {
   if (!(await isStateOperational(state)))
     throw new AppError('Select an active state', 400, 'INVALID_STATE');
-  const areas = await ServiceAreaModel.find({
-    state,
-    pincode: { $in: pins },
-    isActive: true,
-    isServiceable: { $ne: false },
-  })
-    .select('pincode cityName')
-    .lean();
-  if (
-    !areas.some((a) => a.pincode === primary && a.cityName === city) ||
-    pins.some((pin) => !areas.some((a) => a.pincode === pin))
-  )
+  const trimmedCity = city.trim();
+  const normalizedState = normalized(state);
+  const allPins = Array.from(new Set([primary, ...pins].map((p) => p.trim()).filter(Boolean)));
+  if (!trimmedCity || !PIN_REGEX.test(primary.trim()) || allPins.some((p) => !PIN_REGEX.test(p))) {
     throw new AppError(
-      'Verify primary PIN, city and all assigned PINs against active locations',
+      'Enter a valid city and 6-digit primary and assigned PIN codes.',
       400,
       'INVALID_COVERAGE',
     );
+  }
+  const areas = await ServiceAreaModel.find({
+    pincode: { $in: allPins },
+    isActive: { $ne: false },
+    isServiceable: { $ne: false },
+  })
+    .select('pincode state cityName')
+    .lean();
+  for (const pin of allPins) {
+    const matches = areas.filter((a) => a.pincode === pin);
+    if (matches.length > 0 && !matches.some((a) => normalized(a.state ?? '') === normalizedState)) {
+      throw new AppError(
+        `PIN code ${pin} belongs to a different state (${matches[0]?.state || 'unknown'}).`,
+        400,
+        'INVALID_COVERAGE',
+      );
+    }
+  }
 }
 
 const normalized = (s: string) => s.trim().toLowerCase();
