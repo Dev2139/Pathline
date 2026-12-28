@@ -116,8 +116,12 @@ export const Header: React.FC = () => {
   const supportContact = getSupportContactForLocation(location?.state);
   const { data: catalogue = [], isLoading: testsLoading } = useTests();
   const tests = catalogue.filter(test => !test.excludeFromMenu);
-  const { data: packages = [], isLoading: packagesLoading } = usePackages(location
-    ? { city: location.cityName, pincode: location.pincode } : undefined);
+  const { data: allPackages = [], isLoading: allPackagesLoading } = usePackages();
+  const { data: locPackages, isLoading: locPackagesLoading } = usePackages(
+    location ? { city: location.cityName, pincode: location.pincode } : undefined,
+  );
+  const packages = locPackages && locPackages.length > 0 ? locPackages : allPackages;
+  const packagesLoading = packages.length === 0 && (locPackagesLoading || allPackagesLoading);
 
   useEffect(() => {
     const onScroll = () => {
@@ -394,7 +398,7 @@ export const Header: React.FC = () => {
                   </button>
                   {desktopMenu === kind && (
                     <CatalogueMenu kind={kind} tests={tests} packages={packages}
-                      loading={kind === 'tests' ? testsLoading : packagesLoading} />
+                      loading={kind === 'tests' ? testsLoading && tests.length === 0 : packagesLoading && packages.length === 0} />
                   )}
                 </div>
               ))}

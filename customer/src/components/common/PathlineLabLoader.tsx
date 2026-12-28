@@ -223,7 +223,7 @@ export const HomepageInitLoader: React.FC = () => {
       }, 240);
     };
 
-    const safetyTimer = window.setTimeout(dismiss, 4000);
+    const safetyTimer = window.setTimeout(dismiss, 8000);
 
     const trackedPromises = criticalHomepageTasks.map((task) =>
       task()

@@ -73,7 +73,7 @@ export function HomePage() {
             <PackageDiscoveryTabs
               packages={safePackages}
               categories={safeLifeStages}
-              isLoading={packagesLoading}
+              isLoading={packagesLoading && safePackages.length === 0}
             />
           </div>
         </section>

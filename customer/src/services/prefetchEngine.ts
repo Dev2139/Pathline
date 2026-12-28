@@ -67,13 +67,15 @@ const PERSIST_TTL_MS = 30 * 60_000;
 
 export function readPublicCacheEntry<T>(slot: string): { data: T; savedAt: number } | undefined {
   if (typeof window === 'undefined') return undefined;
+  const key = `${PERSIST_PREFIX}${slot}`;
   try {
-    const raw = window.localStorage.getItem(`${PERSIST_PREFIX}${slot}`);
+    const raw = window.sessionStorage.getItem(key) ?? window.localStorage.getItem(key);
     if (!raw) return undefined;
     const parsed = JSON.parse(raw) as { savedAt: number; data: T };
     if (!parsed || typeof parsed.savedAt !== 'number') return undefined;
     if (Date.now() - parsed.savedAt > PERSIST_TTL_MS) {
-      window.localStorage.removeItem(`${PERSIST_PREFIX}${slot}`);
+      window.sessionStorage.removeItem(key);
+      window.localStorage.removeItem(key);
       return undefined;
     }
     return parsed;
@@ -88,10 +90,12 @@ export function readPublicCache<T>(slot: string): T | undefined {
 
 export function writePublicCache<T>(slot: string, data: T): void {
   if (typeof window === 'undefined') return;
+  const key = `${PERSIST_PREFIX}${slot}`;
   try {
     const serialized = JSON.stringify({ savedAt: Date.now(), data });
-    if (serialized.length < 400_000) {
-      window.localStorage.setItem(`${PERSIST_PREFIX}${slot}`, serialized);
+    if (serialized.length < 1_500_000) {
+      window.sessionStorage.setItem(key, serialized);
+      window.localStorage.setItem(key, serialized);
     }
   } catch {
     // Ignore storage quota or private-mode errors

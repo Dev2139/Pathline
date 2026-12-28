@@ -88,11 +88,20 @@ export function usePackages(params?: {
   pincode?: string;
 }) {
   const isUnfiltered = !params?.category && !params?.audience && !params?.sort && !params?.q && !params?.city && !params?.pincode;
-  const cached = isUnfiltered ? readPublicCacheEntry<HealthPackage[]>('packages_all') : undefined;
+  const isCityOnly = !params?.category && !params?.audience && !params?.sort && !params?.q && Boolean(params?.city);
+  const slot = isUnfiltered
+    ? 'packages_all'
+    : isCityOnly
+      ? `packages_city_${(params?.city || '').toLowerCase()}`
+      : undefined;
+  const cached = slot
+    ? readPublicCacheEntry<HealthPackage[]>(slot) ?? readPublicCacheEntry<HealthPackage[]>('packages_all')
+    : undefined;
   return useQuery({
     queryKey: canonicalKeys.packages(params),
     queryFn: async () => {
       const data = await marketplaceService.getPackages(params);
+      if (slot) writePublicCache(slot, data);
       if (isUnfiltered) writePublicCache('packages_all', data);
       return data;
     },
