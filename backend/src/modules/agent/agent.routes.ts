@@ -2,6 +2,7 @@ import {requireCurrentTerms} from '../cms/publication.js';
 import {transition} from '../../services/bookingLifecycle.js';
 import { dropBinding, usesTestReceiver } from '../../services/sms/dropContext.js';
 import {ServiceAreaModel} from '../../models/Location.js';
+import { HealthPackageModel } from '../../models/Catalogue.js';
 import { Router, type Router as RouterType } from 'express';
 import argon2 from 'argon2';
 import { authenticateAgentMiddleware } from './agentAuthContext.js';
@@ -426,7 +427,7 @@ agentRouter.get('/assignments', async (req, res, next) => {
       ],
     })
       .select(
-        'isInternalTest dropoffOtpBinding agentAcceptedAt dedicatedAgentUserId bookingNumber status city pincode appointmentDate appointmentSlot laboratoryName laboratoryId testsSummary addressSummary patientName customerPhoneMasked collectionLocation totalPaise paymentStatus paymentCollectionMode paymentCollectionRef leadSource assignedAgentId createdByAgentId pinVerifiedAt pickupOtpVerifiedAt dropoffOtpVerifiedAt dropoffOtpVerifiedByName handover.receiverName handover.receiverStaffId handover.sealIntact handover.coldChainConfirmed handover.specimenCondition handover.notes handover.handedOverAt',
+        'isInternalTest dropoffOtpBinding agentAcceptedAt dedicatedAgentUserId bookingNumber status city pincode appointmentDate appointmentSlot laboratoryName laboratoryId packageId packageSnapshot.name testsSummary addressSummary patientName customerPhoneMasked collectionLocation totalPaise paymentStatus paymentCollectionMode paymentCollectionRef leadSource assignedAgentId createdByAgentId pinVerifiedAt pickupOtpVerifiedAt dropoffOtpVerifiedAt dropoffOtpVerifiedByName handover.receiverName handover.receiverStaffId handover.sealIntact handover.coldChainConfirmed handover.specimenCondition handover.notes handover.handedOverAt',
       )
       .sort({ appointmentDate: -1, createdAt: -1 })
       .limit(120)
@@ -449,6 +450,30 @@ agentRouter.get('/assignments', async (req, res, next) => {
       status: 'PENDING', expiresAt: { $gt: new Date() },
     }).select('bookingId testReceiver purpose authorizedRecipientName maskedRecipientPhone lastSentAt expiresAt resendCount maxResends failedAttempts maxAttempts')
       .sort({ createdAt: -1 }).lean() : [];
+
+    const missingPkgIds = Array.from(
+      new Set(
+        bookings
+          .filter((b) => !b.packageSnapshot?.name?.trim() && b.packageId)
+          .map((b) => String(b.packageId)),
+      ),
+    );
+    const pkgById = new Map<string, string>();
+    if (missingPkgIds.length > 0) {
+      const objIds = missingPkgIds.filter((id) => mongoose.isValidObjectId(id));
+      const pkgs = await HealthPackageModel.find({
+        $or: [
+          ...(objIds.length ? [{ _id: { $in: objIds } }] : []),
+          { slug: { $in: missingPkgIds } },
+        ],
+      })
+        .select('_id slug name')
+        .lean();
+      for (const p of pkgs) {
+        pkgById.set(String(p._id), p.name);
+        if (p.slug) pkgById.set(p.slug, p.name);
+      }
+    }
 
     // Hide full address & patient contact before assignment acceptance or for lead-only orders assigned elsewhere
     const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -480,6 +505,10 @@ agentRouter.get('/assignments', async (req, res, next) => {
           appointmentSlot: b.appointmentSlot,
           laboratoryName: b.laboratoryName,
           laboratoryId: b.laboratoryId,
+          packageName:
+            b.packageSnapshot?.name?.trim() ||
+            (b.packageId ? pkgById.get(String(b.packageId)) : undefined) ||
+            null,
           testsSummary: isPendingOffer ? [] : b.testsSummary,
           addressSummary: hidePii ? `${b.city} • PIN ${b.pincode}` : b.addressSummary,
           patientName: hidePii ? maskOfferPatientName(b.patientName) : b.patientName,

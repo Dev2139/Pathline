@@ -599,8 +599,8 @@ export const RoleWorkspacePortal: React.FC<{
         ) : undefined
       }
       breadcrumbs={
-        (expectedScope === 'admin' || expectedScope === 'agent') &&
-        location.pathname.endsWith('/dashboard')
+        expectedScope === 'agent' ||
+        (expectedScope === 'admin' && location.pathname.endsWith('/dashboard'))
           ? []
           : breadcrumbs
       }

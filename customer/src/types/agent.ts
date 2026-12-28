@@ -62,6 +62,7 @@ export interface AgentAssignmentDto {
   appointmentSlot: string;
   laboratoryName: string;
   laboratoryId?: string;
+  packageName?: string | null;
   testsSummary: string[];
   addressSummary: string;
   patientName: string;

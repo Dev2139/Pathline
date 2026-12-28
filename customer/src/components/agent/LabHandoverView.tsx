@@ -1,7 +1,7 @@
 import './handover.css';
 import React, { useMemo, useRef, useState } from 'react';
-import { Camera, CheckCircle2, ClipboardCheck, Eraser, Printer, ShieldCheck, X } from 'lucide-react';
-import { SPECIMEN_CONDITIONS, type SpecimenCondition } from '@pathline/shared-types';
+import { Camera, CheckCircle2, ClipboardCheck, Printer, ShieldCheck, X } from 'lucide-react';
+import type { SpecimenCondition } from '@pathline/shared-types';
 import { EnterpriseBadge } from '@pathline/shared-ui';
 import { WorkflowOtpBox } from './WorkflowOtpBox';
 import { agentPortalService } from '../../services/agentPortalService';
@@ -55,15 +55,13 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
   const activeBooking = readyList.find((r) => r._id === selectedBookingId) ?? readyList[0] ?? null;
 
   return (
-    <div className="handover-view min-w-0 space-y-6 [overflow-wrap:anywhere] [&_button]:min-h-11 [&_select]:min-h-11 [&_input:not([type=checkbox])]:min-h-11">
+    <div className="handover-view min-w-0 space-y-4 [overflow-wrap:anywhere] [&_button]:min-h-11 [&_select]:min-h-11 [&_input:not([type=checkbox])]:min-h-11">
       <div>
-        <h2 className="flex items-center gap-2 font-heading text-xl font-extrabold text-[#101828]">
-          <ShieldCheck className="h-5 w-5 text-[#0F766E]" /> Formal Laboratory Handover (Chain of
-          Custody)
+        <h2 className="flex items-center gap-2 font-heading text-lg sm:text-xl font-extrabold text-[#101828]">
+          <ShieldCheck className="h-5 w-5 text-[#0F766E]" /> Laboratory Handover
         </h2>
         <p className="text-xs text-[#667085]">
-          Log destination lab receiver staff, biohazard seal verification, 2°C–8°C cold-chain
-          attestation, and digital CoC signature.
+          Verify sample drop-off via laboratory receipt OTP or receiver photo to complete handover.
         </p>
       </div>
 
@@ -74,13 +72,12 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
             No Specimens Currently Awaiting Lab Drop-off
           </p>
           <p className="mt-1 text-xs text-[#667085]">
-            Collected &amp; in-transit patient samples appear here for signed Chain of Custody
-            handover.
+            Collected &amp; in-transit patient samples appear here for lab handover verification.
           </p>
         </div>
       ) : (
-        <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,5fr)]">
-          <div className="min-w-0 space-y-3">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,5fr)]">
+          <div className="min-w-0 space-y-2.5">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#667085]">
               Ready for Drop-Off ({readyList.length})
             </h3>
@@ -91,7 +88,7 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
                 aria-pressed={activeBooking?._id === item._id}
                 disabled={busy}
                 onClick={() => setSelectedBookingId(item._id)}
-                className={`w-full rounded-2xl border p-4 text-left transition ${
+                className={`w-full rounded-2xl border p-3.5 text-left transition ${
                   activeBooking?._id === item._id
                     ? 'border-[#0F766E] bg-[#F0FDFA]'
                     : 'border-[#E4E7EC] bg-white hover:border-[#FDEC00]'
@@ -132,7 +129,7 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
 
       {/* Handover Receipts History */}
       {completedHandovers.length > 0 ? (
-        <section className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-[#E4E7EC] bg-white p-4 sm:p-5 shadow-sm">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="flex items-center gap-2 font-heading text-base font-extrabold text-[#101828]">
               <CheckCircle2 className="h-4 w-4 text-[#15803D]" /> Recent Handover Receipts
@@ -142,7 +139,7 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] px-3 py-1.5 text-xs font-bold text-[#344054]"
             >
-              <Printer className="h-3.5 w-3.5" /> Print CoC Log
+              <Printer className="h-3.5 w-3.5" /> Print Log
             </button>
           </div>
           <div className="divide-y divide-[#E4E7EC]">
@@ -157,8 +154,7 @@ export const LabHandoverView: React.FC<LabHandoverViewProps> = ({
                   {item.handover ? (
                     <span className="text-[#475467]">
                       {' '}
-                      • Received by <strong>{item.handover.receiverName}</strong> (
-                      {item.handover.specimenCondition})
+                      • Received by <strong>{item.handover.receiverName}</strong>
                     </span>
                   ) : null}
                 </div>
@@ -185,24 +181,18 @@ function HandoverDetails({
   const [verified, setVerified] = useState<string>();
   const verifiedAt = activeBooking.dropoffOtpVerifiedAt || verified;
   const [useManualVerification, setUseManualVerification] = useState(false);
+  const [receiverName, setReceiverName] = useState('');
   const [receiverMobile, setReceiverMobile] = useState('');
   const [receiverPhotoDataUrl, setReceiverPhotoDataUrl] = useState<string>('');
   const [photoError, setPhotoError] = useState<string | null>(null);
   const normalizedMobile = receiverMobile.replace(/\D/g, '').slice(-10);
   const manualReady =
-    useManualVerification && normalizedMobile.length === 10 && !!receiverPhotoDataUrl;
-  const needsVerification = !verifiedAt && !manualReady;
+    useManualVerification &&
+    receiverName.trim().length >= 2 &&
+    normalizedMobile.length === 10 &&
+    !!receiverPhotoDataUrl;
+  const canComplete = !!verifiedAt || manualReady;
   const sampleId = activeBooking.sample?._id;
-  const [receiverName, setReceiverName] = useState('');
-  const [receiverStaffId, setReceiverStaffId] = useState('');
-  const [sealIntact, setSealIntact] = useState(true);
-  const [coldChainConfirmed, setColdChainConfirmed] = useState(true);
-  const [specimenCondition, setSpecimenCondition] = useState<SpecimenCondition>('GOOD');
-  const [notes, setNotes] = useState('');
-  const [hasSignature, setHasSignature] = useState(false);
-
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const drawingRef = useRef(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -238,84 +228,36 @@ function HandoverDetails({
     reader.readAsDataURL(file);
   };
 
-  const startDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#101828';
-    ctx.beginPath();
-    ctx.moveTo(
-      ((e.clientX - rect.left) * canvas.width) / rect.width,
-      ((e.clientY - rect.top) * canvas.height) / rect.height,
-    );
-    drawingRef.current = true;
-    setHasSignature(true);
-  };
-
-  const moveDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    ctx.lineTo(
-      ((e.clientX - rect.left) * canvas.width) / rect.width,
-      ((e.clientY - rect.top) * canvas.height) / rect.height,
-    );
-    ctx.stroke();
-  };
-
-  const endDraw = () => {
-    drawingRef.current = false;
-  };
-
-  const clearSignature = () => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (canvas && ctx) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-    setHasSignature(false);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeBooking || needsVerification || !sealIntact) return;
-    const signatureDataUrl =
-      hasSignature && canvasRef.current ? canvasRef.current.toDataURL('image/png') : undefined;
+  const handleCompleteHandover = async () => {
+    if (!activeBooking || !canComplete) return;
     await onSubmitHandover(activeBooking._id, {
       verificationMethod: verifiedAt ? 'OTP' : 'MANUAL_PHOTO',
-      receiverName: receiverName.trim(),
-      receiverStaffId: receiverStaffId.trim() || undefined,
+      receiverName:
+        receiverName.trim() ||
+        activeBooking.dropoffOtpVerifiedByName ||
+        'Authorized Lab Receiver',
       receiverMobile: !verifiedAt && useManualVerification ? normalizedMobile : undefined,
       receiverPhotoDataUrl:
         !verifiedAt && useManualVerification ? receiverPhotoDataUrl : undefined,
       sealIntact: true,
-      coldChainConfirmed,
-      specimenCondition,
-      signatureDataUrl,
-      notes: notes.trim() || undefined,
+      coldChainConfirmed: true,
+      specimenCondition: 'GOOD',
     });
     setReceiverName('');
-    setReceiverStaffId('');
     setReceiverMobile('');
     setReceiverPhotoDataUrl('');
     setUseManualVerification(false);
-    setNotes('');
-    clearSignature();
   };
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-3.5">
       <div className="rounded-2xl border border-teal-100 bg-teal-50 p-4">
         <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0F766E]">
           Selected sample #{activeBooking.bookingNumber}
         </span>
-        <h3 className="text-lg font-extrabold text-[#101828]">{activeBooking.laboratoryName}</h3>
+        <h3 className="text-base sm:text-lg font-extrabold text-[#101828]">
+          {activeBooking.laboratoryName}
+        </h3>
         <p className="text-xs text-[#667085]">
           Barcode: {activeBooking.sample?.barcode || 'Recorded on sample'} • Patient:{' '}
           {activeBooking.patientName}
@@ -429,7 +371,7 @@ function HandoverDetails({
                     />
                     <div className="flex-1 text-xs">
                       <p className="font-bold text-emerald-800">Receiver photo captured</p>
-                      <p className="text-[11px] text-emerald-700">Ready for handover verification</p>
+                      <p className="text-[11px] text-emerald-700">Ready to complete handover</p>
                     </div>
                     <button
                       type="button"
@@ -452,154 +394,28 @@ function HandoverDetails({
                     <Camera className="h-4 w-4" /> Capture / Upload Lab Receiver Photo
                   </button>
                 )}
-                {photoError && <p className="mt-1 text-[11px] font-semibold text-red-600">{photoError}</p>}
+                {photoError && (
+                  <p className="mt-1 text-[11px] font-semibold text-red-600">{photoError}</p>
+                )}
               </div>
-              {manualReady && receiverName.trim().length >= 2 && (
+              {manualReady && (
                 <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
-                  <CheckCircle2 className="h-4 w-4" /> Manual verification ready — fill the checklist below and complete handover.
+                  <CheckCircle2 className="h-4 w-4" /> Manual verification ready — tap below to complete handover.
                 </p>
               )}
             </div>
           )}
         </div>
       )}
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-white p-4 sm:p-5 shadow-sm min-w-0"
+
+      <button
+        type="button"
+        disabled={busy || !canComplete}
+        onClick={() => void handleCompleteHandover()}
+        className="w-full rounded-xl bg-[#101828] py-3 text-xs font-extrabold text-[#FDEC00] transition hover:bg-[#1F2937] disabled:opacity-50"
       >
-        <h3 className="flex items-center gap-2 font-bold text-slate-900">
-          <ClipboardCheck className="size-5 text-teal-700" />
-          Chain-of-custody checklist
-        </h3>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="handover-receiverName"
-              className="mb-1 block text-xs font-bold text-[#344054]"
-            >
-              Lab Receiver Staff Name *
-            </label>
-            <input
-              type="text"
-              required
-              minLength={2}
-              id="handover-receiverName"
-              value={receiverName}
-              onChange={(e) => setReceiverName(e.target.value)}
-              placeholder="e.g. Suresh Verma (Accession Desk)"
-              className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="handover-receiverStaffId"
-              className="mb-1 block text-xs font-bold text-[#344054]"
-            >
-              Receiver Staff ID / Desk Code
-            </label>
-            <input
-              type="text"
-              id="handover-receiverStaffId"
-              value={receiverStaffId}
-              onChange={(e) => setReceiverStaffId(e.target.value)}
-              placeholder="e.g. LAB-REC-104"
-              className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="flex items-center gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs font-semibold text-[#101828]">
-            <input
-              type="checkbox"
-              checked={sealIntact}
-              onChange={(e) => setSealIntact(e.target.checked)}
-              className="h-4 w-4 accent-[#0F766E]"
-            />
-            Tamper Seal &amp; Barcode Intact *
-          </label>
-
-          <label className="flex items-center gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3 text-xs font-semibold text-[#101828]">
-            <input
-              type="checkbox"
-              checked={coldChainConfirmed}
-              onChange={(e) => setColdChainConfirmed(e.target.checked)}
-              className="h-4 w-4 accent-[#0F766E]"
-            />
-            Cold Chain Maintained (2°C–8°C)
-          </label>
-        </div>
-
-        <div>
-          <label
-            htmlFor="handover-specimenCondition"
-            className="mb-1 block text-xs font-bold text-[#344054]"
-          >
-            Specimen Condition at Drop-Off
-          </label>
-          <select
-            id="handover-specimenCondition"
-            value={specimenCondition}
-            onChange={(e) => setSpecimenCondition(e.target.value as SpecimenCondition)}
-            className="w-full rounded-xl border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-semibold text-[#101828]"
-          >
-            {SPECIMEN_CONDITIONS.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <div className="mb-1 flex items-center justify-between">
-            <label className="text-xs font-bold text-[#344054]">
-              Receiver / CoC Digital Signature (Optional)
-            </label>
-            <button
-              type="button"
-              onClick={clearSignature}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#667085] hover:text-[#101828]"
-            >
-              <Eraser className="h-3 w-3" /> Clear
-            </button>
-          </div>
-          <canvas
-            aria-label="Receiver signature"
-            ref={canvasRef}
-            width={480}
-            height={120}
-            onPointerDown={startDraw}
-            onPointerMove={moveDraw}
-            onPointerUp={endDraw}
-            onPointerCancel={endDraw}
-            onPointerLeave={endDraw}
-            className="h-28 w-full touch-none rounded-xl border border-dashed border-[#94A3B8] bg-[#F8FAFC]"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="handover-notes" className="mb-1 block text-xs font-bold text-[#344054]">
-            Handover Notes
-          </label>
-          <input
-            type="text"
-            id="handover-notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Transit duration, pouch number, or accessory tube remarks"
-            className="w-full rounded-xl border border-[#D0D5DD] px-3 py-2 text-xs text-[#101828]"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={busy || needsVerification || !sealIntact || receiverName.trim().length < 2}
-          className="w-full rounded-xl bg-[#101828] py-3 text-xs font-extrabold text-[#FDEC00] hover:bg-[#1F2937] disabled:opacity-50"
-        >
-          ✓ Complete Chain-of-Custody Handover
-        </button>
-      </form>
+        ✓ Complete Lab Handover
+      </button>
     </div>
   );
 }

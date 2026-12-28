@@ -329,19 +329,66 @@ customerRouter.get('/collection-pin', async (req, res, next) => {
 customerRouter.post('/collection-pin/reveal', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
-    const booking = await BookingModel.exists({
-      customerId: customer._id, assignedAgentId: { $ne: null }, status: 'AGENT_ARRIVED', dedicatedAgentUserId: null,
+    const requestedBookingId =
+      typeof req.body?.bookingId === 'string' && req.body.bookingId.trim()
+        ? req.body.bookingId.trim()
+        : undefined;
+    const bookingQuery: Record<string, unknown> = {
+      customerId: customer._id,
+      assignedAgentId: { $ne: null },
+      status: 'AGENT_ARRIVED',
       collectionMethod: { $ne: 'LAB_VISIT' },
-    });
-    if (!booking) throw new AppError('Wait until the collection agent arrives.', 409, 'INVALID_STAGE');
-    const fresh = generateCollectionPin();
-    await CustomerAccountModel.updateOne({ _id: customer._id, collectionPinCiphertext: null }, {
-      $set: { collectionPinCiphertext: encryptCollectionPin(fresh), collectionPinVerifier: collectionPinVerifier(fresh), collectionPinUpdatedAt: new Date() },
-    });
-    const record = await CustomerAccountModel.findById(customer._id).select('+collectionPinCiphertext').orFail();
-    if (!record.collectionPinCiphertext) throw new AppError('PIN unavailable.', 409, 'PIN_UNAVAILABLE');
-    const pin = decryptCollectionPin(record.collectionPinCiphertext);
-    res.setHeader('Cache-Control','private, no-store');
+    };
+    if (requestedBookingId && /^[a-f\d]{24}$/i.test(requestedBookingId)) {
+      bookingQuery._id = requestedBookingId;
+    }
+    const booking = await BookingModel.exists(bookingQuery);
+    if (!booking) {
+      throw new AppError(
+        'PIN is available only after your collection agent arrives.',
+        409,
+        'INVALID_STAGE',
+      );
+    }
+
+    const saveFreshPin = async () => {
+      const fresh = generateCollectionPin();
+      await CustomerAccountModel.updateOne(
+        { _id: customer._id },
+        {
+          $set: {
+            collectionPinCiphertext: encryptCollectionPin(fresh),
+            collectionPinVerifier: collectionPinVerifier(fresh),
+            collectionPinUpdatedAt: new Date(),
+          },
+        },
+      );
+      return fresh;
+    };
+
+    const record = await CustomerAccountModel.findById(customer._id).select(
+      '+collectionPinCiphertext +collectionPinVerifier',
+    );
+    if (!record) {
+      throw new AppError('Customer account not found.', 404, 'NOT_FOUND');
+    }
+
+    let pin: string;
+    if (!record.collectionPinCiphertext) {
+      pin = await saveFreshPin();
+    } else {
+      try {
+        pin = decryptCollectionPin(record.collectionPinCiphertext);
+        if (!/^\d{4}$/.test(pin)) {
+          pin = await saveFreshPin();
+        }
+      } catch {
+        // Recover seamlessly if encryption key rotated or stored ciphertext is malformed
+        pin = await saveFreshPin();
+      }
+    }
+
+    res.setHeader('Cache-Control', 'private, no-store');
     await recordAuditLog(req, {
       action: 'COLLECTION_PIN_REVEAL',
       resourceType: 'CustomerAccount',

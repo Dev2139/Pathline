@@ -101,6 +101,16 @@ function getNextDatesIst(count = 7) {
   });
 }
 
+function formatTime12h(hhmm: string): string {
+  const parts = (hhmm || '').split(':');
+  const h = Number(parts[0]);
+  const m = parts[1] ?? '00';
+  if (!Number.isFinite(h)) return hhmm;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${String(hour12).padStart(2, '0')}:${m} ${suffix}`;
+}
+
 function classifySlotPeriod(startTime: string): 'morning' | 'afternoon' | 'evening' {
   const hour = Number((startTime || '08:00').split(':')[0]);
   if (hour < 12) return 'morning';
@@ -1252,7 +1262,7 @@ export const CheckoutPage: React.FC = () => {
                                   <option value="">Select time slot</option>
                                   {slots.map((slot) => (
                                     <option key={slot.id} value={slot.id}>
-                                      {slot.startTime} – {slot.endTime}
+                                      {formatTime12h(slot.startTime)} – {formatTime12h(slot.endTime)}
                                     </option>
                                   ))}
                                 </>
@@ -1348,7 +1358,7 @@ export const CheckoutPage: React.FC = () => {
                           <p className="mt-1.5 text-xs font-bold text-[#0F172A]">{selectedDate}</p>
                           <p className="text-xs text-[#475469]">
                             {selectedSlot
-                              ? `${selectedSlot.startTime} – ${selectedSlot.endTime}`
+                              ? `${formatTime12h(selectedSlot.startTime)} – ${formatTime12h(selectedSlot.endTime)}`
                               : 'Not selected'}
                           </p>
                         </div>

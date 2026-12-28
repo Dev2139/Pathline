@@ -565,23 +565,37 @@ function Tracker({ id, user, socket }: { id: string; user?: string; socket?: Soc
                 {!visit && !booking.requiresCollectionOtp && booking.status === 'AGENT_ARRIVED' && (
                   <button
                     type="button"
-                    className="mt-3 rounded-xl bg-[#FDEC00] px-4 py-2 font-semibold"
+                    className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#FDEC00] px-4 py-2 text-sm font-bold text-[#101828] shadow-sm transition hover:bg-[#F5E000]"
                     onClick={async () => {
-                      if (pin) {
+                      if (pin && /^\d{4}$/.test(pin)) {
                         setPin('');
                         return;
                       }
                       try {
+                        setPin('Loading...');
                         const result = await customerApiClient.post<{ pin: string }>(
                           '/customer/collection-pin/reveal',
+                          { bookingId: booking.id },
                         );
-                        setPin(result.pin);
-                      } catch {
-                        setPin('Unable to load PIN. Tap to clear.');
+                        if (result?.pin && /^\d{4}$/.test(result.pin)) {
+                          setPin(result.pin);
+                        } else {
+                          setPin('');
+                        }
+                      } catch (err) {
+                        const message =
+                          err instanceof Error && err.message
+                            ? err.message
+                            : 'Unable to load PIN. Tap to retry.';
+                        setPin(message);
                       }
                     }}
                   >
-                    {pin || 'Reveal collection PIN'}
+                    {pin
+                      ? /^\d{4}$/.test(pin)
+                        ? `Collection PIN: ${pin}`
+                        : pin
+                      : 'Reveal collection PIN'}
                   </button>
                 )}
                 {travelling && !agentLocation && (
