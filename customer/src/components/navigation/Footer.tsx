@@ -43,6 +43,61 @@ export const Footer: React.FC = () => {
                 </a>
               </p>
             </div>
+
+            {/* Social Media Icons (Facebook, LinkedIn, YouTube, Instagram — excluding X/Twitter) */}
+            <div className="mt-5">
+              <p className="font-heading text-[11px] font-bold uppercase tracking-wider text-[#101828]">
+                Follow Us
+              </p>
+              <div className="mt-2.5 flex items-center gap-2.5">
+                <a
+                  href="https://www.facebook.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Follow Pathline on Facebook"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1877F2] text-white shadow-xs transition hover:scale-105 hover:opacity-90"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                    <path d="M13.5 21v-8h2.7l.4-3h-3.1V8.1c0-.9.3-1.5 1.6-1.5h1.6V3.9c-.3 0-1.3-.1-2.4-.1-2.4 0-4.1 1.5-4.1 4.2V10H7.5v3h2.7v8h3.3z" />
+                  </svg>
+                </a>
+                <a
+                  href="https://www.linkedin.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Follow Pathline on LinkedIn"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0A66C2] text-white shadow-xs transition hover:scale-105 hover:opacity-90"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                    <path d="M6.9 8.5H3.8V20h3.1V8.5zM5.3 3.9a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM20.2 13.4c0-3.2-1.7-4.9-4.2-4.9-1.9 0-2.8 1-3.3 1.8V8.5H9.6V20h3.1v-6.1c0-1.6.3-2.9 2.2-2.9 1.8 0 1.9 1.5 1.9 3V20H20v-6.6h.2z" />
+                  </svg>
+                </a>
+                <a
+                  href="https://www.youtube.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Follow Pathline on YouTube"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FF0000] text-white shadow-xs transition hover:scale-105 hover:opacity-90"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                    <path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4a2.5 2.5 0 0 0-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3L10 15z" />
+                  </svg>
+                </a>
+                <a
+                  href="https://www.instagram.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Follow Pathline on Instagram"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white shadow-xs transition hover:scale-105 hover:opacity-90"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="2" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="5" />
+                    <circle cx="12" cy="12" r="4" />
+                    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                  </svg>
+                </a>
+              </div>
+            </div>
           </div>
 
           <div className="lg:col-span-2">
