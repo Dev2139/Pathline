@@ -31,6 +31,7 @@ export interface BookingRecord {
   laboratoryName: string;
   assignedAgentName?: string;
   testsSummary: string[];
+  packageSnapshot?: { name?: string } | null;
   appointmentDate: string;
   appointmentSlot: string;
   status: string;

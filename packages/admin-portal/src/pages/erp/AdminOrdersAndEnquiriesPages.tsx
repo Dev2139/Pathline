@@ -89,6 +89,9 @@ const ADMIN_OVERRIDE_TARGETS: BookingState[] = [
   BOOKING_STATES.CANCELLED,
 ];
 
+const bookingDisplayTitle = (b: BookingRecord): string =>
+  b.packageSnapshot?.name?.trim() || b.testsSummary.join(', ');
+
 export const PatientBookingsErpPage: React.FC = () => {
   const { adminApi, onNavigate } = useAdminPortal();
   const qc = useQueryClient();
@@ -522,7 +525,7 @@ export const PatientBookingsErpPage: React.FC = () => {
                             {ord.bookingNumber}
                           </span>
                           <p className="text-[11px] text-[#475467]">
-                            {ord.testsSummary.join(', ')} • {ord.appointmentDate} ({ord.appointmentSlot})
+                            {bookingDisplayTitle(ord)} • {ord.appointmentDate} ({ord.appointmentSlot})
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -588,7 +591,7 @@ export const PatientBookingsErpPage: React.FC = () => {
                       </td>
                       <td className="p-3.5 max-w-[240px]">
                         <p className="truncate font-semibold text-[#101828]">
-                          {b.testsSummary.join(', ')}
+                          {bookingDisplayTitle(b)}
                         </p>
                         <p className="text-[11px] text-[#667085]">{b.laboratoryName}</p>
                       </td>
@@ -731,7 +734,7 @@ export const PatientBookingsErpPage: React.FC = () => {
                 <strong>{selectedOrder.laboratoryName}</strong>
               </p>
               <p className="font-semibold text-[#101828]">
-                Items: {selectedOrder.testsSummary.join(', ')} • Total{' '}
+                Items: {bookingDisplayTitle(selectedOrder)} • Total{' '}
                 {formatInr(selectedOrder.totalPaise)} ({selectedOrder.paymentStatus} ? {selectedOrder.manualPayment||selectedOrder.paymentCollectionMode||'?'})
               </p>
               {selectedOrder.statusHistory?.map((h,i)=><div key={i}>{formatIstDateTime(h.timestamp)} ? {h.to} {h.reason}</div>)}
@@ -2343,7 +2346,7 @@ export const ReportVaultErpPage: React.FC = () => {
                       {b.patientName || b.customerName}
                     </td>
                     <td className="max-w-[220px] truncate px-4 py-3 text-[#344054]">
-                      {b.testsSummary.join(', ')}
+                      {bookingDisplayTitle(b)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-[#344054]">
                       {b.laboratoryName}
@@ -2361,7 +2364,7 @@ export const ReportVaultErpPage: React.FC = () => {
                             bookingNumber: b.bookingNumber,
                             customerId: b.customerId,
                             patientName: b.patientName || b.customerName,
-                            testName: b.testsSummary.join(', '),
+                            testName: bookingDisplayTitle(b),
                           });
                           setUploadDrawerOpen(true);
                         }}

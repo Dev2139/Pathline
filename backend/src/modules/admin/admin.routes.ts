@@ -1797,6 +1797,7 @@ adminRouter.post('/reports/upload', requirePermission('reports.metadata.read'), 
       laboratoryName: booking.laboratoryName || 'Pathline Diagnostics',
       testName:
         body.testName ||
+        booking.packageSnapshot?.name?.trim() ||
         (Array.isArray(booking.testsSummary) && booking.testsSummary.length > 0
           ? booking.testsSummary.slice(0, 3).join(', ')
           : 'Diagnostic Report'),
@@ -2003,12 +2004,27 @@ adminRouter.get('/reports', requirePermission('reports.metadata.read'), async (r
     const bookingFilter = buildRegionQuery(req.principal, getRequestedRegion(req.query), {
       entityKind: 'BOOKING',
     });
-    const scopedBookingNumbers = await BookingModel.find(bookingFilter).distinct('bookingNumber');
+    const scopedBookings = await BookingModel.find(bookingFilter)
+      .select('bookingNumber packageSnapshot.name')
+      .lean();
+    const scopedBookingNumbers = scopedBookings.map((b) => b.bookingNumber);
+    const pkgNameByBooking = new Map<string, string>();
+    for (const b of scopedBookings) {
+      const pkgName = b.packageSnapshot?.name?.trim();
+      if (pkgName) pkgNameByBooking.set(b.bookingNumber, pkgName);
+    }
     const reports = await MedicalReportModel.find({ bookingNumber: { $in: scopedBookingNumbers } })
       .sort({ createdAt: -1 })
       .limit(100)
       .lean();
-    sendSuccess(req, res, reports);
+    sendSuccess(
+      req,
+      res,
+      reports.map((r) => {
+        const pkgName = pkgNameByBooking.get(r.bookingNumber);
+        return pkgName ? { ...r, testName: pkgName } : r;
+      }),
+    );
   } catch (err) {
     next(err);
   }
