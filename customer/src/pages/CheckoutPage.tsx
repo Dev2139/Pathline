@@ -1116,8 +1116,8 @@ export const CheckoutPage: React.FC = () => {
                           ) : null}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-                          <div>
+                        <div className="grid grid-cols-2 gap-2 lg:grid-cols-12">
+                          <div className="col-span-2 sm:col-span-1 lg:col-span-3">
                             <label className="mb-0.5 block text-[10px] font-bold text-[#334155]">
                               Full Name *
                             </label>
@@ -1132,46 +1132,50 @@ export const CheckoutPage: React.FC = () => {
                               className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs focus:border-[#047857] focus:outline-none"
                             />
                           </div>
-                          <div>
+                          <div className="lg:col-span-2">
                             <label className="mb-0.5 block text-[10px] font-bold text-[#334155]">
-                              Mobile Number *
+                              Mobile *
                             </label>
                             <input
                               required
-                              inputMode="tel"
+                              inputMode="numeric"
+                              maxLength={10}
                               value={collectionContact.mobileNumber}
                               onChange={(e) => {
                                 setContactEdited(true);
                                 setCollectionContact((c) => ({
                                   ...c,
-                                  mobileNumber: e.target.value,
+                                  mobileNumber: e.target.value.replace(/\D/g, '').slice(0, 10),
                                 }));
                               }}
-                              placeholder="10-digit mobile"
+                              placeholder="10 digits"
                               className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs focus:border-[#047857] focus:outline-none"
                             />
                           </div>
-                          <div>
+                          <div className="lg:col-span-2">
                             <label className="mb-0.5 block text-[10px] font-bold text-[#334155]">
-                              Alt. Mobile (Opt.)
+                              Alt. Mobile
                             </label>
                             <input
-                              inputMode="tel"
+                              inputMode="numeric"
+                              maxLength={10}
                               value={collectionContact.alternateMobileNumber}
                               onChange={(e) => {
                                 setContactEdited(true);
                                 setCollectionContact((c) => ({
                                   ...c,
-                                  alternateMobileNumber: e.target.value,
+                                  alternateMobileNumber: e.target.value
+                                    .replace(/\D/g, '')
+                                    .slice(0, 10),
                                 }));
                               }}
-                              placeholder="Backup number"
+                              placeholder="Optional"
                               className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs focus:border-[#047857] focus:outline-none"
                             />
                           </div>
-                          <div>
+                          <div className="col-span-2 sm:col-span-1 lg:col-span-5">
                             <label className="mb-0.5 block text-[10px] font-bold text-[#334155]">
-                              Email (Opt.)
+                              Email (Optional)
                             </label>
                             <input
                               type="email"

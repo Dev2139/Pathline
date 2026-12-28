@@ -241,21 +241,52 @@ customerRouter.patch('/patients/:id', async (req, res, next) => {
   try {
     const customer = await getAuthenticatedCustomer(req);
     const body = patientSchema.partial().parse(req.body);
-    const patient = await CustomerPatientModel.findOne({
+    let patient = await CustomerPatientModel.findOne({
       _id: req.params.id,
       customerId: customer._id,
       isActive: true,
-      relationship: { $ne: 'Self' },
     });
+    if (!patient && String(req.params.id) === String(customer._id)) {
+      if (body.fullName !== undefined) customer.fullName = body.fullName;
+      if (body.dateOfBirth !== undefined)
+        customer.dateOfBirth = new Date(`${body.dateOfBirth}T00:00:00.000Z`);
+      if (body.gender !== undefined) customer.gender = body.gender;
+      await customer.save();
+      patient = await CustomerPatientModel.findOne({
+        customerId: customer._id,
+        relationship: 'Self',
+        isActive: true,
+      });
+      if (!patient) {
+        return sendSuccess(req, res, {
+          _id: customer._id,
+          customerId: customer._id,
+          fullName: customer.fullName,
+          relationship: 'Self',
+          dateOfBirth: customer.dateOfBirth,
+          gender: customer.gender,
+          phone: customer.phone,
+        });
+      }
+    }
     if (!patient) throw new AppError('Patient profile not found.', 404, 'PATIENT_NOT_FOUND');
     if (body.fullName !== undefined) patient.fullName = body.fullName;
-    if (body.relationship !== undefined) patient.relationship = body.relationship;
+    if (body.relationship !== undefined && patient.relationship !== 'Self') {
+      patient.relationship = body.relationship;
+    }
     if (body.dateOfBirth !== undefined)
       patient.dateOfBirth = new Date(`${body.dateOfBirth}T00:00:00.000Z`);
     if (body.gender !== undefined) patient.gender = body.gender;
     if (body.phone !== undefined) patient.phone = body.phone || undefined;
     if (body.consentConfirmed !== undefined) patient.consentConfirmed = body.consentConfirmed;
     await patient.save();
+    if (patient.relationship === 'Self') {
+      if (body.fullName !== undefined) customer.fullName = body.fullName;
+      if (body.dateOfBirth !== undefined)
+        customer.dateOfBirth = new Date(`${body.dateOfBirth}T00:00:00.000Z`);
+      if (body.gender !== undefined) customer.gender = body.gender;
+      await customer.save();
+    }
     sendSuccess(req, res, patient);
   } catch (error) {
     next(error);
