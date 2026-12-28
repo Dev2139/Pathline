@@ -70,7 +70,7 @@ export const Footer: React.FC = () => {
               <li><Link to="/careers" className="hover:text-[#A16207]">Careers</Link></li>
               <li><Link to="/partner/laboratory" className="hover:text-[#A16207]">Laboratory Collaboration</Link></li>
               <li><Link to="/partner/collection" className="hover:text-[#A16207]">Collection Partner</Link></li>
-              <li><Link to="/govt-panel" className="font-semibold text-[#047857] hover:text-[#A16207]">Govt Panel</Link></li>
+              <li><Link to="/govt-panel" className="hover:text-[#A16207]">Govt Panel</Link></li>
             </ul>
           </div>
 
