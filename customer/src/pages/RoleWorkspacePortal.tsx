@@ -598,7 +598,9 @@ export const RoleWorkspacePortal: React.FC<{
           </div>
         ) : undefined
       }
-      breadcrumbs={breadcrumbs}
+      breadcrumbs={
+        expectedScope === 'admin' && location.pathname.endsWith('/dashboard') ? [] : breadcrumbs
+      }
       storageKey={`pathline_ws_${expectedScope}_collapsed`}
       onLogout={handleWorkspaceLogout}
       headerRight={

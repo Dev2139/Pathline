@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
@@ -34,12 +34,73 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
 }) => {
   const { user, selectedStateFilter, selectedCityFilter, setRegionFilter, adminApi } =
     useAdminPortal();
+  const qc = useQueryClient();
   const isSuperAdmin = user?.portalScope === 'super-admin';
   const assignedState = isSuperAdmin
     ? selectedStateFilter !== 'ALL'
       ? selectedStateFilter
       : 'All States'
     : user?.assignedStates[0] ?? 'Assigned State';
+
+  // Prefetch frequently visited admin pages in parallel so tab switches render instantly from cache.
+  useEffect(() => {
+    const staleTime = 5 * 60_000;
+    void Promise.allSettled([
+      qc.prefetchQuery({
+        queryKey: ['admin', 'bookings', 'directory', 'ALL'],
+        queryFn: () => adminApi.getBookings({ status: 'ALL', page: 1 }),
+        staleTime,
+      }),
+      qc.prefetchQuery({
+        queryKey: ['admin', 'reports'],
+        queryFn: () => adminApi.getReports(),
+        staleTime,
+      }),
+      qc.prefetchQuery({
+        queryKey: ['admin', 'labs'],
+        queryFn: () => adminApi.getLabs(),
+        staleTime,
+      }),
+      qc.prefetchQuery({
+        queryKey: ['admin', 'agents'],
+        queryFn: () => adminApi.getAgents(),
+        staleTime,
+      }),
+      qc.prefetchQuery({
+        queryKey: ['admin', 'callbacks'],
+        queryFn: () => adminApi.getCallbacks(),
+        staleTime,
+      }),
+      qc.prefetchQuery({
+        queryKey: ['admin', 'tests'],
+        queryFn: () => adminApi.getTests(),
+        staleTime,
+      }),
+      qc.prefetchQuery({
+        queryKey: ['admin', 'packages'],
+        queryFn: () => adminApi.getPackages(),
+        staleTime,
+      }),
+    ]);
+  }, [adminApi, qc, user.id]);
+
+  const { data: urgentBookings = [] } = useQuery({
+    queryKey: ['admin', 'bookings', 'directory', 'ALL'],
+    queryFn: () => adminApi.getBookings({ status: 'ALL', page: 1 }),
+    staleTime: 60_000,
+  });
+
+  const urgentSummary = useMemo(() => {
+    const unassigned = urgentBookings.filter(
+      (b) =>
+        ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'].includes(b.status) && !b.assignedAgentName,
+    ).length;
+    const submittedToLab = urgentBookings.filter((b) => b.status === 'SAMPLE_RECEIVED').length;
+    const awaitingReport = urgentBookings.filter((b) =>
+      ['SAMPLE_ACCEPTED', 'PROCESSING'].includes(b.status),
+    ).length;
+    return { unassigned, submittedToLab, awaitingReport };
+  }, [urgentBookings]);
 
   const { data: territories, error: areaError, refetch: retryAreas } = useQuery({
     queryKey: ['admin', 'territories', user.id],
@@ -197,25 +258,12 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Control Tower Title Bar */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <span className="inline-flex items-center rounded-full bg-[#FFF4C2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#A16207]">
-            {isSuperAdmin ? 'Control Tower • National' : 'Control Tower'}
-          </span>
-          <h1 className="mt-1 font-heading text-2xl font-extrabold text-[#101828]">
-            {isSuperAdmin ? 'Pathline Diagnostics Control Tower' : 'Pathline Diagnostic Control Tower'}
-          </h1>
-          <p className="text-xs text-[#667085]">
-            {isSuperAdmin
-              ? `Marketplace aggregator overview: Tests, packages, technician dispatch & lab settlements in ${assignedState}`
-              : 'Tests, packages, technician dispatch, and laboratory operations overview'}
-          </p>
-          <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#047857]">
-            Viewing: {selectedCityFilter && selectedCityFilter !== 'ALL' ? `${selectedCityFilter}, ` : 'All Authorized Cities • '}{assignedState === 'ALL' ? 'All Assigned States' : assignedState}
-          </p>
-        </div>
+    <div className="space-y-3">
+      {/* Compact Control Tower Title Bar */}
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-[#E4E7EC] bg-white px-4 py-2.5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+        <h1 className="font-heading text-lg font-extrabold text-[#101828] sm:text-xl">
+          {isSuperAdmin ? 'Pathline Diagnostics Control Tower' : 'Pathline Diagnostic Control Tower'}
+        </h1>
 
         <div className="flex flex-wrap items-center gap-2">
           {user.assignedStates.length > 1 || isSuperAdmin ? (
@@ -285,8 +333,56 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
         </div>
       </div>
 
-      {/* 1. Operational KPI Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Urgent Action Queue (shown above KPI cards) */}
+      {(urgentSummary.unassigned > 0 ||
+        urgentSummary.submittedToLab > 0 ||
+        urgentSummary.awaitingReport > 0) ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-extrabold text-[#92400E]">
+            <AlertTriangle className="h-3.5 w-3.5 text-[#D97706]" />
+            Needs Attention:
+          </span>
+          {urgentSummary.unassigned > 0 ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('bookings')}
+              className="inline-flex items-center gap-1 rounded-full border border-[#FCD34D] bg-white px-2.5 py-1 font-bold text-[#B45309] transition hover:bg-[#FEF3C7]"
+            >
+              <span className="rounded-full bg-[#D97706] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+                {urgentSummary.unassigned}
+              </span>
+              Unassigned Order{urgentSummary.unassigned === 1 ? '' : 's'}
+            </button>
+          ) : null}
+          {urgentSummary.submittedToLab > 0 ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('bookings')}
+              className="inline-flex items-center gap-1 rounded-full border border-[#99F6E4] bg-white px-2.5 py-1 font-bold text-[#0F766E] transition hover:bg-[#F0FDFA]"
+            >
+              <span className="rounded-full bg-[#0F766E] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+                {urgentSummary.submittedToLab}
+              </span>
+              Sample{urgentSummary.submittedToLab === 1 ? '' : 's'} Submitted to Lab
+            </button>
+          ) : null}
+          {urgentSummary.awaitingReport > 0 ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('reports')}
+              className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-white px-2.5 py-1 font-bold text-[#1D4ED8] transition hover:bg-[#EFF6FF]"
+            >
+              <span className="rounded-full bg-[#1D4ED8] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+                {urgentSummary.awaitingReport}
+              </span>
+              Awaiting Report Upload
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* 1. Compact Operational KPI Grid */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
@@ -294,19 +390,21 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
               key={card.label}
               type="button"
               onClick={() => onNavigate(card.target)}
-              className={`flex items-center justify-between rounded-2xl border p-4 text-left shadow-sm transition hover:-translate-y-0.5 ${card.bg}`}
+              className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left shadow-sm transition hover:-translate-y-0.5 ${card.bg}`}
             >
-              <div>
-                <p className={`text-[11px] font-extrabold tracking-wide ${card.text}`}>{card.label}</p>
-                <p className={`mt-1 font-heading text-2xl font-extrabold tabular-nums ${card.text}`}>
+              <div className="min-w-0">
+                <p className={`truncate text-[10px] font-extrabold tracking-wide ${card.text}`}>
+                  {card.label}
+                </p>
+                <p className={`mt-0.5 font-heading text-xl font-extrabold leading-tight tabular-nums ${card.text}`}>
                   {card.value}
                 </p>
-                <p className="mt-0.5 text-[11px] font-medium text-[#475467]">{card.sub}</p>
+                <p className="truncate text-[10px] font-medium text-[#475467]">{card.sub}</p>
               </div>
               <span
-                className={`flex h-10 w-10 items-center justify-center rounded-xl border border-black/5 shadow-sm ${card.iconBg}`}
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-black/5 shadow-sm ${card.iconBg}`}
               >
-                <Icon className="h-5 w-5" />
+                <Icon className="h-4 w-4" />
               </span>
             </button>
           );
