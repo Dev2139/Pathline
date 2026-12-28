@@ -3,6 +3,7 @@ import {syncOrder,transition} from '../../services/bookingLifecycle.js';
 import { dropReceiverSchema } from './dropReceiver.js';
 import {collectorFilter,testCollector} from '../../utils/controlledTesting.js';
 import {validateBranch,validateListing,network,guardListing,packagePrice,checkParameterIds} from './catalogueChecks.js';
+import { generateBookingCode } from '../../utils/bookingCode.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
@@ -895,7 +896,7 @@ adminRouter.post(
         }
       }
 
-      const bookingNumber = `PL-${new Date().getFullYear()}-${new mongoose.Types.ObjectId()}`;
+      const bookingNumber = generateBookingCode();
       const initialStatus = assignedAgent ? 'AGENT_ASSIGNED' : 'AGENT_ASSIGNMENT_PENDING';
       const maskedDisplay = rawPhone
         ? `${rawPhone.slice(0, 2)}XXXX${rawPhone.slice(-4)}`

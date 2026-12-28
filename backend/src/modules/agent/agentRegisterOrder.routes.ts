@@ -1,3 +1,4 @@
+import { generateBookingCode } from '../../utils/bookingCode.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { randomBytes } from 'node:crypto';
@@ -762,7 +763,7 @@ agentRegisterOrderRouter.post('/register-order', async (req, res, next) => {
             : body.routingMode === 'SAMPLE_ONLY'
               ? 'AGENT_SAMPLE_ONLY'
               : 'AGENT_LEAD_ONLY';
-        const bookingNumber = `PL-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+        const bookingNumber = generateBookingCode();
 
         const bk = new BookingModel({
           collectionMethod: 'HOME',

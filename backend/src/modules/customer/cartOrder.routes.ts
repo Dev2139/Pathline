@@ -2,6 +2,7 @@ import {componentKeys,loadComponents, supportsListing, type BranchScope} from '.
 import {requireCurrentTerms} from '../cms/publication.js';
 import {mappedHomeFee} from '../../utils/franchiseCatalogue.js';
 import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
+import { generateBookingCode } from '../../utils/bookingCode.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { randomBytes } from 'node:crypto';
@@ -1262,7 +1263,7 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
     let allocated = 0;
     let cumulative = 0;
     for (const item of evaluated.items) {
-      const bookingNumber = `PL-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+      const bookingNumber = generateBookingCode();
       const resolvedLabId = item.laboratoryId ? new mongoose.Types.ObjectId(item.laboratoryId) : slot.laboratoryId;
       const labRecord = resolvedLabId
         ? await LaboratoryModel.findById(resolvedLabId).select('managingAdminId').lean()

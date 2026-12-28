@@ -3,6 +3,7 @@ import {requireCurrentTerms} from '../cms/publication.js';
 import {mappedHomeFee} from '../../utils/franchiseCatalogue.js';
 import { publicCatalogueFilter, standaloneTestFilter } from '../../models/Catalogue.js';
 import { rateLimit } from 'express-rate-limit';
+import { generateBookingCode } from '../../utils/bookingCode.js';
 import { Router, type Router as RouterType } from 'express';
 import mongoose from 'mongoose';
 import { createHash, randomBytes } from 'node:crypto';
@@ -1249,7 +1250,7 @@ customerRouter.post('/booking-drafts/:id/confirm', async (req, res, next) => {
           'PACKAGE_NOT_SERVICEABLE',
         );
       }
-      const bookingNumber = `PL-${new Date().getFullYear()}-${randomBytes(5).toString('hex').toUpperCase()}`;
+      const bookingNumber = generateBookingCode();
       const isDraftDemoOnline = draft.paymentMethod === 'ONLINE' && env.DEMO_ONLINE_PAYMENT_ENABLED;
       const demoRef = isDraftDemoOnline ? `DEMO-PAY-${bookingNumber}` : undefined;
       const created = await BookingModel.create(
