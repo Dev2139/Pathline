@@ -574,12 +574,47 @@ adminRouter.get('/bookings', requirePermission('bookings.read'), async (req, res
     const bookings = await BookingModel.find({ $and: clauses })
       .select('-handover -paymentCollectionRef -submissionKey')
       .sort({ createdAt: -1, _id:-1 }).skip((page-1)*100).limit(100).lean();
-    if(req.query.directory !== '1') return sendSuccess(req,res,bookings);
+
+    const pkgIds = Array.from(
+      new Set(
+        bookings
+          .filter((b) => !b.packageSnapshot?.name?.trim() && b.packageId)
+          .map((b) => String(b.packageId)),
+      ),
+    );
+    const pkgLookup = new Map<string, string>();
+    if (pkgIds.length > 0) {
+      const objIds = pkgIds.filter((id) => mongoose.isValidObjectId(id));
+      const pkgs = await HealthPackageModel.find({
+        $or: [
+          ...(objIds.length ? [{ _id: { $in: objIds } }] : []),
+          { slug: { $in: pkgIds } },
+        ],
+      })
+        .select('_id slug name')
+        .lean();
+      for (const p of pkgs) {
+        pkgLookup.set(String(p._id), p.name);
+        if (p.slug) pkgLookup.set(p.slug, p.name);
+      }
+    }
+    const enrichedBookings = bookings.map((row) => {
+      const pkgName =
+        row.packageSnapshot?.name?.trim() ||
+        (row.packageId ? pkgLookup.get(String(row.packageId)) : undefined);
+      if (!pkgName) return row;
+      return {
+        ...row,
+        packageSnapshot: { ...(row.packageSnapshot ?? {}), name: pkgName },
+      };
+    });
+
+    if(req.query.directory !== '1') return sendSuccess(req,res,enrichedBookings);
     const [patients,accounts] = await Promise.all([
-      BookingPatientModel.find({bookingId:{$in:bookings.map(row=>row._id)}}).select('bookingId patientId fullName').lean(),
-      CustomerAccountModel.find({_id:{$in:bookings.map(row=>row.customerId).filter(Boolean)}}).select('phone email').lean()
+      BookingPatientModel.find({bookingId:{$in:enrichedBookings.map(row=>row._id)}}).select('bookingId patientId fullName').lean(),
+      CustomerAccountModel.find({_id:{$in:enrichedBookings.map(row=>row.customerId).filter(Boolean)}}).select('phone email').lean()
     ]);
-    sendSuccess(req,res,bookings.map(row=>{
+    sendSuccess(req,res,enrichedBookings.map(row=>{
       const account=accounts.find(item=>item._id.equals(row.customerId));
       return {...row, phone:account?.phone,email:account?.email,
         patients:patients.filter(item=>item.bookingId.equals(row._id)).map(({patientId,fullName})=>({patientId,fullName}))};
@@ -2005,12 +2040,37 @@ adminRouter.get('/reports', requirePermission('reports.metadata.read'), async (r
       entityKind: 'BOOKING',
     });
     const scopedBookings = await BookingModel.find(bookingFilter)
-      .select('bookingNumber packageSnapshot.name')
+      .select('bookingNumber packageId packageSnapshot.name')
       .lean();
     const scopedBookingNumbers = scopedBookings.map((b) => b.bookingNumber);
+    const missingPkgIds = Array.from(
+      new Set(
+        scopedBookings
+          .filter((b) => !b.packageSnapshot?.name?.trim() && b.packageId)
+          .map((b) => String(b.packageId)),
+      ),
+    );
+    const pkgById = new Map<string, string>();
+    if (missingPkgIds.length > 0) {
+      const objIds = missingPkgIds.filter((id) => mongoose.isValidObjectId(id));
+      const pkgs = await HealthPackageModel.find({
+        $or: [
+          ...(objIds.length ? [{ _id: { $in: objIds } }] : []),
+          { slug: { $in: missingPkgIds } },
+        ],
+      })
+        .select('_id slug name')
+        .lean();
+      for (const p of pkgs) {
+        pkgById.set(String(p._id), p.name);
+        if (p.slug) pkgById.set(p.slug, p.name);
+      }
+    }
     const pkgNameByBooking = new Map<string, string>();
     for (const b of scopedBookings) {
-      const pkgName = b.packageSnapshot?.name?.trim();
+      const pkgName =
+        b.packageSnapshot?.name?.trim() ||
+        (b.packageId ? pkgById.get(String(b.packageId)) : undefined);
       if (pkgName) pkgNameByBooking.set(b.bookingNumber, pkgName);
     }
     const reports = await MedicalReportModel.find({ bookingNumber: { $in: scopedBookingNumbers } })

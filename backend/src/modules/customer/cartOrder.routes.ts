@@ -1314,6 +1314,17 @@ cartOrderRouter.post('/orders/checkout', async (req, res, next) => {
         paymentCollectedAt: isOnlinePaid ? new Date() : undefined,
         totalPaise: amount,
         packageId: item.itemType === 'PACKAGE' ? item.itemId : undefined,
+        packageSnapshot:
+          item.itemType === 'PACKAGE'
+            ? {
+                name: item.name,
+                configurationVersion: 1,
+                includedTests: item.includedTestNames,
+                parameterCount: item.parameterCount ?? 0,
+                unitPricePaise: item.unitPricePaise,
+                collectionChargesPaise: 0,
+              }
+            : undefined,
         memberCount: item.memberCount,
         statusHistory: [
           {
