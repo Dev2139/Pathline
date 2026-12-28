@@ -25,7 +25,6 @@ export async function validateBranch(state: string, city: string, primary: strin
   if (!(await isStateOperational(state)))
     throw new AppError('Select an active state', 400, 'INVALID_STATE');
   const trimmedCity = city.trim();
-  const normalizedState = normalized(state);
   const allPins = Array.from(new Set([primary, ...pins].map((p) => p.trim()).filter(Boolean)));
   if (!trimmedCity || !PIN_REGEX.test(primary.trim()) || allPins.some((p) => !PIN_REGEX.test(p))) {
     throw new AppError(
@@ -33,28 +32,6 @@ export async function validateBranch(state: string, city: string, primary: strin
       400,
       'INVALID_COVERAGE',
     );
-  }
-  const areas = await ServiceAreaModel.find({
-    pincode: { $in: allPins },
-    isActive: { $ne: false },
-    isServiceable: { $ne: false },
-  })
-    .select('pincode state cityName')
-    .lean();
-  for (const pin of allPins) {
-    const matchesWithState = areas.filter(
-      (a) => a.pincode === pin && normalized(a.state ?? '').length > 0,
-    );
-    if (
-      matchesWithState.length > 0 &&
-      !matchesWithState.some((a) => normalized(a.state ?? '') === normalizedState)
-    ) {
-      throw new AppError(
-        `PIN code ${pin} belongs to a different state (${matchesWithState[0]?.state}).`,
-        400,
-        'INVALID_COVERAGE',
-      );
-    }
   }
 }
 
