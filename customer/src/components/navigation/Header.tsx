@@ -240,13 +240,16 @@ export const Header: React.FC = () => {
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
-            {/* NABL Accredited trust badge */}
+            {/* NABL Accredited logo */}
             <div
               title="NABL Accredited Diagnostic Standards"
-              className="hidden items-center gap-1 rounded-lg border border-[#1E3A8A]/20 bg-[#EFF6FF] px-2 py-1 text-[10px] font-extrabold tracking-wide text-[#1E3A8A] sm:inline-flex"
+              className="hidden shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#E2E8F0] bg-white px-1 py-0.5 sm:inline-flex"
             >
-              <ShieldCheck className="h-3.5 w-3.5 text-[#1D4ED8]" />
-              <span>NABL</span>
+              <img
+                src="https://res.cloudinary.com/c4dq5vvw/image/upload/v1798445035/WhatsApp_Image_2026-12-28_at_12.48.37_PM.jpg"
+                alt="NABL Accredited"
+                className="h-7 w-auto object-contain sm:h-8"
+              />
             </div>
 
             {supportContact.telHref ? (

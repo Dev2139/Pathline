@@ -4,6 +4,6 @@
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F8FAFC",
-  "theme_color": "#FFCC00",
+  "theme_color": "#FDEC00",
   "description": "Book trusted lab tests, schedule doorstep sample collection, and access verified reports securely."
 }

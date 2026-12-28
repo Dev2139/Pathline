@@ -130,6 +130,9 @@ const CollectionPartnerPage = lazy(() =>
 const LaboratoryPartnerPage = lazy(() =>
   import('./pages/LaboratoryPartnerPage').then((m) => ({ default: m.LaboratoryPartnerPage })),
 );
+const GovtPanelPage = lazy(() =>
+  import('./pages/GovtPanelPage').then((m) => ({ default: m.GovtPanelPage })),
+);
 const InfoPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.InfoPage })));
 const FaqPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.FaqPage })));
 const RefundPolicyPage = lazy(() =>
@@ -415,6 +418,7 @@ export function App() {
               <Route path="/partner/collection" element={<CollectionPartnerPage />} />
               <Route path="/partner/laboratory" element={<LaboratoryPartnerPage />} />
               <Route path="/partner/lab" element={<Navigate to="/partner/laboratory" replace />} />
+              <Route path="/govt-panel" element={<GovtPanelPage />} />
 
               <Route
                 path="/about"
