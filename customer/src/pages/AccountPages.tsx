@@ -578,13 +578,49 @@ export const AccountBookingDetailsPage: React.FC = () => {
   );
 };
 
+async function detectReportMime(blob: Blob): Promise<{ mime: string; ext: string }> {
+  try {
+    const header = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+    if (header[0] === 0x25 && header[1] === 0x50 && header[2] === 0x44 && header[3] === 0x46) {
+      return { mime: 'application/pdf', ext: '.pdf' };
+    }
+    if (header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47) {
+      return { mime: 'image/png', ext: '.png' };
+    }
+    if (header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
+      return { mime: 'image/jpeg', ext: '.jpg' };
+    }
+    if (
+      header[0] === 0x52 && header[1] === 0x49 && header[2] === 0x46 && header[3] === 0x46 &&
+      header[8] === 0x57 && header[9] === 0x45 && header[10] === 0x42 && header[11] === 0x50
+    ) {
+      return { mime: 'image/webp', ext: '.webp' };
+    }
+  } catch {
+    // Fall back to declared blob.type
+  }
+  const type = (blob.type || '').split(';')[0]?.trim().toLowerCase() ?? '';
+  if (type === 'image/png') return { mime: type, ext: '.png' };
+  if (type === 'image/jpeg' || type === 'image/jpg') return { mime: 'image/jpeg', ext: '.jpg' };
+  if (type === 'image/webp') return { mime: type, ext: '.webp' };
+  if (type === 'text/plain') return { mime: type, ext: '.txt' };
+  if (type === 'application/pdf') return { mime: type, ext: '.pdf' };
+  return { mime: type || 'application/octet-stream', ext: '' };
+}
+
 async function saveReport(id: string) {
   try {
-    const blob = await marketplaceService.downloadAuthorizedReport(id);
+    const rawBlob = await marketplaceService.downloadAuthorizedReport(id);
+    const { mime, ext } = await detectReportMime(rawBlob);
+    if (!ext || mime.includes('json') || mime.includes('html')) {
+      toast.error('The attached report file appears invalid or corrupted. Please contact support.');
+      return;
+    }
+    const blob = rawBlob.type === mime ? rawBlob : new Blob([rawBlob], { type: mime });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'report-' + id + (blob.type.startsWith('text/plain') ? '.txt' : '.pdf');
+    link.download = `report-${id}${ext}`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   } catch (error) {
@@ -594,22 +630,42 @@ async function saveReport(id: string) {
 
 function ReportPreview({ id }: { id: string }) {
   const [url, setUrl] = useState('');
+  const [isImage, setIsImage] = useState(false);
   const [failed, setFailed] = useState(false);
   React.useEffect(() => {
     let active = true;
     let objectUrl = '';
-    marketplaceService.downloadAuthorizedReport(id).then((blob) => {
-      if (!active) return;
-      objectUrl = URL.createObjectURL(blob);
-      setUrl(objectUrl);
-    }).catch(() => { if (active) setFailed(true); });
+    marketplaceService
+      .downloadAuthorizedReport(id)
+      .then(async (rawBlob) => {
+        if (!active) return;
+        const { mime, ext } = await detectReportMime(rawBlob);
+        if (!ext || mime.includes('json') || mime.includes('html')) {
+          setFailed(true);
+          return;
+        }
+        const blob = rawBlob.type === mime ? rawBlob : new Blob([rawBlob], { type: mime });
+        objectUrl = URL.createObjectURL(blob);
+        setIsImage(mime.startsWith('image/'));
+        setUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
     return () => {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [id]);
-  if (failed) return <p role="alert">Preview unavailable. Try downloading the report.</p>;
-  if (!url) return <p role="status">Loading report...</p>;
+  if (failed) return <p role="alert" className="text-sm font-medium text-[#DC2626]">Preview unavailable for this file. Try downloading the report or contact support.</p>;
+  if (!url) return <p role="status" className="text-sm text-[#64748B]">Loading report...</p>;
+  if (isImage) {
+    return (
+      <div className="flex justify-center rounded-xl border bg-[#F8FAFC] p-3">
+        <img src={url} alt="Laboratory report" className="max-h-[75vh] w-auto rounded-lg object-contain" />
+      </div>
+    );
+  }
   return <iframe title="Laboratory report" src={url} className="h-[70vh] w-full rounded-xl border" />;
 }
 

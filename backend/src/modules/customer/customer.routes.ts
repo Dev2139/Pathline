@@ -1585,6 +1585,37 @@ customerRouter.get('/reports/:id/download', async (req, res, next) => {
     } else {
       buf = decryptDocumentBuffer(rawPayload);
     }
+    // Verify real MIME type from magic bytes so images/PDFs never download with wrong Content-Type
+    if (buf.length >= 4) {
+      if (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46) {
+        contentType = 'application/pdf';
+      } else if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+        contentType = 'image/png';
+      } else if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+        contentType = 'image/jpeg';
+      } else if (
+        buf.length >= 12 &&
+        buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buf.subarray(8, 12).toString('ascii') === 'WEBP'
+      ) {
+        contentType = 'image/webp';
+      }
+    }
+
+    const extByType: Record<string, string> = {
+      'application/pdf': '.pdf',
+      'image/png': '.png',
+      'image/jpeg': '.jpg',
+      'image/webp': '.webp',
+      'text/plain': '.txt',
+    };
+    const baseMime = contentType.split(';')[0]?.trim().toLowerCase() ?? '';
+    const properExt = extByType[baseMime] ?? '.pdf';
+    const rawName = (report.originalFileName || `${report.reportNumber}${properExt}`).replace(/"/g, '');
+    const safeName = rawName.toLowerCase().endsWith(properExt)
+      ? rawName
+      : `${rawName.replace(/\.[^.]+$/, '')}${properExt}`;
+
     await recordAuditLog(req, {
       action: 'CUSTOMER_DOWNLOAD_REPORT',
       resourceType: 'MedicalReport',
@@ -1593,10 +1624,7 @@ customerRouter.get('/reports/:id/download', async (req, res, next) => {
     });
 
     res.setHeader('Content-Type', contentType);
-    res.setHeader(
-      'Content-Disposition',
-      `inline; filename="${(report.originalFileName || `${report.reportNumber}.pdf`).replace(/"/g, '')}"`,
-    );
+    res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(buf);
