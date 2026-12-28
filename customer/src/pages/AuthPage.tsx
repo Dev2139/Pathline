@@ -1,6 +1,6 @@
 import {SiteStrip} from '../features/admin/Published';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, Phone, ShieldCheck, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { UnifiedLoginForm } from '@pathline/shared-ui';
@@ -16,15 +16,21 @@ type AuthMode = 'login' | 'register' | 'forgot-password' | 'reset-password' | 'a
 
 export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const storedUser = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
 
-  const rawRedirect = searchParams.get('redirect');
-  const safeRedirect = validateSafeRedirectPath(rawRedirect, '/');
-  const redirectQuery = rawRedirect ? `?redirect=${encodeURIComponent(safeRedirect)}` : '';
+  const stateFrom = (location.state as { from?: string } | null)?.from;
+  const rawRedirect = searchParams.get('redirect') || stateFrom || null;
+  const safeRedirectCandidate = validateSafeRedirectPath(rawRedirect, '/');
+  const isAuthPagePath = (p: string) =>
+    /^\/(?:login|register|forgot-password|reset-password)(?:[/?#]|$)/.test(p);
+  const safeRedirect = isAuthPagePath(safeRedirectCandidate) ? '/' : safeRedirectCandidate;
+  const redirectQuery =
+    rawRedirect && safeRedirect !== '/' ? `?redirect=${encodeURIComponent(safeRedirect)}` : '';
 
   const pkceRedirectUri = searchParams.get('redirect_uri');
   const pkceChallenge = searchParams.get('code_challenge');
@@ -140,7 +146,7 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
 
     if (user.portalScope === 'customer') {
       toast.success('Signed in securely.');
-      navigate(rawRedirect && !rawRedirect.startsWith('/account') ? safeRedirect : '/', { replace: true });
+      navigate(safeRedirect, { replace: true });
       return;
     }
 

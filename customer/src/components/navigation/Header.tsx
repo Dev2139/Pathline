@@ -331,7 +331,15 @@ export const Header: React.FC = () => {
           ) : (
             <YellowButton
               variant="secondary"
-              onClick={() => navigate('/login')}
+              onClick={() => {
+                const current = `${route.pathname}${route.search}`;
+                const target =
+                  /^\/(?:login|register|forgot-password|reset-password)(?:[/?#]|$)/.test(current) ||
+                  current === '/'
+                    ? '/login'
+                    : `/login?redirect=${encodeURIComponent(current)}`;
+                navigate(target);
+              }}
               className="h-10 shrink-0 whitespace-nowrap px-3 text-xs sm:px-4 sm:text-sm"
             >
               <span className="sm:hidden">Login</span>
@@ -696,7 +704,13 @@ export const Header: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  navigate('/login');
+                  const current = `${route.pathname}${route.search}`;
+                  const target =
+                    /^\/(?:login|register|forgot-password|reset-password)(?:[/?#]|$)/.test(current) ||
+                    current === '/'
+                      ? '/login'
+                      : `/login?redirect=${encodeURIComponent(current)}`;
+                  navigate(target);
                 }}
                 className="h-12 w-full rounded-xl bg-[#FDEC00] text-sm font-bold text-[#101828] shadow-sm"
               >

@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Clock,
   Droplets,
+  Edit3,
   FlaskConical,
   Search,
   TestTubes,
@@ -27,6 +28,18 @@ interface CheckoutCatalogCardProps {
   evalItem?: EvaluatedCartItem;
   patients: CheckoutPatientOption[];
   onTogglePatient: (patientId: string) => void;
+  onEditPatient?: (patient: CheckoutPatientOption) => void;
+}
+
+function computeAgeLabel(dateOfBirth?: string): string | null {
+  if (!dateOfBirth) return null;
+  const dt = new Date(dateOfBirth);
+  if (Number.isNaN(dt.getTime())) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - dt.getUTCFullYear();
+  const mDiff = now.getUTCMonth() - dt.getUTCMonth();
+  if (mDiff < 0 || (mDiff === 0 && now.getUTCDate() < dt.getUTCDate())) age -= 1;
+  return age >= 0 && age <= 130 ? `${age} yrs` : null;
 }
 
 function getInitials(name: string): string {
@@ -43,6 +56,7 @@ export const CheckoutCatalogCard: React.FC<CheckoutCatalogCardProps> = ({
   evalItem,
   patients,
   onTogglePatient,
+  onEditPatient,
 }) => {
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState('');
@@ -231,34 +245,54 @@ export const CheckoutCatalogCard: React.FC<CheckoutCatalogCardProps> = ({
         <div className="grid gap-2 sm:grid-cols-2">
           {patients.map((pat) => {
             const selected = item.assignedPatientIds.includes(pat._id);
+            const ageLabel = computeAgeLabel(pat.dateOfBirth);
             return (
-              <button
+              <div
                 key={pat._id}
-                type="button"
-                onClick={() => onTogglePatient(pat._id)}
-                className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition ${
+                className={`flex items-center gap-2 rounded-xl border p-2.5 text-left transition ${
                   selected
                     ? 'border-[#047857] bg-[#ECFDF5] ring-1 ring-[#047857]/20'
                     : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'
                 }`}
               >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
-                    selected
-                      ? 'bg-[#047857] text-white'
-                      : 'bg-[#F1F5F9] text-[#334155]'
-                  }`}
+                <button
+                  type="button"
+                  onClick={() => onTogglePatient(pat._id)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                 >
-                  {selected ? <Check className="h-4 w-4" /> : getInitials(pat.fullName)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold text-[#0F172A]">{pat.fullName}</p>
-                  <p className="text-[10px] text-[#64748B]">
-                    {pat.relationship}
-                    {pat.gender ? ` • ${pat.gender}` : ''}
-                  </p>
-                </div>
-              </button>
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
+                      selected
+                        ? 'bg-[#047857] text-white'
+                        : 'bg-[#F1F5F9] text-[#334155]'
+                    }`}
+                  >
+                    {selected ? <Check className="h-4 w-4" /> : getInitials(pat.fullName)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-[#0F172A]">{pat.fullName}</p>
+                    <p className="text-[10px] text-[#64748B]">
+                      {pat.relationship}
+                      {pat.gender ? ` • ${pat.gender}` : ''}
+                      {ageLabel ? ` • ${ageLabel}` : ''}
+                    </p>
+                  </div>
+                </button>
+                {onEditPatient ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEditPatient(pat);
+                    }}
+                    title={`Edit ${pat.fullName}`}
+                    aria-label={`Edit ${pat.fullName}`}
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] transition hover:border-[#047857] hover:text-[#047857]"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
             );
           })}
         </div>

@@ -61,24 +61,24 @@ export const CheckoutOrderSummary: React.FC<CheckoutOrderSummaryProps> = ({
   return (
     <div className="rounded-2xl border border-[#E2E8F0] bg-white shadow-sm overflow-hidden">
       {/* Header */}
-      <div className="border-b border-[#E2E8F0] bg-gradient-to-r from-[#0F172A] to-[#1E293B] px-5 py-4 text-white">
+      <div className="border-b border-[#E2E8F0] bg-gradient-to-r from-[#0F172A] to-[#1E293B] px-4 py-3 text-white">
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#FDE047]">
               Order Summary
             </p>
-            <h3 className="mt-0.5 text-base font-extrabold">
+            <h3 className="mt-0.5 text-sm font-extrabold text-white">
               {items.length} {items.length === 1 ? 'Diagnostic Item' : 'Diagnostic Items'}
             </h3>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white">
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-semibold text-white">
             <Users className="h-3 w-3 text-[#FDE047]" />
             {summary?.totalPatients ??
               items.reduce((sum, i) => sum + i.memberCount, 0)}{' '}
             Patient(s)
           </span>
         </div>
-        <div className="mt-2 flex flex-wrap gap-2 text-[10px] text-slate-300">
+        <div className="mt-1.5 flex flex-wrap gap-2 text-[10px] text-slate-200">
           {packageCount > 0 ? <span>{packageCount} Health Package(s)</span> : null}
           {packageCount > 0 && testCount > 0 ? <span>•</span> : null}
           {testCount > 0 ? <span>{testCount} Individual Test(s)</span> : null}

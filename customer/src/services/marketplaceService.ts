@@ -1376,6 +1376,30 @@ export const marketplaceService = {
     return customerApiClient.post('/customer/patients', payload);
   },
 
+  async updatePatient(
+    id: string,
+    payload: {
+      fullName?: string;
+      relationship?:
+        | 'Self'
+        | 'Spouse'
+        | 'Father'
+        | 'Mother'
+        | 'Son'
+        | 'Daughter'
+        | 'Brother'
+        | 'Sister'
+        | 'Grandfather'
+        | 'Grandmother'
+        | 'Other';
+      dateOfBirth?: string;
+      gender?: 'Male' | 'Female' | 'Other';
+      phone?: string;
+    },
+  ) {
+    return customerApiClient.patch(`/customer/patients/${encodeURIComponent(id)}`, payload);
+  },
+
   async createAddress(payload: {
     label: 'Home' | 'Office' | 'Other';
     houseNumber: string;

@@ -8,9 +8,8 @@ export interface CheckoutProgressStepperProps {
 }
 
 const STEP_META = [
-  { label: 'Patients & Tests', short: 'Patients', icon: Users },
-  { label: 'Address & Slot', short: 'Address', icon: Calendar },
-  { label: 'Review & Payment', short: 'Payment', icon: CreditCard },
+  { label: 'Details & Slot', short: 'Details', icon: Calendar },
+  { label: 'Review & Pay', short: 'Payment', icon: CreditCard },
   { label: 'Confirmation', short: 'Done', icon: CheckCircle2 },
 ] as const;
 
@@ -19,12 +18,12 @@ export const CheckoutProgressStepper: React.FC<CheckoutProgressStepperProps> = (
   confirmed = false,
   onStepClick,
 }) => {
-  const activeIndex = confirmed ? 3 : currentStep;
+  const activeIndex = confirmed ? 2 : currentStep;
 
   return (
     <nav aria-label="Checkout progress" className="w-full">
       {/* Desktop / Tablet horizontal connected stepper */}
-      <ol className="hidden sm:grid sm:grid-cols-4 gap-0 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3.5 shadow-sm">
+      <ol className="hidden sm:grid sm:grid-cols-3 gap-0 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2.5 shadow-sm">
         {STEP_META.map((item, idx) => {
           const Icon = item.icon;
           const isCompleted = idx < activeIndex || confirmed;
@@ -73,7 +72,7 @@ export const CheckoutProgressStepper: React.FC<CheckoutProgressStepperProps> = (
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#047857]">
-              Step {activeIndex + 1} of 4
+              Step {activeIndex + 1} of 3
             </p>
             <p className="text-sm font-extrabold text-[#0F172A]">
               {STEP_META[activeIndex]?.label}

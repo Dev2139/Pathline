@@ -145,6 +145,10 @@ export const CheckoutPage: React.FC = () => {
     bookings: Array<{ _id: string; bookingNumber: string; patientName: string; laboratoryName: string }>;
   } | null>(null);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [step, confirmedResult]);
+
   const dateOptions = useMemo(() => getNextDatesIst(7), []);
 
   const { data: cashfreeConfig } = useQuery({
@@ -223,11 +227,62 @@ export const CheckoutPage: React.FC = () => {
   const [newPatient, setNewPatient] = useState({
     fullName: '',
     relationship: 'Spouse' as (typeof RELATIONSHIPS)[number],
+    age: '',
     dateOfBirth: '1990-01-01',
-    gender: 'Other' as 'Male' | 'Female' | 'Other',
+    gender: 'Male' as 'Male' | 'Female' | 'Other',
     phone: '',
     consentConfirmed: true,
   });
+  const [editingPatient, setEditingPatient] = useState<{
+    _id: string;
+    fullName: string;
+    relationship: string;
+    age: string;
+    dateOfBirth: string;
+    gender: 'Male' | 'Female' | 'Other';
+  } | null>(null);
+  const [savingEditPatient, setSavingEditPatient] = useState(false);
+
+  const dobFromAge = (ageStr: string): string => {
+    const ageNum = Number(ageStr);
+    if (!Number.isFinite(ageNum) || ageNum < 0 || ageNum > 130) return '1990-01-01';
+    const year = new Date().getUTCFullYear() - Math.round(ageNum);
+    return `${year}-01-01`;
+  };
+
+  const ageFromDob = (dob?: string): string => {
+    if (!dob) return '';
+    const dt = new Date(dob);
+    if (Number.isNaN(dt.getTime())) return '';
+    const now = new Date();
+    let age = now.getUTCFullYear() - dt.getUTCFullYear();
+    const mDiff = now.getUTCMonth() - dt.getUTCMonth();
+    if (mDiff < 0 || (mDiff === 0 && now.getUTCDate() < dt.getUTCDate())) age -= 1;
+    return age >= 0 && age <= 130 ? String(age) : '';
+  };
+
+  const handleSaveEditPatient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPatient) return;
+    setSavingEditPatient(true);
+    try {
+      const dob = editingPatient.age.trim()
+        ? dobFromAge(editingPatient.age.trim())
+        : editingPatient.dateOfBirth;
+      await marketplaceService.updatePatient(editingPatient._id, {
+        fullName: editingPatient.fullName.trim(),
+        gender: editingPatient.gender,
+        dateOfBirth: dob,
+      });
+      await refetchPatients();
+      setEditingPatient(null);
+      toast.success('Patient details updated.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to update patient details');
+    } finally {
+      setSavingEditPatient(false);
+    }
+  };
 
   const [showAddAddress, setShowAddAddress] = useState(false);
   const [newAddress, setNewAddress] = useState({
@@ -418,7 +473,7 @@ export const CheckoutPage: React.FC = () => {
       const created = await marketplaceService.createBookingPatient({
         fullName: newPatient.fullName.trim(),
         relationship: newPatient.relationship,
-        dateOfBirth: newPatient.dateOfBirth,
+        dateOfBirth: newPatient.age.trim() ? dobFromAge(newPatient.age.trim()) : newPatient.dateOfBirth,
         gender: newPatient.gender,
         phone: newPatient.phone.trim() || undefined,
         consentConfirmed: true,
@@ -428,8 +483,9 @@ export const CheckoutPage: React.FC = () => {
       setNewPatient({
         fullName: '',
         relationship: 'Spouse',
+        age: '',
         dateOfBirth: '1990-01-01',
-        gender: 'Other',
+        gender: 'Male',
         phone: '',
         consentConfirmed: true,
       });
@@ -770,7 +826,9 @@ export const CheckoutPage: React.FC = () => {
               </p>
               <button
                 type="button"
-                onClick={() => navigate('/login', { state: { from: '/checkout' } })}
+                onClick={() =>
+                  navigate('/login?redirect=%2Fcheckout', { state: { from: '/checkout' } })
+                }
                 className="mt-5 rounded-xl bg-[#047857] px-6 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#065F46]"
               >
                 Sign in with OTP or Password
@@ -806,31 +864,115 @@ export const CheckoutPage: React.FC = () => {
                     </div>
                   ) : null}
 
-                  {/* STEP 1 — PATIENTS & TESTS */}
+                  {/* STEP 1 — PATIENTS, CONTACT, ADDRESS & SLOT */}
                   {step === 0 ? (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 shadow-sm">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2.5 shadow-sm">
                         <div>
                           <h2 className="text-sm font-extrabold text-[#0F172A]">
                             Selected Tests &amp; Patient Assignments
                           </h2>
                           <p className="text-[11px] text-[#64748B]">
-                            Expand any item to inspect included tests and clinical parameters.
+                            Click a patient to assign or use the edit icon to update age &amp; details.
                           </p>
                         </div>
                         <button
                           type="button"
-                          onClick={() => setShowAddPatient((v) => !v)}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#047857] bg-[#ECFDF5] px-3 py-2 text-xs font-bold text-[#047857] hover:bg-[#D1FAE5]"
+                          onClick={() => {
+                            setEditingPatient(null);
+                            setShowAddPatient((v) => !v);
+                          }}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#047857] bg-[#ECFDF5] px-3 py-1.5 text-xs font-bold text-[#047857] hover:bg-[#D1FAE5]"
                         >
                           <UserPlus className="h-3.5 w-3.5" /> Add Family Member
                         </button>
                       </div>
 
+                      {editingPatient ? (
+                        <form
+                          onSubmit={handleSaveEditPatient}
+                          className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF]/70 p-3.5 space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-extrabold text-[#1E3A8A]">
+                              Edit Patient Details
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setEditingPatient(null)}
+                              className="text-[#475569] hover:text-[#0F172A]"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                          <div className="grid gap-2 sm:grid-cols-3">
+                            <input
+                              required
+                              placeholder="Full Name"
+                              value={editingPatient.fullName}
+                              onChange={(e) =>
+                                setEditingPatient((p) =>
+                                  p ? { ...p, fullName: e.target.value } : p,
+                                )
+                              }
+                              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              max={130}
+                              required
+                              placeholder="Age (years)"
+                              value={editingPatient.age}
+                              onChange={(e) =>
+                                setEditingPatient((p) =>
+                                  p ? { ...p, age: e.target.value } : p,
+                                )
+                              }
+                              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            />
+                            <select
+                              value={editingPatient.gender}
+                              onChange={(e) =>
+                                setEditingPatient((p) =>
+                                  p
+                                    ? {
+                                        ...p,
+                                        gender: e.target.value as 'Male' | 'Female' | 'Other',
+                                      }
+                                    : p,
+                                )
+                              }
+                              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            >
+                              <option value="Male">Male</option>
+                              <option value="Female">Female</option>
+                              <option value="Other">Other</option>
+                            </select>
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingPatient(null)}
+                              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#475569]"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={savingEditPatient}
+                              className="rounded-xl bg-[#047857] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#065F46] disabled:opacity-60"
+                            >
+                              {savingEditPatient ? 'Saving...' : 'Update Patient'}
+                            </button>
+                          </div>
+                        </form>
+                      ) : null}
+
                       {showAddPatient ? (
                         <form
                           onSubmit={handleCreatePatient}
-                          className="rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5]/60 p-4 space-y-3"
+                          className="rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5]/60 p-3.5 space-y-2.5"
                         >
                           <div className="flex items-center justify-between">
                             <p className="text-xs font-extrabold text-[#065F46]">
@@ -844,13 +986,25 @@ export const CheckoutPage: React.FC = () => {
                               <X className="h-4 w-4" />
                             </button>
                           </div>
-                          <div className="grid gap-2.5 sm:grid-cols-2">
+                          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                             <input
                               required
                               placeholder="Full Name"
                               value={newPatient.fullName}
                               onChange={(e) =>
                                 setNewPatient((p) => ({ ...p, fullName: e.target.value }))
+                              }
+                              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              max={130}
+                              required
+                              placeholder="Age (years)"
+                              value={newPatient.age}
+                              onChange={(e) =>
+                                setNewPatient((p) => ({ ...p, age: e.target.value }))
                               }
                               className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
                             />
@@ -870,15 +1024,6 @@ export const CheckoutPage: React.FC = () => {
                                 </option>
                               ))}
                             </select>
-                            <input
-                              type="date"
-                              required
-                              value={newPatient.dateOfBirth}
-                              onChange={(e) =>
-                                setNewPatient((p) => ({ ...p, dateOfBirth: e.target.value }))
-                              }
-                              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
-                            />
                             <select
                               value={newPatient.gender}
                               onChange={(e) =>
@@ -920,6 +1065,20 @@ export const CheckoutPage: React.FC = () => {
                             item={item}
                             evalItem={evalItem}
                             patients={patients}
+                            onEditPatient={(pat) => {
+                              setShowAddPatient(false);
+                              setEditingPatient({
+                                _id: pat._id,
+                                fullName: pat.fullName,
+                                relationship: pat.relationship,
+                                age: ageFromDob(pat.dateOfBirth),
+                                dateOfBirth: pat.dateOfBirth || '1990-01-01',
+                                gender:
+                                  pat.gender === 'Female' || pat.gender === 'Other'
+                                    ? pat.gender
+                                    : 'Male',
+                              });
+                            }}
                             onTogglePatient={(patientId) => {
                               const selected = item.assignedPatientIds.includes(patientId);
                               let nextIds = selected
@@ -934,20 +1093,6 @@ export const CheckoutPage: React.FC = () => {
                         );
                       })}
 
-                      <div className="hidden lg:flex justify-end pt-1">
-                        <YellowButton
-                          disabled={!allPatientsAssigned}
-                          onClick={() => setStep(1)}
-                        >
-                          Continue to Address &amp; Slot <ChevronRight className="h-4 w-4" />
-                        </YellowButton>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* STEP 2 — ADDRESS & COLLECTION SLOT */}
-                  {step === 1 ? (
-                    <div className="space-y-4">
                       {headerPinMismatch && selectedLocation && activeAddress ? (
                         <div className="flex flex-col gap-2.5 rounded-2xl border border-[#FCD34D] bg-[#FFFBEB] p-4 text-xs text-[#92400E] sm:flex-row sm:items-center sm:justify-between">
                           <div className="flex items-start gap-2">
@@ -1067,51 +1212,6 @@ export const CheckoutPage: React.FC = () => {
                               placeholder="name@example.com"
                               className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
                             />
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
-                              Gender
-                            </label>
-                            <select
-                              value={collectionContact.gender}
-                              onChange={(e) => {
-                                setContactEdited(true);
-                                setCollectionContact((c) => ({
-                                  ...c,
-                                  gender: e.target.value as typeof collectionContact.gender,
-                                }));
-                              }}
-                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
-                            >
-                              <option value="Prefer not to disclose">Prefer not to disclose</option>
-                              <option value="Male">Male</option>
-                              <option value="Female">Female</option>
-                              <option value="Other">Other</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
-                              Relationship to Patient
-                            </label>
-                            <select
-                              value={collectionContact.relationshipToPatient}
-                              onChange={(e) => {
-                                setContactEdited(true);
-                                setCollectionContact((c) => ({
-                                  ...c,
-                                  relationshipToPatient: e.target
-                                    .value as typeof collectionContact.relationshipToPatient,
-                                }));
-                              }}
-                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
-                            >
-                              <option value="Self">Self</option>
-                              <option value="Spouse">Spouse</option>
-                              <option value="Parent">Parent</option>
-                              <option value="Child">Child</option>
-                              <option value="Guardian">Guardian</option>
-                              <option value="Other">Other</option>
-                            </select>
                           </div>
                         </div>
                       </section>
@@ -1284,17 +1384,10 @@ export const CheckoutPage: React.FC = () => {
                         )}
                       </section>
 
-                      <div className="hidden lg:flex justify-between pt-1">
-                        <button
-                          type="button"
-                          onClick={() => setStep(0)}
-                          className="rounded-xl border border-[#CBD5E1] bg-white px-5 py-2.5 text-xs font-bold text-[#334155]"
-                        >
-                          Back
-                        </button>
+                      <div className="hidden lg:flex justify-end pt-1">
                         <YellowButton
-                          disabled={!activeAddress || !selectedSlotId}
-                          onClick={() => setStep(2)}
+                          disabled={!allPatientsAssigned || !activeAddress || !selectedSlotId}
+                          onClick={() => setStep(1)}
                         >
                           Continue to Review &amp; Payment <ChevronRight className="h-4 w-4" />
                         </YellowButton>
@@ -1302,8 +1395,8 @@ export const CheckoutPage: React.FC = () => {
                     </div>
                   ) : null}
 
-                  {/* STEP 3 — REVIEW & PAYMENT */}
-                  {step === 2 ? (
+                  {/* STEP 2 — REVIEW & PAYMENT */}
+                  {step === 1 ? (
                     <div className="space-y-4">
                       {/* Compact Review Cards */}
                       <div className="grid gap-3 sm:grid-cols-3">
@@ -1314,7 +1407,7 @@ export const CheckoutPage: React.FC = () => {
                             </p>
                             <button
                               type="button"
-                              onClick={() => setStep(1)}
+                              onClick={() => setStep(0)}
                               className="inline-flex items-center gap-1 text-[11px] font-bold text-[#047857] hover:underline"
                             >
                               <Edit3 className="h-3 w-3" /> Edit
@@ -1326,9 +1419,11 @@ export const CheckoutPage: React.FC = () => {
                           <p className="text-xs text-[#475569]">
                             {collectionContact.mobileNumber || 'No phone'}
                           </p>
-                          <p className="text-[10px] text-[#64748B]">
-                            {collectionContact.relationshipToPatient}
-                          </p>
+                          {collectionContact.email ? (
+                            <p className="truncate text-[10px] text-[#64748B]">
+                              {collectionContact.email}
+                            </p>
+                          ) : null}
                         </div>
 
                         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
@@ -1338,7 +1433,7 @@ export const CheckoutPage: React.FC = () => {
                             </p>
                             <button
                               type="button"
-                              onClick={() => setStep(1)}
+                              onClick={() => setStep(0)}
                               className="inline-flex items-center gap-1 text-[11px] font-bold text-[#047857] hover:underline"
                             >
                               <Edit3 className="h-3 w-3" /> Edit
@@ -1360,7 +1455,7 @@ export const CheckoutPage: React.FC = () => {
                             </p>
                             <button
                               type="button"
-                              onClick={() => setStep(1)}
+                              onClick={() => setStep(0)}
                               className="inline-flex items-center gap-1 text-[11px] font-bold text-[#047857] hover:underline"
                             >
                               <Edit3 className="h-3 w-3" /> Edit
@@ -1445,7 +1540,7 @@ export const CheckoutPage: React.FC = () => {
                         <div className="hidden lg:flex justify-between pt-1">
                           <button
                             type="button"
-                            onClick={() => setStep(1)}
+                            onClick={() => setStep(0)}
                             className="rounded-xl border border-[#CBD5E1] bg-white px-5 py-2.5 text-xs font-bold text-[#334155]"
                           >
                             Back
@@ -1664,32 +1759,27 @@ export const CheckoutPage: React.FC = () => {
                   <YellowButton
                     disabled={
                       step === 0
-                        ? !allPatientsAssigned
-                        : step === 1
-                          ? !activeAddress || !selectedSlotId
-                          : !consentAccepted ||
-                            submittingOrder ||
-                            cashfreeProcessing ||
-                            (paymentMethod === 'ONLINE' && !cashfreeAvailable)
+                        ? !allPatientsAssigned || !activeAddress || !selectedSlotId
+                        : !consentAccepted ||
+                          submittingOrder ||
+                          cashfreeProcessing ||
+                          (paymentMethod === 'ONLINE' && !cashfreeAvailable)
                     }
                     onClick={() => {
                       if (step === 0) setStep(1);
-                      else if (step === 1) setStep(2);
                       else if (paymentMethod === 'ONLINE') void handleCashfreePayment();
                       else void handlePlaceOrder();
                     }}
                   >
                     {step === 0
-                      ? 'Address & Slot'
-                      : step === 1
-                        ? 'Review & Pay'
-                        : cashfreeProcessing
-                          ? 'Opening...'
-                          : submittingOrder
-                            ? 'Confirming...'
-                            : paymentMethod === 'ONLINE'
-                              ? `Pay ${formatInr(totalPayablePaise)}`
-                              : 'Confirm Booking'}
+                      ? 'Review & Pay'
+                      : cashfreeProcessing
+                        ? 'Opening...'
+                        : submittingOrder
+                          ? 'Confirming...'
+                          : paymentMethod === 'ONLINE'
+                            ? `Pay ${formatInr(totalPayablePaise)}`
+                            : 'Confirm Booking'}
                   </YellowButton>
                 </div>
               </div>
