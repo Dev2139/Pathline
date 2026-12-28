@@ -1104,32 +1104,26 @@ export const CheckoutPage: React.FC = () => {
                         </div>
                       ) : null}
 
-                      {/* Group A: Editable Collection Contact Details */}
-                      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <h2 className="text-base font-extrabold text-[#0F172A]">
-                              Collection Contact Details
-                            </h2>
-                            <p className="text-[11px] text-[#64748B]">
-                              Person coordinating sample collection at the address. Editing here
-                              will not change your account profile or patient records.
-                            </p>
-                          </div>
+                      {/* Group A: Compact Collection Contact Details */}
+                      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-sm">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                          <h2 className="text-sm font-extrabold text-[#0F172A]">
+                            Collection Contact Details
+                          </h2>
                           {customerProfile ? (
                             <button
                               type="button"
                               onClick={applyProfileToContact}
-                              className="rounded-xl border border-[#047857] bg-[#ECFDF5] px-3 py-1.5 text-[11px] font-bold text-[#047857] hover:bg-[#D1FAE5]"
+                              className="rounded-lg border border-[#047857] bg-[#ECFDF5] px-2.5 py-1 text-[10px] font-bold text-[#047857] hover:bg-[#D1FAE5]"
                             >
-                              Use my profile details
+                              Use profile details
                             </button>
                           ) : null}
                         </div>
 
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                           <div>
-                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
+                            <label className="mb-0.5 block text-[10px] font-bold text-[#334155]">
                               Full Name *
                             </label>
                             <input
@@ -1139,13 +1133,13 @@ export const CheckoutPage: React.FC = () => {
                                 setContactEdited(true);
                                 setCollectionContact((c) => ({ ...c, fullName: e.target.value }));
                               }}
-                              placeholder="Contact person name"
-                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                              placeholder="Contact name"
+                              className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs focus:border-[#047857] focus:outline-none"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
-                              Primary Mobile Number *
+                            <label className="mb-0.5 block text-[10px] font-bold text-[#334155]">
+                              Mobile Number *
                             </label>
                             <input
                               required
@@ -1158,13 +1152,13 @@ export const CheckoutPage: React.FC = () => {
                                   mobileNumber: e.target.value,
                                 }));
                               }}
-                              placeholder="10-digit mobile number"
-                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                              placeholder="10-digit mobile"
+                              className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs focus:border-[#047857] focus:outline-none"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
-                              Alternate Mobile (Optional)
+                            <label className="mb-0.5 block text-[10px] font-bold text-[#334155]">
+                              Alt. Mobile (Opt.)
                             </label>
                             <input
                               inputMode="tel"
@@ -1176,13 +1170,13 @@ export const CheckoutPage: React.FC = () => {
                                   alternateMobileNumber: e.target.value,
                                 }));
                               }}
-                              placeholder="Backup contact number"
-                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                              placeholder="Backup number"
+                              className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs focus:border-[#047857] focus:outline-none"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-[11px] font-bold text-[#334155]">
-                              Email Address (Optional)
+                            <label className="mb-0.5 block text-[10px] font-bold text-[#334155]">
+                              Email (Opt.)
                             </label>
                             <input
                               type="email"
@@ -1192,24 +1186,24 @@ export const CheckoutPage: React.FC = () => {
                                 setCollectionContact((c) => ({ ...c, email: e.target.value }));
                               }}
                               placeholder="name@example.com"
-                              className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs focus:border-[#047857] focus:outline-none"
+                              className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs focus:border-[#047857] focus:outline-none"
                             />
                           </div>
                         </div>
                       </section>
 
-                      {/* Group B: Saved Addresses */}
-                      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
-                        <div className="mb-3 flex items-center justify-between gap-2">
-                          <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0F172A]">
-                            <MapPin className="h-4 w-4 text-[#047857]" /> Collection Address
+                      {/* Group B: Compact Saved Addresses */}
+                      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-sm">
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#0F172A]">
+                            <MapPin className="h-3.5 w-3.5 text-[#047857]" /> Collection Address
                           </h2>
-                          <span className="text-[11px] font-semibold text-[#64748B]">
+                          <span className="text-[10px] font-semibold text-[#64748B]">
                             Verified against header PIN
                           </span>
                         </div>
 
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                           {addresses.map((addr) => {
                             const selected = activeAddress?._id === addr._id;
                             return (
@@ -1217,31 +1211,31 @@ export const CheckoutPage: React.FC = () => {
                                 key={addr._id}
                                 type="button"
                                 onClick={() => handleSelectAddressWithCheck(addr)}
-                                className={`relative rounded-xl border p-4 text-left text-xs transition ${
+                                className={`relative rounded-xl border p-2.5 text-left text-[11px] leading-snug transition ${
                                   selected
                                     ? 'border-[#047857] bg-[#ECFDF5]/60 ring-1 ring-[#047857]/25'
                                     : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-bold uppercase text-[#334155]">
+                                  <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#334155]">
                                     {addr.label}
                                   </span>
                                   {selected ? (
-                                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#047857] text-white">
-                                      <Check className="h-3 w-3" strokeWidth={3} />
+                                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#047857] text-white">
+                                      <Check className="h-2.5 w-2.5" strokeWidth={3} />
                                     </span>
                                   ) : null}
                                 </div>
-                                <p className="mt-2 font-bold text-[#0F172A]">
+                                <p className="mt-1 truncate font-bold text-[#0F172A]">
                                   {addr.houseNumber}
                                   {addr.buildingName ? `, ${addr.buildingName}` : ''}
                                 </p>
-                                <p className="mt-0.5 text-[#475569]">
+                                <p className="truncate text-[#475569]">
                                   {addr.street}, {addr.area}
                                 </p>
-                                <p className="mt-0.5 font-semibold text-[#0F172A]">
-                                  {addr.city}, {addr.state} — {addr.pincode}
+                                <p className="truncate font-semibold text-[#0F172A]">
+                                  {addr.city} — {addr.pincode}
                                 </p>
                               </button>
                             );
@@ -1250,31 +1244,31 @@ export const CheckoutPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setShowAddAddress(true)}
-                            className="flex min-h-[112px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs font-bold text-[#047857] transition hover:border-[#047857] hover:bg-[#ECFDF5]/50"
+                            className="flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-2.5 text-xs font-bold text-[#047857] transition hover:border-[#047857] hover:bg-[#ECFDF5]/50"
                           >
-                            <Plus className="h-5 w-5" />
+                            <Plus className="h-4 w-4" />
                             Add New Address
                           </button>
                         </div>
                       </section>
 
-                      {/* Date & Time Slots */}
-                      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm space-y-4">
+                      {/* Compact Date & Time Slots */}
+                      <section className="space-y-2.5 rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-sm">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0F172A]">
-                            <Calendar className="h-4 w-4 text-[#047857]" /> Date &amp; Collection Slot
+                          <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#0F172A]">
+                            <Calendar className="h-3.5 w-3.5 text-[#047857]" /> Date &amp; Collection Slot
                           </h2>
                           <input
                             type="date"
                             min={todayInIndia()}
                             value={selectedDate}
                             onChange={(e) => setSelectedDate(e.target.value)}
-                            className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F172A] focus:border-[#047857] focus:outline-none"
+                            className="h-8 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 text-[11px] font-semibold text-[#0F172A] focus:border-[#047857] focus:outline-none"
                           />
                         </div>
 
                         {/* Horizontal Date Strip */}
-                        <div className="flex gap-2 overflow-x-auto pb-1">
+                        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
                           {dateOptions.map((d) => {
                             const active = selectedDate === d.iso;
                             return (
@@ -1282,44 +1276,41 @@ export const CheckoutPage: React.FC = () => {
                                 key={d.iso}
                                 type="button"
                                 onClick={() => setSelectedDate(d.iso)}
-                                className={`flex min-w-[78px] shrink-0 flex-col items-center rounded-xl border px-3 py-2.5 text-center transition ${
+                                className={`flex min-w-[58px] flex-1 shrink-0 flex-col items-center rounded-lg border px-2 py-1.5 text-center transition ${
                                   active
                                     ? 'border-[#047857] bg-[#047857] text-white shadow-sm'
                                     : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] hover:border-[#CBD5E1]'
                                 }`}
                               >
                                 <span
-                                  className={`text-[10px] font-bold uppercase ${
+                                  className={`text-[9px] font-bold uppercase ${
                                     active ? 'text-[#FDE047]' : 'text-[#64748B]'
                                   }`}
                                 >
                                   {d.dayName}
                                 </span>
-                                <span className="mt-0.5 text-base font-extrabold">{d.dayNum}</span>
-                                <span className="text-[10px] opacity-80">{d.month}</span>
+                                <span className="text-sm font-extrabold leading-tight">{d.dayNum}</span>
+                                <span className="text-[9px] opacity-80">{d.month}</span>
                               </button>
                             );
                           })}
                         </div>
 
                         {slotsLoading ? (
-                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 animate-pulse">
-                            <div className="h-12 rounded-xl bg-slate-100" />
-                            <div className="h-12 rounded-xl bg-slate-100" />
-                            <div className="h-12 rounded-xl bg-slate-100" />
+                          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 animate-pulse">
+                            <div className="h-9 rounded-lg bg-slate-100" />
+                            <div className="h-9 rounded-lg bg-slate-100" />
+                            <div className="h-9 rounded-lg bg-slate-100" />
                           </div>
                         ) : slots.length === 0 ? (
-                          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-6 text-center text-xs text-[#64748B]">
-                            <Clock className="mx-auto h-5 w-5 text-[#94A3B8]" />
-                            <p className="mt-1.5 font-semibold text-[#334155]">
+                          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#64748B]">
+                            <Clock className="mx-auto h-4 w-4 text-[#94A3B8]" />
+                            <p className="mt-1 font-semibold text-[#334155]">
                               No collection slots available for {selectedDate}
-                            </p>
-                            <p className="mt-0.5">
-                              Try selecting another date or PIN code to see live availability.
                             </p>
                           </div>
                         ) : (
-                          <div className="space-y-4">
+                          <div className="space-y-2">
                             {(
                               [
                                 { key: 'morning', label: 'Morning', icon: Sunrise },
@@ -1331,11 +1322,11 @@ export const CheckoutPage: React.FC = () => {
                               if (periodSlots.length === 0) return null;
                               return (
                                 <div key={key}>
-                                  <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                                    <PeriodIcon className="h-3.5 w-3.5 text-[#D97706]" />
+                                  <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                                    <PeriodIcon className="h-3 w-3 text-[#D97706]" />
                                     {label}
                                   </p>
-                                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                                     {periodSlots.map((slot) => {
                                       const active = selectedSlotId === slot.id;
                                       return (
@@ -1343,18 +1334,20 @@ export const CheckoutPage: React.FC = () => {
                                           key={slot.id}
                                           type="button"
                                           onClick={() => setSelectedSlotId(slot.id)}
-                                          className={`rounded-xl border px-3 py-2.5 text-left transition ${
+                                          className={`rounded-lg border px-2 py-1.5 text-center transition ${
                                             active
                                               ? 'border-[#047857] bg-[#ECFDF5] text-[#047857] ring-1 ring-[#047857]/25'
                                               : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#CBD5E1]'
                                           }`}
                                         >
-                                          <p className="text-xs font-extrabold">
+                                          <p className="whitespace-nowrap text-[11px] font-extrabold">
                                             {slot.startTime} – {slot.endTime}
                                           </p>
-                                          <p className="text-[10px] text-[#64748B]">
-                                            {slot.remaining} left
-                                          </p>
+                                          {typeof slot.remaining === 'number' ? (
+                                            <p className="text-[9px] text-[#64748B]">
+                                              {slot.remaining} left
+                                            </p>
+                                          ) : null}
                                         </button>
                                       );
                                     })}
