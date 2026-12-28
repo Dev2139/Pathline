@@ -6,7 +6,7 @@ import { useLocationStore } from '../../stores/locationStore';
 const SESSION_KEY = 'pathline-mobile-advisor-popup-shown-v1';
 
 /**
- * One-time mobile homepage call-advisor popup (shown 15 seconds after landing on `/`).
+ * One-time mobile homepage call-advisor popup (shown 2 seconds after landing on `/`).
  * Never repeats within the same browser session.
  */
 export const MobileAdvisorPopup: React.FC = () => {
@@ -30,7 +30,7 @@ export const MobileAdvisorPopup: React.FC = () => {
         // Ignore storage errors
       }
       setOpen(true);
-    }, 15_000);
+    }, 2_000);
 
     return () => window.clearTimeout(timer);
   }, []);
@@ -59,20 +59,23 @@ export const MobileAdvisorPopup: React.FC = () => {
 
         <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#15803D]">
           <span className="h-2 w-2 rounded-full bg-[#16A34A]" aria-hidden="true" />
-          Trusted diagnostic care in your city
+          NABL-Standard Home Sample Collection
         </p>
 
-        <h3 className="mt-2.5 font-heading text-lg font-extrabold leading-snug text-[#101828]">
-          Talk to our Health Advisor for attractive discounts on your booking
+        <h3 className="mt-2 font-heading text-lg font-extrabold leading-snug text-[#101828]">
+          Book with our Health Advisor &amp; get exclusive discounts
         </h3>
+        <p className="mt-1.5 text-xs text-[#475469]">
+          Quick test guidance, free home collection options &amp; special family rates.
+        </p>
 
         <a
           href={telHref}
           onClick={() => setOpen(false)}
-          className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] px-5 text-sm font-extrabold text-white shadow-md transition hover:bg-[#EA580C]"
+          className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] px-4 text-sm font-extrabold text-white shadow-md transition hover:bg-[#EA580C]"
         >
-          <Phone className="h-4 w-4 text-white" />
-          <span>Call to Book Now ({phoneLabel})</span>
+          <Phone className="h-4 w-4 shrink-0 text-white" />
+          <span className="whitespace-nowrap">Call Now • {phoneLabel}</span>
         </a>
       </div>
     </div>

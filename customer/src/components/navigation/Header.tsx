@@ -246,7 +246,7 @@ export const Header: React.FC = () => {
               className="hidden shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#CBD5E1] bg-white px-2 py-1 shadow-sm sm:inline-flex"
             >
               <img
-                src="https://res.cloudinary.com/c4dq5vvw/image/upload/v1798445035/WhatsApp_Image_2026-12-28_at_12.48.37_PM.jpg"
+                src="https://res.cloudinary.com/c4dq5vvw/image/upload/v1798474397/WhatsApp_Image_2026-12-28_at_1.52.55_PM.jpg"
                 alt="NABL Accredited"
                 className="h-10 w-auto object-contain md:h-11"
               />
