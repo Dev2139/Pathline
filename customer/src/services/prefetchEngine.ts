@@ -1,14 +1,15 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { marketplaceService } from './marketplaceService';
+import { marketplaceService, customerApiClient } from './marketplaceService';
 import { locationService } from './location.service';
+import { idbClearAll, idbGetAllValid, idbSet } from './idbCache';
 import type { PackageSortOption } from '../types/marketplace';
 
 export const CACHE_POLICIES = {
-  CATEGORIES: { staleTime: 30 * 60_000, gcTime: 60 * 60_000 },
-  CATALOG: { staleTime: 10 * 60_000, gcTime: 30 * 60_000 },
-  LABS: { staleTime: 5 * 60_000, gcTime: 30 * 60_000 },
-  REVIEWS: { staleTime: 15 * 60_000, gcTime: 30 * 60_000 },
-  BOOKINGS: { staleTime: 25_000, gcTime: 5 * 60_000 },
+  CATEGORIES: { staleTime: 60 * 60_000, gcTime: 24 * 60 * 60_000 },
+  CATALOG: { staleTime: 30 * 60_000, gcTime: 24 * 60 * 60_000 },
+  LABS: { staleTime: 10 * 60_000, gcTime: 60 * 60_000 },
+  REVIEWS: { staleTime: 30 * 60_000, gcTime: 24 * 60 * 60_000 },
+  BOOKINGS: { staleTime: 30_000, gcTime: 10 * 60_000 },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -63,9 +64,17 @@ export const canonicalKeys = {
 // Never stores auth tokens, customer profile, reports, bookings, or payments.
 // ---------------------------------------------------------------------------
 const PERSIST_PREFIX = 'pathline_pub_v1:';
-const PERSIST_TTL_MS = 30 * 60_000;
+const PERSIST_TTL_MS = 24 * 60 * 60_000; // 24 hours max persistence
+const CATALOG_VERSION_KEY = 'pathline_catalog_version_v1';
+
+// In-memory mirror so IDB-hydrated records are synchronously readable without blocking
+const memoryMirror = new Map<string, { data: unknown; savedAt: number }>();
 
 export function readPublicCacheEntry<T>(slot: string): { data: T; savedAt: number } | undefined {
+  const mem = memoryMirror.get(slot);
+  if (mem && Date.now() - mem.savedAt <= PERSIST_TTL_MS) {
+    return mem as { data: T; savedAt: number };
+  }
   if (typeof window === 'undefined') return undefined;
   const key = `${PERSIST_PREFIX}${slot}`;
   try {
@@ -78,6 +87,7 @@ export function readPublicCacheEntry<T>(slot: string): { data: T; savedAt: numbe
       window.localStorage.removeItem(key);
       return undefined;
     }
+    memoryMirror.set(slot, parsed);
     return parsed;
   } catch {
     return undefined;
@@ -89,16 +99,87 @@ export function readPublicCache<T>(slot: string): T | undefined {
 }
 
 export function writePublicCache<T>(slot: string, data: T): void {
+  const savedAt = Date.now();
+  memoryMirror.set(slot, { data, savedAt });
   if (typeof window === 'undefined') return;
   const key = `${PERSIST_PREFIX}${slot}`;
   try {
-    const serialized = JSON.stringify({ savedAt: Date.now(), data });
+    const serialized = JSON.stringify({ savedAt, data });
     if (serialized.length < 1_500_000) {
       window.sessionStorage.setItem(key, serialized);
       window.localStorage.setItem(key, serialized);
     }
   } catch {
-    // Ignore storage quota or private-mode errors
+    // Ignore storage quota or private-mode errors — IndexedDB handles large payloads below
+  }
+  // Persist to IndexedDB asynchronously (no 5 MB localStorage ceiling)
+  void idbSet(slot, data, PERSIST_TTL_MS);
+}
+
+/**
+ * Hydrates TanStack Query's in-memory cache from persistent IndexedDB on app startup
+ * so returning visitors and browser refreshes render immediately with zero waiting.
+ */
+export async function hydrateQueryClientFromIdb(queryClient: QueryClient): Promise<number> {
+  const entries = await idbGetAllValid();
+  let hydrated = 0;
+  for (const entry of entries) {
+    memoryMirror.set(entry.key, { data: entry.data, savedAt: entry.savedAt });
+    let queryKey: readonly unknown[] | null = null;
+    if (entry.key === 'categories_ALL') queryKey = canonicalKeys.categories('ALL');
+    else if (entry.key === 'categories_LIFE_STAGE') queryKey = canonicalKeys.categories('LIFE_STAGE');
+    else if (entry.key === 'categories_HEALTH_CONCERN') queryKey = canonicalKeys.categories('HEALTH_CONCERN');
+    else if (entry.key === 'categories_ORGAN') queryKey = canonicalKeys.categories('ORGAN');
+    else if (entry.key === 'disease_categories') queryKey = canonicalKeys.diseaseCategories();
+    else if (entry.key === 'tests_all') queryKey = canonicalKeys.tests();
+    else if (entry.key === 'packages_all') queryKey = canonicalKeys.packages();
+    else if (entry.key.startsWith('packages_city_')) {
+      queryKey = canonicalKeys.packages({ city: entry.key.replace('packages_city_', '') });
+    } else if (entry.key === 'labs_all') queryKey = canonicalKeys.labs();
+    else if (entry.key === 'public_reviews') queryKey = canonicalKeys.reviews();
+
+    if (queryKey && !queryClient.getQueryData(queryKey)) {
+      queryClient.setQueryData(queryKey, entry.data, { updatedAt: entry.savedAt });
+      hydrated += 1;
+    }
+  }
+  return hydrated;
+}
+
+/**
+ * Lightweight version check against GET /api/v1/public/cache-version.
+ * If an Admin/Super Admin updated tests, packages, labs, or content,
+ * clears stale public caches and triggers silent background revalidation.
+ */
+export async function syncCatalogVersion(queryClient: QueryClient): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const res = await customerApiClient.get<{ version: number; updatedAt: string }>(
+      '/public/cache-version',
+    );
+    const serverVersion = String(res.version ?? '');
+    if (!serverVersion) return;
+    const localVersion = window.localStorage.getItem(CATALOG_VERSION_KEY);
+    if (localVersion && localVersion !== serverVersion) {
+      memoryMirror.clear();
+      await idbClearAll();
+      Object.keys(window.localStorage)
+        .filter((k) => k.startsWith(PERSIST_PREFIX))
+        .forEach((k) => window.localStorage.removeItem(k));
+      Object.keys(window.sessionStorage)
+        .filter((k) => k.startsWith(PERSIST_PREFIX))
+        .forEach((k) => window.sessionStorage.removeItem(k));
+      void queryClient.invalidateQueries({ queryKey: ['categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['disease-categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['tests'] });
+      void queryClient.invalidateQueries({ queryKey: ['packages'] });
+      void queryClient.invalidateQueries({ queryKey: ['package-discovery'] });
+      void queryClient.invalidateQueries({ queryKey: ['labs'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-reviews'] });
+    }
+    window.localStorage.setItem(CATALOG_VERSION_KEY, serverVersion);
+  } catch {
+    // Non-blocking: existing valid cached data remains active offline/on error
   }
 }
 

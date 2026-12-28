@@ -8,8 +8,10 @@ import { marketplaceService } from '../../services/marketplaceService';
 import {
   CACHE_POLICIES,
   canonicalKeys,
+  hydrateQueryClientFromIdb,
   resetPrefetchEngineState,
   startBackgroundPrefetch,
+  syncCatalogVersion,
   writePublicCache,
 } from '../../services/prefetchEngine';
 
@@ -124,7 +126,23 @@ export const HomepageInitLoader: React.FC = () => {
   const [fadingOut, setFadingOut] = useState(false);
   const [progress, setProgress] = useState(0);
   const startedBootRef = useRef(false);
+  const idbHydratedRef = useRef(false);
   const prevUserIdRef = useRef<string | undefined>(user?.id);
+
+  // Hydrate persistent IndexedDB public cache immediately & check backend catalog version silently
+  useEffect(() => {
+    if (idbHydratedRef.current) return;
+    idbHydratedRef.current = true;
+    void hydrateQueryClientFromIdb(queryClient).then((count) => {
+      if (count > 0 && visible && !hasBootedThisSession()) {
+        // Returning visitor with valid cached homepage data: don't block behind loader!
+        markBootedThisSession();
+        setProgress(100);
+        setVisible(false);
+      }
+      void syncCatalogVersion(queryClient);
+    });
+  }, [queryClient, visible]);
 
   // Clear private user-scoped caches on logout or account switch
   useEffect(() => {

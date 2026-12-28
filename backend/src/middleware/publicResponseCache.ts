@@ -10,12 +10,13 @@ interface CacheEntry {
 }
 
 const MAX_CACHE_ENTRIES = 250;
-const TTL_MS = 45_000;
+const TTL_MS = 120_000;
 const CACHEABLE_PREFIXES = [
   '/catalog/',
   '/locations/',
   '/customer/reviews',
   '/content/published',
+  '/public/',
 ];
 const INVALIDATION_PREFIXES = [
   '/admin/catalogue',
@@ -30,6 +31,12 @@ const INVALIDATION_PREFIXES = [
 ];
 
 const cache = new Map<string, CacheEntry>();
+let catalogVersion = 1;
+let catalogUpdatedAt = new Date().toISOString();
+
+export function getCatalogVersion(): { version: number; updatedAt: string } {
+  return { version: catalogVersion, updatedAt: catalogUpdatedAt };
+}
 
 function isCacheablePublicGet(req: Request): boolean {
   if (req.method !== 'GET') return false;
@@ -61,6 +68,8 @@ function pruneIfNeeded(): void {
 
 export function clearPublicResponseCache(): void {
   cache.clear();
+  catalogVersion += 1;
+  catalogUpdatedAt = new Date().toISOString();
 }
 
 /**
@@ -89,7 +98,8 @@ export function publicResponseCache(req: Request, res: Response, next: NextFunct
   const hit = cache.get(key);
   const now = Date.now();
 
-  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
+  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=600');
+  res.setHeader('X-Catalog-Version', String(catalogVersion));
 
   if (hit && hit.expiresAt > now) {
     res.setHeader('ETag', hit.etag);
@@ -110,7 +120,7 @@ export function publicResponseCache(req: Request, res: Response, next: NextFunct
     if (res.statusCode >= 200 && res.statusCode < 300) {
       try {
         const serialized = JSON.stringify(payload);
-        if (serialized.length < 512_000) {
+        if (serialized.length < 1_500_000) {
           const etag = computeEtag(serialized);
           cache.set(key, {
             body: serialized,

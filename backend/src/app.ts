@@ -15,7 +15,7 @@ import { env } from './config/env.js';
 import { openApiSpec } from './config/swagger.js';
 import { correlationIdMiddleware } from './middleware/correlationId.js';
 import { AppError, errorHandler } from './middleware/errorHandler.js';
-import { publicResponseCache } from './middleware/publicResponseCache.js';
+import { getCatalogVersion, publicResponseCache } from './middleware/publicResponseCache.js';
 import { sendSuccess } from './utils/response.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
@@ -144,6 +144,12 @@ export function createApp({ manageDatabase = false } = {}): Express {
   });
 
   apiV1.use(publicResponseCache);
+
+  // Lightweight catalog revision endpoint for zero-download frontend cache validation
+  apiV1.get('/public/cache-version', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json({ success: true, data: getCatalogVersion() });
+  });
 
   if (manageDatabase) {
     apiV1.use(async (req, res, next) => {
