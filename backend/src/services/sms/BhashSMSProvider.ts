@@ -71,36 +71,48 @@ export function parseBhashSendResponse(rawBody: string): {
       errorMessage: 'DLT template mismatch or scrubbing rejection by operator.',
     };
   }
+  const sanitizedPreview = trimmed
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\b\d{4,8}\b/g, '****')
+    .slice(0, 120);
+
   if (lower.includes('error') || lower.includes('fail') || lower.includes('invalid')) {
     return {
       accepted: false,
       permanentFailure: true,
       errorCode: 'BHASH_PROVIDER_REJECTED',
-      errorMessage: 'Unexpected or rejected BHASH response.',
+      errorMessage: `BHASH rejected SMS: ${sanitizedPreview}`,
     };
   }
 
-  // BHASH commonly returns "S.<msgid>" or numeric/alphanumeric message ID or "OK <id>"
-  const sPrefix = /^S\.([A-Za-z0-9_-]+)$/i.exec(trimmed);
+  // BHASH commonly returns "S.<msgid>" (optionally with trailing text), numeric ID, or "OK <id>"
+  const sPrefix = /^S\.([A-Za-z0-9_-]+)/i.exec(trimmed);
   if (sPrefix?.[1]) {
     return {
       accepted: true,
-      providerMessageId: trimmed,
+      providerMessageId: `S.${sPrefix[1]}`,
       permanentFailure: false,
     };
   }
-  if (/^\d{6,}$/.test(trimmed)) {
+  if (/^\d{5,}$/.test(trimmed)) {
     return {
       accepted: true,
       providerMessageId: trimmed,
       permanentFailure: false,
     };
   }
-  if (/^ok[:\s]+[A-Za-z0-9_.-]+$/i.test(trimmed)) {
-    const idMatch = trimmed.split(/[:\s]+/).slice(1).join('');
+  if (/^ok[:\s]+[A-Za-z0-9_.-]+/i.test(trimmed)) {
+    const idMatch = trimmed.split(/[:\s]+/).slice(1).join('').slice(0, 64);
     return {
       accepted: true,
-      providerMessageId: idMatch,
+      providerMessageId: idMatch || 'OK',
+      permanentFailure: false,
+    };
+  }
+  if (/\b(?:sent successfully|message sent|submitted|accepted)\b/i.test(trimmed)) {
+    return {
+      accepted: true,
+      providerMessageId: trimmed.replace(/\s+/g, ' ').slice(0, 64),
       permanentFailure: false,
     };
   }
@@ -109,7 +121,7 @@ export function parseBhashSendResponse(rawBody: string): {
     accepted: false,
     permanentFailure: false,
     errorCode: 'BHASH_UNRECOGNIZED_RESPONSE',
-    errorMessage: 'Unexpected or rejected BHASH response.',
+    errorMessage: `Unexpected BHASH response: ${sanitizedPreview}`,
   };
 }
 
@@ -194,7 +206,15 @@ export class BhashSMSProvider implements SMSProvider {
       };
     }
 
-    if (input.senderId !== 'PATHLI' || !input.dltTemplateId || input.dltTemplateId !== APPROVED_BHASH_TEMPLATE_IDS[input.templateKey]) {
+    const allowedDropIds = new Set([
+      APPROVED_BHASH_TEMPLATE_IDS.SAMPLE_DROP_OTP,
+      '1777179748968520000',
+    ]);
+    const validTemplateId =
+      input.templateKey === 'SAMPLE_DROP_OTP'
+        ? allowedDropIds.has(input.dltTemplateId ?? '')
+        : input.dltTemplateId === APPROVED_BHASH_TEMPLATE_IDS[input.templateKey];
+    if (input.senderId !== 'PATHLI' || !input.dltTemplateId || !validTemplateId) {
       return {
         accepted: false,
         simulated: false,
@@ -261,6 +281,7 @@ export class BhashSMSProvider implements SMSProvider {
           accepted: parsed.accepted,
           providerMessageId: parsed.providerMessageId,
           errorCode: parsed.errorCode,
+          errorMessage: parsed.accepted ? undefined : parsed.errorMessage,
         },
         'BHASH SMS dispatch attempted',
       );

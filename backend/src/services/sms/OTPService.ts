@@ -323,8 +323,12 @@ export class OTPService {
 
     const templateKey = input.purpose === 'SAMPLE_PICKUP' ? 'SAMPLE_PICK_OTP' : 'SAMPLE_DROP_OTP';
     const template = await SMSTemplateRegistry.getMerged(templateKey);
+    const allowedDropTemplateIds = new Set([
+      APPROVED_BHASH_TEMPLATE_IDS.SAMPLE_DROP_OTP,
+      '1777179748968520000',
+    ]);
     if (drop && (template.approvedContent !== APPROVED_BHASH_TEMPLATE_CONTENTS.SAMPLE_DROP_OTP ||
-      template.dltTemplateId !== APPROVED_BHASH_TEMPLATE_IDS.SAMPLE_DROP_OTP || template.senderId !== 'PATHLI' ||
+      !allowedDropTemplateIds.has(template.dltTemplateId) || template.senderId !== 'PATHLI' ||
       (env.SMS_ENABLED && (env.DLT_PE_ID !== '1701179706981815201' || env.BHASH_SMS_TYPE !== 'normal')))) {
       throw new AppError('Laboratory receipt SMS configuration does not match the approved template.',503,'DROP_TEMPLATE_INVALID');
     }
