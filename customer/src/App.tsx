@@ -41,7 +41,7 @@ const PackageInformationPage = lazy(() =>
   import('./pages/PackageInformationPage').then((m) => ({ default: m.PackageInformationPage })),
 );
 
-const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
+import { HomePage } from './pages/HomePage';
 const TestsPage = lazy(() => import('./pages/TestsPage').then((m) => ({ default: m.TestsPage })));
 const DiseaseCategoryPage = lazy(() =>
   import('./pages/DiseaseCategoryPage').then((m) => ({ default: m.DiseaseCategoryPage })),

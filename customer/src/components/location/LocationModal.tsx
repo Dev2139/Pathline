@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, MapPin, Search, ShieldCheck, X } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCities } from '../../hooks/useLocationQueries';
@@ -150,30 +149,22 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
 
   const isSearching = searchQuery.trim().length > 0;
 
+  if (!open) return null;
+
   return (
-    <AnimatePresence>
-      {open ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="location-modal-title"
         >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+          <div
             onClick={onClose}
             className="fixed inset-0 bg-[#101828]/50 backdrop-blur-[2px]"
           />
 
-          <motion.div
+          <div
             ref={dialogRef}
-            initial={{ opacity: 0, scale: 0.96, y: 6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 6 }}
-            transition={{ duration: 0.18 }}
             className="relative z-10 flex max-h-[84vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-[#E8E3D7] bg-white shadow-2xl"
           >
             {/* Compact Header */}
@@ -362,9 +353,7 @@ export const LocationModal: React.FC<{ open: boolean; onClose: () => void }> = (
               <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
               <span>All tests &amp; packages are available in every listed city.</span>
             </div>
-          </motion.div>
+          </div>
         </div>
-      ) : null}
-    </AnimatePresence>
   );
 };

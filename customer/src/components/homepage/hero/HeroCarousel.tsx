@@ -48,14 +48,18 @@ export function HeroCarousel() {
   const stepSlide = (delta: 1 | -1) =>
     setActiveIndex((idx) => (idx + delta + HERO_SLIDES.length) % HERO_SLIDES.length);
 
-  // Preload all hero slide images so transitions never stall waiting for network
+  // Defer preloading secondary slides so they never compete with the LCP hero image
   useEffect(() => {
     if (typeof Image === 'undefined') return;
-    HERO_SLIDES.forEach((slide, i) => {
-      const img = new Image();
-      img.onload = () => setLoaded((prev) => (prev[i] ? prev : { ...prev, [i]: true }));
-      img.src = slide.image.src;
-    });
+    const timer = window.setTimeout(() => {
+      HERO_SLIDES.slice(1).forEach((slide, offset) => {
+        const i = offset + 1;
+        const img = new Image();
+        img.onload = () => setLoaded((prev) => (prev[i] ? prev : { ...prev, [i]: true }));
+        img.src = slide.image.src.replace('/upload/', '/upload/w_1280,c_limit/');
+      });
+    }, 2500);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -144,18 +148,20 @@ export function HeroCarousel() {
           {HERO_SLIDES.map(({ image, id }, i) => (
             <img
               key={id}
-              src={image.src}
+              src={image.src.replace('/upload/', '/upload/w_1280,c_limit/')}
               alt={image.alt}
+              width={2091}
+              height={752}
               draggable={false}
-              srcSet={
-                image.src.replace('/upload/', '/upload/w_960,c_limit/') +
-                ' 960w, ' +
-                image.src +
-                ' 2091w'
-              }
-              sizes="(max-width: 600px) 100vw, 2091px"
-              loading="eager"
-              {...{ fetchpriority: i === 0 ? 'high' : 'low' }}
+              srcSet={[
+                `${image.src.replace('/upload/', '/upload/w_640,c_limit/')} 640w`,
+                `${image.src.replace('/upload/', '/upload/w_960,c_limit/')} 960w`,
+                `${image.src.replace('/upload/', '/upload/w_1440,c_limit/')} 1440w`,
+              ].join(', ')}
+              sizes="100vw"
+              loading={i === 0 ? 'eager' : 'lazy'}
+              decoding={i === 0 ? 'sync' : 'async'}
+              fetchPriority={i === 0 ? 'high' : 'low'}
               aria-hidden={shown !== i}
               onLoad={() => setLoaded((old) => ({ ...old, [i]: true }))}
               onError={(e) => {

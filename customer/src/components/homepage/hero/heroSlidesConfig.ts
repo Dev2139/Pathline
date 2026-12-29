@@ -57,7 +57,7 @@ export const HERO_SLIDES: [HeroImageOnlySlide, ...HeroImageOnlySlide[]] = [
   {
     id: 'advanced-diagnostics',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1798093132/Advanced_Diagnostics_Lab_Banner_1.webp',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/q_auto:good,f_auto/v1798093132/Advanced_Diagnostics_Lab_Banner_1.webp',
       alt: 'Advanced diagnostics for accurate care. NABL accredited pathology and home sample collection.',
       objectPosition: 'center',
     },
@@ -69,7 +69,7 @@ export const HERO_SLIDES: [HeroImageOnlySlide, ...HeroImageOnlySlide[]] = [
   {
     id: 'doorstep-care',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1798093129/Healthcare_at_Your_Doorstep_1.webp',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/q_auto:good,f_auto/v1798093129/Healthcare_at_Your_Doorstep_1.webp',
       alt: 'Healthcare at your doorstep. Free home sample collection.',
       objectPosition: 'center',
     },
@@ -81,7 +81,7 @@ export const HERO_SLIDES: [HeroImageOnlySlide, ...HeroImageOnlySlide[]] = [
   {
     id: 'pathline-lab',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1798093128/Pathline_Diagnostic_Lab_in_Action.webp',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/q_auto:good,f_auto/v1798093128/Pathline_Diagnostic_Lab_in_Action.webp',
       alt: 'Pathline laboratory team processing patient samples.',
       objectPosition: 'center',
     },
@@ -90,7 +90,7 @@ export const HERO_SLIDES: [HeroImageOnlySlide, ...HeroImageOnlySlide[]] = [
   {
     id: 'world-class-diagnostics',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1798093128/World-Class_Diagnostics_Laboratory_Team.webp',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/q_auto:good,f_auto/v1798093128/World-Class_Diagnostics_Laboratory_Team.webp',
       alt: 'World-class diagnostics with automated technology and experienced pathologists.',
       objectPosition: 'center',
     },
@@ -99,7 +99,7 @@ export const HERO_SLIDES: [HeroImageOnlySlide, ...HeroImageOnlySlide[]] = [
   {
     id: 'precision-testing',
     image: {
-      src: 'https://res.cloudinary.com/urzka7oz/image/upload/v1798093130/Precision_Testing_Trusted_Results.webp',
+      src: 'https://res.cloudinary.com/urzka7oz/image/upload/q_auto:good,f_auto/v1798093130/Precision_Testing_Trusted_Results.webp',
       alt: 'Precision testing and trusted results. Home collection and health packages.',
       objectPosition: 'center',
     },
