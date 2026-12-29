@@ -243,12 +243,12 @@ export const Header: React.FC = () => {
             {/* NABL Accredited logo */}
             <div
               title="NABL Accredited Diagnostic Standards"
-              className="hidden shrink-0 items-center justify-center sm:inline-flex"
+              className="hidden shrink-0 items-center justify-center pt-2 sm:inline-flex"
             >
               <img
                 src="https://res.cloudinary.com/c4dq5vvw/image/upload/v1798474397/WhatsApp_Image_2026-12-28_at_1.52.55_PM.jpg"
                 alt="NABL Accredited"
-                className="h-12 w-auto object-contain mix-blend-multiply md:h-14"
+                className="h-11 w-auto object-contain mix-blend-multiply md:h-12"
               />
             </div>
 
