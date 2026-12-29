@@ -64,6 +64,10 @@ export function QuickServiceCard({ title, href, icon }: QuickServiceCardProps) {
           <img
             src={thumb}
             alt={title}
+            width={48}
+            height={48}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         </div>
@@ -88,7 +92,10 @@ export function CompactPackageCategoryCard({ category }: { category: HealthCateg
         <img
           src={thumb}
           alt={category.name}
+          width={48}
+          height={48}
           loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
       </div>
@@ -225,7 +232,10 @@ export function LifeStageBannerCard({
         <img
           src={illustration}
           alt={category.name}
+          width={220}
+          height={164}
           loading="lazy"
+          decoding="async"
           className="relative h-full w-auto max-w-[78%] object-contain object-bottom transition-transform duration-300 group-hover:scale-105"
         />
       </div>
@@ -303,7 +313,10 @@ export function HealthConcernCard({ category }: { category: HealthCategory }) {
         <img
           src={illustration}
           alt={category.name}
+          width={140}
+          height={112}
           loading="lazy"
+          decoding="async"
           className="h-full w-auto max-w-[68%] rounded-xl object-contain transition-transform duration-300 group-hover:scale-105"
         />
       </div>
@@ -348,7 +361,10 @@ export function OrganCategoryCard({
         <img
           src={illustration}
           alt={`${category.name} anatomical illustration`}
+          width={160}
+          height={140}
           loading="lazy"
+          decoding="async"
           className="relative h-full w-auto max-w-[74%] rounded-xl object-contain transition-transform duration-300 group-hover:scale-105"
         />
       </div>

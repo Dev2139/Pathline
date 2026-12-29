@@ -166,6 +166,10 @@ export function LifestyleHabitsSection({ packages }: { packages: HealthPackage[]
                 <img
                   src={thumb}
                   alt=""
+                  width={24}
+                  height={24}
+                  loading="lazy"
+                  decoding="async"
                   aria-hidden="true"
                   className="h-6 w-6 rounded-full bg-[#FFFBEB] object-cover"
                 />
@@ -207,7 +211,10 @@ export function LifestyleHabitsSection({ packages }: { packages: HealthPackage[]
                       <img
                         src={cardThumb}
                         alt={pkg.name}
+                        width={64}
+                        height={64}
                         loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover"
                       />
                     </div>

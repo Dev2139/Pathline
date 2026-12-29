@@ -10,7 +10,7 @@ import { BrandMark,SuperLogo } from '../components/common/BrandMark';
 import { useAuthStore } from '../stores/authStore';
 import { marketplaceService } from '../services/marketplaceService';
 import { getPortalOrigin, isTrustedPortalRedirectUri } from '../config/portals';
-import authIllustrationImg from '../assets/illustrations/auth-portal-hero.jpg';
+import authIllustrationImg from '../assets/illustrations/auth-portal-hero.webp';
 
 type AuthMode = 'login' | 'register' | 'forgot-password' | 'reset-password' | 'accept-invitation';
 

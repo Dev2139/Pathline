@@ -11,10 +11,10 @@ import {
 } from 'lucide-react';
 import { useLocationStore } from '../../stores/locationStore';
 import { marketplaceService } from '../../services/marketplaceService';
-import heroHomeImg from '../../assets/images/hero-home-collection.jpg';
-import wellnessImg from '../../assets/images/health-package-wellness.jpg';
-import partnerLabImg from '../../assets/images/partner-lab-modern.jpg';
-import packageShieldImg from '../../assets/illustrations/packages/package-shield.jpg';
+import heroHomeImg from '../../assets/images/hero-home-collection.webp';
+import wellnessImg from '../../assets/images/health-package-wellness.webp';
+import partnerLabImg from '../../assets/images/partner-lab-modern.webp';
+import packageShieldImg from '../../assets/illustrations/packages/package-shield.webp';
 
 interface HeroBannerSlide {
   id: string;
@@ -188,6 +188,11 @@ export function HeroWithCallback() {
                   <img
                     src={currentSlide.imageSrc}
                     alt={currentSlide.imageAlt}
+                    width={640}
+                    height={310}
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority="high"
                     className="h-[220px] w-full object-cover sm:h-[270px] lg:h-[310px]"
                   />
                 </div>

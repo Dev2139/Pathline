@@ -28,8 +28,8 @@ import type {
 } from '../types/marketplace';
 import { useAuthStore } from '../stores/authStore';
 import { useCartStore } from '../stores/cartStore';
-import partnerLabImg from '../assets/illustrations/packages/package-shield.jpg';
-import wellnessImg from '../assets/illustrations/life-stages/lifestage-wellness.jpg';
+import partnerLabImg from '../assets/illustrations/packages/package-shield.webp';
+import wellnessImg from '../assets/illustrations/life-stages/lifestage-wellness.webp';
 
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 const API_BASE_URL =

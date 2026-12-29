@@ -91,7 +91,10 @@ export const WhyBookWithPathline: React.FC = () => (
                 <img
                   src={slide.src}
                   alt={slide.alt}
+                  width={400}
+                  height={176}
                   loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#101828]/45 via-transparent to-transparent" />

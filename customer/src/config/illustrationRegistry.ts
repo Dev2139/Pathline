@@ -1,18 +1,18 @@
-import heroHomeImg from '../assets/images/hero-home-collection.jpg';
-import wellnessPhotoImg from '../assets/images/health-package-wellness.jpg';
-import partnerLabPhotoImg from '../assets/images/partner-lab-modern.jpg';
-import journeyStepTrackImg from '../assets/images/journey-step-track.jpg';
-import journeyStepHandoverImg from '../assets/images/journey-step-handover.jpg';
-import journeyStepReportImg from '../assets/images/journey-step-report.jpg';
-import packageShieldImg from '../assets/illustrations/packages/package-shield.jpg';
-import organHeartImg from '../assets/illustrations/organs/organ-heart.jpg';
-import organLiverImg from '../assets/illustrations/organs/organ-liver.jpg';
-import organKidneyImg from '../assets/illustrations/organs/organ-kidney.jpg';
-import organThyroidImg from '../assets/illustrations/organs/organ-thyroid.jpg';
-import concernDiabetesImg from '../assets/illustrations/health-concerns/concern-diabetes.jpg';
-import concernThyroidImg from '../assets/illustrations/health-concerns/concern-thyroid.jpg';
-import concernVitaminsImg from '../assets/illustrations/health-concerns/concern-vitamins.jpg';
-import concernFeverImg from '../assets/illustrations/health-concerns/concern-fever.jpg';
+import heroHomeImg from '../assets/images/hero-home-collection.webp';
+import wellnessPhotoImg from '../assets/images/health-package-wellness.webp';
+import partnerLabPhotoImg from '../assets/images/partner-lab-modern.webp';
+import journeyStepTrackImg from '../assets/images/journey-step-track.webp';
+import journeyStepHandoverImg from '../assets/images/journey-step-handover.webp';
+import journeyStepReportImg from '../assets/images/journey-step-report.webp';
+import packageShieldImg from '../assets/illustrations/packages/package-shield.webp';
+import organHeartImg from '../assets/illustrations/organs/organ-heart.webp';
+import organLiverImg from '../assets/illustrations/organs/organ-liver.webp';
+import organKidneyImg from '../assets/illustrations/organs/organ-kidney.webp';
+import organThyroidImg from '../assets/illustrations/organs/organ-thyroid.webp';
+import concernDiabetesImg from '../assets/illustrations/health-concerns/concern-diabetes.webp';
+import concernThyroidImg from '../assets/illustrations/health-concerns/concern-thyroid.webp';
+import concernVitaminsImg from '../assets/illustrations/health-concerns/concern-vitamins.webp';
+import concernFeverImg from '../assets/illustrations/health-concerns/concern-fever.webp';
 const LIFESTAGE_ADULTS_CDN =
   'https://res.cloudinary.com/urzka7oz/image/upload/v1797405572/WhatsApp_Image_2026-12-13_at_5.19.13_PM_3.webp';
 const LIFESTAGE_MENS_CDN =

@@ -246,8 +246,11 @@ export const Header: React.FC = () => {
               className="hidden shrink-0 items-center justify-center pt-2 sm:inline-flex"
             >
               <img
-                src="https://res.cloudinary.com/c4dq5vvw/image/upload/v1798474397/WhatsApp_Image_2026-12-28_at_1.52.55_PM.jpg"
+                src="https://res.cloudinary.com/c4dq5vvw/image/upload/w_120,h_120,c_limit,q_auto,f_auto/v1798474397/WhatsApp_Image_2026-12-28_at_1.52.55_PM.jpg"
                 alt="NABL Accredited"
+                width={48}
+                height={48}
+                decoding="async"
                 className="h-11 w-auto object-contain mix-blend-multiply md:h-12"
               />
             </div>

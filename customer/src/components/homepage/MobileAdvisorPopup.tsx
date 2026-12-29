@@ -45,7 +45,7 @@ export const MobileAdvisorPopup: React.FC = () => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Talk to our Health Advisor"
+        aria-label="Speak to Pathline Care Desk"
         className="relative w-full max-w-[360px] rounded-2xl border border-[#E5E7EB] bg-white px-5 pb-5 pt-6 text-center shadow-2xl"
       >
         <button
@@ -59,14 +59,15 @@ export const MobileAdvisorPopup: React.FC = () => {
 
         <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#15803D]">
           <span className="h-2 w-2 rounded-full bg-[#16A34A]" aria-hidden="true" />
-          NABL-Standard Home Sample Collection
+          Trusted Diagnostic Care at Home
         </p>
 
         <h3 className="mt-2 font-heading text-lg font-extrabold leading-snug text-[#101828]">
-          Book with our Health Advisor &amp; get exclusive discounts
+          Need help choosing the right lab test?
         </h3>
         <p className="mt-1.5 text-xs text-[#475469]">
-          Quick test guidance, free home collection options &amp; special family rates.
+          Speak directly with our care desk for instant bookings, doorstep pickup &amp; personalized
+          recommendations.
         </p>
 
         <a
@@ -75,7 +76,7 @@ export const MobileAdvisorPopup: React.FC = () => {
           className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] px-4 text-sm font-extrabold text-white shadow-md transition hover:bg-[#EA580C]"
         >
           <Phone className="h-4 w-4 shrink-0 text-white" />
-          <span className="whitespace-nowrap">Call Now • {phoneLabel}</span>
+          <span className="whitespace-nowrap">Call Care Desk • {phoneLabel}</span>
         </a>
       </div>
     </div>
