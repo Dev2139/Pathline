@@ -181,9 +181,15 @@ export function computeOnboardingProgress(
 
   const sec3Done = values.engagementType !== '' && values.preferredPincodes.length >= 1;
 
+  const docs = flattenUploadedDocs(docsMap);
   const needsDl = requiresDrivingLicense(values.vehicleLicenseStatus);
-  // KYC documents are optional at onboarding; missing files are marked "Pending to upload".
-  const sec4Done = true;
+  // KYC documents are optional to submit; only mark the section complete visually once uploaded.
+  const sec4Done =
+    hasSatisfiedDocumentRequirement(docs, 'PASSPORT_PHOTO') &&
+    hasSatisfiedDocumentRequirement(docs, 'RESUME_CV') &&
+    hasSatisfiedDocumentRequirement(docs, 'AADHAAR_CARD') &&
+    hasSatisfiedDocumentRequirement(docs, 'EDUCATION_PROOF') &&
+    (!needsDl || hasSatisfiedDocumentRequirement(docs, 'DRIVING_LICENSE'));
 
   const sec5Done =
     values.languagesKnown.length >= 1 &&
