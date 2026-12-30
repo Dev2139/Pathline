@@ -697,27 +697,71 @@ authRouter.get('/me', async (req, res, next) => {
 authRouter.patch('/me', async (req, res, next) => {
   try {
     const { user, activeScope } = await resolveAuthenticatedUserFromRequest(req);
-    const body = updateSelfProfileSchema.parse(req.body);
+    const body = z
+      .object({
+        fullName: z.string().trim().min(2).max(120).optional(),
+        email: z.string().trim().email().max(160).optional().or(z.literal('')),
+        phone: z.string().trim().max(20).optional().or(z.literal('')),
+      })
+      .parse(req.body);
 
-    user.fullName = body.fullName;
+    if (body.fullName !== undefined) {
+      user.fullName = body.fullName;
+    }
+
+    if (body.email !== undefined) {
+      const normalizedEmail = body.email.trim().toLowerCase();
+      if (normalizedEmail && normalizedEmail !== (user.email ?? '').toLowerCase()) {
+        const dup = await UserModel.exists({
+          _id: { $ne: user._id },
+          email: normalizedEmail,
+        });
+        if (dup) {
+          throw new AppError('This email address is already linked to another account.', 409, 'EMAIL_EXISTS');
+        }
+        user.email = normalizedEmail;
+      }
+    }
+
+    if (body.phone !== undefined) {
+      const digits = body.phone.replace(/\D/g, '');
+      const normalizedPhone = digits.length >= 10 ? digits.slice(-10) : '';
+      if (body.phone.trim() && !/^[6-9]\d{9}$/.test(normalizedPhone)) {
+        throw new AppError('Enter a valid 10-digit Indian mobile number.', 400, 'INVALID_PHONE');
+      }
+      if (normalizedPhone && normalizedPhone !== (user.phone ?? '').replace(/\D/g, '').slice(-10)) {
+        const dup = await UserModel.exists({
+          _id: { $ne: user._id },
+          phone: normalizedPhone,
+        });
+        if (dup) {
+          throw new AppError('This mobile number is already linked to another account.', 409, 'PHONE_EXISTS');
+        }
+        user.phone = normalizedPhone;
+      }
+    }
+
     await user.save();
 
-    if (user.customerAccountId) {
-      await CustomerAccountModel.findByIdAndUpdate(user.customerAccountId, {
-        fullName: body.fullName,
-      });
-    }
-    if (user.collectionAgentId) {
-      await CollectionAgentModel.findByIdAndUpdate(user.collectionAgentId, {
-        fullName: body.fullName,
-      });
+    const syncPatch: Record<string, unknown> = {};
+    if (body.fullName !== undefined) syncPatch.fullName = user.fullName;
+    if (body.email !== undefined && user.email) syncPatch.email = user.email;
+    if (body.phone !== undefined && user.phone) syncPatch.phone = user.phone;
+
+    if (Object.keys(syncPatch).length > 0) {
+      if (user.customerAccountId) {
+        await CustomerAccountModel.findByIdAndUpdate(user.customerAccountId, syncPatch);
+      }
+      if (user.collectionAgentId) {
+        await CollectionAgentModel.findByIdAndUpdate(user.collectionAgentId, syncPatch);
+      }
     }
 
     await recordAuditLog(req, {
       action: 'SELF_PROFILE_UPDATED',
       resourceType: 'User',
       resourceId: String(user._id),
-      summary: `${user.email ?? user.phone} updated display name`,
+      summary: `${user.email ?? user.phone} updated profile details`,
     });
 
     const extras = await resolveUserOperationalContext(user);

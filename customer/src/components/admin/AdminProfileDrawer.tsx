@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BadgeIndianRupee,
   CheckCircle2,
@@ -122,8 +122,32 @@ export const AdminProfileDrawer: React.FC<{
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('personal');
   const [fullName, setFullName] = useState(user.name);
+  const [email, setEmail] = useState(user.email ?? '');
+  const [phone, setPhone] = useState((user.phone ?? '').replace(/\D/g, '').slice(-10));
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Cached live profile fetch so opening the drawer immediately hydrates latest details from DB.
+  const { data: meData } = useQuery({
+    queryKey: ['auth', 'me', user.id],
+    queryFn: () => customerApiClient.get<{ user: AuthUserSummary }>('/auth/me'),
+    staleTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
+  });
+
+  useEffect(() => {
+    const live = meData?.user;
+    if (!live) return;
+    setFullName(live.fullName || user.name);
+    setEmail(live.email ?? user.email ?? '');
+    setPhone((live.phone ?? user.phone ?? '').replace(/\D/g, '').slice(-10));
+  }, [meData, user.name, user.email, user.phone]);
+
+  useEffect(() => {
+    setFullName(user.name);
+    setEmail(user.email ?? '');
+    setPhone((user.phone ?? '').replace(/\D/g, '').slice(-10));
+  }, [user.name, user.email, user.phone]);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -137,10 +161,6 @@ export const AdminProfileDrawer: React.FC<{
   const [prefs, setPrefs] = useState<DisplayPrefs>(() => readPrefs());
 
   useEffect(() => {
-    setFullName(user.name);
-  }, [user.name]);
-
-  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -148,32 +168,55 @@ export const AdminProfileDrawer: React.FC<{
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const isDirtyName = fullName.trim() !== user.name.trim() && fullName.trim().length >= 2;
+  const baseName = meData?.user.fullName ?? user.name;
+  const baseEmail = meData?.user.email ?? user.email ?? '';
+  const basePhone = (meData?.user.phone ?? user.phone ?? '').replace(/\D/g, '').slice(-10);
+  const normalizedPhone = phone.replace(/\D/g, '').slice(-10);
+  const isDirtyProfile =
+    fullName.trim() !== baseName.trim() ||
+    email.trim().toLowerCase() !== baseEmail.trim().toLowerCase() ||
+    normalizedPhone !== basePhone;
   const assignedStatesList =
     user.assignedStates && user.assignedStates.length > 0 ? user.assignedStates : [assignedState];
-  const maskedPhone = user.phone ? `••••••${user.phone.slice(-4)}` : 'Not registered';
   const pwStrength = passwordStrength(newPassword);
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
     setProfileMsg(null);
-    const trimmed = fullName.trim();
-    if (trimmed.length < 2) {
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim().toLowerCase();
+    if (trimmedName.length < 2) {
       setProfileMsg({ type: 'err', text: 'Name must be at least 2 characters.' });
+      return;
+    }
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setProfileMsg({ type: 'err', text: 'Enter a valid email address.' });
+      return;
+    }
+    if (phone.trim() && !/^[6-9]\d{9}$/.test(normalizedPhone)) {
+      setProfileMsg({ type: 'err', text: 'Enter a valid 10-digit Indian mobile number.' });
       return;
     }
 
     setSavingProfile(true);
     try {
       const res = await customerApiClient.patch<{ user: AuthUserSummary }>('/auth/me', {
-        fullName: trimmed,
+        fullName: trimmedName,
+        email: trimmedEmail || undefined,
+        phone: normalizedPhone || undefined,
       });
-      setSession({ ...user, name: res.user.fullName });
+      setSession({
+        ...user,
+        name: res.user.fullName,
+        email: res.user.email ?? user.email,
+        phone: res.user.phone ?? user.phone,
+      });
+      qc.setQueryData(['auth', 'me', user.id], res);
       if (portalScope === 'agent') {
         void qc.invalidateQueries({ queryKey: ['agent-dashboard'] });
         void qc.invalidateQueries({ queryKey: ['agent-profile'] });
       }
-      setProfileMsg({ type: 'ok', text: 'Display name updated across your dashboard.' });
+      setProfileMsg({ type: 'ok', text: 'Profile updated and saved across your account.' });
       toast.success('Profile updated');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to update profile.';
@@ -311,18 +354,28 @@ export const AdminProfileDrawer: React.FC<{
                   className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 text-sm text-[#101828] focus:border-[#059669] focus:outline-none"
                 />
               </label>
-              <div>
-                <p className="text-xs font-semibold text-[#344054]">Work Email (Read-only)</p>
-                <p className="mt-1 rounded-xl border border-[#F2F4F7] bg-[#F8FAFC] px-3 py-2 text-xs text-[#475467]">
-                  {user.email || 'Not configured'}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-[#344054]">Registered Mobile</p>
-                <p className="mt-1 rounded-xl border border-[#F2F4F7] bg-[#F8FAFC] px-3 py-2 text-xs text-[#475467]">
-                  {maskedPhone}
-                </p>
-              </div>
+              <label className="block text-xs font-semibold text-[#344054]">
+                Work Email
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@pathlinehealth.in"
+                  className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs text-[#101828] focus:border-[#059669] focus:outline-none"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-[#344054]">
+                Registered Mobile
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="10-digit mobile number"
+                  className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs text-[#101828] focus:border-[#059669] focus:outline-none"
+                />
+              </label>
               <div>
                 <p className="text-xs font-semibold text-[#344054]">Account Role</p>
                 <p className="mt-1 rounded-xl border border-[#F2F4F7] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#101828]">
@@ -342,10 +395,15 @@ export const AdminProfileDrawer: React.FC<{
               </p>
             )}
             <div className="flex justify-end gap-2">
-              {isDirtyName && (
+              {isDirtyProfile && (
                 <button
                   type="button"
-                  onClick={() => setFullName(user.name)}
+                  onClick={() => {
+                    setFullName(baseName);
+                    setEmail(baseEmail);
+                    setPhone(basePhone);
+                    setProfileMsg(null);
+                  }}
                   className="h-9 rounded-xl border border-[#E4E7EC] px-3.5 text-xs font-semibold text-[#667085]"
                 >
                   Cancel
@@ -353,7 +411,7 @@ export const AdminProfileDrawer: React.FC<{
               )}
               <button
                 type="submit"
-                disabled={savingProfile || !isDirtyName}
+                disabled={savingProfile || !isDirtyProfile}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#047857] px-4 text-xs font-bold text-white transition hover:bg-[#065F46] disabled:opacity-50"
               >
                 {savingProfile && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -420,7 +478,7 @@ export const AdminProfileDrawer: React.FC<{
                   <Smartphone className="h-4 w-4 text-[#1D4ED8]" />
                   <div>
                     <p className="font-bold text-[#1E3A8A]">Mobile OTP Login</p>
-                    <p className="text-[11px] text-[#1D4ED8]">Linked to {maskedPhone}</p>
+                    <p className="text-[11px] text-[#1D4ED8]">Linked to {basePhone || 'Not registered'}</p>
                   </div>
                 </div>
               </div>
