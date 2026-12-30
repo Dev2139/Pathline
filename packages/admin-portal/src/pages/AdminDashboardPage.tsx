@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Users,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { EnterpriseBadge } from '@pathline/shared-ui';
 import { useAdminPortal } from '../context/AdminPortalContext.js';
 import { LabPerformanceTable } from '../components/controlTower/LabPerformanceTable.js';
@@ -90,7 +91,44 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
     staleTime: 60_000,
   });
 
+  const { data: dashboardAgents = [] } = useQuery({
+    queryKey: ['admin', 'agents'],
+    queryFn: () => adminApi.getAgents(),
+    staleTime: 5 * 60_000,
+  });
+
   const [showAttentionDetails, setShowAttentionDetails] = useState(true);
+  const [selectedAgentByBooking, setSelectedAgentByBooking] = useState<Record<string, string>>({});
+  const [assigningBookingId, setAssigningBookingId] = useState<string | null>(null);
+
+  const handleInlineAssign = async (bookingId: string, bookingNumber: string) => {
+    const agentId = selectedAgentByBooking[bookingId] || dashboardAgents[0]?._id || '';
+    if (!agentId) {
+      toast.error('Please select a phlebotomist first.');
+      return;
+    }
+    try {
+      setAssigningBookingId(bookingId);
+      await adminApi.assignAgent(bookingId, agentId, true);
+      const picked = dashboardAgents.find((a) => a._id === agentId);
+      toast.success(
+        `Assigned ${picked?.fullName || 'phlebotomist'} to ${bookingNumber}.`,
+      );
+      setSelectedAgentByBooking((prev) => {
+        const next = { ...prev };
+        delete next[bookingId];
+        return next;
+      });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['admin', 'bookings'] }),
+        qc.invalidateQueries({ queryKey: ['admin', 'dashboard'] }),
+      ]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to assign phlebotomist.');
+    } finally {
+      setAssigningBookingId(null);
+    }
+  };
 
   const urgentSummary = useMemo(() => {
     const unassigned = urgentBookings.filter(
@@ -454,13 +492,47 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
                           {b.status.replace(/_/g, ' ')}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate(target)}
-                        className="shrink-0 whitespace-nowrap rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-1 text-[11px] font-bold text-[#101828] hover:border-[#047857] hover:bg-[#ECFDF5] hover:text-[#047857]"
-                      >
-                        {actionLabel} →
-                      </button>
+                      {tag === 'No Phlebo Assigned' ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <select
+                            aria-label={`Select phlebotomist for ${b.bookingNumber}`}
+                            value={selectedAgentByBooking[b._id] ?? dashboardAgents[0]?._id ?? ''}
+                            onChange={(e) =>
+                              setSelectedAgentByBooking((prev) => ({
+                                ...prev,
+                                [b._id]: e.target.value,
+                              }))
+                            }
+                            className="h-7 max-w-[210px] rounded-lg border border-[#D0D5DD] bg-white px-2 text-[11px] font-semibold text-[#101828] focus:border-[#047857] focus:outline-none"
+                          >
+                            {dashboardAgents.length === 0 ? (
+                              <option value="">No phlebos available</option>
+                            ) : (
+                              dashboardAgents.map((agent) => (
+                                <option key={agent._id} value={agent._id}>
+                                  {agent.fullName} ({agent.city} • {agent.availability})
+                                </option>
+                              ))
+                            )}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={assigningBookingId === b._id || dashboardAgents.length === 0}
+                            onClick={() => void handleInlineAssign(b._id, b.bookingNumber)}
+                            className="h-7 shrink-0 whitespace-nowrap rounded-lg bg-[#047857] px-3 text-[11px] font-bold text-white transition hover:bg-[#065F46] disabled:opacity-50"
+                          >
+                            {assigningBookingId === b._id ? 'Assigning…' : 'Assign'}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(target)}
+                          className="shrink-0 whitespace-nowrap rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-1 text-[11px] font-bold text-[#101828] hover:border-[#047857] hover:bg-[#ECFDF5] hover:text-[#047857]"
+                        >
+                          {actionLabel} →
+                        </button>
+                      )}
                     </div>
 
                     <div className="mt-2 grid grid-cols-1 gap-2 rounded-lg border border-[#F2F4F7] bg-[#F8FAFC] px-3 py-2 sm:grid-cols-2 lg:grid-cols-4">

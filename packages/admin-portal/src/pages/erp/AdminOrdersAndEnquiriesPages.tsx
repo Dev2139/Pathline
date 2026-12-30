@@ -2464,16 +2464,6 @@ export const ReportVaultErpPage: React.FC = () => {
               details auto-fill.
             </p>
           </div>
-          <Button
-            size="sm"
-            onClick={() => {
-              setPrefillBooking(null);
-              setUploadDrawerOpen(true);
-            }}
-            className="shrink-0 whitespace-nowrap bg-[#047857] font-bold text-white hover:bg-[#065F46]"
-          >
-            <FilePlus2 className="mr-1.5 h-3.5 w-3.5 shrink-0" /> Add Report
-          </Button>
         </div>
         <div className="overflow-x-auto bg-white">
           <table className="w-full min-w-[820px] text-left text-xs">
@@ -2517,8 +2507,10 @@ export const ReportVaultErpPage: React.FC = () => {
                       </EnterpriseBadge>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <Button
-                        size="sm"
+                      <button
+                        type="button"
+                        title="Add Report"
+                        aria-label={`Add report for ${b.bookingNumber}`}
                         onClick={() => {
                           setPrefillBooking({
                             bookingNumber: b.bookingNumber,
@@ -2528,10 +2520,10 @@ export const ReportVaultErpPage: React.FC = () => {
                           });
                           setUploadDrawerOpen(true);
                         }}
-                        className="shrink-0 whitespace-nowrap bg-[#047857] font-bold text-white hover:bg-[#065F46]"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#047857] text-white transition hover:bg-[#065F46]"
                       >
-                        <FilePlus2 className="mr-1.5 h-3.5 w-3.5 shrink-0" /> Add Report
-                      </Button>
+                        <FilePlus2 className="h-4 w-4" />
+                      </button>
                     </td>
                   </tr>
                 ))
@@ -2562,7 +2554,7 @@ export const ReportVaultErpPage: React.FC = () => {
                 <th className="p-4">Patient Name</th>
                 <th className="p-4">Partner Lab</th>
                 <th className="p-4">Uploaded On</th>
-                <th className="p-4">State</th>
+                <th className="p-4">Status</th>
                 <th className="p-4 text-right">Action</th>
               </tr>
             </thead>
