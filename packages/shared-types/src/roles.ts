@@ -412,6 +412,8 @@ export interface AuthUserSummary {
   agentZone?: string;
   agentAvailability?: 'ONLINE' | 'BUSY' | 'OFFLINE';
   permissions: string[];
+  allowedSections?: string[];
+  staffType?: 'LAB_USER' | 'SUPPORT_ADMIN';
   mfaEnabled: boolean;
   dashboardPath: string;
 }

@@ -12,6 +12,8 @@ export interface CustomerUser {
   portalScope?: PortalAudience;
   portalScopes?: PortalAudience[];
   permissions?: string[];
+  allowedSections?: string[];
+  staffType?: 'LAB_USER' | 'SUPPORT_ADMIN';
   customerAccountId?: string;
   laboratoryId?: string;
   laboratoryName?: string;

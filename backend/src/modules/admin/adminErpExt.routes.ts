@@ -1,3 +1,4 @@
+import argon2 from 'argon2';
 import { dropReceiverSchema } from './dropReceiver.js';
 import {validateBranch} from './catalogueChecks.js';
 import { Router, type Request, type Router as RouterType } from 'express';
@@ -1771,6 +1772,175 @@ adminErpExtRouter.post(
     }
   },
 );
+
+/* -------------------------------------------------------------------------- */
+/* Team & Staff Access (Lab Operations Users & Support Admins)                */
+/* -------------------------------------------------------------------------- */
+
+const ALL_ADMIN_PERMISSIONS = [
+  'bookings.read',
+  'bookings.manage',
+  'customers.read',
+  'agents.read',
+  'agents.manage',
+  'labs.read',
+  'labs.manage',
+  'reports.read',
+  'reports.manage',
+  'catalogue.read',
+  'catalogue.manage',
+  'support.read',
+  'support.manage',
+];
+
+adminErpExtRouter.get('/staff', async (req, res, next) => {
+  try {
+    const filter: Record<string, unknown> = {
+      portalScope: 'admin',
+      staffType: { $in: ['LAB_USER', 'SUPPORT_ADMIN'] },
+    };
+    if (req.principal?.role !== 'super-admin' && req.principal?.assignedStates?.length) {
+      filter.assignedStates = { $in: req.principal.assignedStates };
+    }
+    const staff = await UserModel.find(filter)
+      .select('fullName email phone role staffType allowedSections assignedStates assignedCities status createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
+    sendSuccess(req, res, staff);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminErpExtRouter.post('/staff', async (req, res, next) => {
+  try {
+    if (['lab-ops-staff', 'support-admin'].includes(req.principal?.role ?? '')) {
+      throw new AppError('Restricted staff accounts cannot create other staff users.', 403, 'FORBIDDEN');
+    }
+    const body = z
+      .object({
+        fullName: z.string().trim().min(2).max(120),
+        email: z.string().trim().email().max(160),
+        phone: z.string().trim().max(20).optional(),
+        password: z.string().min(6).max(100),
+        staffType: z.enum(['LAB_USER', 'SUPPORT_ADMIN']),
+        allowedSections: z.array(z.string().trim().min(1)).min(1, 'Select at least 1 section.'),
+      })
+      .parse(req.body);
+
+    const normalizedEmail = body.email.toLowerCase();
+    const existingEmail = await UserModel.exists({ email: normalizedEmail });
+    if (existingEmail) {
+      throw new AppError('An account with this email already exists.', 409, 'EMAIL_EXISTS');
+    }
+
+    const digits = (body.phone ?? '').replace(/\D/g, '');
+    const normalizedPhone = digits.length >= 10 ? digits.slice(-10) : undefined;
+    if (normalizedPhone) {
+      const existingPhone = await UserModel.exists({ phone: normalizedPhone });
+      if (existingPhone) {
+        throw new AppError('An account with this mobile number already exists.', 409, 'PHONE_EXISTS');
+      }
+    }
+
+    const passwordHash = await argon2.hash(body.password);
+    const created = await UserModel.create({
+      fullName: body.fullName,
+      email: normalizedEmail,
+      phone: normalizedPhone,
+      passwordHash,
+      role: body.staffType === 'LAB_USER' ? 'lab-ops-staff' : 'support-admin',
+      roles: [body.staffType === 'LAB_USER' ? 'lab-ops-staff' : 'support-admin'],
+      portalScope: 'admin',
+      portalScopes: ['admin'],
+      scopeType: req.principal?.scopeType === 'GLOBAL' ? 'GLOBAL' : 'REGIONAL',
+      assignedStates: req.principal?.assignedStates ?? [],
+      assignedCities: req.principal?.assignedCities ?? [],
+      assignedPincodes: req.principal?.assignedPincodes ?? [],
+      permissions: ALL_ADMIN_PERMISSIONS,
+      staffType: body.staffType,
+      allowedSections: Array.from(new Set(body.allowedSections)),
+      status: 'ACTIVE',
+    });
+
+    await recordAuditLog(req, {
+      action: 'CREATE_ADMIN_STAFF',
+      resourceType: 'User',
+      resourceId: String(created._id),
+      summary: `Created ${body.staffType} ${created.fullName} (${normalizedEmail}) with ${body.allowedSections.length} sections`,
+    });
+
+    sendSuccess(
+      req,
+      res,
+      {
+        _id: created._id,
+        fullName: created.fullName,
+        email: created.email,
+        phone: created.phone,
+        role: created.role,
+        staffType: created.staffType,
+        allowedSections: created.allowedSections,
+        assignedStates: created.assignedStates,
+        assignedCities: created.assignedCities,
+        status: created.status,
+      },
+      201,
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminErpExtRouter.patch('/staff/:id', async (req, res, next) => {
+  try {
+    if (['lab-ops-staff', 'support-admin'].includes(req.principal?.role ?? '')) {
+      throw new AppError('Restricted staff accounts cannot modify staff access.', 403, 'FORBIDDEN');
+    }
+    const body = z
+      .object({
+        fullName: z.string().trim().min(2).max(120).optional(),
+        staffType: z.enum(['LAB_USER', 'SUPPORT_ADMIN']).optional(),
+        allowedSections: z.array(z.string().trim().min(1)).min(1).optional(),
+        status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
+      })
+      .parse(req.body);
+
+    const staff = await UserModel.findById(req.params.id);
+    if (!staff || !staff.staffType) {
+      throw new AppError('Staff account not found.', 404, 'NOT_FOUND');
+    }
+    if (body.fullName !== undefined) staff.fullName = body.fullName;
+    if (body.staffType !== undefined) staff.staffType = body.staffType;
+    if (body.allowedSections !== undefined) {
+      staff.allowedSections = Array.from(new Set(body.allowedSections));
+    }
+    if (body.status !== undefined) staff.status = body.status;
+    await staff.save();
+
+    await recordAuditLog(req, {
+      action: 'UPDATE_ADMIN_STAFF',
+      resourceType: 'User',
+      resourceId: String(staff._id),
+      summary: `Updated staff ${staff.fullName} (status=${staff.status}, sections=${staff.allowedSections?.length ?? 0})`,
+    });
+
+    sendSuccess(req, res, {
+      _id: staff._id,
+      fullName: staff.fullName,
+      email: staff.email,
+      phone: staff.phone,
+      role: staff.role,
+      staffType: staff.staffType,
+      allowedSections: staff.allowedSections,
+      assignedStates: staff.assignedStates,
+      assignedCities: staff.assignedCities,
+      status: staff.status,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Preserve unused helper warnings check
 export function _ensureCityModelLoaded() {

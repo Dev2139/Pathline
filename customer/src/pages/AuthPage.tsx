@@ -139,6 +139,8 @@ export const AuthPage: React.FC<{ mode: AuthMode }> = ({ mode }) => {
         laboratoryId: user.laboratoryId,
         collectionAgentId: user.collectionAgentId,
         assignedStates: user.assignedStates,
+        allowedSections: user.allowedSections,
+        staffType: user.staffType,
         dashboardPath: user.dashboardPath,
       },
       issuedAccessToken,

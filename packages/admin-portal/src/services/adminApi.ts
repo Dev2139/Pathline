@@ -1051,6 +1051,39 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     opts.client.get<AdminPatientRecord[]>(
       `/admin/patients${q ? `?q=${encodeURIComponent(q)}` : ''}`,
     ),
+  getStaff: () =>
+    opts.client.get<
+      Array<{
+        _id: string;
+        fullName: string;
+        email?: string;
+        phone?: string;
+        role: string;
+        staffType?: 'LAB_USER' | 'SUPPORT_ADMIN';
+        allowedSections: string[];
+        assignedStates: string[];
+        assignedCities: string[];
+        status: string;
+        createdAt?: string;
+      }>
+    >('/admin/staff'),
+  createStaff: (payload: {
+    fullName: string;
+    email: string;
+    phone?: string;
+    password: string;
+    staffType: 'LAB_USER' | 'SUPPORT_ADMIN';
+    allowedSections: string[];
+  }) => opts.client.post('/admin/staff', payload),
+  updateStaff: (
+    id: string,
+    payload: {
+      fullName?: string;
+      staffType?: 'LAB_USER' | 'SUPPORT_ADMIN';
+      allowedSections?: string[];
+      status?: 'ACTIVE' | 'SUSPENDED';
+    },
+  ) => opts.client.patch(`/admin/staff/${encodeURIComponent(id)}`, payload),
   createPatient: (payload: {
     fullName: string;
     phone: string;

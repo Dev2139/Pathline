@@ -23,6 +23,8 @@ export interface IUser extends Document {
   assignedLaboratoryIds: mongoose.Types.ObjectId[];
   assignedAgentIds: mongoose.Types.ObjectId[];
   permissions: string[];
+  allowedSections?: string[];
+  staffType?: 'LAB_USER' | 'SUPPORT_ADMIN';
   assignedRegions: string[];
   canGiveDiscount?: boolean;
   maxDiscountPercent?: number;
@@ -73,6 +75,8 @@ const userSchema = new Schema<IUser>(
       default: [],
     },
     permissions: { type: [String], default: [] },
+    allowedSections: { type: [String], default: [] },
+    staffType: { type: String, enum: ['LAB_USER', 'SUPPORT_ADMIN'] },
     assignedRegions: { type: [String], default: [] },
     canGiveDiscount: { type: Boolean, default: false },
     maxDiscountPercent: { type: Number, min: 0, max: 100, default: 0 },

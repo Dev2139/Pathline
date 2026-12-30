@@ -109,6 +109,11 @@ export function toAuthUserSummary(
     agentZone: extras?.agentZone,
     agentAvailability: extras?.agentAvailability,
     permissions: getEffectivePermissions(user),
+    allowedSections:
+      Array.isArray(user.allowedSections) && user.allowedSections.length > 0
+        ? user.allowedSections
+        : undefined,
+    staffType: user.staffType ?? undefined,
     mfaEnabled: Boolean(user.mfaEnabled),
     dashboardPath: resolveDashboardPath(matchingRole, activeScope, {
       userId: String(user._id),

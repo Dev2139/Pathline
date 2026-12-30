@@ -210,6 +210,11 @@ const PatientsDirectoryErpPage = lazy(() =>
     default: m.PatientsDirectoryErpPage,
   })),
 );
+const AdminStaffAccessPage = lazy(() =>
+  import('./pages/erp/AdminStaffAccessPage.js').then((m) => ({
+    default: m.AdminStaffAccessPage,
+  })),
+);
 const PolicyPagesCmsPage = lazy(() =>
   import('./pages/erp/PolicyPagesCmsPage.js').then((m) => ({
     default: m.PolicyPagesCmsPage,
@@ -551,6 +556,8 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       return <InquiriesAndComplaintsErpPage mode="INQUIRIES" />;
     case 'patients':
       return <PatientsDirectoryErpPage />;
+    case 'staff-access':
+      return <AdminStaffAccessPage />;
     case 'support-settings':
       return <SupportConfigPage />;
     case 'policies':

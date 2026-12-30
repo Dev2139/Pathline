@@ -267,11 +267,21 @@ export const RoleWorkspacePortal: React.FC<{
     navigate(`${basePrefix}/documents?quickSop=1`);
   };
 
+  const filteredAdminNavGroups: NavGroup[] =
+    user?.allowedSections && user.allowedSections.length > 0
+      ? ADMIN_NAV_GROUPS.map((group) => ({
+          ...group,
+          items: group.items.filter(
+            (item) => item.key !== 'staff-access' && user.allowedSections!.includes(item.key),
+          ),
+        })).filter((group) => group.items.length > 0)
+      : ADMIN_NAV_GROUPS;
+
   const navGroups: NavGroup[] =
     expectedScope === 'super-admin'
       ? buildSuperAdminNavGroups(saSummaryBadgesQ.data)
       : expectedScope === 'admin'
-        ? ADMIN_NAV_GROUPS
+        ? filteredAdminNavGroups
         : expectedScope === 'agent'
           ? [
               {
@@ -360,6 +370,8 @@ export const RoleWorkspacePortal: React.FC<{
           laboratoryName: res.user.laboratoryName,
           collectionAgentId: res.user.collectionAgentId,
           assignedStates: res.user.assignedStates,
+          allowedSections: res.user.allowedSections,
+          staffType: res.user.staffType,
           dashboardPath: res.user.dashboardPath,
         },
         res.accessToken,

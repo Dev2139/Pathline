@@ -33,6 +33,7 @@ import {
   TestTube,
   Truck,
   UserCheck,
+  ShieldCheck,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -251,6 +252,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     label: 'USERS',
     items: [
       { key: 'patients', label: 'Registered Patients', icon: Users },
+      { key: 'staff-access', label: 'Team & Staff Access', icon: ShieldCheck },
     ],
   },
 ];
