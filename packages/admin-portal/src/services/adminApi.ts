@@ -889,6 +889,33 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     payload: { verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED'; reviewerRemarks?: string },
   ) =>
     opts.client.patch(`/admin/collection-applications/${appId}/documents/${docId}/verify`, payload),
+  async uploadCollectionDocument(
+    appId: string,
+    file: File,
+    documentType: string,
+    side: 'SINGLE' | 'FRONT' | 'BACK' = 'SINGLE',
+  ): Promise<{ documentId: string; originalName: string }> {
+    const token = opts.getToken();
+    const formData = new FormData();
+    formData.append('documentType', documentType);
+    formData.append('side', side);
+    formData.append('file', file);
+    const response = await fetch(
+      `${opts.baseUrl}/admin/collection-applications/${encodeURIComponent(appId)}/documents`,
+      {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      },
+    );
+    const json = (await response.json().catch(() => null)) as
+      | { success?: boolean; data?: { documentId: string; originalName: string }; error?: { message?: string } }
+      | null;
+    if (!response.ok || !json?.data) {
+      throw new Error(json?.error?.message || `Upload failed (${response.status})`);
+    }
+    return json.data;
+  },
   updateCollectionApplicationStatus: (
     id: string,
     payload: {

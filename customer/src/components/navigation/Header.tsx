@@ -46,11 +46,6 @@ const PARTNER_LINKS = [
     label: 'Laboratory Partner',
     hint: 'Collaborate with Pathline Diagnostic Lab',
   },
-  {
-    to: '/partner-with-us',
-    label: 'Partnership Overview',
-    hint: 'Laboratory & collection opportunities',
-  },
 ];
 
 export const Header: React.FC = () => {

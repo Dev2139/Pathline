@@ -848,6 +848,16 @@ export const AccountPatientsPage: React.FC = () => {
             </div>
             <p className="mt-1 text-xs text-[#667085]">
               {p.relationship} • {p.gender} • DOB: {p.dob}
+              {(() => {
+                if (!p.dob) return '';
+                const d = new Date(p.dob);
+                if (Number.isNaN(d.getTime())) return '';
+                const now = new Date();
+                let a = now.getFullYear() - d.getFullYear();
+                const m = now.getMonth() - d.getMonth();
+                if (m < 0 || (m === 0 && now.getDate() < d.getDate())) a -= 1;
+                return a >= 0 ? ` (${a} yrs)` : '';
+              })()}
             </p>
           </div>
         ))}
@@ -880,10 +890,31 @@ export const AccountPatientsPage: React.FC = () => {
                 <option value="Other">Other</option>
               </select>
             </div>
-            <label className="block text-xs font-semibold text-[#344054]">
-              Date of Birth *
-              <input required type="date" max={new Date().toISOString().slice(0, 10)} value={dob} onChange={(e) => setDob(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 text-sm" />
-            </label>
+            <div className="grid grid-cols-3 gap-3">
+              <label className="col-span-2 block text-xs font-semibold text-[#344054]">
+                Date of Birth *
+                <input required type="date" max={new Date().toISOString().slice(0, 10)} value={dob} onChange={(e) => setDob(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-[#E4E7EC] px-3 text-sm" />
+              </label>
+              <label className="block text-xs font-semibold text-[#344054]">
+                Age
+                <input
+                  type="text"
+                  readOnly
+                  placeholder="Auto"
+                  value={(() => {
+                    if (!dob) return '';
+                    const d = new Date(dob);
+                    if (Number.isNaN(d.getTime())) return '';
+                    const now = new Date();
+                    let a = now.getFullYear() - d.getFullYear();
+                    const m = now.getMonth() - d.getMonth();
+                    if (m < 0 || (m === 0 && now.getDate() < d.getDate())) a -= 1;
+                    return a >= 0 ? `${a} yrs` : '';
+                  })()}
+                  className="mt-1 h-10 w-full cursor-not-allowed rounded-xl border border-[#E4E7EC] bg-[#F2F4F7] px-3 text-sm font-semibold text-[#101828]"
+                />
+              </label>
+            </div>
             <input type="tel" maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="10-digit Mobile (optional)" className="h-10 w-full rounded-xl border border-[#E4E7EC] px-3 text-sm" />
             <label className="flex items-start gap-2 text-xs text-[#475467]">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />

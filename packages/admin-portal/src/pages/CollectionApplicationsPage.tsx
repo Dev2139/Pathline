@@ -84,6 +84,28 @@ export const CollectionApplicationsPage: React.FC = () => {
   const [reviewNote, setReviewNote] = useState('');
   const [approvedPinsInput, setApprovedPinsInput] = useState('');
   const [docRemarksMap, setDocRemarksMap] = useState<Record<string, string>>({});
+  const [adminUploadingType, setAdminUploadingType] = useState<string | null>(null);
+
+  const handleAdminUploadDocument = async (
+    appId: string,
+    documentType: string,
+    file: File | undefined,
+  ) => {
+    if (!file) return;
+    try {
+      setAdminUploadingType(documentType);
+      await adminApi.uploadCollectionDocument(appId, file, documentType, 'SINGLE');
+      toast.success(`${documentType.replace(/_/g, ' ')} uploaded successfully.`);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['admin', 'collection-applications'] }),
+        qc.invalidateQueries({ queryKey: ['admin', 'collection-application-detail', appId] }),
+      ]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to upload document.');
+    } finally {
+      setAdminUploadingType(null);
+    }
+  };
   const [docPreview, setDocPreview] = useState<{
     title: string;
     mimeType: string;
@@ -430,10 +452,19 @@ export const CollectionApplicationsPage: React.FC = () => {
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-2.5 border-t border-[#E5E7EB] pt-3 text-[11px]">
                 <div>
-                  <dt className="text-[#667085]">DOB / Gender</dt>
+                  <dt className="text-[#667085]">DOB / Age / Gender</dt>
                   <dd className="font-semibold text-[#101828]">
-                    {new Date(detail.dateOfBirth).toLocaleDateString('en-IN')} •{' '}
-                    {detail.gender || 'Not specified'}
+                    {new Date(detail.dateOfBirth).toLocaleDateString('en-IN')}
+                    {(() => {
+                      const dob = new Date(detail.dateOfBirth);
+                      if (Number.isNaN(dob.getTime())) return '';
+                      const now = new Date();
+                      let age = now.getFullYear() - dob.getFullYear();
+                      const m = now.getMonth() - dob.getMonth();
+                      if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) age -= 1;
+                      return age >= 0 ? ` (${age} yrs)` : '';
+                    })()}{' '}
+                    • {detail.gender || 'Not specified'}
                   </dd>
                 </div>
                 <div>
@@ -523,97 +554,168 @@ export const CollectionApplicationsPage: React.FC = () => {
               <h4 className="font-heading text-sm font-bold text-[#101828]">
                 KYC &amp; Credential Documents
               </h4>
+              <p className="mt-0.5 text-[11px] text-[#667085]">
+                Upload missing documents or replace existing files anytime — before or after approval.
+              </p>
               <div className="mt-3 space-y-2.5">
-                {detail.documents.map((doc) => {
-                  const label = `${doc.documentType.replace(/_/g, ' ')}${
-                    doc.side !== 'SINGLE' ? ` (${doc.side})` : ''
-                  }`;
-                  return (
-                    <div
-                      key={`${doc.documentId}-${doc.side}`}
-                      className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                {(
+                  [
+                    'PASSPORT_PHOTO',
+                    'RESUME_CV',
+                    'AADHAAR_CARD',
+                    'EDUCATION_PROOF',
+                    'DRIVING_LICENSE',
+                  ] as const
+                ).map((docType) => {
+                  const uploadedDocs = detail.documents.filter((d) => d.documentType === docType);
+                  if (uploadedDocs.length === 0) {
+                    const inputId = `admin-doc-upload-${detail._id}-${docType}`;
+                    return (
+                      <div
+                        key={`missing-${docType}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#FCD34D] bg-[#FFFBEB]/60 p-3"
+                      >
                         <div className="min-w-0">
-                          <p className="font-bold text-[#101828]">{label}</p>
-                          <p className="truncate text-[11px] text-[#667085]">{doc.originalName}</p>
+                          <p className="font-bold text-[#101828]">{docType.replace(/_/g, ' ')}</p>
+                          <p className="text-[11px] font-medium text-[#B45309]">
+                            Pending to upload
+                          </p>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <EnterpriseBadge
-                            tone={
-                              doc.verificationStatus === 'VERIFIED'
-                                ? 'success'
-                                : doc.verificationStatus === 'REJECTED'
-                                  ? 'error'
-                                  : 'warning'
-                            }
+                        <div className="flex items-center gap-2">
+                          <EnterpriseBadge tone="warning">Pending</EnterpriseBadge>
+                          <input
+                            id={inputId}
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              void handleAdminUploadDocument(detail._id, docType, file);
+                            }}
+                          />
+                          <label
+                            htmlFor={inputId}
+                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-[#047857] px-3 text-[11px] font-bold text-white transition hover:bg-[#065F46]"
                           >
-                            {doc.verificationStatus}
-                          </EnterpriseBadge>
+                            {adminUploadingType === docType ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : null}
+                            <span>{adminUploadingType === docType ? 'Uploading…' : 'Upload'}</span>
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return uploadedDocs.map((doc) => {
+                    const label = `${doc.documentType.replace(/_/g, ' ')}${
+                      doc.side !== 'SINGLE' ? ` (${doc.side})` : ''
+                    }`;
+                    const replaceId = `admin-doc-replace-${doc.documentId}`;
+                    return (
+                      <div
+                        key={`${doc.documentId}-${doc.side}`}
+                        className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-bold text-[#101828]">{label}</p>
+                            <p className="truncate text-[11px] text-[#667085]">{doc.originalName}</p>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <EnterpriseBadge
+                              tone={
+                                doc.verificationStatus === 'VERIFIED'
+                                  ? 'success'
+                                  : doc.verificationStatus === 'REJECTED'
+                                    ? 'error'
+                                    : 'warning'
+                              }
+                            >
+                              {doc.verificationStatus}
+                            </EnterpriseBadge>
+                            <input
+                              id={replaceId}
+                              type="file"
+                              accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = '';
+                                void handleAdminUploadDocument(detail._id, doc.documentType, file);
+                              }}
+                            />
+                            <label
+                              htmlFor={replaceId}
+                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E4E7EC] bg-white px-2.5 text-[11px] font-bold text-[#101828] hover:border-[#047857] hover:text-[#047857]"
+                            >
+                              <span>Replace</span>
+                            </label>
+                            <button
+                              type="button"
+                              disabled={previewLoadingId === doc.documentId}
+                              onClick={() =>
+                                void handleOpenPreview(detail, doc.documentId, label, doc.mimeType)
+                              }
+                              className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#E4E7EC] bg-white px-2.5 text-[11px] font-bold text-[#101828] hover:border-[#FFCC00]"
+                            >
+                              {previewLoadingId === doc.documentId ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Eye className="h-3 w-3" />
+                              )}
+                              <span>Preview</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <input
+                            type="text"
+                            placeholder="Verification remarks (optional)"
+                            value={docRemarksMap[doc.documentId] ?? doc.reviewerRemarks ?? ''}
+                            onChange={(e) =>
+                              setDocRemarksMap((prev) => ({
+                                ...prev,
+                                [doc.documentId]: e.target.value,
+                              }))
+                            }
+                            className="h-8 min-w-[160px] flex-1 rounded-lg border border-[#E4E7EC] bg-white px-2.5 text-[11px]"
+                          />
                           <button
                             type="button"
-                            disabled={previewLoadingId === doc.documentId}
                             onClick={() =>
-                              void handleOpenPreview(detail, doc.documentId, label, doc.mimeType)
+                              docVerifyMut.mutate({
+                                appId: detail._id,
+                                docId: doc.documentId,
+                                verificationStatus: 'VERIFIED',
+                                reviewerRemarks: docRemarksMap[doc.documentId],
+                              })
                             }
-                            className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#E4E7EC] bg-white px-2.5 text-[11px] font-bold text-[#101828] hover:border-[#FFCC00]"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#DCFCE7] px-2.5 text-[11px] font-bold text-[#15803D] hover:bg-[#BBF7D0]"
                           >
-                            {previewLoadingId === doc.documentId ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <Eye className="h-3 w-3" />
-                            )}
-                            <span>Preview</span>
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>Verify</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              docVerifyMut.mutate({
+                                appId: detail._id,
+                                docId: doc.documentId,
+                                verificationStatus: 'REJECTED',
+                                reviewerRemarks: docRemarksMap[doc.documentId],
+                              })
+                            }
+                            className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#FEE2E2] px-2.5 text-[11px] font-bold text-[#DC2626] hover:bg-[#FECACA]"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            <span>Reject</span>
                           </button>
                         </div>
                       </div>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <input
-                          type="text"
-                          placeholder="Verification remarks (optional)"
-                          value={docRemarksMap[doc.documentId] ?? doc.reviewerRemarks ?? ''}
-                          onChange={(e) =>
-                            setDocRemarksMap((prev) => ({
-                              ...prev,
-                              [doc.documentId]: e.target.value,
-                            }))
-                          }
-                          className="h-8 min-w-[160px] flex-1 rounded-lg border border-[#E4E7EC] bg-white px-2.5 text-[11px]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            docVerifyMut.mutate({
-                              appId: detail._id,
-                              docId: doc.documentId,
-                              verificationStatus: 'VERIFIED',
-                              reviewerRemarks: docRemarksMap[doc.documentId],
-                            })
-                          }
-                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#DCFCE7] px-2.5 text-[11px] font-bold text-[#15803D] hover:bg-[#BBF7D0]"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>Verify</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            docVerifyMut.mutate({
-                              appId: detail._id,
-                              docId: doc.documentId,
-                              verificationStatus: 'REJECTED',
-                              reviewerRemarks: docRemarksMap[doc.documentId],
-                            })
-                          }
-                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#FEE2E2] px-2.5 text-[11px] font-bold text-[#DC2626] hover:bg-[#FECACA]"
-                        >
-                          <XCircle className="h-3.5 w-3.5" />
-                          <span>Reject</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
+                    );
+                  });
                 })}
               </div>
             </div>

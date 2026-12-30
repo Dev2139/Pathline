@@ -1,10 +1,23 @@
+import crypto from 'node:crypto';
 import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import {
   COLLECTION_APPLICATION_STATUSES,
+  KYC_DOCUMENT_SIDES,
+  KYC_DOCUMENT_TYPES,
   KYC_DOCUMENT_VERIFICATION_STATUSES,
+  MAX_KYC_DOCUMENT_BYTES,
   pincodeSchema,
+  type KycDocumentSide,
+  type KycDocumentType,
 } from '@pathline/validation';
+import {
+  encryptDocumentBuffer,
+  maskIdentifier,
+  decryptDocumentBuffer,
+  parseMultipartSingleFile,
+  validateKycDocumentPayload,
+} from '../../utils/documentSecurity.js';
 import {
   authenticatePortal,
   buildRegionQuery,
@@ -19,7 +32,6 @@ import {
 } from '../../models/CollectionOnboarding.js';
 import { CollectionAgentModel } from '../../models/Partner.js';
 import { UserModel } from '../../models/User.js';
-import { decryptDocumentBuffer, maskIdentifier } from '../../utils/documentSecurity.js';
 import { sendSuccess } from '../../utils/response.js';
 
 export const collectionApplicationsAdminRouter: RouterType = Router();
@@ -220,6 +232,99 @@ collectionApplicationsAdminRouter.patch(
         verificationStatus: docEntry.verificationStatus,
         reviewerRemarks: docEntry.reviewerRemarks,
       });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+collectionApplicationsAdminRouter.post(
+  '/:id/documents',
+  requirePermission('agents.manage'),
+  async (req, res, next) => {
+    try {
+      const app = await CollectionPartnerApplicationModel.findById(req.params.id);
+      if (!app) {
+        throw new AppError('Collection partner application not found.', 404, 'APPLICATION_NOT_FOUND');
+      }
+      if (!isResourceInRegion(req.principal, { state: app.state, city: app.city })) {
+        throw new AppError('Application is outside your assigned region.', 403, 'REGION_FORBIDDEN');
+      }
+
+      const { fields, file } = await parseMultipartSingleFile(req, MAX_KYC_DOCUMENT_BYTES);
+      const documentType = fields.documentType as KycDocumentType;
+      const side = (fields.side || 'SINGLE') as KycDocumentSide;
+
+      if (!KYC_DOCUMENT_TYPES.includes(documentType)) {
+        throw new AppError('Invalid KYC document type.', 400, 'INVALID_DOCUMENT_TYPE');
+      }
+      if (!KYC_DOCUMENT_SIDES.includes(side)) {
+        throw new AppError('Invalid KYC document side.', 400, 'INVALID_DOCUMENT_SIDE');
+      }
+
+      const validated = validateKycDocumentPayload({
+        buffer: file.buffer,
+        originalName: file.originalName,
+        mimeType: file.mimeType,
+        documentType,
+        side,
+        maxBytes: MAX_KYC_DOCUMENT_BYTES,
+      });
+
+      const uploadToken = `KYC-${crypto.randomUUID()}`;
+      const encryptedPayload = encryptDocumentBuffer(file.buffer);
+
+      const created = await PartnerKycDocumentModel.create({
+        uploadToken,
+        applicationId: app._id,
+        documentType,
+        side,
+        originalName: validated.sanitizedName,
+        sanitizedName: validated.sanitizedName,
+        mimeType: validated.canonicalMime,
+        extension: validated.extension,
+        sizeBytes: file.buffer.length,
+        sha256: validated.sha256,
+        encryptedPayload,
+        verificationStatus: 'VERIFIED',
+        reviewedBy: req.principal?.userId,
+        reviewedAt: new Date(),
+      });
+
+      // Replace existing entry of same documentType + side if present
+      app.documents = app.documents.filter(
+        (d) => !(d.documentType === documentType && d.side === side),
+      );
+      app.documents.push({
+        documentId: created._id,
+        uploadToken: created.uploadToken,
+        documentType: created.documentType,
+        side: created.side,
+        originalName: created.originalName,
+        mimeType: created.mimeType,
+        sizeBytes: created.sizeBytes,
+        verificationStatus: 'VERIFIED',
+        reviewedAt: new Date(),
+        reviewedBy: req.principal?.userId,
+      });
+      await app.save();
+
+      await recordAuditLog(req, {
+        action: 'ADMIN_UPLOAD_COLLECTION_DOCUMENT',
+        resourceType: 'CollectionPartnerApplication',
+        resourceId: String(app._id),
+        summary: `Admin uploaded ${documentType} (${side}) for ${app.applicationReference}`,
+      });
+
+      sendSuccess(req, res, {
+        documentId: String(created._id),
+        documentType: created.documentType,
+        side: created.side,
+        originalName: created.originalName,
+        mimeType: created.mimeType,
+        sizeBytes: created.sizeBytes,
+        verificationStatus: 'VERIFIED',
+      }, 201);
     } catch (err) {
       next(err);
     }

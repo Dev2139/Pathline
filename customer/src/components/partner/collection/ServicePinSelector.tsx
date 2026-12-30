@@ -17,6 +17,7 @@ interface ServicePinSelectorProps {
   selectedPincodes: string[];
   error?: string;
   variant?: 'collection' | 'laboratory';
+  maxSelect?: number;
   onChange: (nextPincodes: string[]) => void;
 }
 
@@ -24,9 +25,12 @@ export function ServicePinSelector({
   selectedPincodes,
   error,
   variant = 'collection',
+  maxSelect,
   onChange,
 }: ServicePinSelectorProps) {
   const isLab = variant === 'laboratory';
+  const effectiveMax = maxSelect ?? (isLab ? undefined : 2);
+  const [limitNotice, setLimitNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [stateFilter, setStateFilter] = useState('ALL');
   const [allPins, setAllPins] = useState<ServicePinOption[]>([]);
@@ -77,13 +81,22 @@ export function ServicePinSelector({
   const handleToggle = (pin: ServicePinOption) => {
     if (!pin.isActive || !pin.homeCollectionAvailable) return;
     if (selectedPincodes.includes(pin.pincode)) {
+      setLimitNotice(null);
       onChange(selectedPincodes.filter((code) => code !== pin.pincode));
       return;
     }
+    if (effectiveMax && selectedPincodes.length >= effectiveMax) {
+      setLimitNotice(
+        `You can select up to ${effectiveMax} serviceable PIN codes during onboarding. Additional PIN codes can be requested after approval.`,
+      );
+      return;
+    }
+    setLimitNotice(null);
     onChange([...selectedPincodes, pin.pincode]);
   };
 
   const handleRemoveChip = (pincode: string) => {
+    setLimitNotice(null);
     onChange(selectedPincodes.filter((code) => code !== pincode));
   };
 
@@ -91,10 +104,20 @@ export function ServicePinSelector({
     const eligibleFiltered = filteredPins
       .filter((p) => p.isActive && p.homeCollectionAvailable)
       .map((p) => p.pincode);
-    onChange(Array.from(new Set([...selectedPincodes, ...eligibleFiltered])));
+    const merged = Array.from(new Set([...selectedPincodes, ...eligibleFiltered]));
+    if (effectiveMax && merged.length > effectiveMax) {
+      setLimitNotice(
+        `You can select up to ${effectiveMax} serviceable PIN codes during onboarding. Additional PIN codes can be requested after approval.`,
+      );
+      onChange(merged.slice(0, effectiveMax));
+      return;
+    }
+    setLimitNotice(null);
+    onChange(merged);
   };
 
   const handleClearSelection = () => {
+    setLimitNotice(null);
     onChange([]);
   };
 
@@ -117,7 +140,7 @@ export function ServicePinSelector({
           <p className="mt-0.5 text-xs text-[#667085]">
             {isLab
               ? 'Choose additional PIN codes where your laboratory can process samples and serve customers.'
-              : 'Choose as many serviceable PIN codes as you can cover for doorstep sample collection.'}
+              : `Select up to ${effectiveMax ?? 2} serviceable PIN codes during onboarding. Additional PIN codes can be requested after onboarding with admin approval.`}
           </p>
         </div>
 
@@ -131,10 +154,14 @@ export function ServicePinSelector({
             }`}
           >
             <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{selectedPincodes.length} Selected</span>
+            <span>
+              {effectiveMax
+                ? `${selectedPincodes.length} / ${effectiveMax} Selected`
+                : `${selectedPincodes.length} Selected`}
+            </span>
           </span>
 
-          {filteredPins.length > 0 ? (
+          {!effectiveMax && filteredPins.length > 0 ? (
             <button
               type="button"
               onClick={handleSelectAllFiltered}
@@ -284,6 +311,12 @@ export function ServicePinSelector({
           </>
         )}
       </div>
+
+      {limitNotice ? (
+        <p className="mt-3 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#92400E]">
+          {limitNotice}
+        </p>
+      ) : null}
 
       {error ? (
         <p className="mt-3 text-xs font-medium text-[#DC2626]">{error}</p>

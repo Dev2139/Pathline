@@ -339,12 +339,6 @@ export function LaboratoryPartnerPage() {
                 request is routed to your assigned regional admin.
               </p>
             </div>
-            <Link
-              to="/partner-with-us"
-              className="inline-flex h-10 items-center justify-center rounded-xl border border-[#F3DC9A] bg-[#FFFCF2] px-4 text-xs font-bold text-[#101828] transition hover:border-[#FDEC00] hover:bg-[#FFF9E5]"
-            >
-              Partnership Overview
-            </Link>
           </div>
 
           {confirmation ? (

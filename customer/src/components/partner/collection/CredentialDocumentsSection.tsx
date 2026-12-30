@@ -7,7 +7,7 @@ import {
   ShieldCheck,
   UserSquare2,
 } from 'lucide-react';
-import { requiresDrivingLicense, type VehicleLicenseStatus } from '@pathline/validation';
+import { type VehicleLicenseStatus } from '@pathline/validation';
 import { FormSection } from './FormSection';
 import { DocumentUploadCard, type DocumentSlotDescriptor } from './DocumentUploadCard';
 import type { DocumentUploadMap, UploadedDocumentState } from './types';
@@ -29,7 +29,6 @@ export function CredentialDocumentsSection({
   onUploaded,
   onRemoved,
 }: CredentialDocumentsSectionProps) {
-  const needsDl = requiresDrivingLicense(vehicleLicenseStatus);
   const declaredNoDl = vehicleLicenseStatus === 'NO_VEHICLE_OR_LICENSE';
 
   const descriptors: DocumentSlotDescriptor[] = [
@@ -42,7 +41,7 @@ export function CredentialDocumentsSection({
       formatsLabel: 'JPG, JPEG, PNG',
       Icon: UserSquare2,
       supportsFrontBack: false,
-      required: true,
+      required: false,
     },
     {
       documentType: 'RESUME_CV',
@@ -53,7 +52,7 @@ export function CredentialDocumentsSection({
       formatsLabel: 'PDF, DOC, DOCX',
       Icon: FileText,
       supportsFrontBack: false,
-      required: true,
+      required: false,
     },
     {
       documentType: 'AADHAAR_CARD',
@@ -65,7 +64,7 @@ export function CredentialDocumentsSection({
       formatsLabel: 'PDF, JPG, PNG',
       Icon: CreditCard,
       supportsFrontBack: true,
-      required: true,
+      required: false,
     },
     {
       documentType: 'EDUCATION_PROOF',
@@ -76,7 +75,7 @@ export function CredentialDocumentsSection({
       formatsLabel: 'PDF, JPG, PNG',
       Icon: GraduationCap,
       supportsFrontBack: false,
-      required: true,
+      required: false,
     },
     {
       documentType: 'DRIVING_LICENSE',
@@ -87,7 +86,7 @@ export function CredentialDocumentsSection({
       formatsLabel: 'PDF, JPG, PNG',
       Icon: Car,
       supportsFrontBack: true,
-      required: needsDl,
+      required: false,
       disabled: declaredNoDl,
       disabledReason:
         'Disabled because Section 5 states you do not possess a driving license.',
@@ -110,8 +109,9 @@ export function CredentialDocumentsSection({
         <div className="flex items-start gap-2 rounded-[12px] border border-[#E7DCC1] bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#475467]">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" aria-hidden="true" />
           <span>
-            Uploaded documents are encrypted in private storage, restricted to authorized Admin
-            verification reviewers, and never exposed publicly or saved in browser storage.
+            Documents are <strong>optional to submit</strong>. Any skipped document will show as{' '}
+            <strong>Pending to upload</strong> and can be uploaded by you or an admin before or
+            after approval. Uploaded files are encrypted in private storage.
           </span>
         </div>
 

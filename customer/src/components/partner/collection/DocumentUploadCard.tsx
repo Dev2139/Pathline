@@ -375,6 +375,9 @@ export function DocumentUploadCard({
                           {sideLabel}
                         </p>
                       ) : null}
+                      <span className="mb-1.5 inline-flex items-center rounded-full border border-[#FCD34D] bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-bold text-[#B45309]">
+                        Pending to upload
+                      </span>
 
                       {progress?.uploading ? (
                         <div className="space-y-2 py-1">

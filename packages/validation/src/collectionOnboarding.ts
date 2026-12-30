@@ -264,7 +264,11 @@ export const collectionPartnerOnboardingSchema = z
     preferredPincodes: z
       .array(pincodeSchema)
       .transform((pins) => Array.from(new Set(pins)))
-      .refine((pins) => pins.length >= 1, 'Select at least 1 preferred service PIN code.'),
+      .refine((pins) => pins.length >= 1, 'Select at least 1 preferred service PIN code.')
+      .refine(
+        (pins) => pins.length <= 2,
+        'You can select up to 2 serviceable PIN codes during onboarding. Additional PIN codes can be requested after onboarding with admin approval.',
+      ),
 
     // Section 4: KYC & Credential Documents
     documents: z.array(uploadedDocRefSchema),
@@ -320,33 +324,10 @@ export const collectionPartnerOnboardingSchema = z
           message: 'Enter a valid Indian driving license number.',
         });
       }
-      if (!hasSatisfiedDocumentRequirement(data.documents, 'DRIVING_LICENSE')) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['documents'],
-          message: 'Upload your valid Driving License (combined PDF or front & back).',
-        });
-      }
     }
 
-    const requiredDocs: KycDocumentType[] = [
-      'PASSPORT_PHOTO',
-      'RESUME_CV',
-      'AADHAAR_CARD',
-      'EDUCATION_PROOF',
-    ];
-    for (const docType of requiredDocs) {
-      if (!hasSatisfiedDocumentRequirement(data.documents, docType)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['documents'],
-          message:
-            docType === 'AADHAAR_CARD'
-              ? 'Upload your Aadhaar Card / approved identity proof (combined PDF or front & back).'
-              : `Missing required document: ${docType.replace(/_/g, ' ').toLowerCase()}.`,
-        });
-      }
-    }
+    // KYC documents are optional during onboarding so applicants can submit now
+    // and upload pending documents later (or have an admin upload them before/after approval).
   });
 
 export type CollectionPartnerOnboardingPayload = z.infer<

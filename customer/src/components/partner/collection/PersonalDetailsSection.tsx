@@ -207,9 +207,9 @@ export function PersonalDetailsSection({
           </div>
         </div>
 
-        {/* Row 2: Portal Login Password, Date of Birth, Gender */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <div>
+        {/* Row 2: Portal Login Password, Date of Birth, Age, Gender */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
+          <div className="lg:col-span-4">
             <label htmlFor="cp-password" className="mb-1.5 block text-xs font-semibold text-[#344054]">
               Portal Login Password <span className="text-[#DC2626]">*</span>
             </label>
@@ -243,7 +243,7 @@ export function PersonalDetailsSection({
             ) : null}
           </div>
 
-          <div>
+          <div className="lg:col-span-3">
             <label htmlFor="cp-dateOfBirth" className="mb-1.5 block text-xs font-semibold text-[#344054]">
               Date of Birth <span className="text-[#DC2626]">*</span>
             </label>
@@ -267,12 +267,32 @@ export function PersonalDetailsSection({
               </p>
             ) : (
               <p className="mt-1 text-[11px] text-[#667085]">
-                Minimum age 18 years required (DD-MM-YYYY).
+                Minimum age 18 years required.
               </p>
             )}
           </div>
 
-          <div className="md:col-span-2 lg:col-span-1">
+          <div className="lg:col-span-2">
+            <label htmlFor="cp-age" className="mb-1.5 block text-xs font-semibold text-[#344054]">
+              Age
+            </label>
+            <input
+              id="cp-age"
+              name="age"
+              type="text"
+              readOnly
+              value={
+                dobCheck?.ageYears !== undefined && dobCheck.ageYears >= 0
+                  ? `${dobCheck.ageYears} yrs`
+                  : ''
+              }
+              placeholder="Auto"
+              className={`${INPUT_CLASS} cursor-not-allowed bg-[#F2F4F7] font-semibold text-[#101828]`}
+            />
+            <p className="mt-1 text-[11px] text-[#667085]">Calculated from DOB</p>
+          </div>
+
+          <div className="md:col-span-2 lg:col-span-3">
             <label htmlFor="cp-gender" className="mb-1.5 block text-xs font-semibold text-[#344054]">
               Gender <span className="text-[#667085] font-normal">(Optional)</span>
             </label>
