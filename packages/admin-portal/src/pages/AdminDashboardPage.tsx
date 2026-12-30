@@ -396,7 +396,7 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
           </div>
 
           {showAttentionDetails ? (
-            <div className="max-h-36 divide-y divide-[#FDE68A]/70 overflow-y-auto border-t border-[#FDE68A] bg-white">
+            <div className="max-h-72 divide-y divide-[#FDE68A]/80 overflow-y-auto border-t border-[#FDE68A] bg-white">
               {[
                 ...urgentSummary.submittedToLab.map((b) => ({
                   b,
@@ -420,36 +420,96 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
                   target: 'reports',
                 })),
               ].map(({ b, tag, tagCls, actionLabel, target }) => {
-                const title = b.packageSnapshot?.name?.trim() || b.testsSummary?.join(', ') || 'Diagnostic Order';
+                const title =
+                  b.packageSnapshot?.name?.trim() ||
+                  (b.testsSummary?.length ? b.testsSummary.join(', ') : 'Diagnostic Order');
+                const amountRupees = Math.round((b.totalPaise ?? 0) / 100);
+                const paymentPaid = b.paymentStatus === 'PAID';
+                const patientDisplay = b.patientName || b.customerName || 'Patient';
                 return (
                   <div
                     key={`${target}-${b._id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[11px] hover:bg-[#FFFBEB]/40"
+                    className="px-3.5 py-2.5 text-[11px] transition hover:bg-[#FFFBEB]/40"
                   >
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span
-                        className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold ${tagCls}`}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span
+                          className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold ${tagCls}`}
+                        >
+                          {tag}
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap font-mono text-xs font-extrabold text-[#1D4ED8]">
+                          {b.bookingNumber}
+                        </span>
+                        <span
+                          className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                            paymentPaid
+                              ? 'border-[#BBF7D0] bg-[#DCFCE7] text-[#15803D]'
+                              : 'border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C]'
+                          }`}
+                        >
+                          {b.paymentStatus || 'PENDING'} • ₹{amountRupees.toLocaleString('en-IN')}
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#334155]">
+                          {b.status.replace(/_/g, ' ')}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(target)}
+                        className="shrink-0 whitespace-nowrap rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-1 text-[11px] font-bold text-[#101828] hover:border-[#047857] hover:bg-[#ECFDF5] hover:text-[#047857]"
                       >
-                        {tag}
-                      </span>
-                      <span className="shrink-0 whitespace-nowrap font-mono font-bold text-[#1D4ED8]">
-                        {b.bookingNumber}
-                      </span>
-                      <span className="truncate font-bold text-[#101828]">
-                        {b.patientName || b.customerName}
-                      </span>
-                      <span className="text-[#475467]">• {title}</span>
-                      <span className="text-[#667085]">
-                        • {b.city} ({b.pincode}) • {b.appointmentDate} {b.appointmentSlot}
-                      </span>
+                        {actionLabel} →
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate(target)}
-                      className="shrink-0 whitespace-nowrap rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-1 text-[10px] font-bold text-[#101828] hover:border-[#047857] hover:bg-[#ECFDF5] hover:text-[#047857]"
-                    >
-                      {actionLabel} →
-                    </button>
+
+                    <div className="mt-2 grid grid-cols-1 gap-2 rounded-lg border border-[#F2F4F7] bg-[#F8FAFC] px-3 py-2 sm:grid-cols-2 lg:grid-cols-4">
+                      <div>
+                        <span className="block text-[9px] font-bold uppercase tracking-wider text-[#667085]">
+                          Patient
+                        </span>
+                        <span className="block font-bold text-[#101828]">{patientDisplay}</span>
+                        {b.customerPhoneMasked ? (
+                          <span className="block text-[10px] text-[#475467]">
+                            {b.customerPhoneMasked}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div>
+                        <span className="block text-[9px] font-bold uppercase tracking-wider text-[#667085]">
+                          Test / Package &amp; Lab
+                        </span>
+                        <span className="block font-bold text-[#101828]">{title}</span>
+                        <span className="block text-[10px] text-[#475467]">
+                          Lab: {b.laboratoryName || '—'}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block text-[9px] font-bold uppercase tracking-wider text-[#667085]">
+                          Collection Address
+                        </span>
+                        <span className="block text-[#101828]">
+                          {b.addressSummary || `${b.city}, ${b.state}`}
+                        </span>
+                        <span className="block text-[10px] font-semibold text-[#475467]">
+                          {b.city}, {b.state} — PIN {b.pincode}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block text-[9px] font-bold uppercase tracking-wider text-[#667085]">
+                          Slot &amp; Phlebotomist
+                        </span>
+                        <span className="block font-semibold text-[#101828]">
+                          {b.appointmentDate} • {b.appointmentSlot}
+                        </span>
+                        <span className="block text-[10px] text-[#475467]">
+                          Agent: {b.assignedAgentName || 'Not assigned yet'}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 );
               })}
