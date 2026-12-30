@@ -63,11 +63,11 @@ export const LabPerformanceTable: React.FC<{ onManageCatalogue?: () => void }> =
             ) : (
               rows.map((r) => (
                 <tr key={r._id} className="hover:bg-[#FFF9E5]/40">
-                  <td className="p-3">
-                    <div className="flex items-center gap-2">
-                      <p className="font-bold text-[#101828]">{r.name}</p>
+                  <td className="min-w-[210px] p-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="whitespace-nowrap font-bold text-[#101828]">{r.name}</p>
                       {r.brandName ? (
-                        <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#475467]">
+                        <span className="whitespace-nowrap rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#475467]">
                           {r.brandName}
                         </span>
                       ) : null}
@@ -76,15 +76,15 @@ export const LabPerformanceTable: React.FC<{ onManageCatalogue?: () => void }> =
                       {r.branchArea}, {r.city} ({r.state})
                     </p>
                   </td>
-                  <td className="p-3">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
-                      <FlaskConical className="h-3 w-3" />
+                  <td className="whitespace-nowrap p-3">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                      <FlaskConical className="h-3 w-3 shrink-0" />
                       {r.testsSold} Sold • {r.testsCatalogCount ?? 0} Listed
                     </span>
                   </td>
-                  <td className="p-3">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
-                      <Package className="h-3 w-3" />
+                  <td className="whitespace-nowrap p-3">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
+                      <Package className="h-3 w-3 shrink-0" />
                       {r.packagesCatalogCount ?? 0} Packages
                     </span>
                   </td>
@@ -113,9 +113,11 @@ export const LabPerformanceTable: React.FC<{ onManageCatalogue?: () => void }> =
                       </span>
                     </div>
                   </td>
-                  <td className="p-3">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-semibold text-[#344054]">{r.reportTurnaroundHours}h</span>
+                  <td className="whitespace-nowrap p-3">
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      <span className="shrink-0 whitespace-nowrap font-semibold text-[#344054]">
+                        {r.reportTurnaroundHours}h
+                      </span>
                       <EnterpriseBadge
                         tone={r.verificationStatus === 'APPROVED' ? 'success' : 'warning'}
                       >
