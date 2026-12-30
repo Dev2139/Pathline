@@ -136,16 +136,59 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
     });
   };
 
+  const [navSearchQuery, setNavSearchQuery] = useState('');
+  const [navSearchOpen, setNavSearchOpen] = useState(false);
+  const [navSearchIdx, setNavSearchIdx] = useState(0);
+  const navSearchRef = useRef<HTMLDivElement>(null);
+  const navSearchInputRef = useRef<HTMLInputElement>(null);
+
+  const searchableSections = React.useMemo(() => {
+    const list: Array<{ key: string; label: string; group: string }> = [];
+    for (const group of navGroups) {
+      for (const item of group.items) {
+        if (!list.some((x) => x.key === item.key)) {
+          list.push({ key: item.key, label: item.label, group: group.label });
+        }
+      }
+    }
+    return list;
+  }, [navGroups]);
+
+  const filteredSections = React.useMemo(() => {
+    const q = navSearchQuery.trim().toLowerCase();
+    if (!q) return searchableSections.slice(0, 8);
+    return searchableSections
+      .filter(
+        (s) =>
+          s.label.toLowerCase().includes(q) ||
+          s.group.toLowerCase().includes(q) ||
+          s.key.toLowerCase().includes(q),
+      )
+      .slice(0, 10);
+  }, [navSearchQuery, searchableSections]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        onOpenCommandPalette?.();
+        navSearchInputRef.current?.focus();
+        setNavSearchOpen(true);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onOpenCommandPalette]);
+  }, []);
+
+  useEffect(() => {
+    if (!navSearchOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (!navSearchRef.current?.contains(e.target as Node)) {
+        setNavSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [navSearchOpen]);
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -459,7 +502,7 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
             effectiveDarkMode ? 'border-[#1F2937] bg-[#111827]' : 'border-[#E4E7EC] bg-white',
           )}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -468,24 +511,116 @@ export const EnterpriseShell: React.FC<EnterpriseShellProps> = ({
             >
               <Menu className="h-4 w-4" />
             </button>
-            {headerLeft ?? (
-              <button
-                type="button"
-                onClick={onOpenCommandPalette}
+            {headerLeft}
+            <div ref={navSearchRef} className="relative w-full max-w-xs sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#667085]" />
+              <input
+                ref={navSearchInputRef}
+                type="text"
+                value={navSearchQuery}
+                onFocus={() => {
+                  setNavSearchOpen(true);
+                  setNavSearchIdx(0);
+                }}
+                onChange={(e) => {
+                  setNavSearchQuery(e.target.value);
+                  setNavSearchOpen(true);
+                  setNavSearchIdx(0);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setNavSearchOpen(false);
+                    navSearchInputRef.current?.blur();
+                    return;
+                  }
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setNavSearchOpen(true);
+                    setNavSearchIdx((i) =>
+                      filteredSections.length ? (i + 1) % filteredSections.length : 0,
+                    );
+                    return;
+                  }
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setNavSearchOpen(true);
+                    setNavSearchIdx((i) =>
+                      filteredSections.length
+                        ? (i - 1 + filteredSections.length) % filteredSections.length
+                        : 0,
+                    );
+                    return;
+                  }
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const match = filteredSections[navSearchIdx] ?? filteredSections[0];
+                    if (match) {
+                      onSelectNav(match.key);
+                      setNavSearchQuery('');
+                      setNavSearchOpen(false);
+                      navSearchInputRef.current?.blur();
+                    }
+                  }
+                }}
+                placeholder="Search sections & pages..."
+                aria-label="Search portal sections"
                 className={cn(
-                  'flex items-center gap-2.5 rounded-xl border px-3 py-1.5 text-xs',
+                  'h-9 w-full rounded-xl border pl-9 pr-14 text-xs font-medium outline-none transition',
                   effectiveDarkMode
-                    ? 'border-[#334155] bg-[#1E293B] text-[#94A3B8]'
-                    : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#667085] hover:border-[#FDEC00]',
+                    ? 'border-[#334155] bg-[#1E293B] text-white placeholder:text-[#94A3B8] focus:border-[#FDEC00]'
+                    : 'border-[#E4E7EC] bg-[#F8FAFC] text-[#101828] placeholder:text-[#667085] focus:border-[#047857] focus:bg-white',
                 )}
-              >
-                <Search className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Search bookings, labs, tests...</span>
-                <kbd className="rounded bg-[#E4E7EC]/70 px-1.5 py-0.5 text-[10px] font-semibold text-[#101828]">
-                  Ctrl K
-                </kbd>
-              </button>
-            )}
+              />
+              <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded bg-[#E4E7EC]/70 px-1.5 py-0.5 text-[10px] font-semibold text-[#101828] sm:inline">
+                Ctrl K
+              </kbd>
+
+              {navSearchOpen ? (
+                <div
+                  role="listbox"
+                  className={cn(
+                    'absolute left-0 right-0 top-[calc(100%+6px)] z-50 max-h-72 overflow-y-auto rounded-xl border p-1 shadow-xl',
+                    effectiveDarkMode
+                      ? 'border-[#334155] bg-[#1E293B]'
+                      : 'border-[#E4E7EC] bg-white',
+                  )}
+                >
+                  {filteredSections.length === 0 ? (
+                    <p className="px-3 py-2.5 text-xs text-[#667085]">
+                      No matching section found.
+                    </p>
+                  ) : (
+                    filteredSections.map((section, idx) => (
+                      <button
+                        key={section.key}
+                        type="button"
+                        role="option"
+                        aria-selected={idx === navSearchIdx}
+                        onMouseEnter={() => setNavSearchIdx(idx)}
+                        onClick={() => {
+                          onSelectNav(section.key);
+                          setNavSearchQuery('');
+                          setNavSearchOpen(false);
+                        }}
+                        className={cn(
+                          'flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition',
+                          idx === navSearchIdx
+                            ? 'bg-[#FFF9E5] font-bold text-[#101828]'
+                            : effectiveDarkMode
+                              ? 'text-[#E2E8F0] hover:bg-[#334155]'
+                              : 'text-[#344054] hover:bg-[#F8FAFC]',
+                        )}
+                      >
+                        <span className="truncate font-semibold">{section.label}</span>
+                        <span className="shrink-0 rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B]">
+                          {section.group}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              ) : null}
+            </div>
           </div>
 
           <div className="flex items-center gap-2.5">

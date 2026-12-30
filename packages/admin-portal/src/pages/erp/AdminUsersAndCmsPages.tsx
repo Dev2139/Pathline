@@ -41,6 +41,18 @@ export const PatientsDirectoryErpPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [editPatient, setEditPatient] = useState<AdminPatientRecord | null>(null);
   const [ordersPatient, setOrdersPatient] = useState<AdminPatientRecord | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addForm, setAddForm] = useState({
+    fullName: '',
+    phone: '',
+    email: '',
+    gender: 'Male' as 'Male' | 'Female' | 'Other',
+    city: '',
+    state: '',
+    pincode: '',
+    addressLine: '',
+    payAtHomeAuthorized: false,
+  });
   const [editForm, setEditForm] = useState({
     fullName: '',
     email: '',
@@ -97,6 +109,38 @@ export const PatientsDirectoryErpPage: React.FC = () => {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Update failed'),
   });
 
+  const createPatientMut = useMutation({
+    mutationFn: () =>
+      adminApi.createPatient({
+        fullName: addForm.fullName.trim(),
+        phone: addForm.phone.replace(/\D/g, '').slice(-10),
+        email: addForm.email.trim() || undefined,
+        gender: addForm.gender,
+        city: addForm.city.trim() || undefined,
+        state: addForm.state.trim() || undefined,
+        pincode: addForm.pincode.replace(/\D/g, '').slice(0, 6) || undefined,
+        addressLine: addForm.addressLine.trim() || undefined,
+        payAtHomeAuthorized: addForm.payAtHomeAuthorized,
+      }),
+    onSuccess: (created) => {
+      toast.success(`Patient ${created.fullName || created.phone} added successfully.`);
+      setAddOpen(false);
+      setAddForm({
+        fullName: '',
+        phone: '',
+        email: '',
+        gender: 'Male',
+        city: '',
+        state: '',
+        pincode: '',
+        addressLine: '',
+        payAtHomeAuthorized: false,
+      });
+      void qc.invalidateQueries({ queryKey: ['admin', 'patients'] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Could not add patient'),
+  });
+
   const openEdit = (p: AdminPatientRecord) => {
     setEditPatient(p);
     setEditForm({
@@ -118,13 +162,20 @@ export const PatientsDirectoryErpPage: React.FC = () => {
             View patient order spend, inspect historical orders, and authorize Pay-at-Home cash/UPI privileges.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 font-bold text-[#101828]">
             {patients.length} Registered
           </span>
           <span className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 font-bold text-[#047857]">
             {patients.filter((p) => p.payAtHomeAuthorized).length} Pay-at-Home Approved
           </span>
+          <Button
+            size="sm"
+            onClick={() => setAddOpen(true)}
+            className="whitespace-nowrap bg-[#047857] font-bold text-white hover:bg-[#065F46]"
+          >
+            <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Patient
+          </Button>
         </div>
       </div>
 
@@ -218,9 +269,9 @@ export const PatientsDirectoryErpPage: React.FC = () => {
                         type="button"
                         onClick={() => setOrdersPatient(p)}
                         title="View Order History"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EC] px-2.5 py-1 font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#E4E7EC] px-2.5 py-1 font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF]"
                       >
-                        <Eye className="h-3 w-3" /> Orders
+                        <Eye className="h-3 w-3 shrink-0" /> Orders
                       </button>
                       <button
                         type="button"
@@ -255,6 +306,161 @@ export const PatientsDirectoryErpPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      {/* Add New Patient Drawer */}
+      <SideDrawer
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Add New Patient"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createPatientMut.mutate();
+          }}
+          className="space-y-3 text-xs"
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block font-bold text-[#344054]">Full Name *</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                value={addForm.fullName}
+                onChange={(e) => setAddForm((f) => ({ ...f, fullName: e.target.value }))}
+                placeholder="Patient full name"
+                className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-bold text-[#344054]">Mobile Number *</label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                required
+                maxLength={10}
+                value={addForm.phone}
+                onChange={(e) =>
+                  setAddForm((f) => ({
+                    ...f,
+                    phone: e.target.value.replace(/\D/g, '').slice(0, 10),
+                  }))
+                }
+                placeholder="10-digit mobile"
+                className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block font-bold text-[#344054]">Email (Optional)</label>
+              <input
+                type="email"
+                value={addForm.email}
+                onChange={(e) => setAddForm((f) => ({ ...f, email: e.target.value }))}
+                placeholder="patient@example.com"
+                className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-bold text-[#344054]">Gender</label>
+              <select
+                value={addForm.gender}
+                onChange={(e) =>
+                  setAddForm((f) => ({
+                    ...f,
+                    gender: e.target.value as 'Male' | 'Female' | 'Other',
+                  }))
+                }
+                className="h-10 w-full rounded-xl border border-[#D0D5DD] bg-white px-3"
+              >
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block font-bold text-[#344054]">City</label>
+              <input
+                type="text"
+                value={addForm.city}
+                onChange={(e) => setAddForm((f) => ({ ...f, city: e.target.value }))}
+                placeholder="City"
+                className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-bold text-[#344054]">State</label>
+              <input
+                type="text"
+                value={addForm.state}
+                onChange={(e) => setAddForm((f) => ({ ...f, state: e.target.value }))}
+                placeholder="State"
+                className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-bold text-[#344054]">PIN Code</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={addForm.pincode}
+                onChange={(e) =>
+                  setAddForm((f) => ({
+                    ...f,
+                    pincode: e.target.value.replace(/\D/g, '').slice(0, 6),
+                  }))
+                }
+                placeholder="6-digit PIN"
+                className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block font-bold text-[#344054]">Address (Optional)</label>
+            <input
+              type="text"
+              value={addForm.addressLine}
+              onChange={(e) => setAddForm((f) => ({ ...f, addressLine: e.target.value }))}
+              placeholder="House / Street / Landmark"
+              className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2.5 font-semibold text-[#101828]">
+            <input
+              type="checkbox"
+              checked={addForm.payAtHomeAuthorized}
+              onChange={(e) =>
+                setAddForm((f) => ({ ...f, payAtHomeAuthorized: e.target.checked }))
+              }
+              className="h-4 w-4 accent-[#047857]"
+            />
+            Authorize Pay-at-Home (Cash / UPI)
+          </label>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setAddOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={createPatientMut.isPending}
+              className="bg-[#047857] font-bold text-white hover:bg-[#065F46]"
+            >
+              {createPatientMut.isPending ? 'Saving...' : 'Create Patient'}
+            </Button>
+          </div>
+        </form>
+      </SideDrawer>
 
       {/* Patient Orders Drawer */}
       <SideDrawer

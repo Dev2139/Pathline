@@ -231,6 +231,96 @@ adminErpExtRouter.get(
   },
 );
 
+adminErpExtRouter.post(
+  '/patients',
+  requirePermission('bookings.manage'),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          fullName: z.string().trim().min(2).max(120),
+          phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'),
+          email: z.string().trim().email().optional().or(z.literal('')),
+          gender: z.enum(['Male', 'Female', 'Other']).optional(),
+          city: z.string().trim().max(80).optional(),
+          state: z.string().trim().max(80).optional(),
+          pincode: z
+            .string()
+            .trim()
+            .regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit PIN code')
+            .optional()
+            .or(z.literal('')),
+          addressLine: z.string().trim().max(240).optional(),
+          payAtHomeAuthorized: z.boolean().optional(),
+        })
+        .parse(req.body);
+
+      const normalizedPhone = body.phone.replace(/\D/g, '').slice(-10);
+      const existing = await CustomerAccountModel.findOne({ phone: normalizedPhone }).lean();
+      if (existing) {
+        throw new AppError(
+          'A patient account with this mobile number already exists.',
+          409,
+          'PHONE_EXISTS',
+        );
+      }
+
+      const account = await CustomerAccountModel.create({
+        fullName: body.fullName,
+        phone: normalizedPhone,
+        email: body.email || undefined,
+        gender: body.gender || 'Male',
+        status: 'ACTIVE',
+        phoneVerified: true,
+        payAtHomeAuthorized: Boolean(body.payAtHomeAuthorized),
+      });
+
+      if (body.city && body.state && body.pincode) {
+        await CustomerAddressModel.create({
+          customerId: account._id,
+          label: 'Home',
+          recipientName: body.fullName,
+          phone: normalizedPhone,
+          street: body.addressLine || body.city,
+          area: body.city,
+          city: body.city,
+          state: body.state,
+          pincode: body.pincode,
+          isDefault: true,
+          isActive: true,
+        });
+      }
+
+      await recordAuditLog(req, {
+        action: 'CREATE_PATIENT_ACCOUNT',
+        resourceType: 'CustomerAccount',
+        resourceId: String(account._id),
+        summary: `Created patient ${account.fullName} (${account.phone})`,
+      });
+
+      sendSuccess(
+        req,
+        res,
+        {
+          ...account.toObject(),
+          primaryPincode: body.pincode || '',
+          city: body.city || '',
+          state: body.state || '',
+          addressSummary: body.addressLine || '',
+          totalOrders: 0,
+          completedOrders: 0,
+          pendingOrders: 0,
+          totalSpentPaise: 0,
+          latestOrderAt: null,
+        },
+        201,
+      );
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 adminErpExtRouter.get(
   '/patients/:id/orders',
   requirePermission('customers.read'),

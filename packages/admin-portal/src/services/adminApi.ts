@@ -1024,6 +1024,17 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     opts.client.get<AdminPatientRecord[]>(
       `/admin/patients${q ? `?q=${encodeURIComponent(q)}` : ''}`,
     ),
+  createPatient: (payload: {
+    fullName: string;
+    phone: string;
+    email?: string;
+    gender?: 'Male' | 'Female' | 'Other';
+    city?: string;
+    state?: string;
+    pincode?: string;
+    addressLine?: string;
+    payAtHomeAuthorized?: boolean;
+  }) => opts.client.post<AdminPatientRecord>('/admin/patients', payload),
   getPatientOrders: (id: string) =>
     opts.client.get<BookingRecord[]>(`/admin/patients/${encodeURIComponent(id)}/orders`),
   updatePatient: (
