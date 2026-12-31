@@ -5,6 +5,7 @@ import { BRAND, buildWhatsappContactUrl } from '../../config/brand';
 import { useOptionalCookieConsent } from '../../context/CookieConsentContext';
 import { trackAnalyticsEvent } from '../../services/analyticsService';
 import { useAuthStore } from '../../stores/authStore';
+import { useResolvedSupportContact } from '../../hooks/useResolvedSupportContact';
 
 export const FLOATING_CONTACT_STORAGE_KEY = 'pathline_contact_widget_state';
 export const AUTO_COLLAPSE_DELAY_MS = 5000;
@@ -105,8 +106,7 @@ export const FloatingContactWidget: React.FC = () => {
   const timerRef = useRef<number | null>(null);
   const isInteractingRef = useRef(false);
 
-  const whatsappUrl = buildWhatsappContactUrl();
-  const telHref = BRAND.supportTelHref;
+  const { whatsappUrl, telHref } = useResolvedSupportContact();
   const hasContactChannels = Boolean(whatsappUrl || telHref);
 
   const shouldRender =

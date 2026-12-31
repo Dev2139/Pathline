@@ -19,6 +19,7 @@ import { LoadingSkeleton } from '../components/ui/Primitives';
 import { useLabs } from '../hooks/useMarketplace';
 import { useCities } from '../hooks/useLocationQueries';
 import { useLocationStore } from '../stores/locationStore';
+import { useResolvedSupportContact } from '../hooks/useResolvedSupportContact';
 import type { PartnerLab } from '../types/marketplace';
 
 const CITY_COORDS: Record<string, { lat: number; lng: number }> = {
@@ -72,6 +73,7 @@ export const LabsPage: React.FC = () => {
   const [locating, setLocating] = useState(false);
 
   const [selectedLab, setSelectedLab] = useState<PartnerLab | null>(null);
+  const { telHref: supportTelHref, buildWhatsappHref } = useResolvedSupportContact();
   const [contactLab, setContactLab] = useState<PartnerLab | null>(null);
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -632,16 +634,16 @@ export const LabsPage: React.FC = () => {
 
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               <a
-                href="tel:+918755245919"
+                href={supportTelHref}
                 className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#FDEC00] text-xs font-bold text-[#101828]"
               >
                 <Phone className="h-3.5 w-3.5" />
                 Call Now
               </a>
               <a
-                href={`https://wa.me/918755245919?text=${encodeURIComponent(
+                href={buildWhatsappHref(
                   `Hello Pathline, I would like to book a test at ${contactLab.name}.`,
-                )}`}
+                )}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#E8E3D7] bg-white text-xs font-bold text-[#101828]"
