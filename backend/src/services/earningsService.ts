@@ -191,7 +191,7 @@ export async function syncMissingAgentEarnings(
   const [completedBookings, existingTxs] = await Promise.all([
     BookingModel.find({
       assignedAgentId: agentObjId,
-      status: { $in: EARNING_ELIGIBLE_STATUSES },
+      status: { $in: EARNING_ELIGIBLE_STATUSES as never[] },
     })
       .select('_id bookingNumber status')
       .lean(),

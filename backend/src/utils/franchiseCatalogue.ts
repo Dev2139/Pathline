@@ -80,7 +80,10 @@ export async function findEligibleFranchiseLabs(location?: {
     businessModel: 'FRANCHISE',
   };
   if (location?.labIds?.length) {
-    const scoped = await LaboratoryModel.find({ ...fallbackFilter, _id: { $in: location.labIds } })
+    const scoped = await LaboratoryModel.find({
+      ...fallbackFilter,
+      _id: { $in: location.labIds as string[] },
+    })
       .sort({ rating: -1, createdAt: -1 })
       .limit(location?.limit ?? 25)
       .lean();

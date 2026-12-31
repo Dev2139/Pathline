@@ -860,7 +860,9 @@ adminCatalogUpgradeRouter.patch(
             ...((body.paymentMethod ?? rule.paymentMethod) === 'ONLINE_ALL'
               ? {}
               : {
-                  paymentMethod: { $in: [body.paymentMethod ?? rule.paymentMethod, 'ONLINE_ALL'] },
+                  paymentMethod: {
+                    $in: [String(body.paymentMethod ?? rule.paymentMethod ?? ''), 'ONLINE_ALL'],
+                  },
                 }),
           }))
         )

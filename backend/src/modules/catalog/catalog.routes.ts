@@ -585,7 +585,7 @@ catalogRouter.get('/search', async (req, res, next) => {
   }
 });
 
-const PUBLISHED_STATUSES = ['APPROVED', 'PUBLISHED'];
+const PUBLISHED_STATUSES = ['APPROVED', 'PUBLISHED'] as const;
 
 async function getPlatformSupportSettings() {
   const settings = await PlatformSettingModel.find({
@@ -858,7 +858,7 @@ async function queryFilteredLocationPackages(opts: {
   }
 
   return enrichAndRankPackages(
-    packages as RankablePackageInput[],
+    packages as unknown as RankablePackageInput[],
     {
       city: opts.city,
       audience: opts.audience,
@@ -1007,7 +1007,7 @@ catalogRouter.get('/packages/:slug', async (req, res, next) => {
           : ['Blood (EDTA / Serum)'];
 
     const publishedBlocks = (pkg.medicalContentBlocks ?? [])
-      .filter((b) => b.visibility && PUBLISHED_STATUSES.includes(b.reviewStatus))
+      .filter((b) => b.visibility && (PUBLISHED_STATUSES as readonly string[]).includes(b.reviewStatus))
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .map((b) => ({
         ...b,
@@ -1015,7 +1015,7 @@ catalogRouter.get('/packages/:slug', async (req, res, next) => {
       }));
 
     const resolvedFaqs = (pkg.faqs ?? [])
-      .filter((f) => f.isActive && PUBLISHED_STATUSES.includes(f.reviewStatus))
+      .filter((f) => f.isActive && (PUBLISHED_STATUSES as readonly string[]).includes(f.reviewStatus))
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .map((f) => ({
         faqId: f.faqId,
@@ -1060,7 +1060,7 @@ catalogRouter.get('/packages/:slug', async (req, res, next) => {
       .slice(0, 4);
 
     const { packages: rankedSingle } = await enrichAndRankPackages(
-      [pkg as RankablePackageInput],
+      [pkg as unknown as RankablePackageInput],
       { city },
     );
     const enrichedMeta = rankedSingle[0];
@@ -1176,7 +1176,7 @@ catalogRouter.get('/packages/:id/faqs', async (req, res, next) => {
     if (!pkg) throw new AppError('Package not found', 404, 'NOT_FOUND');
     const city = req.query.city ? String(req.query.city).trim() : '';
     const resolved = (pkg.faqs ?? [])
-      .filter((f) => f.isActive && PUBLISHED_STATUSES.includes(f.reviewStatus))
+      .filter((f) => f.isActive && (PUBLISHED_STATUSES as readonly string[]).includes(f.reviewStatus))
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .map((f) => ({
         faqId: f.faqId,

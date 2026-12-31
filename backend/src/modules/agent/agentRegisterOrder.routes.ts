@@ -42,7 +42,7 @@ import { afterResponse } from '../../utils/afterResponse.js';
 
 export const agentRegisterOrderRouter: RouterType = Router();
 
-const PUBLISHED_STATUSES = ['APPROVED', 'PUBLISHED'];
+const PUBLISHED_STATUSES = ['APPROVED', 'PUBLISHED'] as const;
 
 function todayIst(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());

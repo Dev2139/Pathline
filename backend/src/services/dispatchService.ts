@@ -92,8 +92,8 @@ export async function findEligibleAgents(
 ): Promise<EligibleAgent[]> {
   const config = { ...getDispatchConfig(), ...configOverride };
   const eligibilityFilter = {
-    availability: 'ONLINE', approvalStatus: 'APPROVED', kycVerified: true,
-    agentType: 'PHLEBOTOMIST', qualification: { $regex: /\S/ },
+    availability: 'ONLINE' as const, approvalStatus: 'APPROVED' as const, kycVerified: true,
+    agentType: 'PHLEBOTOMIST' as const, qualification: { $regex: /\S/ },
     $and: [
       { $or: [{ pincodes: booking.pincode }, { city: booking.city, 'pincodes.0': { $exists: false } }] },
       { $or: [{ authorizedLaboratoryIds: booking.laboratoryId }, { 'authorizedLaboratoryIds.0': { $exists: false } }] },

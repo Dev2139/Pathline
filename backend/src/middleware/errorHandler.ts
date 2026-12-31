@@ -48,7 +48,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
       error: {
         code: 'VALIDATION_ERROR',
         message: 'Invalid request payload',
-        details: err.errors.map((issue) => ({
+        details: err.issues.map((issue) => ({
           field: issue.path.join('.'),
           message: issue.message,
           code: issue.code,

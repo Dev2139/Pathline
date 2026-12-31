@@ -193,9 +193,9 @@ export function pendingOfferScope(
     $and: [
       {
         $or: [
-          { status: 'AGENT_ASSIGNMENT_PENDING', acceptanceStatus: 'ACCEPTED' },
-          { status: 'CONFIRMED', acceptanceStatus: { $in: ['PENDING', 'ACCEPTED', null] } },
-          { status: 'AGENT_ASSIGNMENT_PENDING', acceptanceStatus: { $in: ['PENDING', null] } },
+          { status: 'AGENT_ASSIGNMENT_PENDING' as const, acceptanceStatus: 'ACCEPTED' as const },
+          { status: 'CONFIRMED' as const, acceptanceStatus: { $in: ['PENDING', 'ACCEPTED', null] as const } },
+          { status: 'AGENT_ASSIGNMENT_PENDING' as const, acceptanceStatus: { $in: ['PENDING', null] as const } },
         ],
       },
       {
@@ -204,7 +204,7 @@ export function pendingOfferScope(
     ],
     assignedAgentId: null,
     declinedAgentIds: { $ne: agentId },
-    collectionMethod: { $ne: 'LAB_VISIT' },
+    collectionMethod: { $ne: 'LAB_VISIT' as const },
     pincode: { $in: normalizedPins },
     appointmentDate: { $gte: getTodayIstDate() },
   };

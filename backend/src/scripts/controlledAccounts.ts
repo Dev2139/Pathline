@@ -59,10 +59,10 @@ export async function provision(raw:unknown,password:string|undefined,apply=fals
     await UserModel.insertMany(profiles.map((p,i)=>({...p,roles:[p.role],portalScopes:[p.portalScope],testContactPhone:phone,
       email:emails[i],fullName:[customer,agent,admin,superAdmin][i]!.name,status:'ACTIVE',passwordHash:hashes[i]})),{session});
     await CustomerAccountModel.create([{_id:accountId,userId,phone,email:customer.email,fullName:customer.name,status:'ACTIVE'}],{session});
-    await CollectionAgentModel.create([{_id:agentId,userId:agentUserId,phone,fullName:agent.name,agentType:'PHLEBOTOMIST',
+    await CollectionAgentModel.create([{_id:agentId,userId:agentUserId!,phone,fullName:agent.name,agentType:'PHLEBOTOMIST',
       qualification:'',kycVerified:false,controlledTestOnly:true,approvalStatus:'APPROVED',availability:'OFFLINE',
       state:area.state,city:area.cityName,zone:area.locality||pin,pincodes:[pin],authorizedLaboratoryIds:coverage.assignedLaboratoryIds,
-      managingAdminId:adminId,authorizedAdminIds:[adminId]}],{session});
+      managingAdminId:adminId!,authorizedAdminIds:[adminId!]}],{session});
     await AuditLogModel.create([{actorId:'offline-test-bootstrap',actorEmail:'bootstrap@localhost.invalid',actorRole:'LOCAL_MAINTENANCE',
       portal:'super-admin',action:'TEST_ACCOUNT_INITIALIZATION',resourceType:'TestTenant',resourceId:mongoose.connection.name,
       correlationId:String(superId),summary:'Created four controlled identities. No compliance evidence issued.'}],{session});

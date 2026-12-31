@@ -1,4 +1,4 @@
-﻿import {Router,type Router as RouterType} from 'express';
+import {Router,type Router as RouterType} from 'express';
 import mongoose from 'mongoose';
 import {z} from 'zod';
 import {requirePermission,recordAuditLog} from '../../middleware/auth.js';
@@ -82,7 +82,7 @@ oversight.post('/oversight/receivers/:id',requirePermission('settings.manage'),a
  const lab=await LaboratoryModel.findOneAndUpdate({_id:req.params.id},{$set:{dropReceiver:receiver}},{session,runValidators:true}).select('+dropReceiver');
  if(!lab)throw new AppError('Laboratory unavailable',404,'NOT_FOUND');
  await AuditLogModel.create([{actorId:actor.userId,actorEmail:actor.email,actorRole:actor.role,portal:actor.portalScope,
- action:'RECEIVER_CONFIGURATION',resourceType:'Laboratory',resourceId:req.params.id,correlationId:req.correlationId??'unknown',
+ action:'RECEIVER_CONFIGURATION',resourceType:'Laboratory',resourceId:String(req.params.id),correlationId:req.correlationId??'unknown',
  summary:'Receiver active '+Boolean(lab.dropReceiver?.active)+' to '+receiver.active+' · '+reason.replace(/\d{6,}/g,'[redacted]')}],{session});
  });
  sendSuccess(req,res,{updated:true});

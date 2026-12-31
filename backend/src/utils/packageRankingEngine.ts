@@ -583,7 +583,7 @@ export async function enrichAndRankPackages(
 export async function recomputeSinglePackageMetrics(packageId: string) {
   const pkg = await HealthPackageModel.findById(packageId).lean();
   if (!pkg) return null;
-  const { packages } = await enrichAndRankPackages([pkg as RankablePackageInput]);
+  const { packages } = await enrichAndRankPackages([pkg as unknown as RankablePackageInput]);
   return packages[0] ?? null;
 }
 

@@ -746,7 +746,7 @@ export const HealthPackageModel = mongoose.model<IHealthPackage>('HealthPackage'
 // Apply only to public discovery and checkout. Historical and administrative records stay intact.
 export const publicCatalogueFilter = {
   isFixture: { $ne: true }, isDevSeed: { $ne: true }, isInternalTest: { $ne: true },
-  isPublished: { $ne: false }, contentReviewStatus: { $ne: 'DRAFT' },
+  isPublished: { $ne: false }, contentReviewStatus: { $ne: 'DRAFT' as const },
   $nor: [{ slug: /^e2e[-_]/i }, { code: /^E2E[-_]/i }, { packageCode: /^E2E[-_]/i }],
 };
 

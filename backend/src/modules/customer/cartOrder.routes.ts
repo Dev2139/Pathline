@@ -48,7 +48,7 @@ import { afterResponse } from '../../utils/afterResponse.js';
 
 export const cartOrderRouter: RouterType = Router();
 
-const PUBLISHED_STATUSES = ['APPROVED', 'PUBLISHED'];
+const PUBLISHED_STATUSES = ['APPROVED', 'PUBLISHED'] as const;
 
 function maskPhone(phone: string): string {
   return phone.replace(/^(\+91)?(\d{2})\d{4}(\d{4})$/, '$2••••$3');

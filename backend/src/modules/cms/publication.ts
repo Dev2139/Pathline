@@ -1,4 +1,4 @@
-﻿import {createHash} from 'node:crypto';
+import {createHash} from 'node:crypto';
 import type {Request} from 'express';
 import mongoose,{type ClientSession} from 'mongoose';
 import {z} from 'zod';
@@ -32,7 +32,7 @@ const meta=z.object({
 }).strict();
 const input=z.object({key:text.optional(),slug:text.optional(),title:text.min(2).max(200),type:z.enum(['POLICY','PAGE_SECTION','FAQ','SITE_SETTING','ANNOUNCEMENT']),
 language:z.string().regex(/^[a-zA-Z-]{2,12}$/).default('en'),content:z.string().max(180000).default(''),contentFormat:z.enum(['html','text']).default('html'),
-effectiveDate:z.string().datetime().optional(),expiresAt:z.string().datetime().optional(),changeSummary:text.default(''),meta:meta.default({}),baseVersion:z.number().int().optional()});
+effectiveDate:z.string().datetime().optional(),expiresAt:z.string().datetime().optional(),changeSummary:text.default(''),meta:meta.prefault({}),baseVersion:z.number().int().optional()});
 export function conflict(message:string):never{throw new AppError(message,409,'CONTENT_CONFLICT')}
 export async function audit(req:Request,session:ClientSession,action:string,resourceId:string,summary:string){
  const p=req.principal!;

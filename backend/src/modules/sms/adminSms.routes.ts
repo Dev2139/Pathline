@@ -160,7 +160,7 @@ adminSmsRouter.post('/test', requirePermission('settings.manage'), async (req, r
       .object({
         templateKey: templateKeySchema,
         recipientPhone: z.string().min(10).max(16),
-        variables: z.record(z.union([z.string(), z.number()])).default({}),
+        variables: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
       })
       .parse(req.body);
 

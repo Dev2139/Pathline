@@ -658,7 +658,9 @@ superAdminErpExtRouter.get(
         .sort({ updatedAt: -1 })
         .lean();
 
-      const versionIds = docs.map((d) => d.draftVersion ?? d.publishedVersion).filter(Boolean);
+      const versionIds = docs
+        .map((d) => d.draftVersion ?? d.publishedVersion)
+        .filter((id): id is mongoose.Types.ObjectId => Boolean(id));
       const versions = await ContentVersionModel.find({ _id: { $in: versionIds } }).lean();
       const vMap = new Map(versions.map((v) => [String(v._id), v]));
 

@@ -1181,7 +1181,6 @@ agentRouter.post('/support/tickets', async (req, res, next) => {
       category: body.category,
       subject: body.subject,
       description: body.description,
-      bookingReference: normalizedBookingRef,
       priority: body.priority,
       status: 'OPEN',
     });

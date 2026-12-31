@@ -12,10 +12,11 @@ import { verifySessionToken } from '../../middleware/sessionToken.js';
 export const notificationsRouter: RouterType = Router();
 
 function buildRecipientScopeFilter(userId: string, portalScope: string) {
-  const broadcastClause = { recipientUserId: null, recipientPortalScope: portalScope };
+  const scope = portalScope as 'customer' | 'admin' | 'super-admin' | 'laboratory' | 'agent';
+  const broadcastClause = { recipientUserId: null, recipientPortalScope: scope };
   if (mongoose.Types.ObjectId.isValid(userId)) {
     return {
-      $or: [{ recipientUserId: new mongoose.Types.ObjectId(userId),recipientPortalScope:portalScope }, broadcastClause],
+      $or: [{ recipientUserId: new mongoose.Types.ObjectId(userId), recipientPortalScope: scope }, broadcastClause],
     };
   }
   return broadcastClause;
@@ -47,7 +48,7 @@ async function notificationScope(req:Request){
   const customer=await getAuthenticatedCustomer(req);
   // Legacy bookings reference a CustomerAccount, unified sessions reference a User.
   // Never show a missing-recipient clinical notification as a broadcast.
-  return {recipientPortalScope:'customer',recipientUserId:{$in:customer.userId?[customer._id,customer.userId]:[customer._id]}};
+  return {recipientPortalScope:'customer' as const,recipientUserId:{$in:customer.userId?[customer._id,customer.userId]:[customer._id]}};
 }
 
 notificationsRouter.get('/', async (req, res, next) => {

@@ -169,7 +169,7 @@ resources.use('/review',authenticatePortal(['admin']),async(req,res,next)=>{
 resources.get('/review',async(req,res,next)=>{
  try{
  const docs=await ContentDocumentModel.find({type:'POLICY',archivedAt:null}).select('draftVersion title').lean();
- const versions=await ContentVersionModel.find({_id:{$in:docs.map(d=>d.draftVersion)},submittedAt:{$ne:null},approvedAt:null,isPublishedSnapshot:false}).lean();
+ const versions=await ContentVersionModel.find({_id:{$in:docs.map(d=>d.draftVersion).filter((v): v is NonNullable<typeof v> => Boolean(v))},submittedAt:{$ne:null},approvedAt:null,isPublishedSnapshot:false}).lean();
  sendSuccess(req,res,versions.map(v=>({id:v.document,versionId:v._id,version:v.versionNumber,title:v.meta?.title,meta:v.meta,content:v.content,change:v.changeSummary,author:v.createdBy,effectiveDate:v.effectiveDate,expiresAt:v.expiresAt})));
  }catch(e){next(e)}
 });

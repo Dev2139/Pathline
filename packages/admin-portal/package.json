@@ -21,7 +21,7 @@
     "@pathline/shared-types": "workspace:*",
     "@pathline/shared-ui": "workspace:*",
     "@tanstack/react-query": "^5.62.11",
-    "dompurify": "^3.5.2",
+    "dompurify": "^3.5.3",
     "lucide-react": "^0.469.0",
     "recharts": "^3.11.3",
     "sonner": "^2.0.8"
@@ -36,6 +36,6 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vitest": "^4.1.12"
   }
 }

@@ -806,7 +806,7 @@ superAdminGovernanceExtRouter.get(
             { header: 'Business Model', key: 'businessModel' },
             { header: 'TAT Hours', key: 'reportTurnaroundHours' },
           ],
-          rows,
+          rows as unknown as Record<string, unknown>[],
         );
       } else if (resource === 'settlements') {
         const rows = await SettlementModel.find().sort({ createdAt: -1 }).lean();
@@ -857,7 +857,7 @@ superAdminGovernanceExtRouter.get(
             { header: 'Result', key: 'result' },
             { header: 'Summary', key: 'summary' },
           ],
-          rows,
+          rows as unknown as Record<string, unknown>[],
         );
       } else {
         throw new AppError('Unsupported export resource', 400, 'UNSUPPORTED_EXPORT');

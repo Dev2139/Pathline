@@ -272,7 +272,7 @@ adminErpExtRouter.post(
         email: body.email || undefined,
         gender: body.gender || 'Male',
         status: 'ACTIVE',
-        phoneVerified: true,
+        phoneVerifiedAt: new Date(),
         payAtHomeAuthorized: Boolean(body.payAtHomeAuthorized),
       });
 
@@ -280,15 +280,13 @@ adminErpExtRouter.post(
         await CustomerAddressModel.create({
           customerId: account._id,
           label: 'Home',
-          recipientName: body.fullName,
-          phone: normalizedPhone,
+          houseNumber: body.addressLine || body.city,
           street: body.addressLine || body.city,
           area: body.city,
           city: body.city,
           state: body.state,
           pincode: body.pincode,
           isDefault: true,
-          isActive: true,
         });
       }
 

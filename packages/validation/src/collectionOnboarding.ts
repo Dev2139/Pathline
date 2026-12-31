@@ -241,12 +241,12 @@ export const collectionPartnerOnboardingSchema = z
 
     // Section 2: Professional & Clinical Details
     designation: z.enum(COLLECTION_DESIGNATIONS, {
-      errorMap: () => ({ message: 'Select your clinical designation.' }),
+      error: 'Select your clinical designation.',
     }),
     customDesignation: z.string().trim().max(80).optional().default(''),
     specialization: z.string().trim().max(120).optional().default(''),
     totalExperienceYears: z.coerce
-      .number({ invalid_type_error: 'Enter total years of experience.' })
+      .number({ error: 'Enter total years of experience.' })
       .min(0, 'Experience cannot be negative.')
       .max(60, 'Enter a valid number of years.'),
     educationalQualification: z
@@ -259,7 +259,7 @@ export const collectionPartnerOnboardingSchema = z
 
     // Section 3: Employment & Preferred Coverage PINs
     engagementType: z.enum(['FULL_TIME', 'PART_TIME', 'FREELANCE'], {
-      errorMap: () => ({ message: 'Select your employment engagement type.' }),
+      error: 'Select your employment engagement type.',
     }),
     preferredPincodes: z
       .array(pincodeSchema)
@@ -284,16 +284,14 @@ export const collectionPartnerOnboardingSchema = z
       .default([]),
     vehicleLicenseStatus: z.enum(
       ['HAS_VEHICLE_AND_LICENSE', 'HAS_LICENSE_NO_VEHICLE', 'NO_VEHICLE_OR_LICENSE'],
-      { errorMap: () => ({ message: 'Select your vehicle and driving license status.' }) },
+      { error: 'Select your vehicle and driving license status.' },
     ),
     drivingLicenseNumber: z.string().trim().max(32).optional().default(''),
     declarationAccepted: z.literal(true, {
-      errorMap: () => ({ message: 'You must accept the credential & SOP declaration.' }),
+      error: 'You must accept the credential & SOP declaration.',
     }),
     termsAccepted: z.literal(true, {
-      errorMap: () => ({
-        message: 'You must accept the Collection Partner Terms & Conditions and Privacy Policy.',
-      }),
+      error: 'You must accept the Collection Partner Terms & Conditions and Privacy Policy.',
     }),
     termsVersion: z.string().default(COLLECTION_TERMS_VERSION),
     privacyPolicyVersion: z.string().default(COLLECTION_PRIVACY_VERSION),

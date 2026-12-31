@@ -35,7 +35,7 @@ export function bookingLedgerStages(): PipelineStage[] {
 }
 
 export const SERVICEABLE_PIN_QUERY = { isActive: true, isServiceable: { $ne: false } };
-export const ACTIVE_LAB_QUERY = { verificationStatus: 'APPROVED', isActive: true };
+export const ACTIVE_LAB_QUERY = { verificationStatus: 'APPROVED' as const, isActive: true };
 export const PRODUCTION_BOOKING_FILTER = { isInternalTest: { $ne: true } };
 
 const INDIAN_STATE_CODE_MAP: Record<string, string> = {

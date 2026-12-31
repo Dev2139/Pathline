@@ -533,8 +533,10 @@ adminRouter.patch('/collection-enquiries/:code', requirePermission('bookings.man
       z.object({status: z.literal('CONVERTED'), bookingNumber: z.string().trim().min(1).max(100)}),
     ]).parse(req.body);
     const filter = {
-      ...buildRegionQuery(req.principal), source: 'WEBSITE_HOME_COLLECTION', requestCode: req.params.code,
-      status: body.status === 'CONTACTED' ? 'PENDING' : 'CONTACTED',
+      ...buildRegionQuery(req.principal),
+      source: 'WEBSITE_HOME_COLLECTION' as const,
+      requestCode: req.params.code,
+      status: body.status === 'CONTACTED' ? ('PENDING' as const) : ('CONTACTED' as const),
     };
     const enquiry = await CallbackRequestModel.findOne(filter).lean();
     if (!enquiry) throw new AppError('Enquiry unavailable or already processed.', 409, 'ENQUIRY_UNAVAILABLE');
@@ -613,7 +615,7 @@ adminRouter.get('/bookings', requirePermission('bookings.read'), async (req, res
     if(req.query.directory !== '1') return sendSuccess(req,res,enrichedBookings);
     const [patients,accounts] = await Promise.all([
       BookingPatientModel.find({bookingId:{$in:enrichedBookings.map(row=>row._id)}}).select('bookingId patientId fullName').lean(),
-      CustomerAccountModel.find({_id:{$in:enrichedBookings.map(row=>row.customerId).filter(Boolean)}}).select('phone email').lean()
+      CustomerAccountModel.find({_id:{$in:enrichedBookings.map(row=>row.customerId).filter((id): id is mongoose.Types.ObjectId => Boolean(id))}}).select('phone email').lean()
     ]);
     sendSuccess(req,res,enrichedBookings.map(row=>{
       const account=accounts.find(item=>item._id.equals(row.customerId));
@@ -643,7 +645,7 @@ adminRouter.get('/bookings/:id', requirePermission('bookings.read'), async (req,
   }
 });
 
-async function reserveAgent(id:mongoose.Types.ObjectId,date:string,slot:string,session:mongoose.ClientSession,exclude?:unknown){
+async function reserveAgent(id:mongoose.Types.ObjectId,date:string,slot:string,session:mongoose.ClientSession,exclude?:mongoose.Types.ObjectId|null){
   const agent=await CollectionAgentModel.findOneAndUpdate({_id:id,availability:'ONLINE',approvalStatus:'APPROVED',...collectorFilter()},{$inc:{activeAssignments:1}},{session});
   if(!agent?.userId || !await UserModel.exists({_id:agent.userId,status:'ACTIVE'}).session(session) ||
     await BookingModel.exists({_id:{$ne:exclude??null},assignedAgentId:id,appointmentDate:date,appointmentSlot:{$in:[slot,slot.replaceAll(' ',''),slot.replace(/\s*-\s*/,' - ')]},status:{$nin:['CANCELLED','COMPLETED','COLLECTION_FAILED']}}).session(session))
@@ -1843,8 +1845,6 @@ adminRouter.post('/reports/upload', requirePermission('reports.metadata.read'), 
       mimeType: detectedMime,
       sizeBytes,
       publishedAt: new Date(),
-      uploadedBy: req.principal?.email || req.principal?.fullName || 'admin',
-      isApproved: true,
     });
 
     if (!['COMPLETED', 'CANCELLED'].includes(booking.status)) {
