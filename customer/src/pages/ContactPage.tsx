@@ -103,8 +103,13 @@ export const ContactPage: React.FC = () => {
       .then((r) => r.json())
       .then((res) => {
         if (Array.isArray(res?.data)) {
-          setLocations(res.data);
-          if (res.data.length > 0) setSelectedLoc(res.data[0]);
+          const officeOnly = res.data.filter(
+            (loc: PublicLocation) =>
+              loc.locationType === 'REGISTERED_OFFICE' ||
+              loc.locationType === 'CORPORATE_OFFICE',
+          );
+          setLocations(officeOnly);
+          if (officeOnly.length > 0) setSelectedLoc(officeOnly[0]);
         }
       })
       .catch(() => null);
@@ -289,11 +294,9 @@ export const ContactPage: React.FC = () => {
               onChange={(e) => setTypeFilter(e.target.value)}
               className="h-11 rounded-xl border border-[#E4E7EC] bg-white px-3.5 text-sm outline-none focus:border-[#FDEC00]"
             >
-              <option value="ALL">All Locations</option>
-              <option value="FRANCHISE_LAB">Pathline Laboratories</option>
-              <option value="PARTNER_LAB">Partner Laboratories</option>
-              <option value="REGISTERED_OFFICE">Registered Offices</option>
-              <option value="CORPORATE_OFFICE">Corporate Offices</option>
+              <option value="ALL">All Offices</option>
+              <option value="REGISTERED_OFFICE">Registered Office</option>
+              <option value="CORPORATE_OFFICE">Corporate Office</option>
             </select>
           </div>
           <p className="mt-2 text-xs font-medium text-[#667085]">

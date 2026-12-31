@@ -1265,18 +1265,30 @@ catalogRouter.post('/packages/:slug/quote', async (req, res, next) => {
 
 catalogRouter.get('/labs', async (req, res, next) => {
   try {
-    const city = req.query.city ? String(req.query.city) : undefined;
-    const pincode = req.query.pincode ? String(req.query.pincode) : undefined;
+    const city = req.query.city ? String(req.query.city).trim() : undefined;
+    const pincode = req.query.pincode ? String(req.query.pincode).trim() : undefined;
     const q = req.query.q ? String(req.query.q).trim() : undefined;
     const activeStateRegexes = await buildActiveStateRegexList();
     const filter: Record<string, unknown> = {
       verificationStatus: 'APPROVED',
       isActive: true,
-      businessModel: 'FRANCHISE',
       state: { $in: activeStateRegexes },
     };
     if (city && city.toLowerCase() !== 'all') {
-      filter.city = new RegExp(`^${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+      const cityRegex = new RegExp(`^${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+      // Include all partner & franchise labs in that city's admin territory (state)
+      const matchedLab = await LaboratoryModel.findOne({
+        verificationStatus: 'APPROVED',
+        isActive: true,
+        city: cityRegex,
+      })
+        .select('state')
+        .lean();
+      if (matchedLab?.state) {
+        filter.state = new RegExp(`^${matchedLab.state.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+      } else {
+        filter.city = cityRegex;
+      }
     }
     if (pincode) filter.pincodes = pincode;
     if (q) {
@@ -1297,7 +1309,6 @@ catalogRouter.get('/labs/:slug', async (req, res, next) => {
       slug: req.params.slug,
       verificationStatus: 'APPROVED',
       isActive: true,
-      businessModel: 'FRANCHISE',
       state: { $in: activeStateRegexes },
     }).lean();
     if (!lab) throw new AppError('Laboratory not found', 404, 'NOT_FOUND');
