@@ -270,7 +270,7 @@ export const TestsPage: React.FC = () => {
           </div>
 
           <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[240px_1fr]">
-            <aside className="hidden h-fit rounded-2xl border border-[#E4E7EC] bg-white p-4 lg:block">
+            <aside className="hidden h-fit rounded-2xl border border-[#E4E7EC] bg-white p-4 lg:block lg:sticky lg:top-28 lg:self-start lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
               {filterPanel}
             </aside>
 

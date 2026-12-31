@@ -317,6 +317,7 @@ catalogRouter.get('/health-categories/:slug/tests', async (req, res, next) => {
     const orderMap = new Map(mappings.map((m) => [String(m.testId), m.displayOrder]));
     tests.sort((a, b) => (orderMap.get(String(a._id)) ?? 999) - (orderMap.get(String(b._id)) ?? 999));
 
+    res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
     sendSuccess(
       req,
       res,
@@ -422,6 +423,7 @@ catalogRouter.get('/tests', async (req, res, next) => {
         if (scoped.length > 0) tests = scoped;
       }
     }
+    res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
     sendSuccess(
       req,
       res,
@@ -989,6 +991,7 @@ catalogRouter.get('/packages/discovery', async (req, res, next) => {
         .map(({ slug, label, count }) => ({ slug, label, count })),
     ];
 
+    res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
     sendSuccess(req, res, {
       packages: activeSet.packages,
       totalCount: activeSet.packages.length,
@@ -1024,6 +1027,7 @@ catalogRouter.get('/packages', async (req, res, next) => {
       pincode,
       sort,
     });
+    res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
     sendSuccess(req, res, packages);
   } catch (err) {
     next(err);
