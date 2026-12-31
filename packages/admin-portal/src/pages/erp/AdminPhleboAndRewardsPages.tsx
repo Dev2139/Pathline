@@ -443,9 +443,10 @@ export const TechniciansErpPage: React.FC = () => {
                           type="button"
                           title="2. Edit Profile & Vehicle"
                           onClick={() => openEditDrawer(a)}
-                          className="rounded-lg border border-[#E4E7EC] p-1.5 text-[#101828] hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EC] px-2 py-1 text-[10px] font-bold text-[#101828] hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
                         >
-                          <Edit3 className="h-3.5 w-3.5" />
+                          <Edit3 className="h-3 w-3" />
+                          Edit
                         </button>
                         <button
                           type="button"
@@ -457,12 +458,13 @@ export const TechniciansErpPage: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          title="4. Reset Portal Access & Revoke Sessions"
+                          title="4. Reset Password & Revoke Sessions"
                           disabled={resetAccessMutation.isPending}
                           onClick={() => resetAccessMutation.mutate(a._id)}
-                          className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-1.5 text-[#B45309] hover:bg-[#FEF3C7]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2 py-1 text-[10px] font-bold text-[#B45309] hover:bg-[#FEF3C7]"
                         >
-                          <KeyRound className="h-3.5 w-3.5" />
+                          <KeyRound className="h-3 w-3" />
+                          Reset Pwd
                         </button>
                         <button
                           type="button"
@@ -543,6 +545,31 @@ export const TechniciansErpPage: React.FC = () => {
                   </EnterpriseBadge>
                 ))}
               </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#E4E7EC] pt-3">
+              <Button
+                size="sm"
+                variant="primary"
+                className="flex-1 gap-1.5 font-bold"
+                onClick={() => {
+                  const target = inspectAgent;
+                  setInspectAgent(null);
+                  openEditDrawer(target);
+                }}
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                Edit Profile
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="flex-1 gap-1.5 border-[#FDE68A] bg-[#FFFBEB] font-bold text-[#B45309] hover:bg-[#FEF3C7]"
+                disabled={resetAccessMutation.isPending}
+                onClick={() => resetAccessMutation.mutate(inspectAgent._id)}
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                {resetAccessMutation.isPending ? 'Sending...' : 'Reset Password'}
+              </Button>
             </div>
           </div>
         ) : null}
@@ -671,6 +698,25 @@ export const TechniciansErpPage: React.FC = () => {
               {updateDetailsMutation.isPending ? 'Saving...' : 'Save Phlebotomist Profile'}
             </Button>
           </div>
+
+          {editAgent ? (
+            <div className="mt-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3">
+              <p className="font-bold text-[#92400E]">Portal Password &amp; Session Security</p>
+              <p className="mt-0.5 text-[11px] text-[#B45309]">
+                Revokes active sessions and issues a 48-hour password reset invite to this technician.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-2.5 w-full gap-1.5 border-[#F59E0B] bg-white font-bold text-[#B45309] hover:bg-[#FEF3C7]"
+                disabled={resetAccessMutation.isPending}
+                onClick={() => resetAccessMutation.mutate(editAgent._id)}
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                {resetAccessMutation.isPending ? 'Issuing Reset Invite...' : 'Reset Password & Revoke Sessions'}
+              </Button>
+            </div>
+          ) : null}
         </div>
       </SideDrawer>
 
