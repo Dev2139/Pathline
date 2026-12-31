@@ -9,6 +9,9 @@ import {
 import { HealthCalculatorConfigModel } from '../../models/HealthCalculator.js';
 import { lookupLiveAqi } from '../../services/aqiService.js';
 import { LaboratoryModel } from '../../models/Partner.js';
+import { UserModel } from '../../models/User.js';
+import { PlatformSettingModel } from '../../models/Governance.js';
+import { dispatchNotification } from '../../services/notificationService.js';
 import { sendSuccess } from '../../utils/response.js';
 import { buildActiveStateRegexList } from '../../utils/franchiseCatalogue.js';
 
@@ -96,6 +99,118 @@ websiteRouter.get('/locations', async (req, res, next) => {
   }
 });
 
+function escapeRx(v: string): string {
+  return v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function resolveRegionalAdminForLocation(city?: string, state?: string) {
+  const cleanState = (state ?? '').trim();
+  const cleanCity = (city ?? '').trim();
+
+  let inferredState = cleanState;
+  if (!inferredState && cleanCity) {
+    const lab = await LaboratoryModel.findOne({
+      city: new RegExp(`^${escapeRx(cleanCity)}$`, 'i'),
+      isActive: true,
+    })
+      .select('state')
+      .lean();
+    if (lab?.state) inferredState = lab.state;
+  }
+
+  let admin = null;
+  if (cleanCity) {
+    admin = await UserModel.findOne({
+      portalScope: 'admin',
+      status: 'ACTIVE',
+      assignedCities: new RegExp(`^${escapeRx(cleanCity)}$`, 'i'),
+    })
+      .select('_id fullName email phone assignedStates assignedCities')
+      .lean();
+  }
+  if (!admin && inferredState) {
+    admin = await UserModel.findOne({
+      portalScope: 'admin',
+      status: 'ACTIVE',
+      assignedStates: new RegExp(`^${escapeRx(inferredState)}$`, 'i'),
+    })
+      .select('_id fullName email phone assignedStates assignedCities')
+      .lean();
+  }
+
+  return { admin, state: inferredState };
+}
+
+async function getFallbackSupportSettings() {
+  const settings = await PlatformSettingModel.find({
+    key: {
+      $in: ['support_phone', 'support_whatsapp', 'support_email', 'grievance_email'],
+    },
+  }).lean();
+  const map = new Map(settings.map((s) => [s.key, String(s.value ?? '')]));
+  return {
+    supportPhone: map.get('support_phone') || '+91-8755245919',
+    whatsappNumber: map.get('support_whatsapp') || '918755245919',
+    supportEmail: map.get('support_email') || 'support@pathline.in',
+    grievanceEmail: map.get('grievance_email') || 'GREVIENCE@PATHLINE.IN',
+  };
+}
+
+websiteRouter.get('/support-contact', async (req, res, next) => {
+  try {
+    const city = typeof req.query.city === 'string' ? req.query.city.trim() : '';
+    const state = typeof req.query.state === 'string' ? req.query.state.trim() : '';
+    const fallback = await getFallbackSupportSettings();
+
+    if (!city && !state) {
+      return sendSuccess(req, res, {
+        scope: 'GLOBAL',
+        phone: fallback.supportPhone || '+91-8755245919',
+        whatsapp: fallback.whatsappNumber || '918755245919',
+        supportEmail: fallback.supportEmail || 'support@pathline.in',
+        csEmail: fallback.supportEmail || 'CS@PATHLINE.IN',
+        grievanceEmail: fallback.grievanceEmail || 'GREVIENCE@PATHLINE.IN',
+        regionName: 'All India (Head Office)',
+      });
+    }
+
+    const { admin, state: resolvedState } = await resolveRegionalAdminForLocation(city, state);
+    if (admin) {
+      const phone = admin.phone
+        ? admin.phone.startsWith('+')
+          ? admin.phone
+          : `+91-${admin.phone.replace(/\D/g, '').slice(-10)}`
+        : fallback.supportPhone || '+91-8755245919';
+      const digits = phone.replace(/\D/g, '');
+      const whatsapp = digits.startsWith('91') ? digits : `91${digits.slice(-10)}`;
+      const email = admin.email || fallback.supportEmail || 'support@pathline.in';
+      return sendSuccess(req, res, {
+        scope: 'REGIONAL',
+        adminId: String(admin._id),
+        adminName: admin.fullName,
+        phone,
+        whatsapp,
+        supportEmail: email,
+        csEmail: email,
+        grievanceEmail: email,
+        regionName: resolvedState || city,
+      });
+    }
+
+    sendSuccess(req, res, {
+      scope: 'GLOBAL',
+      phone: fallback.supportPhone || '+91-8755245919',
+      whatsapp: fallback.whatsappNumber || '918755245919',
+      supportEmail: fallback.supportEmail || 'support@pathline.in',
+      csEmail: fallback.supportEmail || 'CS@PATHLINE.IN',
+      grievanceEmail: fallback.grievanceEmail || 'GREVIENCE@PATHLINE.IN',
+      regionName: resolvedState || city || 'All India (Head Office)',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 websiteRouter.post('/contact', async (req, res, next) => {
   try {
     const body = z
@@ -104,23 +219,68 @@ websiteRouter.post('/contact', async (req, res, next) => {
         email: z.string().email(),
         mobile: z.string().min(8),
         city: z.string().optional().default(''),
+        state: z.string().optional().default(''),
         enquiryType: z.string().min(2),
         subject: z.string().min(2),
         message: z.string().min(5),
       })
       .parse(req.body);
 
+    const { admin, state: resolvedState } = await resolveRegionalAdminForLocation(
+      body.city,
+      body.state,
+    );
+
     const referenceNumber = `ENQ-${Date.now().toString().slice(-6)}`;
     const created = await ContactEnquiryModel.create({
       ...body,
+      state: resolvedState || body.state || '',
+      assignedAdminId: admin?._id ?? null,
       referenceNumber,
       status: 'NEW',
     });
 
+    // Notify ONLY the matched regional admin (or super-admin if none matches)
+    if (admin) {
+      await dispatchNotification({
+        recipientUserId: admin._id,
+        recipientPortalScope: 'admin',
+        type: 'NEW_CONTACT_ENQUIRY',
+        title: `New Contact Enquiry (${referenceNumber})`,
+        message: `${body.fullName} (${body.city || resolvedState || 'Region'}) — ${body.subject}`,
+        entityType: 'ContactEnquiry',
+        entityId: String(created._id),
+      }).catch(() => undefined);
+    } else {
+      const superAdmins = await UserModel.find({
+        portalScope: 'super-admin',
+        status: 'ACTIVE',
+      })
+        .select('_id')
+        .lean();
+      await Promise.allSettled(
+        superAdmins.map((sa) =>
+          dispatchNotification({
+            recipientUserId: sa._id,
+            recipientPortalScope: 'super-admin',
+            type: 'NEW_CONTACT_ENQUIRY',
+            title: `New Contact Enquiry (${referenceNumber})`,
+            message: `${body.fullName} (${body.city || 'No region'}) — ${body.subject}`,
+            entityType: 'ContactEnquiry',
+            entityId: String(created._id),
+          }),
+        ),
+      );
+    }
+
     sendSuccess(
       req,
       res,
-      { referenceNumber: created.referenceNumber, status: created.status },
+      {
+        referenceNumber: created.referenceNumber,
+        status: created.status,
+        routedTo: admin ? 'REGIONAL_ADMIN' : 'SUPER_ADMIN',
+      },
       201,
     );
   } catch (err) {

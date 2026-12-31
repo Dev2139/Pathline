@@ -45,6 +45,8 @@ export interface IContactEnquiry extends Document {
   email: string;
   mobile: string;
   city: string;
+  state?: string;
+  assignedAdminId?: mongoose.Types.ObjectId | null;
   enquiryType: string;
   subject: string;
   message: string;
@@ -58,6 +60,8 @@ const contactEnquirySchema = new Schema<IContactEnquiry>(
     email: { type: String, required: true, trim: true },
     mobile: { type: String, required: true, trim: true },
     city: { type: String, default: '' },
+    state: { type: String, default: '' },
+    assignedAdminId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     enquiryType: { type: String, required: true },
     subject: { type: String, required: true, trim: true },
     message: { type: String, required: true, trim: true },

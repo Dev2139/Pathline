@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { MainLayout } from '../layouts/MainLayout';
+import { useLocationStore } from '../stores/locationStore';
 
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 const API_BASE =
@@ -80,7 +81,23 @@ const CITY_COORDS: Record<string, { lat: number; lng: number }> = {
 };
 
 export const ContactPage: React.FC = () => {
+  const selectedLocation = useLocationStore((s) => s.selectedLocation);
   const [locations, setLocations] = useState<PublicLocation[]>([]);
+  const [supportContact, setSupportContact] = useState<{
+    phone: string;
+    whatsapp: string;
+    supportEmail: string;
+    csEmail: string;
+    grievanceEmail: string;
+    regionName?: string;
+    scope?: string;
+  }>({
+    phone: '+91-8755245919',
+    whatsapp: '918755245919',
+    supportEmail: 'support@pathline.in',
+    csEmail: 'CS@PATHLINE.IN',
+    grievanceEmail: 'GREVIENCE@PATHLINE.IN',
+  });
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [selectedLoc, setSelectedLoc] = useState<PublicLocation | null>(null);
@@ -140,6 +157,20 @@ export const ContactPage: React.FC = () => {
     return CITY_COORDS[cityKey] ?? { lat: 28.6139, lng: 77.209 };
   }, [selectedLoc]);
 
+  useEffect(() => {
+    const qs = new URLSearchParams();
+    if (selectedLocation?.cityName) qs.set('city', selectedLocation.cityName);
+    if (selectedLocation?.state) qs.set('state', selectedLocation.state);
+    fetch(`${API_BASE}/website/support-contact${qs.toString() ? `?${qs.toString()}` : ''}`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.data?.phone) {
+          setSupportContact(res.data);
+        }
+      })
+      .catch(() => null);
+  }, [selectedLocation?.cityName, selectedLocation?.state]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!consent) {
@@ -151,7 +182,16 @@ export const ContactPage: React.FC = () => {
       const resp = await fetch(`${API_BASE}/website/contact`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName, email, mobile, city, enquiryType, subject, message }),
+        body: JSON.stringify({
+          fullName,
+          email,
+          mobile,
+          city: city.trim() || selectedLocation?.cityName || '',
+          state: selectedLocation?.state || '',
+          enquiryType,
+          subject,
+          message,
+        }),
       });
       const json = await resp.json();
       if (!resp.ok) throw new Error(json?.message || 'Submission failed');
@@ -207,8 +247,11 @@ export const ContactPage: React.FC = () => {
             <Phone className="h-5 w-5 text-[#A16207]" />
             <h2 className="mt-3 text-base font-bold text-[#101828]">Customer Support</h2>
             <p className="mt-1 text-xs text-[#667085]">Need help with bookings, tests, payments or sample collection?</p>
-            <a href="tel:+918755245919" className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline">
-              +91-8755245919 →
+            <a
+              href={`tel:${supportContact.phone.replace(/[^\d+]/g, '')}`}
+              className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline"
+            >
+              {supportContact.phone} →
             </a>
           </div>
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
@@ -216,20 +259,32 @@ export const ContactPage: React.FC = () => {
             <h2 className="mt-3 text-base font-bold text-[#101828]">Email Assistance</h2>
             <p className="mt-1 text-xs text-[#667085]">Send us your questions and our team will review your enquiry.</p>
             <div className="mt-3 flex flex-col gap-1">
-              <a href="mailto:support@pathline.in" className="inline-block text-xs font-bold text-[#A16207] hover:underline">
-                support@pathline.in →
+              <a
+                href={`mailto:${supportContact.supportEmail}`}
+                className="inline-block text-xs font-bold text-[#A16207] hover:underline"
+              >
+                {supportContact.supportEmail} →
               </a>
-              <a href="mailto:CS@PATHLINE.IN" className="inline-block text-xs font-bold text-[#A16207] hover:underline">
-                CS@PATHLINE.IN →
-              </a>
+              {supportContact.csEmail &&
+              supportContact.csEmail.toLowerCase() !== supportContact.supportEmail.toLowerCase() ? (
+                <a
+                  href={`mailto:${supportContact.csEmail}`}
+                  className="inline-block text-xs font-bold text-[#A16207] hover:underline"
+                >
+                  {supportContact.csEmail} →
+                </a>
+              ) : null}
             </div>
           </div>
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">
             <ShieldAlert className="h-5 w-5 text-[#A16207]" />
             <h2 className="mt-3 text-base font-bold text-[#101828]">Grievance Support</h2>
             <p className="mt-1 text-xs text-[#667085]">For unresolved concerns or formal complaints.</p>
-            <a href="mailto:GREVIENCE@PATHLINE.IN" className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline">
-              GREVIENCE@PATHLINE.IN →
+            <a
+              href={`mailto:${supportContact.grievanceEmail}`}
+              className="mt-3 inline-block text-xs font-bold text-[#A16207] hover:underline"
+            >
+              {supportContact.grievanceEmail} →
             </a>
           </div>
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5">

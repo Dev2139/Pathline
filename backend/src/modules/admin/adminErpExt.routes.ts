@@ -1252,7 +1252,15 @@ adminErpExtRouter.get(
 
       if (!globalAccess) {
         const { allowedCities, allowedAgentUserIds } = await resolveInquiryRegionScope(req);
-        enquiryFilter = { city: { $in: allowedCities } };
+        const myId = req.principal?.userId;
+        enquiryFilter = myId
+          ? {
+              $or: [
+                { assignedAdminId: new mongoose.Types.ObjectId(myId) },
+                { assignedAdminId: null, city: { $in: allowedCities } },
+              ],
+            }
+          : { city: { $in: allowedCities } };
         ticketFilter = {
           requesterRole: 'COLLECTION_AGENT',
           requesterUserId: { $in: allowedAgentUserIds },
