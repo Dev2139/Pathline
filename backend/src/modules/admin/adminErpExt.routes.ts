@@ -27,6 +27,8 @@ import { CityModel, ServiceAreaModel } from '../../models/Location.js';
 import { CustomerAccountModel, CustomerAddressModel } from '../../models/CustomerBooking.js';
 import { ContactEnquiryModel } from '../../models/Website.js';
 import { SupportTicketModel } from '../../models/Finance.js';
+import { ContentDocumentModel, ContentVersionModel } from '../../models/Content.js';
+import { sanitizeCmsHtml } from '../../utils/cms.js';
 import {
   CallbackRequestModel,
   RewardLedgerModel,
@@ -1946,6 +1948,156 @@ adminErpExtRouter.patch('/staff/:id', async (req, res, next) => {
       assignedStates: staff.assignedStates,
       assignedCities: staff.assignedCities,
       status: staff.status,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POLICY PAGES & COMPLIANCE CMS (Regional & Super Admin)
+// ─────────────────────────────────────────────────────────────────────────────
+adminErpExtRouter.get('/policies', async (_req, res, next) => {
+  try {
+    const docs = await ContentDocumentModel.find({
+      type: 'POLICY',
+      archivedAt: null,
+    })
+      .sort({ title: 1 })
+      .lean();
+
+    const versionIds = docs
+      .flatMap((d) => [d.draftVersion, d.publishedVersion])
+      .filter((id): id is mongoose.Types.ObjectId => Boolean(id));
+    const versions = await ContentVersionModel.find({ _id: { $in: versionIds } }).lean();
+    const vMap = new Map(versions.map((v) => [String(v._id), v]));
+
+    const items = docs.map((d) => {
+      const draft = d.draftVersion ? vMap.get(String(d.draftVersion)) : null;
+      const pub = d.publishedVersion ? vMap.get(String(d.publishedVersion)) : null;
+      const activeVer = draft ?? pub;
+      const meta = (activeVer?.meta ?? {}) as Record<string, unknown>;
+      return {
+        id: String(d._id),
+        slug: d.slug,
+        title: String(meta.title ?? d.title),
+        category: String(meta.category ?? 'Legal'),
+        audience: String(meta.audience ?? 'All Users'),
+        scope: String(meta.scope ?? 'GLOBAL'),
+        version: `v${pub?.versionNumber ?? draft?.versionNumber ?? 1}.0`,
+        status: pub && (!draft || String(draft._id) === String(pub._id) || draft.isPublishedSnapshot)
+          ? 'PUBLISHED'
+          : 'DRAFT',
+        effectiveDate: (activeVer?.effectiveDate ?? new Date())
+          .toISOString()
+          .slice(0, 10),
+        html: String(activeVer?.content ?? ''),
+        updatedAt: d.updatedAt,
+      };
+    });
+
+    sendSuccess(_req, res, items);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminErpExtRouter.put('/policies/:slug', async (req, res, next) => {
+  try {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    if (!slug) throw new AppError('Policy slug is required.', 400, 'INVALID_SLUG');
+
+    const body = z
+      .object({
+        title: z.string().trim().min(2).max(200),
+        scope: z.string().trim().min(2).max(60).default('GLOBAL'),
+        category: z.string().trim().max(60).optional(),
+        audience: z.string().trim().max(60).optional(),
+        effectiveDate: z.string().trim().min(4).max(30).optional(),
+        html: z.string().max(200000),
+        status: z.enum(['DRAFT', 'PUBLISHED']).default('DRAFT'),
+      })
+      .parse(req.body);
+
+    const sanitized = sanitizeCmsHtml(body.html);
+    const actor = req.principal?.email || req.principal?.fullName || 'admin';
+    const now = new Date();
+    const effDate = body.effectiveDate ? new Date(body.effectiveDate) : now;
+    const validEffDate = Number.isNaN(effDate.getTime()) ? now : effDate;
+
+    let doc = await ContentDocumentModel.findOne({ key: slug, type: 'POLICY' });
+    if (!doc) {
+      doc = await ContentDocumentModel.create({
+        key: slug,
+        slug,
+        title: body.title,
+        type: 'POLICY',
+        language: 'en',
+        createdBy: actor,
+        updatedBy: actor,
+      });
+    }
+
+    const lastVer = await ContentVersionModel.findOne({ document: doc._id })
+      .sort({ versionNumber: -1 })
+      .lean();
+    const nextVersionNumber = (lastVer?.versionNumber ?? 0) + 1;
+
+    const newVer = await ContentVersionModel.create({
+      document: doc._id,
+      versionNumber: nextVersionNumber,
+      content: sanitized,
+      contentFormat: 'html',
+      effectiveDate: validEffDate,
+      changeSummary: body.status === 'PUBLISHED' ? 'Published via Policy CMS' : 'Draft saved via Policy CMS',
+      meta: {
+        title: body.title,
+        kind: 'policy',
+        scope: body.scope,
+        category: body.category ?? 'Legal',
+        audience: body.audience ?? 'All Users',
+        active: true,
+        slug,
+      },
+      createdBy: actor,
+      ...(body.status === 'PUBLISHED'
+        ? {
+            publishedBy: actor,
+            publishedAt: now,
+            approvedAt: now,
+            isPublishedSnapshot: true,
+          }
+        : { isPublishedSnapshot: false }),
+    });
+
+    doc.title = body.title;
+    doc.draftVersion = newVer._id;
+    if (body.status === 'PUBLISHED') {
+      doc.publishedVersion = newVer._id;
+    }
+    doc.updatedBy = actor;
+    await doc.save();
+
+    emitSyncEvent('catalog:updated', { type: 'content', slug });
+
+    await recordAuditLog(req, {
+      action: body.status === 'PUBLISHED' ? 'POLICY_PUBLISHED' : 'POLICY_DRAFT_SAVED',
+      resourceType: 'ContentDocument',
+      resourceId: String(doc._id),
+      summary: `${body.status === 'PUBLISHED' ? 'Published' : 'Saved draft for'} policy "${body.title}" (${slug}) v${nextVersionNumber}.0`,
+    });
+
+    sendSuccess(req, res, {
+      id: String(doc._id),
+      slug: doc.slug,
+      title: body.title,
+      scope: body.scope,
+      category: body.category ?? 'Legal',
+      audience: body.audience ?? 'All Users',
+      version: `v${nextVersionNumber}.0`,
+      status: body.status,
+      effectiveDate: validEffDate.toISOString().slice(0, 10),
+      html: sanitized,
     });
   } catch (err) {
     next(err);

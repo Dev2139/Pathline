@@ -1,9 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  ExternalLink,
   Eye,
   FileText,
   Globe,
+  Loader2,
   Save,
   Search,
   Send,
@@ -13,6 +15,7 @@ import { toast } from 'sonner';
 import { RichTextEditor, sanitizeRichHtml } from '../../components/catalog/RichTextEditor.js';
 
 interface PolicyItem {
+  id?: string;
   slug: string;
   title: string;
   category: string;
@@ -24,49 +27,103 @@ interface PolicyItem {
   html: string;
 }
 
-const DEFAULT_POLICIES: PolicyItem[] = [
-  { slug: 'privacy-policy', title: 'Privacy Policy', category: 'Legal', audience: 'All Users', scope: 'GLOBAL', version: 'v2.0', status: 'PUBLISHED', effectiveDate: '2026-01-01', html: '<h2>Privacy Policy</h2><p>Pathline Diagnostic protects patient and partner data strictly in accordance with applicable Indian healthcare and data protection regulations.</p>' },
-  { slug: 'terms-and-conditions', title: 'Terms & Conditions', category: 'Legal', audience: 'Customers', scope: 'GLOBAL', version: 'v2.0', status: 'PUBLISHED', effectiveDate: '2026-01-01', html: '<h2>Terms &amp; Conditions</h2><p>Diagnostic bookings, doorstep sample collection, and digital report access are governed by these terms.</p>' },
-  { slug: 'refund-policy', title: 'Refund Policy', category: 'Commercial', audience: 'Customers', scope: 'GLOBAL', version: 'v1.4', status: 'PUBLISHED', effectiveDate: '2026-01-01', html: '<h2>Refund Policy</h2><p>Eligible refunds for cancelled bookings are processed to the original payment method as per policy timelines.</p>' },
-  { slug: 'cancellation-policy', title: 'Cancellation Policy', category: 'Operations', audience: 'Customers', scope: 'GLOBAL', version: 'v1.2', status: 'PUBLISHED', effectiveDate: '2026-01-01', html: '<h2>Cancellation Policy</h2><p>Appointments may be cancelled or rescheduled prior to sample collection.</p>' },
-  { slug: 'cookie-policy', title: 'Cookie Policy', category: 'Legal', audience: 'All Users', scope: 'GLOBAL', version: 'v1.0', status: 'PUBLISHED', effectiveDate: '2026-01-01', html: '<h2>Cookie Policy</h2><p>Essential cookies maintain secure authentication sessions and user location preferences.</p>' },
-  { slug: 'phlebo-portal-policy', title: 'Phlebotomist & Rewards Policy', category: 'Partner', audience: 'Collection Partners', scope: 'GLOBAL', version: 'v1.1', status: 'PUBLISHED', effectiveDate: '2026-01-01', html: '<h2>Collection Partner &amp; Rewards Policy</h2><p>Sample custody, pickup/drop OTP verification, and payout milestones for certified phlebotomists.</p>' },
-  { slug: 'sample-collection-policy', title: 'Sample Collection Policy', category: 'Clinical', audience: 'All Users', scope: 'GLOBAL', version: 'v1.0', status: 'DRAFT', effectiveDate: '2026-01-01', html: '<h2>Sample Collection Policy</h2><p>Cold-chain integrity, barcoded vial custody, and patient verification protocols.</p>' },
-  { slug: 'grievance-redressal-policy', title: 'Grievance Redressal Policy', category: 'Compliance', audience: 'All Users', scope: 'GLOBAL', version: 'v1.0', status: 'PUBLISHED', effectiveDate: '2026-01-01', html: '<h2>Grievance Redressal</h2><p>Contact our Grievance Officer for formal complaints regarding diagnostic services or data handling.</p>' },
-];
-
-const LOCAL_CMS_KEY = 'pathline_policy_cms_drafts_v1';
-
-function loadPolicies(): PolicyItem[] {
-  try {
-    const raw = window.localStorage.getItem(LOCAL_CMS_KEY);
-    if (!raw) return DEFAULT_POLICIES;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_POLICIES;
-  } catch {
-    return DEFAULT_POLICIES;
+const getApiBase = () => {
+  const configured = (
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL ??
+    ''
+  ).trim();
+  if (configured) return configured;
+  if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+    return 'http://localhost:5000/api/v1';
   }
+  return 'https://pathline-five.vercel.app/api/v1';
+};
+
+async function policyRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const token =
+    typeof window !== 'undefined'
+      ? window.localStorage.getItem('pathline_customer_access_token') ||
+        window.sessionStorage.getItem('pathline_customer_access_token')
+      : null;
+  const resp = await fetch(`${getApiBase()}${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init?.headers ?? {}),
+    },
+  });
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(json?.error?.message || json?.message || `Request failed (${resp.status})`);
+  }
+  return (json?.data ?? json) as T;
 }
 
+const FALLBACK_POLICIES: PolicyItem[] = [
+  {
+    slug: 'privacy-policy',
+    title: 'Privacy Policy',
+    category: 'Legal',
+    audience: 'All Users',
+    scope: 'GLOBAL',
+    version: 'v1.0',
+    status: 'PUBLISHED',
+    effectiveDate: '2026-01-01',
+    html: '<h2>Privacy Policy</h2><p>Loading official Privacy Policy from database...</p>',
+  },
+];
+
 export const PolicyPagesCmsPage: React.FC = () => {
-  const [policies, setPolicies] = useState<PolicyItem[]>(loadPolicies);
-  const [selectedSlug, setSelectedSlug] = useState(DEFAULT_POLICIES[0]!.slug);
+  const [policies, setPolicies] = useState<PolicyItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState<'DRAFT' | 'PUBLISHED' | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState('privacy-policy');
   const [search, setSearch] = useState('');
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const selected = policies.find((p) => p.slug === selectedSlug) ?? policies[0]!;
-  const [draftTitle, setDraftTitle] = useState(selected.title);
-  const [draftScope, setDraftScope] = useState(selected.scope);
-  const [draftDate, setDraftDate] = useState(selected.effectiveDate);
-  const [draftHtml, setDraftHtml] = useState(selected.html);
+  const selected = useMemo(
+    () => policies.find((p) => p.slug === selectedSlug) ?? policies[0] ?? FALLBACK_POLICIES[0]!,
+    [policies, selectedSlug],
+  );
 
-  const selectPolicy = (item: PolicyItem) => {
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftScope, setDraftScope] = useState('GLOBAL');
+  const [draftDate, setDraftDate] = useState('2026-01-01');
+  const [draftHtml, setDraftHtml] = useState('');
+
+  const hydrateDraft = (item: PolicyItem) => {
     setSelectedSlug(item.slug);
     setDraftTitle(item.title);
-    setDraftScope(item.scope);
-    setDraftDate(item.effectiveDate);
-    setDraftHtml(item.html);
+    setDraftScope(item.scope || 'GLOBAL');
+    setDraftDate(item.effectiveDate || '2026-01-01');
+    setDraftHtml(item.html || '');
   };
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    policyRequest<PolicyItem[]>('/admin/policies')
+      .then((items) => {
+        if (!active) return;
+        const list = Array.isArray(items) && items.length > 0 ? items : FALLBACK_POLICIES;
+        setPolicies(list);
+        hydrateDraft(list.find((p) => p.slug === 'privacy-policy') ?? list[0]!);
+      })
+      .catch((err) => {
+        if (!active) return;
+        toast.error(err instanceof Error ? err.message : 'Failed to load policies from server.');
+        setPolicies(FALLBACK_POLICIES);
+        hydrateDraft(FALLBACK_POLICIES[0]!);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -76,31 +133,40 @@ export const PolicyPagesCmsPage: React.FC = () => {
     );
   }, [policies, search]);
 
-  const persist = (status: 'DRAFT' | 'PUBLISHED') => {
-    const sanitized = sanitizeRichHtml(draftHtml);
-    const next = policies.map((p) =>
-      p.slug === selected.slug
-        ? {
-            ...p,
-            title: draftTitle.trim() || p.title,
-            scope: draftScope,
-            effectiveDate: draftDate,
-            html: sanitized,
-            status,
-            version:
-              status === 'PUBLISHED'
-                ? `v${(Number.parseFloat(p.version.replace('v', '')) + 0.1).toFixed(1)}`
-                : p.version,
-          }
-        : p,
-    );
-    setPolicies(next);
+  const persist = async (status: 'DRAFT' | 'PUBLISHED') => {
+    if (!selected?.slug) return;
+    setSaving(status);
     try {
-      window.localStorage.setItem(LOCAL_CMS_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage errors
+      const sanitized = sanitizeRichHtml(draftHtml);
+      const updated = await policyRequest<PolicyItem>(`/admin/policies/${selected.slug}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: draftTitle.trim() || selected.title,
+          scope: draftScope,
+          category: selected.category,
+          audience: selected.audience,
+          effectiveDate: draftDate,
+          html: sanitized,
+          status,
+        }),
+      });
+      setPolicies((prev) =>
+        prev.map((p) => (p.slug === selected.slug ? { ...p, ...updated } : p)),
+      );
+      setDraftTitle(updated.title);
+      setDraftScope(updated.scope);
+      setDraftDate(updated.effectiveDate);
+      setDraftHtml(updated.html);
+      toast.success(
+        status === 'PUBLISHED'
+          ? `Policy "${updated.title}" published (${updated.version}) to MongoDB.`
+          : `Policy draft saved (${updated.version}).`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not save policy.');
+    } finally {
+      setSaving(null);
     }
-    toast.success(status === 'PUBLISHED' ? 'Policy published cleanly.' : 'Policy draft saved.');
   };
 
   return (
@@ -110,7 +176,7 @@ export const PolicyPagesCmsPage: React.FC = () => {
           Policy Pages &amp; Compliance CMS
         </h1>
         <p className="text-xs text-[#667085]">
-          Create, manage, format and publish official Pathline policies across customer and collection partner territories.
+          Create, manage, format and publish official Pathline policies synced directly with MongoDB across customer and collection partner pages.
         </p>
       </div>
 
@@ -127,42 +193,53 @@ export const PolicyPagesCmsPage: React.FC = () => {
               className="h-9 w-full rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] pl-8 pr-2.5 text-xs"
             />
           </div>
-          <div className="max-h-[540px] space-y-1.5 overflow-y-auto">
-            {filtered.map((item) => {
-              const active = item.slug === selected.slug;
-              return (
-                <button
-                  key={item.slug}
-                  type="button"
-                  onClick={() => selectPolicy(item)}
-                  className={`flex w-full items-start gap-2.5 rounded-xl border p-3 text-left transition ${
-                    active
-                      ? 'border-[#059669] bg-[#ECFDF5] shadow-xs'
-                      : 'border-[#F1F5F9] bg-white hover:border-[#FDE68A] hover:bg-[#FFFDF5]'
-                  }`}
-                >
-                  <FileText className={`mt-0.5 h-4 w-4 shrink-0 ${active ? 'text-[#047857]' : 'text-[#A16207]'}`} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-bold text-[#101828]">{item.title}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#667085]">
-                      <span>{item.version}</span>
-                      <span>•</span>
-                      <span>{item.scope}</span>
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-bold ${
-                      item.status === 'PUBLISHED'
-                        ? 'bg-[#DCFCE7] text-[#047857]'
-                        : 'bg-[#FEF3C7] text-[#B45309]'
+
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#667085]">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading official policies...
+            </div>
+          ) : (
+            <div className="max-h-[560px] space-y-1.5 overflow-y-auto">
+              {filtered.map((item) => {
+                const active = item.slug === selected.slug;
+                return (
+                  <button
+                    key={item.slug}
+                    type="button"
+                    onClick={() => hydrateDraft(item)}
+                    className={`flex w-full items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+                      active
+                        ? 'border-[#059669] bg-[#ECFDF5] shadow-xs'
+                        : 'border-[#F1F5F9] bg-white hover:border-[#FDE68A] hover:bg-[#FFFDF5]'
                     }`}
                   >
-                    {item.status}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    <FileText
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${active ? 'text-[#047857]' : 'text-[#A16207]'}`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-[#101828]">{item.title}</p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#667085]">
+                        <span>{item.version}</span>
+                        <span>•</span>
+                        <span>{item.scope}</span>
+                        <span>•</span>
+                        <span>{item.category}</span>
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-bold ${
+                        item.status === 'PUBLISHED'
+                          ? 'bg-[#DCFCE7] text-[#047857]'
+                          : 'bg-[#FEF3C7] text-[#B45309]'
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </aside>
 
         {/* Right Rich-Text Policy Editor */}
@@ -187,15 +264,24 @@ export const PolicyPagesCmsPage: React.FC = () => {
                 <option value="Gujarat">Gujarat</option>
                 <option value="Uttarakhand">Uttarakhand</option>
                 <option value="Maharashtra">Maharashtra</option>
+                <option value="Delhi">Delhi</option>
               </select>
             </label>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#667085]">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 font-bold text-[#1D4ED8]">
+            <a
+              href={`/${selected.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 font-bold text-[#1D4ED8] hover:bg-[#DBEAFE]"
+            >
               <Globe className="h-3 w-3" /> /{selected.slug}
+              <ExternalLink className="h-2.5 w-2.5" />
+            </a>
+            <span>
+              Version: <strong>{selected.version}</strong>
             </span>
-            <span>Version: <strong>{selected.version}</strong></span>
             <label className="inline-flex items-center gap-1.5">
               Effective:
               <input
@@ -205,10 +291,13 @@ export const PolicyPagesCmsPage: React.FC = () => {
                 className="rounded-md border border-[#E4E7EC] px-2 py-0.5 text-[11px]"
               />
             </label>
+            <span className="ml-auto text-[10.5px] text-[#98A2B3]">
+              {draftHtml.length.toLocaleString()} chars
+            </span>
           </div>
 
           <RichTextEditor
-            key={selected.slug}
+            key={`${selected.slug}-${selected.version}`}
             value={draftHtml}
             onChange={setDraftHtml}
             placeholder="Write or format official Pathline policy content..."
@@ -224,24 +313,40 @@ export const PolicyPagesCmsPage: React.FC = () => {
             </button>
             <button
               type="button"
+              disabled={saving !== null || loading}
               onClick={() => persist('DRAFT')}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 text-xs font-bold text-[#946200] hover:bg-[#FFF4C2]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 text-xs font-bold text-[#946200] hover:bg-[#FFF4C2] disabled:opacity-60"
             >
-              <Save className="h-3.5 w-3.5" /> Save Draft
+              {saving === 'DRAFT' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              Save Draft
             </button>
             <button
               type="button"
+              disabled={saving !== null || loading}
               onClick={() => persist('PUBLISHED')}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#047857] px-5 text-xs font-bold text-white shadow-sm hover:bg-[#065F46]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#047857] px-5 text-xs font-bold text-white shadow-sm hover:bg-[#065F46] disabled:opacity-60"
             >
-              <Send className="h-3.5 w-3.5" /> Publish Policy
+              {saving === 'PUBLISHED' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              Publish Policy
             </button>
           </div>
         </section>
       </div>
 
       {previewOpen ? (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+        >
           <div className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-3">
               <div>
@@ -250,7 +355,11 @@ export const PolicyPagesCmsPage: React.FC = () => {
                   Scope: {draftScope} • Effective: {draftDate} • {selected.version}
                 </p>
               </div>
-              <button type="button" onClick={() => setPreviewOpen(false)} className="rounded-lg p-1.5 hover:bg-[#F2F4F7]">
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                className="rounded-lg p-1.5 hover:bg-[#F2F4F7]"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
