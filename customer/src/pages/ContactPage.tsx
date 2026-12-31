@@ -120,11 +120,23 @@ export const ContactPage: React.FC = () => {
       .then((r) => r.json())
       .then((res) => {
         if (Array.isArray(res?.data)) {
-          const officeOnly = res.data.filter(
-            (loc: PublicLocation) =>
-              loc.locationType === 'REGISTERED_OFFICE' ||
-              loc.locationType === 'CORPORATE_OFFICE',
-          );
+          const officeOnly = res.data
+            .filter(
+              (loc: PublicLocation) =>
+                loc.locationType === 'REGISTERED_OFFICE' ||
+                loc.locationType === 'CORPORATE_OFFICE',
+            )
+            .map((loc: PublicLocation) =>
+              loc.locationType === 'REGISTERED_OFFICE'
+                ? {
+                    ...loc,
+                    addressLine1:
+                      'RU-1459/2, Doon Tent House, Near Dr. Sushila Tiwari Hospital, Rampur Road, Haldwani, (Nainital) U.K.',
+                    directionsUrl:
+                      'https://www.google.com/maps/search/?api=1&query=RU-1459%2F2+Doon+Tent+House+Near+Dr+Sushila+Tiwari+Hospital+Rampur+Road+Haldwani+Nainital+Uttarakhand',
+                  }
+                : loc,
+            );
           setLocations(officeOnly);
           if (officeOnly.length > 0) setSelectedLoc(officeOnly[0]);
         }

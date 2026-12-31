@@ -26,13 +26,14 @@ async function ensureDefaultOffices() {
       name: 'Pathline Diagnostics – Registered Office',
       slug: 'pathline-registered-office-haldwani',
       locationType: 'REGISTERED_OFFICE',
-      addressLine1: 'Doon Test House Building, Near Sushila Tiwari Hospital, Dahariya',
+      addressLine1:
+        'RU-1459/2, Doon Tent House, Near Dr. Sushila Tiwari Hospital, Rampur Road, Haldwani, (Nainital) U.K.',
       city: 'Haldwani',
       state: 'Uttarakhand',
       postalCode: '263139',
       country: 'India',
       directionsUrl:
-        'https://www.google.com/maps/search/?api=1&query=Doon+Test+House+Building+Near+Sushila+Tiwari+Hospital+Haldwani+Uttarakhand+263139',
+        'https://www.google.com/maps/search/?api=1&query=RU-1459%2F2+Doon+Tent+House+Near+Dr+Sushila+Tiwari+Hospital+Rampur+Road+Haldwani+Nainital+Uttarakhand',
       isPublic: true,
       showInFooter: true,
       displayOrder: 1,
@@ -87,11 +88,23 @@ websiteRouter.get('/locations', async (req, res, next) => {
       bookable: true,
     }));
 
-    const officeLocations = offices.map((o) => ({
-      ...o,
-      _id: String(o._id),
-      bookable: false,
-    }));
+    const officeLocations = offices.map((o) =>
+      o.locationType === 'REGISTERED_OFFICE'
+        ? {
+            ...o,
+            _id: String(o._id),
+            addressLine1:
+              'RU-1459/2, Doon Tent House, Near Dr. Sushila Tiwari Hospital, Rampur Road, Haldwani, (Nainital) U.K.',
+            directionsUrl:
+              'https://www.google.com/maps/search/?api=1&query=RU-1459%2F2+Doon+Tent+House+Near+Dr+Sushila+Tiwari+Hospital+Rampur+Road+Haldwani+Nainital+Uttarakhand',
+            bookable: false,
+          }
+        : {
+            ...o,
+            _id: String(o._id),
+            bookable: false,
+          },
+    );
 
     sendSuccess(req, res, [...officeLocations, ...labLocations]);
   } catch (err) {
