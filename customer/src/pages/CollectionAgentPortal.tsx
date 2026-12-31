@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -126,7 +126,7 @@ export function CollectionAgentPortal({
     queryKey: ['agent-dashboard', basePrefix],
     retry: false,
     queryFn: () => agentPortalService.getDashboard(),
-    staleTime: 15_000,
+    staleTime: 2 * 60_000,
     refetchInterval: query => query.state.status === 'error' ? false : socketActive ? 60_000 : 30_000,
   });
 
@@ -135,7 +135,7 @@ export function CollectionAgentPortal({
   const offersQ = useQuery({
     queryKey: ['agent-offers',basePrefix],
     queryFn: () => agentPortalService.getOffers(),
-    staleTime: 15_000,
+    staleTime: 60_000,
     enabled: activeSection === 'dashboard' && isAgentOnline,
     refetchInterval: isAgentOnline ? (socketActive ? 60_000 : 25_000) : false,
   });
@@ -144,43 +144,49 @@ export function CollectionAgentPortal({
     queryKey: ['agent-assignments', basePrefix],
     retry: false,
     queryFn: () => agentPortalService.getAssignments(),
-    staleTime: 15_000,
+    staleTime: 2 * 60_000,
     refetchInterval: query => query.state.status === 'error' ? false : socketActive ? 60_000 : 30_000,
   });
 
   const samplesQ = useQuery({
     queryKey: ['agent-samples', basePrefix],
     queryFn: () => agentPortalService.getSamples(),
+    staleTime: 3 * 60_000,
     enabled: activeSection === 'samples',
   });
 
   const earningsQ = useQuery({
     queryKey: ['agent-earnings'],
     queryFn: () => agentPortalService.getEarnings(),
+    staleTime: 3 * 60_000,
     enabled: activeSection === 'earnings',
   });
 
   const awardsQ = useQuery({
     queryKey: ['agent-awards'],
     queryFn: () => agentPortalService.getAwards(),
+    staleTime: 5 * 60_000,
     enabled: activeSection === 'awards',
   });
 
   const docsQ = useQuery({
     queryKey: ['agent-documents'],
     queryFn: () => agentPortalService.getDocuments(),
+    staleTime: 5 * 60_000,
     enabled: activeSection === 'documents' || activeSection === 'awards',
   });
 
   const faqQ = useQuery({
     queryKey: ['agent-faqs'],
     queryFn: () => agentPortalService.getFaqs(),
+    staleTime: 10 * 60_000,
     enabled: activeSection === 'faq',
   });
 
   const profileQ = useQuery({
     queryKey: ['agent-profile'],
     queryFn: () => agentPortalService.getProfile(),
+    staleTime: 5 * 60_000,
     enabled:
       ['profile', 'earnings', 'support'].includes(activeSection) || Boolean(supportModalOpen),
   });
@@ -188,6 +194,7 @@ export function CollectionAgentPortal({
   const serviceAreaQ = useQuery({
     queryKey: ['agent-service-area'],
     queryFn: () => agentPortalService.getServiceArea(),
+    staleTime: 5 * 60_000,
     enabled: activeSection === 'profile',
   });
 
@@ -195,21 +202,50 @@ export function CollectionAgentPortal({
     queryKey: ['agent-notifications', basePrefix],
     retry: false,
     queryFn: () => agentPortalService.getNotifications(),
-    staleTime: 15_000,
+    staleTime: 2 * 60_000,
     enabled: activeSection === 'notifications',
   });
 
   const ticketsQ = useQuery({
     queryKey: ['agent-support-tickets'],
     queryFn: () => agentPortalService.getSupportTickets(),
+    staleTime: 3 * 60_000,
     enabled: activeSection === 'support' || Boolean(supportModalOpen),
   });
 
   const historyQ = useQuery({
     queryKey: ['agent-history', debouncedHistorySearch],
     queryFn: () => agentPortalService.getHistory({ q: debouncedHistorySearch || undefined }),
+    staleTime: 3 * 60_000,
     enabled: activeSection === 'history',
   });
+
+  // Global background prefetch for Phlebo portal so every tab opens instantly on mobile
+  const prefetchedAgentRef = useRef<string>('');
+  useEffect(() => {
+    if (!basePrefix || prefetchedAgentRef.current === basePrefix) return;
+    prefetchedAgentRef.current = basePrefix;
+    const safePrefetch = (
+      queryKey: readonly unknown[],
+      queryFn: () => Promise<unknown>,
+      staleTime = 3 * 60_000,
+    ) => {
+      void qc.prefetchQuery({ queryKey, queryFn, staleTime }).catch(() => undefined);
+    };
+    const timer = window.setTimeout(() => {
+      safePrefetch(['agent-samples', basePrefix], () => agentPortalService.getSamples());
+      safePrefetch(['agent-earnings'], () => agentPortalService.getEarnings());
+      safePrefetch(['agent-awards'], () => agentPortalService.getAwards(), 5 * 60_000);
+      safePrefetch(['agent-documents'], () => agentPortalService.getDocuments(), 5 * 60_000);
+      safePrefetch(['agent-faqs'], () => agentPortalService.getFaqs(), 10 * 60_000);
+      safePrefetch(['agent-profile'], () => agentPortalService.getProfile(), 5 * 60_000);
+      safePrefetch(['agent-service-area'], () => agentPortalService.getServiceArea(), 5 * 60_000);
+      safePrefetch(['agent-notifications', basePrefix], () => agentPortalService.getNotifications(), 2 * 60_000);
+      safePrefetch(['agent-support-tickets'], () => agentPortalService.getSupportTickets());
+      safePrefetch(['agent-history', ''], () => agentPortalService.getHistory({}));
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [basePrefix, qc]);
 
   const agentId = dashboardQ.data?.profile.id ?? '';
   const availability: AgentAvailability =
