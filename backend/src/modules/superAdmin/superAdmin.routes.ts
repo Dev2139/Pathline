@@ -51,10 +51,20 @@ import {
 export const superAdminRouter: RouterType = Router();
 superAdminRouter.use(authenticatePortal(['super-admin']));
 
+const superAdminDashboardCache = new Map<string, { data: unknown; expiresAt: number }>();
+
 superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (req, res, next) => {
   try {
     const fromStr = req.query.from ? String(req.query.from) : undefined;
     const toStr = req.query.to ? String(req.query.to) : undefined;
+    const cacheKey = `${fromStr ?? 'ALL'}:${toStr ?? 'ALL'}`;
+    const cached = superAdminDashboardCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now() && req.query.fresh !== '1') {
+      res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
+      sendSuccess(req, res, cached.data);
+      return;
+    }
+
     const dateFilter: Record<string, unknown> = {};
     if (fromStr || toStr) {
       dateFilter.createdAt = {
@@ -92,6 +102,7 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
       refundAgg,
       settlementAgg,
       cityAgg,
+      bookingValue,
       topLabs,
       recentAudit,
     ] = await Promise.all([
@@ -127,7 +138,7 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
       }),
       PartnerApplicationModel.countDocuments({ status: { $in: ['SUBMITTED', 'UNDER_REVIEW'] } }),
       CityModel.countDocuments({ isActive: true }),
-      ServiceAreaModel.distinct('pincode',SERVICEABLE_PIN_QUERY).then(pins=>pins.filter(Boolean).length),
+      ServiceAreaModel.distinct('pincode', SERVICEABLE_PIN_QUERY).then((pins) => pins.filter(Boolean).length),
       TransactionModel.aggregate([
         { $match: { status: 'SUCCESS', ...dateFilter } },
         {
@@ -158,18 +169,17 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
           $group: {
             _id: '$city',
             bookings: { $sum: 1 },
-            revenuePaise: { $sum: {$cond:[{$eq:['$paymentStatus','PAID']},'$totalPaise',0]} },
+            revenuePaise: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'PAID'] }, '$totalPaise', 0] } },
           },
         },
         { $sort: { bookings: -1 } },
       ]),
+      BookingModel.aggregate([
+        { $match: { ...PRODUCTION_BOOKING_FILTER, ...dateFilter, paymentStatus: { $ne: 'FAILED' } } },
+        { $group: { _id: null, grossPaise: { $sum: '$totalPaise' } } },
+      ]),
       LaboratoryModel.find(ACTIVE_LAB_QUERY).limit(5).lean(),
       AuditLogModel.find().sort({ createdAt: -1 }).limit(8).lean(),
-    ]);
-
-    const bookingValue = await BookingModel.aggregate([
-      { $match: { ...PRODUCTION_BOOKING_FILTER, ...dateFilter, paymentStatus: { $ne: 'FAILED' } } },
-      { $group: { _id: null, grossPaise: { $sum: '$totalPaise' } } },
     ]);
 
     const txGrossPaise = txAgg[0]?.grossPaise ?? 0;
@@ -178,7 +188,7 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
     const refundsPaise = refundAgg[0]?.refundedPaise ?? 0;
     const pendingSettlementsPaise = settlementAgg[0]?.pendingPaise ?? 0;
 
-    sendSuccess(req, res, {
+    const payload = {
       kpis: {
         totalAdmins,
         activeAdmins,
@@ -213,7 +223,10 @@ superAdminRouter.get('/dashboard', requirePermission('analytics.read'), async (r
       })),
       topLabs,
       recentAudit,
-    });
+    };
+    superAdminDashboardCache.set(cacheKey, { data: payload, expiresAt: Date.now() + 15_000 });
+    res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
+    sendSuccess(req, res, payload);
   } catch (err) {
     next(err);
   }

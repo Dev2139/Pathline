@@ -155,8 +155,10 @@ export const AdminDashboardPage: React.FC<{ onNavigate: (key: string) => void }>
   });
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['admin', 'dashboard',user.id, selectedStateFilter, selectedCityFilter],
-    refetchInterval:30000,
+    queryKey: ['admin', 'dashboard', user.id, selectedStateFilter, selectedCityFilter],
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
+    refetchInterval: 60_000,
     queryFn: () => adminApi.getDashboard(),
   });
 

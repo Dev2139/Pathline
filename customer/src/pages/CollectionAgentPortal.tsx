@@ -232,19 +232,17 @@ export function CollectionAgentPortal({
     ) => {
       void qc.prefetchQuery({ queryKey, queryFn, staleTime }).catch(() => undefined);
     };
-    const timer = window.setTimeout(() => {
-      safePrefetch(['agent-samples', basePrefix], () => agentPortalService.getSamples());
-      safePrefetch(['agent-earnings'], () => agentPortalService.getEarnings());
-      safePrefetch(['agent-awards'], () => agentPortalService.getAwards(), 5 * 60_000);
-      safePrefetch(['agent-documents'], () => agentPortalService.getDocuments(), 5 * 60_000);
-      safePrefetch(['agent-faqs'], () => agentPortalService.getFaqs(), 10 * 60_000);
-      safePrefetch(['agent-profile'], () => agentPortalService.getProfile(), 5 * 60_000);
-      safePrefetch(['agent-service-area'], () => agentPortalService.getServiceArea(), 5 * 60_000);
-      safePrefetch(['agent-notifications', basePrefix], () => agentPortalService.getNotifications(), 2 * 60_000);
-      safePrefetch(['agent-support-tickets'], () => agentPortalService.getSupportTickets());
-      safePrefetch(['agent-history', ''], () => agentPortalService.getHistory({}));
-    }, 150);
-    return () => window.clearTimeout(timer);
+    // Fire every Phlebo tab prefetch immediately in parallel on portal mount
+    safePrefetch(['agent-samples', basePrefix], () => agentPortalService.getSamples());
+    safePrefetch(['agent-earnings'], () => agentPortalService.getEarnings());
+    safePrefetch(['agent-awards'], () => agentPortalService.getAwards(), 5 * 60_000);
+    safePrefetch(['agent-documents'], () => agentPortalService.getDocuments(), 5 * 60_000);
+    safePrefetch(['agent-faqs'], () => agentPortalService.getFaqs(), 10 * 60_000);
+    safePrefetch(['agent-profile'], () => agentPortalService.getProfile(), 5 * 60_000);
+    safePrefetch(['agent-service-area'], () => agentPortalService.getServiceArea(), 5 * 60_000);
+    safePrefetch(['agent-notifications', basePrefix], () => agentPortalService.getNotifications(), 2 * 60_000);
+    safePrefetch(['agent-support-tickets'], () => agentPortalService.getSupportTickets());
+    safePrefetch(['agent-history', ''], () => agentPortalService.getHistory({}));
   }, [basePrefix, qc]);
 
   const agentId = dashboardQ.data?.profile.id ?? '';

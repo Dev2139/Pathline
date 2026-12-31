@@ -204,7 +204,8 @@ export const RoleWorkspacePortal: React.FC<{
         .catch(() => undefined);
     };
 
-    // Wave 1: High-traffic operational pages (run immediately in parallel)
+    // Fire every section's prefetch immediately in parallel so all sidebar pages are cached on the spot
+    safePrefetch(['admin', 'dashboard', user.id, 'ALL', 'ALL'], () => adminApi.getDashboard());
     safePrefetch(['admin', 'bookings', 'directory', 'ALL'], () =>
       adminApi.getBookings({ status: 'ALL', page: 1 }),
     );
@@ -212,6 +213,22 @@ export const RoleWorkspacePortal: React.FC<{
     safePrefetch(['admin', 'labs'], () => adminApi.getLabs());
     safePrefetch(['admin', 'reports'], () => adminApi.getReports());
     safePrefetch(['admin', 'callbacks'], () => adminApi.getCallbacks());
+    safePrefetch(['admin', 'tests'], () => adminApi.getTests());
+    safePrefetch(['admin', 'packages'], () => adminApi.getPackages());
+    safePrefetch(['admin', 'categories'], () => adminApi.getCategories());
+    safePrefetch(['admin', 'patients', ''], () => adminApi.getPatients(undefined));
+    safePrefetch(['admin', 'area-requests'], () => adminApi.getAreaRequests());
+    safePrefetch(['admin', 'support-tickets'], () => adminApi.getTickets());
+    safePrefetch(['admin', 'contact-inquiries'], () => adminApi.getContactInquiries());
+    safePrefetch(['admin', 'territories'], () => adminApi.getTerritories());
+    safePrefetch(['admin', 'pricing-slabs'], () => adminApi.getPricingSlabs());
+    safePrefetch(['admin', 'rewards-workspace'], () => adminApi.getRewardsWorkspace());
+    safePrefetch(['admin', 'order-builder-options'], () => adminApi.getOrderBuilderOptions());
+    safePrefetch(['admin', 'discount-limit'], () => adminApi.getAdminDiscountLimit());
+    safePrefetch(['admin', 'bookings', 'awaiting-reports'], () =>
+      adminApi.getBookings({ status: 'ALL', page: 1 }),
+    );
+    safePrefetch(['admin', 'reviews'], () => adminApi.getReviewsList());
 
     if (expectedScope === 'super-admin') {
       safePrefetch(['super-admin', 'states-nav'], () => superAdminApi.getStates());
@@ -219,28 +236,6 @@ export const RoleWorkspacePortal: React.FC<{
       safePrefetch(['super-admin', 'cms-sliders'], () => superAdminApi.getCmsSliders());
       safePrefetch(['super-admin', 'settings'], () => superAdminApi.getSettings());
     }
-
-    // Wave 2: Secondary catalog, users, support, and governance pages
-    const timer = window.setTimeout(() => {
-      safePrefetch(['admin', 'tests'], () => adminApi.getTests());
-      safePrefetch(['admin', 'packages'], () => adminApi.getPackages());
-      safePrefetch(['admin', 'categories'], () => adminApi.getCategories());
-      safePrefetch(['admin', 'patients', ''], () => adminApi.getPatients(undefined));
-      safePrefetch(['admin', 'area-requests'], () => adminApi.getAreaRequests());
-      safePrefetch(['admin', 'support-tickets'], () => adminApi.getTickets());
-      safePrefetch(['admin', 'contact-inquiries'], () => adminApi.getContactInquiries());
-      safePrefetch(['admin', 'territories'], () => adminApi.getTerritories());
-      safePrefetch(['admin', 'pricing-slabs'], () => adminApi.getPricingSlabs());
-      safePrefetch(['admin', 'rewards-workspace'], () => adminApi.getRewardsWorkspace());
-      safePrefetch(['admin', 'order-builder-options'], () => adminApi.getOrderBuilderOptions());
-      safePrefetch(['admin', 'discount-limit'], () => adminApi.getAdminDiscountLimit());
-      safePrefetch(['admin', 'bookings', 'awaiting-reports'], () =>
-        adminApi.getBookings({ status: 'ALL', page: 1 }),
-      );
-      safePrefetch(['admin', 'reviews'], () => adminApi.getReviewsList());
-    }, 150);
-
-    return () => window.clearTimeout(timer);
   }, [isAuthenticated, accessToken, user?.id, expectedScope, activeScope, adminApi, superAdminApi, qc]);
 
   if (!isAuthenticated || !user) {

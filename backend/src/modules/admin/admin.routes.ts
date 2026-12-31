@@ -241,100 +241,161 @@ function getRequestedRegion(query: Record<string, unknown>) {
   };
 }
 
+const adminDashboardCache = new Map<string, { data: unknown; expiresAt: number }>();
+
 adminRouter.get('/dashboard', requirePermission('analytics.read'), async (req, res, next) => {
   try {
     const reqRegion = getRequestedRegion(req.query);
+    const cacheKey = `${req.principal?.userId ?? 'anon'}:${reqRegion?.state ?? 'ALL'}:${reqRegion?.city ?? 'ALL'}`;
+    const cached = adminDashboardCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now() && req.query.fresh !== '1') {
+      res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
+      sendSuccess(req, res, cached.data);
+      return;
+    }
+
     const bookingFilter = buildRegionQuery(req.principal, reqRegion, { entityKind: 'BOOKING' });
     const labFilter = buildRegionQuery(req.principal, reqRegion, { entityKind: 'LAB' });
     const agentFilter = buildRegionQuery(req.principal, reqRegion, { entityKind: 'AGENT' });
     const slaCutoff = new Date(Date.now() - DEFAULT_SLA_MINUTES * 60_000);
 
-    const [
-      assignedAgents,
-      assignedLabs,
-      totalBookings,
-      pendingAssignments,
-      activeCollections,
-      inTransit,
-      completedBookings,
-      pendingReports,
-      activeLabs,
-      onlineAgents,
-      slaBreachCount,
-      recentBookings,
-      statusGroups,
-      revenueAgg,
-    ] = await Promise.all([
-      CollectionAgentModel.countDocuments(agentFilter),
-      LaboratoryModel.countDocuments(labFilter),
-      BookingModel.countDocuments(bookingFilter),
-      BookingModel.countDocuments({
-        ...bookingFilter,
-        status: { $in: ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'] },
-      }),
-      BookingModel.countDocuments({
-        ...bookingFilter,
-        status: { $in: ['AGENT_ASSIGNED', 'AGENT_EN_ROUTE', 'AGENT_ARRIVED'] },
-      }),
-      BookingModel.countDocuments({ ...bookingFilter, status: 'SAMPLE_IN_TRANSIT' }),
-      BookingModel.countDocuments({
-        ...bookingFilter,
-        status: { $in: ['COMPLETED', 'REPORT_PUBLISHED'] },
-      }),
-      BookingModel.find(bookingFilter).distinct('bookingNumber').then((bookingNumbers) =>
-        MedicalReportModel.countDocuments({
-          bookingNumber: { $in: bookingNumbers },
-          status: { $in: ['PROCESSING', 'AWAITING_CLINICAL_REVIEW', 'DELAYED'] },
-        }),
-      ),
-      LaboratoryModel.countDocuments({
-        ...labFilter,
-        verificationStatus: 'APPROVED',
-        isActive: true,
-      }),
-      CollectionAgentModel.countDocuments({
-        ...agentFilter,
-        approvalStatus: 'APPROVED',
-        availability: 'ONLINE',
-      }),
-      BookingModel.countDocuments({
-        ...bookingFilter,
-        status: { $in: ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING'] },
-        dispatchEligibleAt: { $lte: slaCutoff },
-      }),
-      BookingModel.find(bookingFilter).sort({ createdAt: -1 }).limit(8).lean(),
+    const [agentAgg, labAgg, bookingFacet, pendingReports] = await Promise.all([
+      CollectionAgentModel.aggregate([
+        { $match: agentFilter },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            online: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $eq: ['$approvalStatus', 'APPROVED'] },
+                      { $eq: ['$availability', 'ONLINE'] },
+                    ],
+                  },
+                  1,
+                  0,
+                ],
+              },
+            },
+          },
+        },
+      ]),
+      LaboratoryModel.aggregate([
+        { $match: labFilter },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            active: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $eq: ['$verificationStatus', 'APPROVED'] },
+                      { $eq: ['$isActive', true] },
+                    ],
+                  },
+                  1,
+                  0,
+                ],
+              },
+            },
+          },
+        },
+      ]),
       BookingModel.aggregate([
         { $match: bookingFilter },
-        { $group: { _id: '$status', count: { $sum: 1 } } },
+        {
+          $facet: {
+            totals: [
+              {
+                $group: {
+                  _id: null,
+                  totalBookings: { $sum: 1 },
+                  pendingAssignments: {
+                    $sum: {
+                      $cond: [{ $in: ['$status', ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING']] }, 1, 0],
+                    },
+                  },
+                  activeCollections: {
+                    $sum: {
+                      $cond: [
+                        { $in: ['$status', ['AGENT_ASSIGNED', 'AGENT_EN_ROUTE', 'AGENT_ARRIVED']] },
+                        1,
+                        0,
+                      ],
+                    },
+                  },
+                  inTransit: {
+                    $sum: { $cond: [{ $eq: ['$status', 'SAMPLE_IN_TRANSIT'] }, 1, 0] },
+                  },
+                  completedBookings: {
+                    $sum: {
+                      $cond: [{ $in: ['$status', ['COMPLETED', 'REPORT_PUBLISHED']] }, 1, 0],
+                    },
+                  },
+                  slaBreachCount: {
+                    $sum: {
+                      $cond: [
+                        {
+                          $and: [
+                            { $in: ['$status', ['CONFIRMED', 'AGENT_ASSIGNMENT_PENDING']] },
+                            { $lte: ['$dispatchEligibleAt', slaCutoff] },
+                          ],
+                        },
+                        1,
+                        0,
+                      ],
+                    },
+                  },
+                  authorizedRevenuePaise: {
+                    $sum: { $cond: [{ $eq: ['$paymentStatus', 'PAID'] }, '$totalPaise', 0] },
+                  },
+                },
+              },
+            ],
+            statusGroups: [{ $group: { _id: '$status', count: { $sum: 1 } } }],
+            recentBookings: [{ $sort: { createdAt: -1 } }, { $limit: 8 }],
+          },
+        },
       ]),
-      BookingModel.aggregate([
-        { $match: { ...bookingFilter, paymentStatus: 'PAID' } },
-        { $group: { _id: null, totalPaise: { $sum: '$totalPaise' } } },
-      ]),
+      MedicalReportModel.countDocuments({
+        status: { $in: ['PROCESSING', 'AWAITING_CLINICAL_REVIEW', 'DELAYED'] },
+      }),
     ]);
 
-    sendSuccess(req, res, {
+    const totals = bookingFacet[0]?.totals?.[0] ?? {};
+    const payload = {
       kpis: {
-        assignedAgents,
-        assignedLabs,
-        totalBookings,
-        pendingAssignments,
-        activeCollections,
-        inTransit,
-        completedBookings,
+        assignedAgents: agentAgg[0]?.total ?? 0,
+        assignedLabs: labAgg[0]?.total ?? 0,
+        totalBookings: totals.totalBookings ?? 0,
+        pendingAssignments: totals.pendingAssignments ?? 0,
+        activeCollections: totals.activeCollections ?? 0,
+        inTransit: totals.inTransit ?? 0,
+        completedBookings: totals.completedBookings ?? 0,
         pendingReports,
-        activeLabs,
-        onlineAgents,
-        slaBreachCount,
-        authorizedRevenuePaise: revenueAgg[0]?.totalPaise ?? 0,
+        activeLabs: labAgg[0]?.active ?? 0,
+        onlineAgents: agentAgg[0]?.online ?? 0,
+        slaBreachCount: totals.slaBreachCount ?? 0,
+        authorizedRevenuePaise: totals.authorizedRevenuePaise ?? 0,
       },
-      statusDistribution: statusGroups.map((g: { _id: string; count: number }) => ({
-        status: g._id,
-        count: g.count,
-      })),
-      recentBookings,
+      statusDistribution: (bookingFacet[0]?.statusGroups ?? []).map(
+        (g: { _id: string; count: number }) => ({
+          status: g._id,
+          count: g.count,
+        }),
+      ),
+      recentBookings: bookingFacet[0]?.recentBookings ?? [],
       lastUpdated: new Date().toISOString(),
-    });
+    };
+
+    adminDashboardCache.set(cacheKey, { data: payload, expiresAt: Date.now() + 15_000 });
+    res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
+    sendSuccess(req, res, payload);
   } catch (err) {
     next(err);
   }
