@@ -207,6 +207,13 @@ export const agentPortalService = {
     agentApiClient.post<OsrmRouteDto>('/agent/routing/route', { from, to }),
 
   getSamples: () => agentApiClient.get<AgentSampleDto[]>('/agent/samples'),
+  getBootstrap: () =>
+    agentApiClient.get<{
+      profile: unknown;
+      samples: unknown[];
+      notifications: unknown[];
+      supportTickets: unknown[];
+    }>('/agent/bootstrap'),
   getHistory: (params?: { page?: number; status?: string; q?: string; from?: string; to?: string }) => {
     const qs = new URLSearchParams();
     if (params?.page) qs.set('page', String(params.page));

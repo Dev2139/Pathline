@@ -2104,6 +2104,74 @@ adminErpExtRouter.put('/policies/:slug', async (req, res, next) => {
   }
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// CONSOLIDATED PORTAL BOOTSTRAP (1 single HTTP round-trip for ALL sections)
+// ─────────────────────────────────────────────────────────────────────────────
+const adminBootstrapCache = new Map<string, { data: unknown; expiresAt: number }>();
+
+adminErpExtRouter.get('/bootstrap', async (req, res, next) => {
+  try {
+    const cacheKey = `${req.principal?.userId ?? 'anon'}:${req.principal?.portalScope ?? 'admin'}`;
+    const cached = adminBootstrapCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now() && req.query.fresh !== '1') {
+      res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
+      sendSuccess(req, res, cached.data);
+      return;
+    }
+
+    const bookingFilter = buildRegionQuery(req.principal, undefined, { entityKind: 'BOOKING' });
+    const labFilter = buildRegionQuery(req.principal, undefined, { entityKind: 'LAB' });
+    const agentFilter = buildRegionQuery(req.principal, undefined, { entityKind: 'AGENT' });
+
+    const [
+      bookings,
+      agents,
+      labs,
+      reports,
+      callbacks,
+      categories,
+      tests,
+      packages,
+      supportTickets,
+      contactInquiries,
+      patients,
+    ] = await Promise.all([
+      BookingModel.find(bookingFilter).sort({ createdAt: -1 }).limit(100).lean(),
+      CollectionAgentModel.find(agentFilter).sort({ createdAt: -1 }).lean(),
+      LaboratoryModel.find(labFilter).sort({ createdAt: -1 }).lean(),
+      MedicalReportModel.find().sort({ createdAt: -1 }).limit(100).lean(),
+      CallbackRequestModel.find().sort({ createdAt: -1 }).limit(100).lean(),
+      HealthCategoryModel.find().sort({ displayOrder: 1, name: 1 }).lean(),
+      TestModel.find().sort({ createdAt: -1 }).limit(200).lean(),
+      HealthPackageModel.find().sort({ displayOrder: 1, createdAt: -1 }).limit(100).lean(),
+      SupportTicketModel.find().sort({ createdAt: -1 }).limit(100).lean(),
+      ContactEnquiryModel.find().sort({ createdAt: -1 }).limit(100).lean(),
+      CustomerAccountModel.find().sort({ createdAt: -1 }).limit(100).lean(),
+    ]);
+
+    const payload = {
+      bookings,
+      agents,
+      labs,
+      reports,
+      callbacks,
+      categories,
+      tests,
+      packages,
+      supportTickets,
+      contactInquiries,
+      patients,
+      loadedAt: new Date().toISOString(),
+    };
+
+    adminBootstrapCache.set(cacheKey, { data: payload, expiresAt: Date.now() + 15_000 });
+    res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
+    sendSuccess(req, res, payload);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Preserve unused helper warnings check
 export function _ensureCityModelLoaded() {
   return CityModel.modelName;

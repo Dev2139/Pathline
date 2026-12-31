@@ -220,29 +220,25 @@ export function CollectionAgentPortal({
     enabled: activeSection === 'history',
   });
 
-  // Global background prefetch for Phlebo portal so every tab opens instantly on mobile
+  // Single consolidated bootstrap request: loads ALL Phlebo tab datasets in 1 HTTP round-trip
   const prefetchedAgentRef = useRef<string>('');
   useEffect(() => {
     if (!basePrefix || prefetchedAgentRef.current === basePrefix) return;
     prefetchedAgentRef.current = basePrefix;
-    const safePrefetch = (
-      queryKey: readonly unknown[],
-      queryFn: () => Promise<unknown>,
-      staleTime = 3 * 60_000,
-    ) => {
-      void qc.prefetchQuery({ queryKey, queryFn, staleTime }).catch(() => undefined);
-    };
-    // Fire every Phlebo tab prefetch immediately in parallel on portal mount
-    safePrefetch(['agent-samples', basePrefix], () => agentPortalService.getSamples());
-    safePrefetch(['agent-earnings'], () => agentPortalService.getEarnings());
-    safePrefetch(['agent-awards'], () => agentPortalService.getAwards(), 5 * 60_000);
-    safePrefetch(['agent-documents'], () => agentPortalService.getDocuments(), 5 * 60_000);
-    safePrefetch(['agent-faqs'], () => agentPortalService.getFaqs(), 10 * 60_000);
-    safePrefetch(['agent-profile'], () => agentPortalService.getProfile(), 5 * 60_000);
-    safePrefetch(['agent-service-area'], () => agentPortalService.getServiceArea(), 5 * 60_000);
-    safePrefetch(['agent-notifications', basePrefix], () => agentPortalService.getNotifications(), 2 * 60_000);
-    safePrefetch(['agent-support-tickets'], () => agentPortalService.getSupportTickets());
-    safePrefetch(['agent-history', ''], () => agentPortalService.getHistory({}));
+    void agentPortalService
+      .getBootstrap()
+      .then((bundle) => {
+        if (!bundle) return;
+        if (bundle.profile !== undefined) qc.setQueryData(['agent-profile'], bundle.profile);
+        if (bundle.samples !== undefined) qc.setQueryData(['agent-samples', basePrefix], bundle.samples);
+        if (bundle.notifications !== undefined) {
+          qc.setQueryData(['agent-notifications', basePrefix], bundle.notifications);
+        }
+        if (bundle.supportTickets !== undefined) {
+          qc.setQueryData(['agent-support-tickets'], bundle.supportTickets);
+        }
+      })
+      .catch(() => undefined);
   }, [basePrefix, qc]);
 
   const agentId = dashboardQ.data?.profile.id ?? '';

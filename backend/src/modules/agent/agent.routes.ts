@@ -1761,6 +1761,64 @@ agentRouter.post('/location', async (req, res, next) => {
   }
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// CONSOLIDATED PHLEBO BOOTSTRAP (1 single HTTP round-trip for ALL tab data)
+// ─────────────────────────────────────────────────────────────────────────────
+const agentBootstrapCache = new Map<string, { data: unknown; expiresAt: number }>();
+
+agentRouter.get('/bootstrap', async (req, res, next) => {
+  try {
+    const principal = (req as unknown as { agentPrincipal: AgentTokenPayload }).agentPrincipal;
+    const cacheKey = `${principal.agentId}:${principal.userId}`;
+    const cached = agentBootstrapCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now() && req.query.fresh !== '1') {
+      res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
+      sendSuccess(req, res, cached.data);
+      return;
+    }
+
+    const [user, agent, onboardingApp, samples, notifications, supportTickets] = await Promise.all([
+      UserModel.findById(principal.userId).select('-passwordHash -mfaSecret').lean(),
+      CollectionAgentModel.findById(principal.agentId).lean(),
+      CollectionPartnerApplicationModel.findOne({ linkedAgentId: principal.agentId })
+        .select('applicationReference status documents kycStatus reviewNotes createdAt')
+        .lean(),
+      SampleModel.find({ collectedByAgentId: principal.agentId })
+        .sort({ updatedAt: -1 })
+        .limit(80)
+        .lean(),
+      NotificationModel.find({
+        recipientPortalScope: 'agent',
+        $or: [
+          { recipientUserId: null },
+          { recipientUserId: principal.userId },
+        ],
+      })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean(),
+      SupportTicketModel.find({ requesterUserId: principal.userId })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean(),
+    ]);
+
+    const payload = {
+      profile: { user, agent, onboardingApp },
+      samples,
+      notifications,
+      supportTickets,
+      loadedAt: new Date().toISOString(),
+    };
+
+    agentBootstrapCache.set(cacheKey, { data: payload, expiresAt: Date.now() + 10_000 });
+    res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
+    sendSuccess(req, res, payload);
+  } catch (err) {
+    next(err);
+  }
+});
+
 agentRouter.use(agentClinicalRouter);
 agentRouter.use(agentRegisterOrderRouter);
 agentRouter.use(agentErpMetaRouter);

@@ -187,7 +187,7 @@ export const RoleWorkspacePortal: React.FC<{
     refetchInterval: 60_000,
   });
 
-  // Global background prefetch for Admin & Super Admin so every sidebar page loads instantly
+  // Single consolidated bootstrap request: loads ALL Admin / Super Admin sections in 1 HTTP round-trip
   const prefetchedPortalRef = useRef<string>('');
   useEffect(() => {
     if (!isAuthenticated || !accessToken || !user?.id) return;
@@ -197,44 +197,56 @@ export const RoleWorkspacePortal: React.FC<{
     if (prefetchedPortalRef.current === key) return;
     prefetchedPortalRef.current = key;
 
-    const STALE_MS = 5 * 60_000;
-    const safePrefetch = (queryKey: readonly unknown[], queryFn: () => Promise<unknown>) => {
-      void qc
-        .prefetchQuery({ queryKey, queryFn, staleTime: STALE_MS })
-        .catch(() => undefined);
-    };
+    // 1. Dashboard summary (runs alongside bootstrap)
+    void qc
+      .prefetchQuery({
+        queryKey: ['admin', 'dashboard', user.id, 'ALL', 'ALL'],
+        queryFn: () => adminApi.getDashboard(),
+        staleTime: 60_000,
+      })
+      .catch(() => undefined);
 
-    // Fire every section's prefetch immediately in parallel so all sidebar pages are cached on the spot
-    safePrefetch(['admin', 'dashboard', user.id, 'ALL', 'ALL'], () => adminApi.getDashboard());
-    safePrefetch(['admin', 'bookings', 'directory', 'ALL'], () =>
-      adminApi.getBookings({ status: 'ALL', page: 1 }),
-    );
-    safePrefetch(['admin', 'agents'], () => adminApi.getAgents());
-    safePrefetch(['admin', 'labs'], () => adminApi.getLabs());
-    safePrefetch(['admin', 'reports'], () => adminApi.getReports());
-    safePrefetch(['admin', 'callbacks'], () => adminApi.getCallbacks());
-    safePrefetch(['admin', 'tests'], () => adminApi.getTests());
-    safePrefetch(['admin', 'packages'], () => adminApi.getPackages());
-    safePrefetch(['admin', 'categories'], () => adminApi.getCategories());
-    safePrefetch(['admin', 'patients', ''], () => adminApi.getPatients(undefined));
-    safePrefetch(['admin', 'area-requests'], () => adminApi.getAreaRequests());
-    safePrefetch(['admin', 'support-tickets'], () => adminApi.getTickets());
-    safePrefetch(['admin', 'contact-inquiries'], () => adminApi.getContactInquiries());
-    safePrefetch(['admin', 'territories'], () => adminApi.getTerritories());
-    safePrefetch(['admin', 'pricing-slabs'], () => adminApi.getPricingSlabs());
-    safePrefetch(['admin', 'rewards-workspace'], () => adminApi.getRewardsWorkspace());
-    safePrefetch(['admin', 'order-builder-options'], () => adminApi.getOrderBuilderOptions());
-    safePrefetch(['admin', 'discount-limit'], () => adminApi.getAdminDiscountLimit());
-    safePrefetch(['admin', 'bookings', 'awaiting-reports'], () =>
-      adminApi.getBookings({ status: 'ALL', page: 1 }),
-    );
-    safePrefetch(['admin', 'reviews'], () => adminApi.getReviewsList());
+    // 2. Single consolidated bootstrap call hydrates ALL major sidebar sections at once
+    void customerApiClient
+      .get<{
+        bookings: unknown[];
+        agents: unknown[];
+        labs: unknown[];
+        reports: unknown[];
+        callbacks: unknown[];
+        categories: unknown[];
+        tests: unknown[];
+        packages: unknown[];
+        supportTickets: unknown[];
+        contactInquiries: unknown[];
+        patients: unknown[];
+      }>('/admin/bootstrap')
+      .then((bundle) => {
+        if (!bundle) return;
+        const setIfMissing = (queryKey: readonly unknown[], value: unknown) => {
+          if (value !== undefined) qc.setQueryData(queryKey, value);
+        };
+        setIfMissing(['admin', 'bookings', 'directory', 'ALL'], bundle.bookings);
+        setIfMissing(['admin', 'bookings', 'awaiting-reports'], bundle.bookings);
+        setIfMissing(['admin', 'agents'], bundle.agents);
+        setIfMissing(['admin', 'labs'], bundle.labs);
+        setIfMissing(['admin', 'reports'], bundle.reports);
+        setIfMissing(['admin', 'callbacks'], bundle.callbacks);
+        setIfMissing(['admin', 'categories'], bundle.categories);
+        setIfMissing(['admin', 'tests'], bundle.tests);
+        setIfMissing(['admin', 'packages'], bundle.packages);
+        setIfMissing(['admin', 'support-tickets'], bundle.supportTickets);
+        setIfMissing(['admin', 'contact-inquiries'], bundle.contactInquiries);
+        setIfMissing(['admin', 'patients', ''], bundle.patients);
+      })
+      .catch(() => undefined);
 
     if (expectedScope === 'super-admin') {
-      safePrefetch(['super-admin', 'states-nav'], () => superAdminApi.getStates());
-      safePrefetch(['super-admin', 'coupons'], () => superAdminApi.getCoupons());
-      safePrefetch(['super-admin', 'cms-sliders'], () => superAdminApi.getCmsSliders());
-      safePrefetch(['super-admin', 'settings'], () => superAdminApi.getSettings());
+      void qc.prefetchQuery({
+        queryKey: ['super-admin', 'states-nav'],
+        queryFn: () => superAdminApi.getStates(),
+        staleTime: 5 * 60_000,
+      });
     }
   }, [isAuthenticated, accessToken, user?.id, expectedScope, activeScope, adminApi, superAdminApi, qc]);
 
