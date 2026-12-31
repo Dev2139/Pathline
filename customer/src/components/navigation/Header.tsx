@@ -145,6 +145,12 @@ export const Header: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    const onOpenLocation = () => setLocationOpen(true);
+    window.addEventListener('pathline-open-location', onOpenLocation);
+    return () => window.removeEventListener('pathline-open-location', onOpenLocation);
+  }, []);
+
+  useEffect(() => {
     const onClickOutside = (e: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(e.target as Node)) {
         setDesktopMenu(null);
