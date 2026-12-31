@@ -220,25 +220,63 @@ export function CollectionAgentPortal({
     enabled: activeSection === 'history',
   });
 
-  // Single consolidated bootstrap request: loads ALL Phlebo tab datasets in 1 HTTP round-trip
+  // Single consolidated bootstrap + 0ms sessionStorage hydration + lazy chunk preload for instant mobile tabs
   const prefetchedAgentRef = useRef<string>('');
   useEffect(() => {
     if (!basePrefix || prefetchedAgentRef.current === basePrefix) return;
     prefetchedAgentRef.current = basePrefix;
+
+    const storageKey = `pathline_agent_bootstrap_v1:${basePrefix}`;
+    const hydrateBundle = (bundle: {
+      profile?: unknown;
+      samples?: unknown[];
+      notifications?: unknown[];
+      supportTickets?: unknown[];
+    }) => {
+      if (bundle.profile !== undefined) qc.setQueryData(['agent-profile'], bundle.profile);
+      if (bundle.samples !== undefined) qc.setQueryData(['agent-samples', basePrefix], bundle.samples);
+      if (bundle.notifications !== undefined) {
+        qc.setQueryData(['agent-notifications', basePrefix], bundle.notifications);
+      }
+      if (bundle.supportTickets !== undefined) {
+        qc.setQueryData(['agent-support-tickets'], bundle.supportTickets);
+      }
+    };
+
+    // 1. Instant 0ms restore from sessionStorage
+    try {
+      const cached = window.sessionStorage.getItem(storageKey);
+      if (cached) hydrateBundle(JSON.parse(cached));
+    } catch {
+      // ignore corrupted session cache
+    }
+
+    // 2. Refresh ALL tab datasets in 1 single HTTP round-trip & persist
     void agentPortalService
       .getBootstrap()
       .then((bundle) => {
         if (!bundle) return;
-        if (bundle.profile !== undefined) qc.setQueryData(['agent-profile'], bundle.profile);
-        if (bundle.samples !== undefined) qc.setQueryData(['agent-samples', basePrefix], bundle.samples);
-        if (bundle.notifications !== undefined) {
-          qc.setQueryData(['agent-notifications', basePrefix], bundle.notifications);
-        }
-        if (bundle.supportTickets !== undefined) {
-          qc.setQueryData(['agent-support-tickets'], bundle.supportTickets);
+        hydrateBundle(bundle);
+        try {
+          window.sessionStorage.setItem(storageKey, JSON.stringify(bundle));
+        } catch {
+          // ignore quota errors
         }
       })
       .catch(() => undefined);
+
+    // 3. Preload all lazy tab JS bundles so switching tabs never flashes a Suspense skeleton
+    void import('../components/agent/PatientQueueView');
+    void import('../components/agent/AssignmentExecutionView');
+    void import('../components/agent/LabHandoverView');
+    void import('../components/agent/SampleCustodyView');
+    void import('../components/agent/RegisterBookOrderView');
+    void import('../components/agent/AgentEarningsView');
+    void import('../components/agent/AgentProfileView');
+    void import('../components/agent/AgentAwardsView');
+    void import('../components/agent/AgentDocumentsFaqView');
+    void import('../components/agent/AgentRoutePlannerView');
+    void import('../components/agent/AgentSupportAndNotifications');
   }, [basePrefix, qc]);
 
   const agentId = dashboardQ.data?.profile.id ?? '';

@@ -14,6 +14,7 @@ import {
   type ITest,
 } from '../../models/Catalogue.js';
 import { LaboratoryModel } from '../../models/Partner.js';
+import { CityModel, ServiceAreaModel } from '../../models/Location.js';
 import { CouponModel } from '../../models/Finance.js';
 import { PlatformSettingModel } from '../../models/Governance.js';
 import { AppError } from '../../middleware/errorHandler.js';
@@ -333,10 +334,58 @@ catalogRouter.get('/health-categories/:slug/tests', async (req, res, next) => {
   }
 });
 
+async function resolveTerritoryLabIds(city?: string, pincode?: string): Promise<Set<string> | null> {
+  const cleanCity = city?.trim();
+  const cleanPin = pincode?.trim();
+  if (!cleanCity && !cleanPin) return null;
+
+  let resolvedState = '';
+  let resolvedCity = cleanCity || '';
+
+  if (cleanPin && /^\d{6}$/.test(cleanPin)) {
+    const area = await ServiceAreaModel.findOne({ pincode: cleanPin }).lean();
+    if (area) {
+      resolvedCity = resolvedCity || area.cityName || '';
+      resolvedState = area.state || '';
+    }
+  }
+  if (!resolvedState && resolvedCity) {
+    const cityDoc = await CityModel.findOne({
+      name: new RegExp(`^${escapeRegex(resolvedCity)}$`, 'i'),
+    }).lean();
+    if (cityDoc?.state) resolvedState = cityDoc.state;
+  }
+
+  const orClauses: Record<string, unknown>[] = [];
+  if (cleanPin) {
+    orClauses.push({ serviceablePincodes: cleanPin });
+  }
+  if (resolvedCity) {
+    orClauses.push({ city: new RegExp(`^${escapeRegex(resolvedCity)}$`, 'i') });
+  }
+  if (resolvedState) {
+    orClauses.push({ state: new RegExp(`^${escapeRegex(resolvedState)}$`, 'i') });
+  }
+  if (orClauses.length === 0) return null;
+
+  const labs = await LaboratoryModel.find({
+    isActive: true,
+    verificationStatus: 'APPROVED',
+    $or: orClauses,
+  })
+    .select('_id')
+    .lean();
+
+  if (labs.length === 0) return null;
+  return new Set(labs.map((l) => String(l._id)));
+}
+
 catalogRouter.get('/tests', async (req, res, next) => {
   try {
     const category = req.query.category ? String(req.query.category).trim().toLowerCase() : undefined;
     const q = req.query.q ? String(req.query.q).trim() : undefined;
+    const city = req.query.city ? String(req.query.city).trim() : undefined;
+    const pincode = req.query.pincode ? String(req.query.pincode).trim() : undefined;
     const filter: Record<string, unknown> = { isActive: true };
     if (category) {
       filter.$or = [{ categorySlug: category }, { categorySlugs: category }];
@@ -361,7 +410,18 @@ catalogRouter.get('/tests', async (req, res, next) => {
         filter.$or = searchCond;
       }
     }
-    const tests = await TestModel.find({ ...filter, ...standaloneTestFilter }).sort({ createdAt: -1 }).lean();
+    let tests = await TestModel.find({ ...filter, ...standaloneTestFilter }).sort({ createdAt: -1 }).lean();
+
+    // When a location is selected, filter to territory labs + global unassigned tests
+    if (city || pincode) {
+      const territoryLabIds = await resolveTerritoryLabIds(city, pincode);
+      if (territoryLabIds) {
+        const scoped = tests.filter(
+          (t) => !t.laboratoryId || territoryLabIds.has(String(t.laboratoryId)),
+        );
+        if (scoped.length > 0) tests = scoped;
+      }
+    }
     sendSuccess(
       req,
       res,
@@ -828,22 +888,25 @@ async function queryFilteredLocationPackages(opts: {
       filter.$or = searchOr;
     }
   }
+  // Return ALL active published packages (removed hardcoded businessModel: 'FRANCHISE' filter)
   let packages = await HealthPackageModel.find({
     ...filter,
     ...publicCatalogueFilter,
-    businessModel: 'FRANCHISE',
   })
     .sort({ featured: -1, displayOrder: 1, createdAt: -1 })
     .lean();
 
-  if ((opts.city || opts.pincode) && !env.TEST_UNIVERSAL_AREA_AVAILABILITY) {
-    const labsInLocation = await findEligibleFranchiseLabs({
-      city: opts.city,
-      pincode: opts.pincode,
-      limit: 0,
-    });
-    const components=await loadComponents(packages);
-    packages=packages.filter(p=>labsInLocation.some(l=>supportsListing(p,l,opts.pincode,components)));
+  // When no location is selected, show all packages created by all admins.
+  // When a location IS selected, show packages from that territory's approved labs + global packages.
+  if (opts.city || opts.pincode) {
+    const territoryLabIds = await resolveTerritoryLabIds(opts.city, opts.pincode);
+    if (territoryLabIds) {
+      const scoped = packages.filter((p) => {
+        const labId = (p as { laboratoryId?: unknown }).laboratoryId;
+        return !labId || territoryLabIds.has(String(labId));
+      });
+      if (scoped.length > 0) packages = scoped;
+    }
   }
 
   if (opts.audience && opts.audience !== 'all' && opts.audience !== 'ALL') {

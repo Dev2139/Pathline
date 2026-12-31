@@ -187,7 +187,7 @@ export const RoleWorkspacePortal: React.FC<{
     refetchInterval: 60_000,
   });
 
-  // Single consolidated bootstrap request: loads ALL Admin / Super Admin sections in 1 HTTP round-trip
+  // Single consolidated bootstrap + 0ms sessionStorage hydration: ZERO loading flash on revisit/refresh
   const prefetchedPortalRef = useRef<string>('');
   useEffect(() => {
     if (!isAuthenticated || !accessToken || !user?.id) return;
@@ -197,16 +197,65 @@ export const RoleWorkspacePortal: React.FC<{
     if (prefetchedPortalRef.current === key) return;
     prefetchedPortalRef.current = key;
 
-    // 1. Dashboard summary (runs alongside bootstrap)
-    void qc
-      .prefetchQuery({
-        queryKey: ['admin', 'dashboard', user.id, 'ALL', 'ALL'],
-        queryFn: () => adminApi.getDashboard(),
-        staleTime: 60_000,
+    const storageKey = `pathline_admin_bootstrap_v1:${user.id}`;
+    const dashStorageKey = `pathline_admin_dashboard_v1:${user.id}`;
+
+    const hydrateBundle = (bundle: {
+      bookings?: unknown[];
+      agents?: unknown[];
+      labs?: unknown[];
+      reports?: unknown[];
+      callbacks?: unknown[];
+      categories?: unknown[];
+      tests?: unknown[];
+      packages?: unknown[];
+      supportTickets?: unknown[];
+      contactInquiries?: unknown[];
+      patients?: unknown[];
+    }) => {
+      const setIfPresent = (queryKey: readonly unknown[], value: unknown) => {
+        if (value !== undefined) qc.setQueryData(queryKey, value);
+      };
+      setIfPresent(['admin', 'bookings', 'directory', 'ALL'], bundle.bookings);
+      setIfPresent(['admin', 'bookings', 'awaiting-reports'], bundle.bookings);
+      setIfPresent(['admin', 'agents'], bundle.agents);
+      setIfPresent(['admin', 'labs'], bundle.labs);
+      setIfPresent(['admin', 'reports'], bundle.reports);
+      setIfPresent(['admin', 'callbacks'], bundle.callbacks);
+      setIfPresent(['admin', 'categories'], bundle.categories);
+      setIfPresent(['admin', 'tests'], bundle.tests);
+      setIfPresent(['admin', 'packages'], bundle.packages);
+      setIfPresent(['admin', 'support-tickets'], bundle.supportTickets);
+      setIfPresent(['admin', 'contact-inquiries'], bundle.contactInquiries);
+      setIfPresent(['admin', 'patients', ''], bundle.patients);
+    };
+
+    // 1. Instant 0ms restore from sessionStorage before network responds
+    try {
+      const cachedBundle = window.sessionStorage.getItem(storageKey);
+      if (cachedBundle) hydrateBundle(JSON.parse(cachedBundle));
+      const cachedDash = window.sessionStorage.getItem(dashStorageKey);
+      if (cachedDash) {
+        qc.setQueryData(['admin', 'dashboard', user.id, 'ALL', 'ALL'], JSON.parse(cachedDash));
+      }
+    } catch {
+      // ignore corrupted session cache
+    }
+
+    // 2. Refresh dashboard summary silently & persist
+    void adminApi
+      .getDashboard()
+      .then((dash) => {
+        qc.setQueryData(['admin', 'dashboard', user.id, 'ALL', 'ALL'], dash);
+        try {
+          window.sessionStorage.setItem(dashStorageKey, JSON.stringify(dash));
+        } catch {
+          // ignore quota errors
+        }
       })
       .catch(() => undefined);
 
-    // 2. Single consolidated bootstrap call hydrates ALL major sidebar sections at once
+    // 3. Single consolidated bootstrap call refreshes ALL sidebar sections at once & persists
     void customerApiClient
       .get<{
         bookings: unknown[];
@@ -223,21 +272,12 @@ export const RoleWorkspacePortal: React.FC<{
       }>('/admin/bootstrap')
       .then((bundle) => {
         if (!bundle) return;
-        const setIfMissing = (queryKey: readonly unknown[], value: unknown) => {
-          if (value !== undefined) qc.setQueryData(queryKey, value);
-        };
-        setIfMissing(['admin', 'bookings', 'directory', 'ALL'], bundle.bookings);
-        setIfMissing(['admin', 'bookings', 'awaiting-reports'], bundle.bookings);
-        setIfMissing(['admin', 'agents'], bundle.agents);
-        setIfMissing(['admin', 'labs'], bundle.labs);
-        setIfMissing(['admin', 'reports'], bundle.reports);
-        setIfMissing(['admin', 'callbacks'], bundle.callbacks);
-        setIfMissing(['admin', 'categories'], bundle.categories);
-        setIfMissing(['admin', 'tests'], bundle.tests);
-        setIfMissing(['admin', 'packages'], bundle.packages);
-        setIfMissing(['admin', 'support-tickets'], bundle.supportTickets);
-        setIfMissing(['admin', 'contact-inquiries'], bundle.contactInquiries);
-        setIfMissing(['admin', 'patients', ''], bundle.patients);
+        hydrateBundle(bundle);
+        try {
+          window.sessionStorage.setItem(storageKey, JSON.stringify(bundle));
+        } catch {
+          // ignore quota errors
+        }
       })
       .catch(() => undefined);
 

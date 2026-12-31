@@ -96,6 +96,12 @@ export const useAuthStore = create<AuthState>((set) => ({
         window.localStorage.removeItem(TOKEN_STORAGE_KEY);
         window.sessionStorage.removeItem(USER_STORAGE_KEY);
         window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+        for (let i = window.sessionStorage.length - 1; i >= 0; i -= 1) {
+          const k = window.sessionStorage.key(i);
+          if (k && (k.startsWith('pathline_admin_bootstrap_') || k.startsWith('pathline_admin_dashboard_') || k.startsWith('pathline_agent_bootstrap_'))) {
+            window.sessionStorage.removeItem(k);
+          }
+        }
         clearCalculatorHistory();
       } catch {
         // Ignore storage error
