@@ -27,6 +27,9 @@ export interface ILaboratory extends Document {
   address?: string;
   primaryPincode?: string;
   pincodes: string[];
+  latitude?: number;
+  longitude?: number;
+  showOnNearbyLabs?: boolean;
   accreditations: string[];
   accreditationStatus?: 'NABL' | 'ISO_15189' | 'CAP' | 'PENDING_VERIFICATION' | 'NOT_ACCREDITED';
   accreditationValidity?: string;
@@ -83,6 +86,9 @@ const laboratorySchema = new Schema<ILaboratory>(
     address: { type: String, trim: true },
     primaryPincode: { type: String, trim: true },
     pincodes: { type: [String], default: [] },
+    latitude: { type: Number },
+    longitude: { type: Number },
+    showOnNearbyLabs: { type: Boolean, default: true },
     accreditations: { type: [String], default: [] },
     accreditationStatus: {
       type: String,

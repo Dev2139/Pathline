@@ -154,10 +154,15 @@ export const SupportConfigPage: React.FC = () => {
   const defaultState = user?.assignedStates?.[0] || 'Gujarat';
   const qc = useQueryClient();
 
+  const configuredBase = (
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL ??
+    ''
+  ).trim();
   const apiBase =
-    typeof window !== 'undefined' && window.location.hostname === 'localhost'
+    configuredBase ||
+    (typeof window !== 'undefined' && window.location.hostname === 'localhost'
       ? 'http://localhost:5000/api/v1'
-      : '/api/v1';
+      : 'https://pathline-five.vercel.app/api/v1');
 
   const requestJson = async <T,>(path: string, init?: RequestInit): Promise<T> => {
     const token =

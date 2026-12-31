@@ -33,6 +33,8 @@ import {
 import { CollectionAgentModel } from '../../models/Partner.js';
 import { UserModel } from '../../models/User.js';
 import { sendSuccess } from '../../utils/response.js';
+import { sendPhleboActivationEmail } from '../../services/emailService.js';
+import { dispatchNotification } from '../../services/notificationService.js';
 
 export const collectionApplicationsAdminRouter: RouterType = Router();
 collectionApplicationsAdminRouter.use(authenticatePortal(['admin', 'super-admin']));
@@ -465,6 +467,28 @@ collectionApplicationsAdminRouter.patch(
               $addToSet: { assignedAgentIds: app.linkedAgentId },
             });
           }
+          const agentDoc = await CollectionAgentModel.findById(app.linkedAgentId)
+            .select('employeeCode userId')
+            .lean();
+          await Promise.allSettled([
+            sendPhleboActivationEmail({
+              to: app.email,
+              fullName: app.fullName,
+              applicationReference: app.applicationReference,
+              employeeCode: agentDoc?.employeeCode,
+            }),
+            agentDoc?.userId
+              ? dispatchNotification({
+                  recipientUserId: agentDoc.userId,
+                  recipientPortalScope: 'agent',
+                  type: 'ACCOUNT_ACTIVATED',
+                  title: 'Account Activated — Welcome to Pathline!',
+                  message: `Your application (${app.applicationReference}) is approved. You can now accept sample collection requests.`,
+                  entityType: 'CollectionAgent',
+                  entityId: String(app.linkedAgentId),
+                })
+              : Promise.resolve(),
+          ]);
         }
       } else if (body.status === 'REJECTED') {
         if (app.linkedUserId) {

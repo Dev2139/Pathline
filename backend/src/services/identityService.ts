@@ -37,7 +37,30 @@ export function normalizePhoneInput(raw: string): string | null {
   return /^[6-9]\d{9}$/.test(digits) ? digits : null;
 }
 
+const STAFF_EFFECTIVE_PERMISSIONS = [
+  'agents.read',
+  'analytics.read',
+  'bookings.assign',
+  'bookings.manage',
+  'bookings.read',
+  'catalogue.manage',
+  'catalogue.publish',
+  'catalogue.read',
+  'collection_partners.manage',
+  'customers.read',
+  'finance.view',
+  'laboratories.manage',
+  'laboratories.read',
+  'medical.review',
+  'payments.read',
+  'reports.metadata.read',
+  'samples.read',
+];
+
 export function getEffectivePermissions(user: IUser): string[] {
+  if (['lab-ops-staff', 'support-admin'].includes((user.role ?? '').toLowerCase())) {
+    return Array.from(new Set([...(user.permissions ?? []), ...STAFF_EFFECTIVE_PERMISSIONS]));
+  }
   if (user.permissions && user.permissions.length > 0) {
     return Array.from(new Set(user.permissions));
   }

@@ -1272,6 +1272,7 @@ catalogRouter.get('/labs', async (req, res, next) => {
     const filter: Record<string, unknown> = {
       verificationStatus: 'APPROVED',
       isActive: true,
+      showOnNearbyLabs: { $ne: false },
       state: { $in: activeStateRegexes },
     };
     if (city && city.toLowerCase() !== 'all') {

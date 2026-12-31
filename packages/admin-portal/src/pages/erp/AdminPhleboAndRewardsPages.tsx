@@ -356,6 +356,11 @@ export const TechniciansErpPage: React.FC = () => {
                       <p className="font-mono text-[11px] text-[#667085]">
                         {a.phone} • {a.agentType}
                       </p>
+                      {(a as { createdAt?: string }).createdAt ? (
+                        <p className="mt-0.5 text-[10px] text-[#667085]">
+                          Joined: {formatIstDateTime((a as { createdAt?: string }).createdAt)}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="p-3.5">
                       <p className="font-semibold text-[#344054]">{a.qualification}</p>

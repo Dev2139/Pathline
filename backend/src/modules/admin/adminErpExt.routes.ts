@@ -1786,19 +1786,23 @@ adminErpExtRouter.post(
 /* -------------------------------------------------------------------------- */
 
 const ALL_ADMIN_PERMISSIONS = [
-  'bookings.read',
-  'bookings.manage',
-  'customers.read',
   'agents.read',
-  'agents.manage',
-  'labs.read',
-  'labs.manage',
-  'reports.read',
-  'reports.manage',
-  'catalogue.read',
+  'analytics.read',
+  'bookings.assign',
+  'bookings.manage',
+  'bookings.read',
   'catalogue.manage',
-  'support.read',
-  'support.manage',
+  'catalogue.publish',
+  'catalogue.read',
+  'collection_partners.manage',
+  'customers.read',
+  'finance.view',
+  'laboratories.manage',
+  'laboratories.read',
+  'medical.review',
+  'payments.read',
+  'reports.metadata.read',
+  'samples.read',
 ];
 
 adminErpExtRouter.get('/staff', async (req, res, next) => {

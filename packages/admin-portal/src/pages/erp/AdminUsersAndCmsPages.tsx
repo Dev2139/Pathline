@@ -219,6 +219,11 @@ export const PatientsDirectoryErpPage: React.FC = () => {
                       {p.phone}
                       {p.email ? ` • ${p.email}` : ''}
                     </p>
+                    {(p as { createdAt?: string }).createdAt ? (
+                      <p className="mt-0.5 text-[10px] text-[#667085]">
+                        Registered: {formatIstDateTime((p as { createdAt?: string }).createdAt)}
+                      </p>
+                    ) : null}
                   </td>
                   <td className="p-3.5 text-[#344054]">
                     {p.city || '—'}

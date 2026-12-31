@@ -28,6 +28,7 @@ import {
   parseMultipartSingleFile,
   validateKycDocumentPayload,
 } from '../../utils/documentSecurity.js';
+import { sendPhleboSubmissionEmail } from '../../services/emailService.js';
 import { sendSuccess } from '../../utils/response.js';
 
 export const collectionOnboardingRouter: RouterType = Router();
@@ -436,6 +437,14 @@ collectionOnboardingRouter.post('/applications', applicationSubmitLimiter, async
         'Collection partner onboarding application submitted',
       );
 
+      const emailResult = await sendPhleboSubmissionEmail({
+        to: application.email,
+        fullName: application.fullName,
+        applicationReference: application.applicationReference,
+        city: application.city,
+        state: application.state,
+      }).catch(() => ({ sent: false }));
+
       sendSuccess(
         req,
         res,
@@ -445,7 +454,7 @@ collectionOnboardingRouter.post('/applications', applicationSubmitLimiter, async
           status: application.status,
           preferredPincodes: application.preferredPincodes,
           submittedAt: application.submittedAt,
-          notificationDispatched: false,
+          notificationDispatched: emailResult.sent,
         },
         201,
       );
