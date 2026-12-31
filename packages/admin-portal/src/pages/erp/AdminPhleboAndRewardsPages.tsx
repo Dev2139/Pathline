@@ -406,106 +406,110 @@ export const TechniciansErpPage: React.FC = () => {
                         {a.approvalStatus}
                       </EnterpriseBadge>
                     </td>
-                    <td className="p-3.5 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          title={
-                            a.showAwardsSection === false
-                              ? 'Show Awards & 3-Tier Milestones for this phlebotomist'
-                              : 'Hide Awards & 3-Tier Milestones for this phlebotomist'
-                          }
-                          disabled={toggleAwardsMutation.isPending}
-                          onClick={() =>
-                            toggleAwardsMutation.mutate({
-                              id: a._id,
-                              show: a.showAwardsSection === false,
-                            })
-                          }
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
-                            a.showAwardsSection === false
-                              ? 'border-[#E4E7EC] bg-[#F8FAFC] text-[#667085]'
-                              : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
-                          }`}
-                        >
-                          <Award className="h-3 w-3" />
-                          {a.showAwardsSection === false ? 'Awards Off' : 'Awards On'}
-                        </button>
-                        <button
-                          type="button"
-                          title="1. Inspect Profile"
-                          onClick={() => setInspectAgent(a)}
-                          className="rounded-lg border border-[#E4E7EC] p-1.5 text-[#344054] hover:bg-[#F8FAFC]"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          title="2. Edit Profile & Vehicle"
-                          onClick={() => openEditDrawer(a)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EC] px-2 py-1 text-[10px] font-bold text-[#101828] hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
-                        >
-                          <Edit3 className="h-3 w-3" />
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          title="3. Review Onboarding KYC Docs"
-                          onClick={() => setMainTab('APPLICATIONS')}
-                          className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-1.5 text-[#1D4ED8] hover:bg-[#DBEAFE]"
-                        >
-                          <FileCheck2 className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          title="4. Reset Password & Revoke Sessions"
-                          disabled={resetAccessMutation.isPending}
-                          onClick={() => resetAccessMutation.mutate(a._id)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2 py-1 text-[10px] font-bold text-[#B45309] hover:bg-[#FEF3C7]"
-                        >
-                          <KeyRound className="h-3 w-3" />
-                          Reset Pwd
-                        </button>
-                        <button
-                          type="button"
-                          title="5. Edit Covered PIN Zones & Partner Labs"
-                          onClick={() => openPinsDrawer(a)}
-                          className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-1.5 text-[#047857] hover:bg-[#D1FAE5]"
-                        >
-                          <MapPin className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          title={
-                            a.approvalStatus === 'APPROVED'
-                              ? '6. Suspend Phlebotomist'
-                              : '6. Activate / Approve Phlebotomist'
-                          }
-                          onClick={() =>
-                            updateStatusMutation.mutate({
-                              id: a._id,
-                              status:
-                                a.approvalStatus === 'APPROVED' ? 'SUSPENDED' : 'APPROVED',
-                            })
-                          }
-                          className="rounded-lg border border-[#E4E7EC] p-1.5 text-[#D97706] hover:bg-[#FFFBEB]"
-                        >
-                          {a.approvalStatus === 'APPROVED' ? (
-                            <Ban className="h-3.5 w-3.5" />
-                          ) : (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-[#047857]" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          title="7. Deactivate / Reject"
-                          onClick={() =>
-                            updateStatusMutation.mutate({ id: a._id, status: 'REJECTED' })
-                          }
-                          className="rounded-lg border border-[#FECACA] p-1.5 text-[#DC2626] hover:bg-[#FEF2F2]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                    <td className="p-3 text-right align-middle">
+                      <div className="inline-flex flex-col items-end gap-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            title="2. Edit Profile & Vehicle"
+                            onClick={() => openEditDrawer(a)}
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#E4E7EC] bg-white px-2.5 py-1 text-[11px] font-bold text-[#101828] transition hover:border-[#FFCC00] hover:bg-[#FFF9E5]"
+                          >
+                            <Edit3 className="h-3 w-3 shrink-0" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            title="4. Reset Password & Revoke Sessions"
+                            disabled={resetAccessMutation.isPending}
+                            onClick={() => resetAccessMutation.mutate(a._id)}
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-[11px] font-bold text-[#B45309] transition hover:bg-[#FEF3C7]"
+                          >
+                            <KeyRound className="h-3 w-3 shrink-0" />
+                            Reset Pwd
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            title={
+                              a.showAwardsSection === false
+                                ? 'Show Awards & 3-Tier Milestones for this phlebotomist'
+                                : 'Hide Awards & 3-Tier Milestones for this phlebotomist'
+                            }
+                            disabled={toggleAwardsMutation.isPending}
+                            onClick={() =>
+                              toggleAwardsMutation.mutate({
+                                id: a._id,
+                                show: a.showAwardsSection === false,
+                              })
+                            }
+                            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
+                              a.showAwardsSection === false
+                                ? 'border-[#E4E7EC] bg-[#F8FAFC] text-[#667085]'
+                                : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
+                            }`}
+                          >
+                            <Award className="h-3 w-3 shrink-0" />
+                            {a.showAwardsSection === false ? 'Awards Off' : 'Awards On'}
+                          </button>
+                          <button
+                            type="button"
+                            title="1. Inspect Profile"
+                            onClick={() => setInspectAgent(a)}
+                            className="rounded-lg border border-[#E4E7EC] bg-white p-1.5 text-[#344054] transition hover:bg-[#F8FAFC]"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            title="3. Review Onboarding KYC Docs"
+                            onClick={() => setMainTab('APPLICATIONS')}
+                            className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-1.5 text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
+                          >
+                            <FileCheck2 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            title="5. Edit Covered PIN Zones & Partner Labs"
+                            onClick={() => openPinsDrawer(a)}
+                            className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-1.5 text-[#047857] transition hover:bg-[#D1FAE5]"
+                          >
+                            <MapPin className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            title={
+                              a.approvalStatus === 'APPROVED'
+                                ? '6. Suspend Phlebotomist'
+                                : '6. Activate / Approve Phlebotomist'
+                            }
+                            onClick={() =>
+                              updateStatusMutation.mutate({
+                                id: a._id,
+                                status:
+                                  a.approvalStatus === 'APPROVED' ? 'SUSPENDED' : 'APPROVED',
+                              })
+                            }
+                            className="rounded-lg border border-[#E4E7EC] bg-white p-1.5 text-[#D97706] transition hover:bg-[#FFFBEB]"
+                          >
+                            {a.approvalStatus === 'APPROVED' ? (
+                              <Ban className="h-3.5 w-3.5" />
+                            ) : (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#047857]" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            title="7. Deactivate / Reject"
+                            onClick={() =>
+                              updateStatusMutation.mutate({ id: a._id, status: 'REJECTED' })
+                            }
+                            className="rounded-lg border border-[#FECACA] bg-white p-1.5 text-[#DC2626] transition hover:bg-[#FEF2F2]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </td>
                   </tr>
