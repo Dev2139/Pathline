@@ -34,6 +34,7 @@ import {
   buildSuperAdminNavGroups,
   createAdminApi,
   createSuperAdminApi,
+  preloadAllAdminPortalChunks,
   resolveSuperAdminActiveKey,
   type AdminUserSummary,
 } from '@pathline/admin-portal';
@@ -197,6 +198,9 @@ export const RoleWorkspacePortal: React.FC<{
     if (prefetchedPortalRef.current === key) return;
     prefetchedPortalRef.current = key;
 
+    // Immediately preload all lazy JS chunks for Admin / Staff / Super Admin so switching tabs has zero spinner
+    preloadAllAdminPortalChunks(expectedScope);
+
     const storageKey = `pathline_admin_bootstrap_v1:${user.id}`;
     const dashStorageKey = `pathline_admin_dashboard_v1:${user.id}`;
 
@@ -212,6 +216,8 @@ export const RoleWorkspacePortal: React.FC<{
       supportTickets?: unknown[];
       contactInquiries?: unknown[];
       patients?: unknown[];
+      troubleshooting?: unknown[];
+      staff?: unknown[];
     }) => {
       const setIfPresent = (queryKey: readonly unknown[], value: unknown) => {
         if (value !== undefined) qc.setQueryData(queryKey, value);
@@ -228,6 +234,8 @@ export const RoleWorkspacePortal: React.FC<{
       setIfPresent(['admin', 'support-tickets'], bundle.supportTickets);
       setIfPresent(['admin', 'contact-inquiries'], bundle.contactInquiries);
       setIfPresent(['admin', 'patients', ''], bundle.patients);
+      setIfPresent(['admin', 'troubleshooting-all'], bundle.troubleshooting);
+      setIfPresent(['admin', 'staff'], bundle.staff);
     };
 
     // 1. Instant 0ms restore from sessionStorage before network responds

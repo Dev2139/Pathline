@@ -582,3 +582,38 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       );
   }
 };
+
+let adminChunksPreloaded = false;
+let superAdminChunksPreloaded = false;
+
+/**
+ * Preload all lazy-loaded Admin / Staff / Super Admin route JS chunks immediately
+ * so clicking any sidebar section renders with ZERO Suspense loading spinner.
+ */
+export function preloadAllAdminPortalChunks(scope: 'admin' | 'super-admin' = 'admin'): void {
+  if (!adminChunksPreloaded) {
+    adminChunksPreloaded = true;
+    void import('./pages/erp/AdminCatalogErpPages.js');
+    void import('./pages/erp/AdminOrdersAndEnquiriesPages.js');
+    void import('./pages/erp/AdminPhleboAndRewardsPages.js');
+    void import('./pages/erp/AdminUsersAndCmsPages.js');
+    void import('./pages/erp/AdminStaffAccessPage.js');
+    void import('./pages/erp/PaymentSettlementPage.js');
+    void import('./pages/erp/PolicyPagesCmsPage.js');
+    void import('./pages/erp/SupportConfigPage.js');
+    void import('./pages/CollectionApplicationsPage.js');
+    void import('./pages/ControlTowerModulesPage.js');
+    void import('./pages/PackageManagementPage.js');
+    void import('./pages/StateAdminWorkspacePages.js');
+    void import('./pages/AdminSmsGatewayPage.js');
+  }
+  if (scope === 'super-admin' && !superAdminChunksPreloaded) {
+    superAdminChunksPreloaded = true;
+    void import('./pages/SuperAdminDashboardPage.js');
+    void import('./pages/SuperAdminCatalogGovernancePage.js');
+    void import('./pages/SuperAdminEnterprisePages.js');
+    void import('./pages/SuperAdminGovernancePages.js');
+    void import('./pages/SuperAdminPlatformPages.js');
+    void import('./pages/SuperAdminStatesControlPages.js');
+  }
+}

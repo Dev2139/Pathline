@@ -2220,6 +2220,8 @@ adminErpExtRouter.get('/bootstrap', async (req, res, next) => {
       supportTickets,
       contactInquiries,
       patients,
+      troubleshooting,
+      staff,
     ] = await Promise.all([
       BookingModel.find(bookingFilter).sort({ createdAt: -1 }).limit(100).lean(),
       CollectionAgentModel.find(agentFilter).sort({ createdAt: -1 }).lean(),
@@ -2232,6 +2234,11 @@ adminErpExtRouter.get('/bootstrap', async (req, res, next) => {
       SupportTicketModel.find().sort({ createdAt: -1 }).limit(100).lean(),
       ContactEnquiryModel.find().sort({ createdAt: -1 }).limit(100).lean(),
       CustomerAccountModel.find().sort({ createdAt: -1 }).limit(100).lean(),
+      TroubleshootingArticleModel.find().sort({ createdAt: -1 }).limit(100).lean(),
+      UserModel.find({ staffType: { $in: ['LAB_USER', 'SUPPORT_ADMIN'] } })
+        .select('fullName email phone role staffType allowedSections assignedStates assignedCities status createdAt')
+        .sort({ createdAt: -1 })
+        .lean(),
     ]);
 
     const payload = {
@@ -2246,6 +2253,8 @@ adminErpExtRouter.get('/bootstrap', async (req, res, next) => {
       supportTickets,
       contactInquiries,
       patients,
+      troubleshooting,
+      staff,
       loadedAt: new Date().toISOString(),
     };
 
