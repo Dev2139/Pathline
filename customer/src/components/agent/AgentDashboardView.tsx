@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import {
   Activity,
+  AlertTriangle,
   Award,
   BadgeIndianRupee,
   CalendarClock,
@@ -79,6 +80,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
   const [queueFilter, setQueueFilter] = useState<'SCHEDULED' | 'COMPLETED' | 'ALL'>('SCHEDULED');
   const [decliningId, setDecliningId] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState('Outside immediate slot capacity');
+  const [showAttentionDetails, setShowAttentionDetails] = useState(true);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -101,6 +103,26 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
       }),
     [offers, nowMs, todayDate],
   );
+
+  const uncompletedVisits = useMemo(
+    () =>
+      assignments.filter(
+        (a) =>
+          a.isAssignedToMe !== false &&
+          ![
+            'SAMPLE_RECEIVED',
+            'SAMPLE_ACCEPTED',
+            'PROCESSING',
+            'REPORT_READY',
+            'COMPLETED',
+            'CANCELLED',
+            'REJECTED',
+          ].includes(a.status),
+      ),
+    [assignments],
+  );
+
+  const attentionTotal = activeOffers.length + uncompletedVisits.length;
 
   const filteredQueue = useMemo(() => {
     const dateRows = assignments.filter(
@@ -172,6 +194,121 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Needs Attention: Unassigned & Uncompleted Visits (shown above KPI boxes only when > 0) */}
+      {attentionTotal > 0 ? (
+        <div className="overflow-hidden rounded-xl border border-[#FDE68A] bg-[#FFFBEB] text-xs shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 font-extrabold text-[#92400E]">
+                <AlertTriangle className="h-3.5 w-3.5 text-[#D97706]" />
+                Needs Attention ({attentionTotal}):
+              </span>
+              {activeOffers.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAttentionDetails(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#FCD34D] bg-white px-2.5 py-0.5 font-bold text-[#B45309] transition hover:bg-[#FEF3C7]"
+                >
+                  <span className="rounded-full bg-[#D97706] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+                    {activeOffers.length}
+                  </span>
+                  Unassigned Visit{activeOffers.length === 1 ? '' : 's'}
+                </button>
+              ) : null}
+              {uncompletedVisits.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigateSection('assignments')}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#99F6E4] bg-white px-2.5 py-0.5 font-bold text-[#0F766E] transition hover:bg-[#F0FDFA]"
+                >
+                  <span className="rounded-full bg-[#0F766E] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+                    {uncompletedVisits.length}
+                  </span>
+                  Uncompleted Visit{uncompletedVisits.length === 1 ? '' : 's'}
+                </button>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAttentionDetails((v) => !v)}
+              className="text-[11px] font-bold text-[#92400E] hover:underline"
+            >
+              {showAttentionDetails ? 'Hide details' : 'Show details'}
+            </button>
+          </div>
+
+          {showAttentionDetails ? (
+            <div className="max-h-72 divide-y divide-[#FDE68A]/80 overflow-y-auto border-t border-[#FDE68A] bg-white">
+              {activeOffers.map((offer) => (
+                <div
+                  key={`offer-${offer._id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 hover:bg-[#FFFDF5]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded bg-[#101828] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FDEC00]">
+                        {offer.bookingNumber}
+                      </span>
+                      <span className="rounded-full border border-[#FCD34D] bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-bold text-[#B45309]">
+                        Unassigned
+                      </span>
+                      <span className="truncate font-bold text-[#101828]">
+                        {offer.patientDisplayName || 'Verified Patient'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-[#667085]">
+                      {offer.servicePincode ? `PIN ${offer.servicePincode} • ` : ''}
+                      {offer.locality} • {offer.appointmentDate} ({offer.appointmentSlot}) •{' '}
+                      {formatInr(offer.totalPaise)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isAccepting}
+                    onClick={() => onAcceptOffer(offer._id)}
+                    className="shrink-0 whitespace-nowrap rounded-lg bg-[#0F766E] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[#115E59] disabled:opacity-50"
+                  >
+                    Accept Visit
+                  </button>
+                </div>
+              ))}
+              {uncompletedVisits.map((visit) => (
+                <div
+                  key={`visit-${visit._id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 hover:bg-[#FFFDF5]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded bg-[#101828] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FDEC00]">
+                        {visit.bookingNumber}
+                      </span>
+                      <span className="rounded-full border border-[#99F6E4] bg-[#F0FDFA] px-2 py-0.5 text-[10px] font-bold text-[#0F766E]">
+                        {visit.status.replace(/_/g, ' ')}
+                      </span>
+                      <span className="truncate font-bold text-[#101828]">
+                        {visit.patientName || 'Patient'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-[#667085]">
+                      {visit.pincode ? `PIN ${visit.pincode} • ` : ''}
+                      {visit.addressSummary || visit.city || 'Scheduled visit'} •{' '}
+                      {visit.appointmentDate} ({visit.appointmentSlot})
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAssignment(visit._id)}
+                    className="shrink-0 whitespace-nowrap rounded-lg border border-[#0F766E] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F766E] transition hover:bg-[#F0FDFA]"
+                  >
+                    Open Visit
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* 8 Compact Operational KPI Cards (4x2 Desktop Layout) */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
