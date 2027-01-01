@@ -9,6 +9,7 @@ import {
   Download,
   Edit3,
   Eye,
+  EyeOff,
   FileCheck2,
   FileText,
   Gift,
@@ -55,6 +56,11 @@ export const TechniciansErpPage: React.FC = () => {
   const [inspectAgent, setInspectAgent] = useState<AgentRecord | null>(null);
   const [editAgent, setEditAgent] = useState<AgentRecord | null>(null);
   const [pinsAgent, setPinsAgent] = useState<AgentRecord | null>(null);
+  const [resetPwdAgent, setResetPwdAgent] = useState<AgentRecord | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
 
   const [editForm, setEditForm] = useState({
     fullName: '',
@@ -140,6 +146,31 @@ export const TechniciansErpPage: React.FC = () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'agents'] });
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Unable to save PINs'),
+  });
+
+  const openResetPwdDrawer = (a: AgentRecord) => {
+    setResetPwdAgent(a);
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowNewPwd(false);
+    setShowConfirmPwd(false);
+  };
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: () =>
+      adminApi.resetAgentPassword(resetPwdAgent!._id, {
+        newPassword,
+        confirmPassword,
+      }),
+    onSuccess: (res) => {
+      toast.success(
+        `Password updated & active sessions revoked${res.email ? ` for ${res.email}` : ''}.`,
+      );
+      setResetPwdAgent(null);
+      setNewPassword('');
+      setConfirmPassword('');
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Password reset failed'),
   });
 
   const resetAccessMutation = useMutation({
@@ -421,8 +452,7 @@ export const TechniciansErpPage: React.FC = () => {
                           <button
                             type="button"
                             title="4. Reset Password & Revoke Sessions"
-                            disabled={resetAccessMutation.isPending}
-                            onClick={() => resetAccessMutation.mutate(a._id)}
+                            onClick={() => openResetPwdDrawer(a)}
                             className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-[11px] font-bold text-[#B45309] transition hover:bg-[#FEF3C7]"
                           >
                             <KeyRound className="h-3 w-3 shrink-0" />
@@ -568,11 +598,14 @@ export const TechniciansErpPage: React.FC = () => {
                 size="sm"
                 variant="outline"
                 className="flex-1 gap-1.5 border-[#FDE68A] bg-[#FFFBEB] font-bold text-[#B45309] hover:bg-[#FEF3C7]"
-                disabled={resetAccessMutation.isPending}
-                onClick={() => resetAccessMutation.mutate(inspectAgent._id)}
+                onClick={() => {
+                  const target = inspectAgent;
+                  setInspectAgent(null);
+                  openResetPwdDrawer(target);
+                }}
               >
                 <KeyRound className="h-3.5 w-3.5" />
-                {resetAccessMutation.isPending ? 'Sending...' : 'Reset Password'}
+                Reset Password
               </Button>
             </div>
           </div>
@@ -713,12 +746,117 @@ export const TechniciansErpPage: React.FC = () => {
                 size="sm"
                 variant="outline"
                 className="mt-2.5 w-full gap-1.5 border-[#F59E0B] bg-white font-bold text-[#B45309] hover:bg-[#FEF3C7]"
-                disabled={resetAccessMutation.isPending}
-                onClick={() => resetAccessMutation.mutate(editAgent._id)}
+                onClick={() => {
+                  const target = editAgent;
+                  setEditAgent(null);
+                  openResetPwdDrawer(target);
+                }}
               >
                 <KeyRound className="h-3.5 w-3.5" />
-                {resetAccessMutation.isPending ? 'Issuing Reset Invite...' : 'Reset Password & Revoke Sessions'}
+                Reset Password
               </Button>
+            </div>
+          ) : null}
+        </div>
+      </SideDrawer>
+
+      {/* Direct Reset Password SideDrawer */}
+      <SideDrawer
+        open={Boolean(resetPwdAgent)}
+        onClose={() => setResetPwdAgent(null)}
+        title={`Reset Password — ${resetPwdAgent?.fullName ?? ''}`}
+      >
+        <div className="space-y-4 text-xs">
+          <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3">
+            <p className="font-bold text-[#92400E]">{resetPwdAgent?.fullName}</p>
+            <p className="mt-0.5 text-[11px] text-[#B45309]">
+              Set a new password directly (no old password required). Active sessions will be signed out immediately.
+            </p>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-[#344054]">New Password *</label>
+            <div className="relative mt-1">
+              <input
+                type={showNewPwd ? 'text' : 'password'}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter new password (min 6 characters)"
+                className="h-10 w-full rounded-xl border border-[#E4E7EC] px-3 pr-10 focus:border-[#FFCC00] focus:outline-none"
+              />
+              <button
+                type="button"
+                aria-label={showNewPwd ? 'Hide password' : 'Show password'}
+                onClick={() => setShowNewPwd((v) => !v)}
+                className="absolute right-3 top-2.5 text-[#667085]"
+              >
+                {showNewPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-[#344054]">Confirm New Password *</label>
+            <div className="relative mt-1">
+              <input
+                type={showConfirmPwd ? 'text' : 'password'}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                className="h-10 w-full rounded-xl border border-[#E4E7EC] px-3 pr-10 focus:border-[#FFCC00] focus:outline-none"
+              />
+              <button
+                type="button"
+                aria-label={showConfirmPwd ? 'Hide confirm password' : 'Show confirm password'}
+                onClick={() => setShowConfirmPwd((v) => !v)}
+                className="absolute right-3 top-2.5 text-[#667085]"
+              >
+                {showConfirmPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            {confirmPassword && newPassword !== confirmPassword ? (
+              <p className="mt-1 text-[11px] font-semibold text-[#DC2626]">
+                Passwords do not match.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex items-center gap-2 pt-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="flex-1"
+              onClick={() => setResetPwdAgent(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              className="flex-1 font-bold"
+              disabled={
+                newPassword.length < 6 ||
+                newPassword !== confirmPassword ||
+                resetPasswordMutation.isPending
+              }
+              onClick={() => resetPasswordMutation.mutate()}
+            >
+              {resetPasswordMutation.isPending ? 'Updating...' : 'Update Password'}
+            </Button>
+          </div>
+
+          {resetPwdAgent ? (
+            <div className="border-t border-[#E4E7EC] pt-3">
+              <button
+                type="button"
+                disabled={resetAccessMutation.isPending}
+                onClick={() => resetAccessMutation.mutate(resetPwdAgent._id)}
+                className="text-[11px] font-semibold text-[#667085] underline hover:text-[#101828]"
+              >
+                {resetAccessMutation.isPending
+                  ? 'Sending 48h invite link...'
+                  : 'Or send 48h password reset invite link instead'}
+              </button>
             </div>
           ) : null}
         </div>

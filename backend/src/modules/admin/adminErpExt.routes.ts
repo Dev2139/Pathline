@@ -902,6 +902,58 @@ adminErpExtRouter.patch(
 );
 
 adminErpExtRouter.post(
+  '/agents/:id/reset-password',
+  requirePermission('collection_partners.manage'),
+  async (req, res, next) => {
+    try {
+      const id = assertValidObjectId(req.params.id, 'collection agent');
+      const body = z
+        .object({
+          newPassword: z.string().min(6, 'Password must be at least 6 characters.').max(128),
+          confirmPassword: z.string().min(6).max(128),
+        })
+        .refine((v) => v.newPassword === v.confirmPassword, {
+          message: 'New password and confirm password do not match.',
+          path: ['confirmPassword'],
+        })
+        .parse(req.body);
+
+      const agent = await CollectionAgentModel.findById(id).lean();
+      if (!agent) throw new AppError('Collection partner not found', 404, 'NOT_FOUND');
+      if (!isResourceInRegion(req.principal, agent)) {
+        throw new AppError('Collection partner is outside your assigned state.', 403, 'FORBIDDEN_REGION');
+      }
+
+      const user = await UserModel.findOne({
+        $or: [{ _id: agent.userId }, { collectionAgentId: agent._id }],
+      });
+      if (!user) {
+        throw new AppError('No portal user account linked to this phlebotomist.', 404, 'USER_NOT_FOUND');
+      }
+
+      user.passwordHash = await argon2.hash(body.newPassword);
+      user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+      await user.save();
+
+      await recordAuditLog(req, {
+        action: 'RESET_AGENT_PASSWORD_DIRECT',
+        resourceType: 'CollectionAgent',
+        resourceId: String(agent._id),
+        summary: `Administrator directly set a new password and revoked active sessions for ${agent.fullName}`,
+      });
+
+      sendSuccess(req, res, {
+        passwordUpdated: true,
+        sessionsRevoked: true,
+        email: user.email,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminErpExtRouter.post(
   '/agents/:id/reset-access',
   requirePermission('collection_partners.manage'),
   async (req, res, next) => {

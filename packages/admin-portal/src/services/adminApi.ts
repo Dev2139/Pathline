@@ -1194,6 +1194,14 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     opts.client.post<{ sessionsRevoked: boolean; inviteIssued: boolean; email?: string }>(
       `/admin/agents/${encodeURIComponent(id)}/reset-access`,
     ),
+  resetAgentPassword: (
+    id: string,
+    payload: { newPassword: string; confirmPassword: string },
+  ) =>
+    opts.client.post<{ passwordUpdated: boolean; sessionsRevoked: boolean; email?: string }>(
+      `/admin/agents/${encodeURIComponent(id)}/reset-password`,
+      payload,
+    ),
   getRewardsWorkspace: () =>
     opts.client.get<RewardsWorkspaceResponse>('/admin/rewards/workspace'),
   getAllTroubleshooting: () =>
