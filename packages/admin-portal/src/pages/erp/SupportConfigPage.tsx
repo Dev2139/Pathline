@@ -198,6 +198,8 @@ export const SupportConfigPage: React.FC = () => {
   const configsQ = useQuery({
     queryKey: ['admin-support-configs', user.id],
     queryFn: () => requestJson<SupportConfigRow[]>('/support-config/admin'),
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const configs = configsQ.data ?? [];

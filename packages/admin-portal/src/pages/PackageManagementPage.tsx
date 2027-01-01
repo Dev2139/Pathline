@@ -42,10 +42,14 @@ export const PackageManagementPage: React.FC<{ initialOpenNew?: boolean }> = ({
   const { data: packages = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['admin', 'packages', user.id, user.assignedStates],
     queryFn: adminApi.getPackages,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
   const { data: categories = [] } = useQuery({
     queryKey: ['admin', 'categories', user.id, user.assignedStates],
     queryFn: adminApi.getCategories,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const uniquePins = useMemo(() => {

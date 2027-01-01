@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   ExternalLink,
@@ -76,12 +77,20 @@ const FALLBACK_POLICIES: PolicyItem[] = [
 ];
 
 export const PolicyPagesCmsPage: React.FC = () => {
-  const [policies, setPolicies] = useState<PolicyItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const qc = useQueryClient();
+  const policiesQ = useQuery({
+    queryKey: ['admin', 'policies'],
+    queryFn: () => policyRequest<PolicyItem[]>('/admin/policies'),
+    staleTime: 5 * 60_000,
+    placeholderData: (prev) => prev,
+  });
+  const [policies, setPolicies] = useState<PolicyItem[]>(() => policiesQ.data ?? []);
+  const [loading, setLoading] = useState(() => !policiesQ.data);
   const [saving, setSaving] = useState<'DRAFT' | 'PUBLISHED' | null>(null);
   const [selectedSlug, setSelectedSlug] = useState('privacy-policy');
   const [search, setSearch] = useState('');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const hydratedOnceRef = useRef(false);
 
   const selected = useMemo(
     () => policies.find((p) => p.slug === selectedSlug) ?? policies[0] ?? FALLBACK_POLICIES[0]!,
@@ -102,28 +111,26 @@ export const PolicyPagesCmsPage: React.FC = () => {
   };
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    policyRequest<PolicyItem[]>('/admin/policies')
-      .then((items) => {
-        if (!active) return;
-        const list = Array.isArray(items) && items.length > 0 ? items : FALLBACK_POLICIES;
-        setPolicies(list);
-        hydrateDraft(list.find((p) => p.slug === 'privacy-policy') ?? list[0]!);
-      })
-      .catch((err) => {
-        if (!active) return;
-        toast.error(err instanceof Error ? err.message : 'Failed to load policies from server.');
-        setPolicies(FALLBACK_POLICIES);
-        hydrateDraft(FALLBACK_POLICIES[0]!);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (policiesQ.data && policiesQ.data.length > 0 && !hydratedOnceRef.current) {
+      hydratedOnceRef.current = true;
+      setPolicies(policiesQ.data);
+      hydrateDraft(policiesQ.data.find((p) => p.slug === 'privacy-policy') ?? policiesQ.data[0]!);
+      setLoading(false);
+    } else if (policiesQ.isError && !hydratedOnceRef.current) {
+      hydratedOnceRef.current = true;
+      toast.error(
+        policiesQ.error instanceof Error
+          ? policiesQ.error.message
+          : 'Failed to load policies from server.',
+      );
+      setPolicies(FALLBACK_POLICIES);
+      hydrateDraft(FALLBACK_POLICIES[0]!);
+      setLoading(false);
+    } else if (!policiesQ.isLoading && !policiesQ.data && !hydratedOnceRef.current) {
+      setLoading(false);
+    }
+    void qc;
+  }, [policiesQ.data, policiesQ.isError, policiesQ.isLoading, policiesQ.error, qc]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

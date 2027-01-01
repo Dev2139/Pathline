@@ -156,6 +156,8 @@ export const LabsErpPage: React.FC = () => {
   const { data: activeStates = [] } = useQuery({
     queryKey: ['admin', 'active-states',user.id,user.assignedStates],
     queryFn: () => adminApi.getActiveStates(),
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
   const defaultState = activeStates.length===1?activeStates[0]!.name:'';
 
@@ -164,11 +166,15 @@ export const LabsErpPage: React.FC = () => {
   const { data: labs = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['admin', 'lab-performance',user.id,user.assignedStates],
     queryFn: () => adminApi.getLabPerformance(),
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const { data: territories } = useQuery({
     queryKey: ['admin', 'territories',user.id,user.assignedStates],
     queryFn: () => adminApi.getTerritories(),
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const activeAreas = useMemo(

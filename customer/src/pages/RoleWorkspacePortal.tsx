@@ -226,11 +226,15 @@ export const RoleWorkspacePortal: React.FC<{
       setIfPresent(['admin', 'bookings', 'awaiting-reports'], bundle.bookings);
       setIfPresent(['admin', 'agents'], bundle.agents);
       setIfPresent(['admin', 'labs'], bundle.labs);
+      setIfPresent(['admin', 'labs', user.id, user.assignedStates], bundle.labs);
       setIfPresent(['admin', 'reports'], bundle.reports);
       setIfPresent(['admin', 'callbacks'], bundle.callbacks);
       setIfPresent(['admin', 'categories'], bundle.categories);
+      setIfPresent(['admin', 'categories', user.id, user.assignedStates], bundle.categories);
       setIfPresent(['admin', 'tests'], bundle.tests);
+      setIfPresent(['admin', 'tests', user.id, user.assignedStates], bundle.tests);
       setIfPresent(['admin', 'packages'], bundle.packages);
+      setIfPresent(['admin', 'packages', user.id, user.assignedStates], bundle.packages);
       setIfPresent(['admin', 'support-tickets'], bundle.supportTickets);
       setIfPresent(['admin', 'contact-inquiries'], bundle.contactInquiries);
       setIfPresent(['admin', 'patients', ''], bundle.patients);
@@ -288,6 +292,59 @@ export const RoleWorkspacePortal: React.FC<{
         }
       })
       .catch(() => undefined);
+
+    // 4. Prefetch remaining ERP sections in parallel so clicking any sidebar item is instant
+    const prefetchStale = 5 * 60_000;
+    void qc.prefetchQuery({
+      queryKey: ['admin', 'active-states', user.id, user.assignedStates],
+      queryFn: () => adminApi.getActiveStates(),
+      staleTime: prefetchStale,
+    });
+    void qc.prefetchQuery({
+      queryKey: ['admin', 'lab-performance', user.id, user.assignedStates],
+      queryFn: () => adminApi.getLabPerformance(),
+      staleTime: prefetchStale,
+    });
+    void qc.prefetchQuery({
+      queryKey: ['admin', 'territories', user.id, user.assignedStates],
+      queryFn: () => adminApi.getTerritories(),
+      staleTime: prefetchStale,
+    });
+    void qc.prefetchQuery({
+      queryKey: ['admin', 'territories'],
+      queryFn: () => adminApi.getTerritories(),
+      staleTime: prefetchStale,
+    });
+    void qc.prefetchQuery({
+      queryKey: ['admin', 'pricing-config'],
+      queryFn: () => adminApi.getPricingConfig(),
+      staleTime: prefetchStale,
+    });
+    void qc.prefetchQuery({
+      queryKey: ['admin', 'collection-fee-policy'],
+      queryFn: () => adminApi.getCollectionFeePolicy(),
+      staleTime: prefetchStale,
+    });
+    void qc.prefetchQuery({
+      queryKey: ['admin', 'order-builder-options'],
+      queryFn: () => adminApi.getOrderBuilderOptions(),
+      staleTime: prefetchStale,
+    });
+    void qc.prefetchQuery({
+      queryKey: ['admin', 'discount-limit'],
+      queryFn: () => adminApi.getAdminDiscountLimit(),
+      staleTime: prefetchStale,
+    });
+    void qc.prefetchQuery({
+      queryKey: ['admin-support-configs', user.id],
+      queryFn: () => customerApiClient.get<unknown[]>('/support-config/admin'),
+      staleTime: prefetchStale,
+    });
+    void qc.prefetchQuery({
+      queryKey: ['admin', 'policies'],
+      queryFn: () => customerApiClient.get<unknown[]>('/admin/policies'),
+      staleTime: prefetchStale,
+    });
 
     if (expectedScope === 'super-admin') {
       void qc.prefetchQuery({

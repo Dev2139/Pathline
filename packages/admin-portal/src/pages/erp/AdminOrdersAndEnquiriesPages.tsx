@@ -1100,6 +1100,8 @@ export const BookPatientOrderErpPage: React.FC = () => {
   const { data: options, isLoading } = useQuery({
     queryKey: ['admin', 'order-builder-options'],
     queryFn: adminApi.getOrderBuilderOptions,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const packages = options?.packages ?? [];

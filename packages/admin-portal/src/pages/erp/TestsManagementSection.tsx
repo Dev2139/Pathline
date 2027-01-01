@@ -40,10 +40,14 @@ export const TestsErpPage: React.FC<{ initialOpenNew?: boolean }> = ({ initialOp
   const { data: tests = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['admin', 'tests', user.id, user.assignedStates],
     queryFn: adminApi.getTests,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
   const { data: categories = [] } = useQuery({
     queryKey: ['admin', 'categories', user.id, user.assignedStates],
     queryFn: adminApi.getCategories,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const categoryNameBySlug = useMemo(

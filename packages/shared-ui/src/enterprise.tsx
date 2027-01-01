@@ -873,6 +873,8 @@ export const EnterpriseBadge: React.FC<{
   );
 };
 
+let activeSideDrawerCount = 0;
+
 export const SideDrawer: React.FC<{
   open: boolean;
   onClose: () => void;
@@ -881,10 +883,13 @@ export const SideDrawer: React.FC<{
 }> = ({ open, onClose, title, children }) => {
   React.useEffect(() => {
     if (!open || typeof document === 'undefined') return;
-    const prev = document.body.style.overflow;
+    activeSideDrawerCount += 1;
     document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = prev;
+      activeSideDrawerCount = Math.max(0, activeSideDrawerCount - 1);
+      if (activeSideDrawerCount === 0) {
+        document.body.style.overflow = '';
+      }
     };
   }, [open]);
 

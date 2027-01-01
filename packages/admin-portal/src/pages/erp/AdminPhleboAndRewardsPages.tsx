@@ -90,10 +90,14 @@ export const TechniciansErpPage: React.FC = () => {
   const { data: agents = [], isLoading } = useQuery({
     queryKey: ['admin', 'agents'],
     queryFn: adminApi.getAgents,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
   const { data: labs = [] } = useQuery({
     queryKey: ['admin', 'labs'],
     queryFn: adminApi.getLabs,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const updateStatusMutation = useMutation({
@@ -333,6 +337,8 @@ export const TechniciansErpPage: React.FC = () => {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#667085]" />
               <input
                 type="search"
+                name="agent-directory-search"
+                autoComplete="off"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Name, phone, city..."
@@ -340,6 +346,8 @@ export const TechniciansErpPage: React.FC = () => {
               />
             </div>
             <input
+              name="agent-pin-filter"
+              autoComplete="off"
               value={pinFilter}
               onChange={(e) => setPinFilter(e.target.value)}
               placeholder="Filter PIN (e.g. 110059)"
@@ -376,7 +384,20 @@ export const TechniciansErpPage: React.FC = () => {
               ) : visibleAgents.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="p-8 text-center text-[#667085]">
-                    No collection partners match the current filter.
+                    <p>No collection partners match the current filter.</p>
+                    {(search || pinFilter || region) && agents.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearch('');
+                          setPinFilter('');
+                          setRegion('');
+                        }}
+                        className="mt-2 rounded-lg border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs font-bold text-[#101828] hover:bg-[#F8FAFC]"
+                      >
+                        Clear Filters
+                      </button>
+                    ) : null}
                   </td>
                 </tr>
               ) : (
@@ -766,7 +787,20 @@ export const TechniciansErpPage: React.FC = () => {
         onClose={() => setResetPwdAgent(null)}
         title={`Reset Password — ${resetPwdAgent?.fullName ?? ''}`}
       >
-        <div className="space-y-4 text-xs">
+        <form
+          autoComplete="off"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (
+              newPassword.length >= 6 &&
+              newPassword === confirmPassword &&
+              !resetPasswordMutation.isPending
+            ) {
+              resetPasswordMutation.mutate();
+            }
+          }}
+          className="space-y-4 text-xs"
+        >
           <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3">
             <p className="font-bold text-[#92400E]">{resetPwdAgent?.fullName}</p>
             <p className="mt-0.5 text-[11px] text-[#B45309]">
@@ -779,6 +813,8 @@ export const TechniciansErpPage: React.FC = () => {
             <div className="relative mt-1">
               <input
                 type={showNewPwd ? 'text' : 'password'}
+                name="agent-new-password"
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Enter new password (min 6 characters)"
@@ -800,6 +836,8 @@ export const TechniciansErpPage: React.FC = () => {
             <div className="relative mt-1">
               <input
                 type={showConfirmPwd ? 'text' : 'password'}
+                name="agent-confirm-password"
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter new password"
@@ -823,6 +861,7 @@ export const TechniciansErpPage: React.FC = () => {
 
           <div className="flex items-center gap-2 pt-2">
             <Button
+              type="button"
               size="sm"
               variant="outline"
               className="flex-1"
@@ -831,6 +870,7 @@ export const TechniciansErpPage: React.FC = () => {
               Cancel
             </Button>
             <Button
+              type="submit"
               size="sm"
               variant="primary"
               className="flex-1 font-bold"
@@ -839,7 +879,6 @@ export const TechniciansErpPage: React.FC = () => {
                 newPassword !== confirmPassword ||
                 resetPasswordMutation.isPending
               }
-              onClick={() => resetPasswordMutation.mutate()}
             >
               {resetPasswordMutation.isPending ? 'Updating...' : 'Update Password'}
             </Button>
@@ -859,7 +898,7 @@ export const TechniciansErpPage: React.FC = () => {
               </button>
             </div>
           ) : null}
-        </div>
+        </form>
       </SideDrawer>
 
       {/* Covered PINs & Authorized Labs Drawer */}

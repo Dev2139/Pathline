@@ -34,6 +34,8 @@ export const PricingProfitMasterPage: React.FC = () => {
   const { data: config, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin', 'pricing-config'],
     queryFn: () => adminApi.getPricingConfig(),
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
   // Live Net Profit Simulator state
