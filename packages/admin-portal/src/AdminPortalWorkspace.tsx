@@ -220,6 +220,11 @@ const PolicyPagesCmsPage = lazy(() =>
     default: m.PolicyPagesCmsPage,
   })),
 );
+const CareersManagementPage = lazy(() =>
+  import('./pages/erp/CareersManagementPage.js').then((m) => ({
+    default: m.CareersManagementPage,
+  })),
+);
 const SupportConfigPage = lazy(() =>
   import('./pages/erp/SupportConfigPage.js').then((m) => ({
     default: m.SupportConfigPage,
@@ -445,6 +450,10 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       case 'super-admin/policies':
       case 'super/policies':
         return <PolicyPagesCmsPage />;
+      case 'careers':
+      case 'super-admin/careers':
+      case 'super/careers':
+        return <CareersManagementPage />;
       case 'super-admin/blogs':
       case 'super/blogs':
         return <HealthBlogsCmsErpPage />;
@@ -562,6 +571,8 @@ const AdminPortalWorkspaceInner: React.FC<{ routePath: string }> = ({ routePath 
       return <SupportConfigPage />;
     case 'policies':
       return <PolicyPagesCmsPage />;
+    case 'careers':
+      return <CareersManagementPage />;
     case 'escalations':
       return <EscalationsAndExtrasView mode="escalations" />;
     default:
@@ -600,6 +611,7 @@ export function preloadAllAdminPortalChunks(scope: 'admin' | 'super-admin' = 'ad
     void import('./pages/erp/AdminStaffAccessPage.js');
     void import('./pages/erp/PaymentSettlementPage.js');
     void import('./pages/erp/PolicyPagesCmsPage.js');
+    void import('./pages/erp/CareersManagementPage.js');
     void import('./pages/erp/SupportConfigPage.js');
     void import('./pages/CollectionApplicationsPage.js');
     void import('./pages/ControlTowerModulesPage.js');

@@ -25,7 +25,7 @@ import { BookingModel, MedicalReportModel } from '../../models/Operations.js';
 import { CollectionAgentModel, LaboratoryModel } from '../../models/Partner.js';
 import { CityModel, ServiceAreaModel } from '../../models/Location.js';
 import { CustomerAccountModel, CustomerAddressModel } from '../../models/CustomerBooking.js';
-import { ContactEnquiryModel } from '../../models/Website.js';
+import { ContactEnquiryModel, JobApplicationModel, JobOpeningModel } from '../../models/Website.js';
 import { SupportTicketModel } from '../../models/Finance.js';
 import { ContentDocumentModel, ContentVersionModel } from '../../models/Content.js';
 import { sanitizeCmsHtml } from '../../utils/cms.js';
@@ -2261,6 +2261,146 @@ adminErpExtRouter.get('/bootstrap', async (req, res, next) => {
     adminBootstrapCache.set(cacheKey, { data: payload, expiresAt: Date.now() + 15_000 });
     res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
     sendSuccess(req, res, payload);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CAREERS & JOB APPLICATIONS MANAGEMENT (Admin & Super Admin)
+// ─────────────────────────────────────────────────────────────────────────────
+const adminJobSchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  department: z.string().trim().min(2).max(100),
+  location: z.string().trim().min(2).max(140),
+  city: z.string().trim().max(80).optional(),
+  state: z.string().trim().max(80).optional(),
+  employmentType: z.string().trim().default('Full-Time'),
+  workMode: z.enum(['On-Site', 'Hybrid', 'Remote']).default('On-Site'),
+  experienceRange: z.string().trim().default('1–3 Years'),
+  description: z.string().trim().min(10).max(5000),
+  salaryRange: z.string().trim().max(80).optional(),
+  showSalary: z.boolean().optional(),
+  status: z.enum(['DRAFT', 'PUBLISHED', 'CLOSED', 'ARCHIVED']).default('PUBLISHED'),
+  isActive: z.boolean().optional(),
+});
+
+adminErpExtRouter.get('/careers/overview', async (_req, res, next) => {
+  try {
+    const [totalJobs, publishedJobs, totalApps, shortlistedApps] = await Promise.all([
+      JobOpeningModel.countDocuments(),
+      JobOpeningModel.countDocuments({ isActive: true }),
+      JobApplicationModel.countDocuments(),
+      JobApplicationModel.countDocuments({ status: 'SHORTLISTED' }),
+    ]);
+    sendSuccess(_req, res, { totalJobs, publishedJobs, totalApps, shortlistedApps });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminErpExtRouter.get('/careers/jobs', async (_req, res, next) => {
+  try {
+    const items = await JobOpeningModel.find().sort({ createdAt: -1 }).limit(100).lean();
+    sendSuccess(_req, res, items);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminErpExtRouter.post('/careers/jobs', async (req, res, next) => {
+  try {
+    const body = adminJobSchema.parse(req.body);
+    const slug =
+      body.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') +
+      '-' +
+      Date.now().toString(36).slice(-4);
+    const created = await JobOpeningModel.create({
+      ...body,
+      slug,
+      isActive: body.isActive ?? body.status === 'PUBLISHED',
+    });
+    await recordAuditLog(req, {
+      action: 'CAREER_JOB_CREATED',
+      resourceType: 'JobOpening',
+      resourceId: String(created._id),
+      summary: `Created career post "${created.title}" (${created.department})`,
+    });
+    sendSuccess(req, res, created, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminErpExtRouter.patch('/careers/jobs/:id', async (req, res, next) => {
+  try {
+    const body = adminJobSchema.partial().parse(req.body);
+    const update: Record<string, unknown> = { ...body };
+    if (body.status !== undefined && body.isActive === undefined) {
+      update.isActive = body.status === 'PUBLISHED';
+    }
+    const updated = await JobOpeningModel.findByIdAndUpdate(
+      req.params.id,
+      { $set: update },
+      { new: true },
+    ).lean();
+    if (!updated) throw new AppError('Job opening not found.', 404, 'NOT_FOUND');
+    sendSuccess(req, res, updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminErpExtRouter.delete('/careers/jobs/:id', async (req, res, next) => {
+  try {
+    const deleted = await JobOpeningModel.findByIdAndDelete(req.params.id).lean();
+    if (!deleted) throw new AppError('Job opening not found.', 404, 'NOT_FOUND');
+    sendSuccess(req, res, { deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminErpExtRouter.get('/careers/applications', async (req, res, next) => {
+  try {
+    const status = typeof req.query.status === 'string' && req.query.status !== 'ALL' ? req.query.status : undefined;
+    const filter: Record<string, unknown> = status ? { status } : {};
+    const items = await JobApplicationModel.find(filter).sort({ createdAt: -1 }).limit(150).lean();
+    sendSuccess(req, res, items);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminErpExtRouter.patch('/careers/applications/:id', async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        status: z
+          .enum([
+            'RECEIVED',
+            'UNDER_REVIEW',
+            'SHORTLISTED',
+            'INTERVIEW_SCHEDULED',
+            'SELECTED',
+            'REJECTED',
+            'WITHDRAWN',
+            'CLOSED',
+          ])
+          .optional(),
+        internalNotes: z.string().max(2000).optional(),
+      })
+      .parse(req.body);
+    const updated = await JobApplicationModel.findByIdAndUpdate(
+      req.params.id,
+      { $set: body },
+      { new: true },
+    ).lean();
+    if (!updated) throw new AppError('Application not found.', 404, 'NOT_FOUND');
+    sendSuccess(req, res, updated);
   } catch (err) {
     next(err);
   }

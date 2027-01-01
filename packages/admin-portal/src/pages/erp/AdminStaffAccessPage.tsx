@@ -42,6 +42,7 @@ const SUPPORT_SECTIONS: Array<{ key: string; label: string }> = [
   { key: 'support-settings', label: 'Support & WhatsApp Config' },
   { key: 'patients', label: 'Registered Patients' },
   { key: 'troubleshooting', label: 'Field Troubleshooting' },
+  { key: 'careers', label: 'Careers & Applications' },
   { key: 'activity-logs', label: 'Activity & Audit Logs' },
 ];
 

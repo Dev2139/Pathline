@@ -5,6 +5,7 @@ import {
   Award,
   BarChart3,
   BookOpen,
+  Briefcase,
   Building2,
   Calculator,
   CalendarCheck,
@@ -246,6 +247,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'support-settings', label: 'Support & WhatsApp Config', icon: Headphones },
       { key: 'policies', label: 'Policy Pages CMS', icon: Scale },
+      { key: 'careers', label: 'Careers & Applications', icon: Briefcase },
     ],
   },
   {
@@ -314,6 +316,7 @@ export function buildSuperAdminNavGroups(counts?: SuperAdminNavBadges): NavGroup
         { key: 'super-admin/testimonials', label: 'Patient Testimonials', icon: MessageSquareQuote },
         { key: 'super-admin/support-settings', label: 'Support & WhatsApp', icon: Headphones },
         { key: 'super-admin/policies', label: 'Policy & Legal CMS', icon: Scale },
+        { key: 'super-admin/careers', label: 'Careers & Applications', icon: Briefcase },
         { key: 'super-admin/blogs', label: 'Health News & Blogs', icon: Newspaper },
       ],
     },
