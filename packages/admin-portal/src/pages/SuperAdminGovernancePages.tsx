@@ -17,6 +17,7 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  Trash2,
   Wallet,
 } from 'lucide-react';
 import { Button, EnterpriseBadge, SideDrawer } from '@pathline/shared-ui';
@@ -345,6 +346,15 @@ export const SuperAdminAdminsView: React.FC = () => {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Unable to revoke sessions'),
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => superAdminApi.deleteAdmin(id),
+    onSuccess: () => {
+      toast.success('Administrator deleted');
+      void qc.invalidateQueries({ queryKey: ['sa', 'admins'] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Unable to delete administrator'),
+  });
+
   const assignLabMutation = useMutation({
     mutationFn: () =>
       superAdminApi.assignLaboratoryToAdmin({
@@ -577,6 +587,26 @@ export const SuperAdminAdminsView: React.FC = () => {
                           <RotateCcw className="h-3.5 w-3.5" />
                         )}
                       </button>
+                      {!isSuper ? (
+                        <button
+                          type="button"
+                          title="Delete Administrator"
+                          aria-label={`Delete ${a.fullName}`}
+                          disabled={deleteMutation.isPending}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Permanently delete "${a.fullName}" (${a.email})? This cannot be undone.`,
+                              )
+                            ) {
+                              deleteMutation.mutate(a._id);
+                            }
+                          }}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#FECACA] bg-white text-[#DC2626] transition hover:border-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
                     </div>
                   </td>
                 </tr>

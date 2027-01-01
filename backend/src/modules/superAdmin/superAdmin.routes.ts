@@ -563,6 +563,60 @@ superAdminRouter.post(
   },
 );
 
+superAdminRouter.delete(
+  '/admins/:id',
+  requirePermission('admins.manage'),
+  async (req, res, next) => {
+    try {
+      const adminId = String(req.params.id);
+      if (!mongoose.Types.ObjectId.isValid(adminId)) {
+        throw new AppError('Invalid administrator ID', 400, 'INVALID_ID');
+      }
+      if (adminId === req.principal?.userId) {
+        throw new AppError('Cannot delete your own active account', 400, 'SELF_DELETE_BLOCKED');
+      }
+
+      const target = await UserModel.findById(adminId);
+      if (!target || !['admin', 'super-admin'].includes(target.portalScope)) {
+        throw new AppError('Administrator not found', 404, 'NOT_FOUND');
+      }
+      if (target.role === 'SUPER_ADMIN' || target.portalScope === 'super-admin') {
+        throw new AppError(
+          'Cannot delete the Super Admin account. Transfer ownership first.',
+          403,
+          'SUPER_ADMIN_DELETE_BLOCKED',
+        );
+      }
+
+      const deletedEmail = target.email;
+      const deletedRole = target.role;
+      await revokeAllUserSessions(adminId);
+      await Promise.all([
+        LaboratoryModel.updateMany(
+          { authorizedAdminIds: target._id },
+          { $pull: { authorizedAdminIds: target._id } },
+        ),
+        CollectionAgentModel.updateMany(
+          { authorizedAdminIds: target._id },
+          { $pull: { authorizedAdminIds: target._id } },
+        ),
+      ]);
+      await target.deleteOne();
+
+      await recordAuditLog(req, {
+        action: 'DELETE_ADMIN_USER',
+        resourceType: 'User',
+        resourceId: adminId,
+        summary: `Deleted ${deletedRole} account ${deletedEmail}`,
+      });
+
+      sendSuccess(req, res, { deleted: true, id: adminId });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 superAdminRouter.post(
   '/transfer-ownership',
   requirePermission('admins.manage'),

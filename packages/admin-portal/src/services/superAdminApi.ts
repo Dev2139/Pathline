@@ -151,6 +151,8 @@ export function createSuperAdminApi(opts: { client: HttpClientLike; adminApi: Ad
     opts.client.patch(`/super-admin/admins/${id}/status`, { status }),
   revokeAdminSessions: (id: string) =>
     opts.client.post(`/super-admin/admins/${id}/revoke-sessions`),
+  deleteAdmin: (id: string) =>
+    opts.client.delete<{ deleted: boolean; id: string }>(`/super-admin/admins/${encodeURIComponent(id)}`),
   assignLaboratoryToAdmin: (payload: {
     laboratoryId: string;
     adminId: string;
