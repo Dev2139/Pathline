@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowLeft,
   Briefcase,
   CheckCircle2,
   Download,
@@ -288,6 +289,186 @@ export const CareersManagementPage: React.FC = () => {
     setAppNotesDraft(app.internalNotes ?? '');
   };
 
+  if (jobDrawerOpen) {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setJobDrawerOpen(false)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3 text-xs font-bold text-[#344054] transition hover:bg-[#F8FAFC]"
+            >
+              <ArrowLeft className="h-4 w-4" /> Back to Careers
+            </button>
+            <div>
+              <h1 className="font-heading text-xl font-extrabold text-[#101828] sm:text-2xl">
+                {editingJobId ? 'Edit Job Post' : 'Create Job Post'}
+              </h1>
+              <p className="text-xs text-[#667085]">
+                Publish role openings directly to the Pathline Careers page.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm sm:p-6">
+          <div className="space-y-5 text-xs">
+            <div>
+              <label className="block font-bold text-[#344054]">Job Title *</label>
+              <input
+                value={jobForm.title}
+                onChange={(e) => setJobForm((f) => ({ ...f, title: e.target.value }))}
+                placeholder="e.g. Lab Technician (DMLT) / Customer Support Executive"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#D0D5DD] px-3.5 text-sm focus:border-[#047857] focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div>
+                <label className="block font-bold text-[#344054]">Department *</label>
+                <select
+                  value={jobForm.department}
+                  onChange={(e) => setJobForm((f) => ({ ...f, department: e.target.value }))}
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#D0D5DD] bg-white px-3.5 text-sm focus:border-[#047857] focus:outline-none"
+                >
+                  {DEPARTMENTS.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-[#344054]">Status</label>
+                <select
+                  value={jobForm.status}
+                  onChange={(e) =>
+                    setJobForm((f) => ({ ...f, status: e.target.value as JobOpening['status'] }))
+                  }
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#D0D5DD] bg-white px-3.5 text-sm focus:border-[#047857] focus:outline-none"
+                >
+                  <option value="PUBLISHED">Published (Live)</option>
+                  <option value="DRAFT">Draft</option>
+                  <option value="CLOSED">Closed</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-[#344054]">Work Mode</label>
+                <select
+                  value={jobForm.workMode}
+                  onChange={(e) =>
+                    setJobForm((f) => ({ ...f, workMode: e.target.value as JobOpening['workMode'] }))
+                  }
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#D0D5DD] bg-white px-3.5 text-sm focus:border-[#047857] focus:outline-none"
+                >
+                  <option value="On-Site">On-Site</option>
+                  <option value="Hybrid">Hybrid</option>
+                  <option value="Remote">Remote</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+              <div className="md:col-span-2">
+                <label className="block font-bold text-[#344054]">Location *</label>
+                <input
+                  value={jobForm.location}
+                  onChange={(e) => setJobForm((f) => ({ ...f, location: e.target.value }))}
+                  placeholder="e.g. Haldwani, Uttarakhand"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#D0D5DD] px-3.5 text-sm focus:border-[#047857] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-[#344054]">Employment Type</label>
+                <select
+                  value={jobForm.employmentType}
+                  onChange={(e) => setJobForm((f) => ({ ...f, employmentType: e.target.value }))}
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#D0D5DD] bg-white px-3.5 text-sm focus:border-[#047857] focus:outline-none"
+                >
+                  <option value="Full-Time">Full-Time</option>
+                  <option value="Part-Time">Part-Time</option>
+                  <option value="Contract">Contract</option>
+                  <option value="Internship">Internship</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-[#344054]">Experience</label>
+                <input
+                  value={jobForm.experienceRange}
+                  onChange={(e) => setJobForm((f) => ({ ...f, experienceRange: e.target.value }))}
+                  placeholder="1–3 Years"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#D0D5DD] px-3.5 text-sm focus:border-[#047857] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div>
+                <label className="block font-bold text-[#344054]">City (Optional)</label>
+                <input
+                  value={jobForm.city}
+                  onChange={(e) => setJobForm((f) => ({ ...f, city: e.target.value }))}
+                  placeholder="e.g. Haldwani"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#D0D5DD] px-3.5 text-sm focus:border-[#047857] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-[#344054]">State (Optional)</label>
+                <input
+                  value={jobForm.state}
+                  onChange={(e) => setJobForm((f) => ({ ...f, state: e.target.value }))}
+                  placeholder="e.g. Uttarakhand"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#D0D5DD] px-3.5 text-sm focus:border-[#047857] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-[#344054]">Salary Range (Optional)</label>
+                <input
+                  value={jobForm.salaryRange}
+                  onChange={(e) => setJobForm((f) => ({ ...f, salaryRange: e.target.value }))}
+                  placeholder="₹20k–35k/mo"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#D0D5DD] px-3.5 text-sm focus:border-[#047857] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-[#344054]">Role Description *</label>
+              <textarea
+                rows={10}
+                value={jobForm.description}
+                onChange={(e) => setJobForm((f) => ({ ...f, description: e.target.value }))}
+                placeholder="Describe key responsibilities, qualifications, shift timings, and team details..."
+                className="mt-1.5 w-full rounded-xl border border-[#D0D5DD] p-3.5 text-sm focus:border-[#047857] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#E4E7EC] pt-4">
+              <Button size="md" variant="outline" onClick={() => setJobDrawerOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="md"
+                variant="primary"
+                className="min-w-[180px] font-bold"
+                disabled={
+                  jobForm.title.trim().length < 2 ||
+                  jobForm.location.trim().length < 2 ||
+                  jobForm.description.trim().length < 10 ||
+                  saveJobMut.isPending
+                }
+                onClick={() => saveJobMut.mutate()}
+              >
+                {saveJobMut.isPending ? 'Saving...' : editingJobId ? 'Update Job Post' : 'Publish Job Post'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -546,142 +727,6 @@ export const CareersManagementPage: React.FC = () => {
           </table>
         )}
       </div>
-
-      {/* Create / Edit Job Post Drawer */}
-      <SideDrawer
-        open={jobDrawerOpen}
-        onClose={() => setJobDrawerOpen(false)}
-        title={editingJobId ? 'Edit Job Post' : 'Create Job Post'}
-      >
-        <div className="space-y-3.5 text-xs">
-          <div>
-            <label className="block font-bold text-[#344054]">Job Title *</label>
-            <input
-              value={jobForm.title}
-              onChange={(e) => setJobForm((f) => ({ ...f, title: e.target.value }))}
-              placeholder="e.g. Lab Technician (DMLT) / Customer Support Executive"
-              className="mt-1 h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="block font-bold text-[#344054]">Department *</label>
-              <select
-                value={jobForm.department}
-                onChange={(e) => setJobForm((f) => ({ ...f, department: e.target.value }))}
-                className="mt-1 h-10 w-full rounded-xl border border-[#D0D5DD] bg-white px-3"
-              >
-                {DEPARTMENTS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-[#344054]">Status</label>
-              <select
-                value={jobForm.status}
-                onChange={(e) =>
-                  setJobForm((f) => ({ ...f, status: e.target.value as JobOpening['status'] }))
-                }
-                className="mt-1 h-10 w-full rounded-xl border border-[#D0D5DD] bg-white px-3"
-              >
-                <option value="PUBLISHED">Published (Live)</option>
-                <option value="DRAFT">Draft</option>
-                <option value="CLOSED">Closed</option>
-              </select>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="block font-bold text-[#344054]">Location *</label>
-              <input
-                value={jobForm.location}
-                onChange={(e) => setJobForm((f) => ({ ...f, location: e.target.value }))}
-                placeholder="e.g. Haldwani, Uttarakhand"
-                className="mt-1 h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
-              />
-            </div>
-            <div>
-              <label className="block font-bold text-[#344054]">Work Mode</label>
-              <select
-                value={jobForm.workMode}
-                onChange={(e) =>
-                  setJobForm((f) => ({ ...f, workMode: e.target.value as JobOpening['workMode'] }))
-                }
-                className="mt-1 h-10 w-full rounded-xl border border-[#D0D5DD] bg-white px-3"
-              >
-                <option value="On-Site">On-Site</option>
-                <option value="Hybrid">Hybrid</option>
-                <option value="Remote">Remote</option>
-              </select>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label className="block font-bold text-[#344054]">Type</label>
-              <select
-                value={jobForm.employmentType}
-                onChange={(e) => setJobForm((f) => ({ ...f, employmentType: e.target.value }))}
-                className="mt-1 h-10 w-full rounded-xl border border-[#D0D5DD] bg-white px-2.5"
-              >
-                <option value="Full-Time">Full-Time</option>
-                <option value="Part-Time">Part-Time</option>
-                <option value="Contract">Contract</option>
-                <option value="Internship">Internship</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-[#344054]">Experience</label>
-              <input
-                value={jobForm.experienceRange}
-                onChange={(e) => setJobForm((f) => ({ ...f, experienceRange: e.target.value }))}
-                placeholder="1–3 Years"
-                className="mt-1 h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
-              />
-            </div>
-            <div>
-              <label className="block font-bold text-[#344054]">Salary (opt)</label>
-              <input
-                value={jobForm.salaryRange}
-                onChange={(e) => setJobForm((f) => ({ ...f, salaryRange: e.target.value }))}
-                placeholder="₹20k–35k/mo"
-                className="mt-1 h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block font-bold text-[#344054]">Role Description *</label>
-            <textarea
-              rows={5}
-              value={jobForm.description}
-              onChange={(e) => setJobForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="Describe key responsibilities, qualifications, and team details..."
-              className="mt-1 w-full rounded-xl border border-[#D0D5DD] p-3"
-            />
-          </div>
-          <div className="flex gap-2 pt-2">
-            <Button size="sm" variant="outline" className="flex-1" onClick={() => setJobDrawerOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              className="flex-1 font-bold"
-              disabled={
-                jobForm.title.trim().length < 2 ||
-                jobForm.location.trim().length < 2 ||
-                jobForm.description.trim().length < 10 ||
-                saveJobMut.isPending
-              }
-              onClick={() => saveJobMut.mutate()}
-            >
-              {saveJobMut.isPending ? 'Saving...' : editingJobId ? 'Update Post' : 'Publish Job Post'}
-            </Button>
-          </div>
-        </div>
-      </SideDrawer>
 
       {/* Inspect Application Drawer */}
       <SideDrawer
