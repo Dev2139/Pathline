@@ -41,7 +41,7 @@ export interface IUser extends Document {
 const userSchema = new Schema<IUser>(
   {
     email: { type: String, sparse: true, unique: true, lowercase: true, trim: true },
-    phone: { type: String, sparse: true, unique: true, trim: true },
+    phone: { type: String, index: true, trim: true },
     collectionReceiptMobile: { type: String, select: false },
     testContactPhone: { type: String, select: false, immutable: true },
     fullName: { type: String, required: true, trim: true },
