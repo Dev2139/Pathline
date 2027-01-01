@@ -112,6 +112,9 @@ export const AdminStaffAccessPage: React.FC = () => {
       if (editingId) {
         return adminApi.updateStaff(editingId, {
           fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.replace(/\D/g, '').slice(-10) || '',
+          ...(password.trim().length >= 6 ? { password: password.trim() } : {}),
           staffType,
           allowedSections: selectedSections,
         });
@@ -128,7 +131,7 @@ export const AdminStaffAccessPage: React.FC = () => {
     onSuccess: () => {
       toast.success(
         editingId
-          ? 'Staff section access updated successfully.'
+          ? 'Staff user ID, password & section access updated successfully.'
           : 'Staff user created with selected portal access.',
       );
       setDrawerOpen(false);
@@ -340,49 +343,50 @@ export const AdminStaffAccessPage: React.FC = () => {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 placeholder="10-digit mobile"
-                disabled={Boolean(editingId)}
-                className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3 disabled:bg-[#F2F4F7]"
+                className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
               />
             </div>
           </div>
 
-          {!editingId ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block font-bold text-[#344054]">Login Email *</label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block font-bold text-[#344054]">
+                Login Email / User ID *
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="staff@pathlinehealth.in"
+                className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-bold text-[#344054]">
+                {editingId ? 'New Password (optional)' : 'Password *'}
+              </label>
+              <div className="relative">
                 <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="staff@pathlinehealth.in"
-                  className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3"
+                  type={showPassword ? 'text' : 'password'}
+                  required={!editingId}
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={editingId ? 'Leave blank to keep current' : 'Min 6 characters'}
+                  className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3 pr-9"
                 />
-              </div>
-              <div>
-                <label className="mb-1 block font-bold text-[#344054]">Password *</label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Min 6 characters"
-                    className="h-10 w-full rounded-xl border border-[#D0D5DD] px-3 pr-9"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-2.5 text-[#667085]"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-2.5 text-[#667085]"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
-          ) : null}
+          </div>
 
           <div className="space-y-3 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3.5">
             <div className="flex items-center justify-between">

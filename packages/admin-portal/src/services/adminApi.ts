@@ -1079,6 +1079,9 @@ export function createAdminApi(opts: CreateAdminApiOptions) {
     id: string,
     payload: {
       fullName?: string;
+      email?: string;
+      phone?: string;
+      password?: string;
       staffType?: 'LAB_USER' | 'SUPPORT_ADMIN';
       allowedSections?: string[];
       status?: 'ACTIVE' | 'SUSPENDED';

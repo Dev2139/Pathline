@@ -290,6 +290,75 @@ export const RoleWorkspacePortal: React.FC<{
     }
   }, [isAuthenticated, accessToken, user?.id, expectedScope, activeScope, adminApi, superAdminApi, qc]);
 
+  // Always refresh allowedSections/staffType from /auth/me so permission changes take effect immediately
+  const syncedMeRef = useRef<string>('');
+  useEffect(() => {
+    if (!isAuthenticated || !accessToken || !user?.id || expectedScope !== 'admin') return;
+    if (syncedMeRef.current === user.id) return;
+    syncedMeRef.current = user.id;
+    void customerApiClient
+      .get<{ user?: { allowedSections?: string[]; staffType?: 'LAB_USER' | 'SUPPORT_ADMIN'; role?: string } }>('/auth/me')
+      .then((res) => {
+        const fresh = res?.user;
+        if (!fresh) return;
+        const current = useAuthStore.getState().user;
+        if (!current) return;
+        const prevKey = JSON.stringify(current.allowedSections ?? []);
+        const nextKey = JSON.stringify(fresh.allowedSections ?? []);
+        if (prevKey !== nextKey || current.staffType !== fresh.staffType || (fresh.role && current.role !== fresh.role)) {
+          setSession(
+            {
+              ...current,
+              role: fresh.role ?? current.role,
+              staffType: fresh.staffType,
+              allowedSections: fresh.allowedSections,
+            },
+            useAuthStore.getState().accessToken ?? accessToken,
+          );
+        }
+      })
+      .catch(() => undefined);
+  }, [isAuthenticated, accessToken, user?.id, expectedScope, setSession]);
+
+  const isRestrictedStaff = Boolean(
+    user?.staffType ||
+      user?.role === 'lab-ops-staff' ||
+      user?.role === 'support-admin' ||
+      (user?.allowedSections && user.allowedSections.length > 0),
+  );
+
+  const allowedSectionSet = useMemo(
+    () =>
+      new Set(
+        (user?.allowedSections ?? [])
+          .map((s) => s.trim().toLowerCase())
+          .filter((s) => s && s !== 'staff-access'),
+      ),
+    [user?.allowedSections],
+  );
+
+  const filteredAdminNavGroups: NavGroup[] = isRestrictedStaff
+    ? ADMIN_NAV_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) => item.key !== 'staff-access' && allowedSectionSet.has(item.key.toLowerCase()),
+        ),
+      })).filter((group) => group.items.length > 0)
+    : ADMIN_NAV_GROUPS;
+
+  const firstAllowedAdminSection = filteredAdminNavGroups[0]?.items[0]?.key ?? 'dashboard';
+
+  // Route guard: if a restricted staff user lands on an unauthorized section, redirect to first allowed section
+  useEffect(() => {
+    if (!isAuthenticated || !user || activeScope !== expectedScope) return;
+    if (expectedScope !== 'admin' || !isRestrictedStaff || !entityId) return;
+    if (allowedSectionSet.size === 0) return;
+    const currentKey = normalizedSection.toLowerCase();
+    if (!allowedSectionSet.has(currentKey)) {
+      navigate(`/admin/${entityId}/${firstAllowedAdminSection}`, { replace: true });
+    }
+  }, [isAuthenticated, user, activeScope, expectedScope, isRestrictedStaff, entityId, normalizedSection, allowedSectionSet, firstAllowedAdminSection, navigate]);
+
   if (!isAuthenticated || !user) {
     return <Navigate to={`/login?redirect=${encodeURIComponent(location.pathname)}`} replace />;
   }
@@ -369,16 +438,6 @@ export const RoleWorkspacePortal: React.FC<{
     }
     navigate(`${basePrefix}/documents?quickSop=1`);
   };
-
-  const filteredAdminNavGroups: NavGroup[] =
-    user?.allowedSections && user.allowedSections.length > 0
-      ? ADMIN_NAV_GROUPS.map((group) => ({
-          ...group,
-          items: group.items.filter(
-            (item) => item.key !== 'staff-access' && user.allowedSections!.includes(item.key),
-          ),
-        })).filter((group) => group.items.length > 0)
-      : ADMIN_NAV_GROUPS;
 
   const navGroups: NavGroup[] =
     expectedScope === 'super-admin'
@@ -903,34 +962,42 @@ export const RoleWorkspacePortal: React.FC<{
           ) : null}
           {isAdminScope ? (
             <>
-              <button
-                type="button"
-                onClick={() => navigateAdminPortal('tests?new=1')}
-                className="hidden items-center gap-1 rounded-xl bg-[#0F766E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0D655E] lg:inline-flex"
-              >
-                + Add Test
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateAdminPortal('packages?new=1')}
-                className="hidden items-center gap-1 rounded-xl bg-[#FDEC00] px-3 py-1.5 text-xs font-bold text-[#101828] hover:bg-[#F5B800] md:inline-flex"
-              >
-                + Add Package
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateAdminPortal(expectedScope === 'super-admin' ? 'reports-quality' : 'reports')}
-                className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FDEC00] xl:inline-flex"
-              >
-                Reports Vault
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateAdminPortal('book-order')}
-                className="hidden rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-bold text-[#FDEC00] hover:bg-[#1F2937] sm:inline-block"
-              >
-                + Book Order
-              </button>
+              {!isRestrictedStaff || allowedSectionSet.has('tests') ? (
+                <button
+                  type="button"
+                  onClick={() => navigateAdminPortal('tests?new=1')}
+                  className="hidden items-center gap-1 rounded-xl bg-[#0F766E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0D655E] lg:inline-flex"
+                >
+                  + Add Test
+                </button>
+              ) : null}
+              {!isRestrictedStaff || allowedSectionSet.has('packages') ? (
+                <button
+                  type="button"
+                  onClick={() => navigateAdminPortal('packages?new=1')}
+                  className="hidden items-center gap-1 rounded-xl bg-[#FDEC00] px-3 py-1.5 text-xs font-bold text-[#101828] hover:bg-[#F5B800] md:inline-flex"
+                >
+                  + Add Package
+                </button>
+              ) : null}
+              {!isRestrictedStaff || allowedSectionSet.has('reports') ? (
+                <button
+                  type="button"
+                  onClick={() => navigateAdminPortal(expectedScope === 'super-admin' ? 'reports-quality' : 'reports')}
+                  className="hidden items-center gap-1 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#344054] hover:border-[#FDEC00] xl:inline-flex"
+                >
+                  Reports Vault
+                </button>
+              ) : null}
+              {!isRestrictedStaff || allowedSectionSet.has('book-order') ? (
+                <button
+                  type="button"
+                  onClick={() => navigateAdminPortal('book-order')}
+                  className="hidden rounded-xl bg-[#101828] px-3 py-1.5 text-xs font-bold text-[#FDEC00] hover:bg-[#1F2937] sm:inline-block"
+                >
+                  + Book Order
+                </button>
+              ) : null}
             </>
           ) : null}
           {dedicatedOrigin !== window.location.origin ? (

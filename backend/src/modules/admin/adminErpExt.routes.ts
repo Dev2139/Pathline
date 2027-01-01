@@ -1912,6 +1912,9 @@ adminErpExtRouter.patch('/staff/:id', async (req, res, next) => {
     const body = z
       .object({
         fullName: z.string().trim().min(2).max(120).optional(),
+        email: z.string().trim().email().max(160).optional(),
+        phone: z.string().trim().max(20).optional().or(z.literal('')),
+        password: z.string().min(6, 'Password must be at least 6 characters.').max(128).optional().or(z.literal('')),
         staffType: z.enum(['LAB_USER', 'SUPPORT_ADMIN']).optional(),
         allowedSections: z.array(z.string().trim().min(1)).min(1).optional(),
         status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
@@ -1923,7 +1926,37 @@ adminErpExtRouter.patch('/staff/:id', async (req, res, next) => {
       throw new AppError('Staff account not found.', 404, 'NOT_FOUND');
     }
     if (body.fullName !== undefined) staff.fullName = body.fullName;
-    if (body.staffType !== undefined) staff.staffType = body.staffType;
+    if (body.email !== undefined) {
+      const normalizedEmail = body.email.trim().toLowerCase();
+      if (normalizedEmail !== (staff.email ?? '').toLowerCase()) {
+        const dup = await UserModel.exists({ _id: { $ne: staff._id }, email: normalizedEmail });
+        if (dup) {
+          throw new AppError('This login email / user ID is already in use.', 409, 'EMAIL_EXISTS');
+        }
+        staff.email = normalizedEmail;
+      }
+    }
+    if (body.phone !== undefined) {
+      const digits = body.phone.replace(/\D/g, '').slice(-10);
+      if (digits) {
+        const dup = await UserModel.exists({ _id: { $ne: staff._id }, phone: digits });
+        if (dup) {
+          throw new AppError('This mobile number is already in use.', 409, 'PHONE_EXISTS');
+        }
+        staff.phone = digits;
+      } else {
+        staff.phone = undefined;
+      }
+    }
+    if (body.password && body.password.trim().length >= 6) {
+      staff.passwordHash = await argon2.hash(body.password.trim());
+    }
+    if (body.staffType !== undefined) {
+      staff.staffType = body.staffType;
+      const mappedRole = body.staffType === 'LAB_USER' ? 'lab-ops-staff' : 'support-admin';
+      staff.role = mappedRole;
+      staff.roles = [mappedRole];
+    }
     if (body.allowedSections !== undefined) {
       staff.allowedSections = Array.from(new Set(body.allowedSections));
     }
@@ -1934,7 +1967,7 @@ adminErpExtRouter.patch('/staff/:id', async (req, res, next) => {
       action: 'UPDATE_ADMIN_STAFF',
       resourceType: 'User',
       resourceId: String(staff._id),
-      summary: `Updated staff ${staff.fullName} (status=${staff.status}, sections=${staff.allowedSections?.length ?? 0})`,
+      summary: `Updated staff ${staff.fullName} (${staff.email}, status=${staff.status}, sections=${staff.allowedSections?.length ?? 0}${body.password ? ', password reset' : ''})`,
     });
 
     sendSuccess(req, res, {
