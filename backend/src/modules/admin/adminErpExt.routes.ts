@@ -2204,9 +2204,46 @@ adminErpExtRouter.get('/bootstrap', async (req, res, next) => {
       return;
     }
 
+    const globalAccess = isGlobalPrincipal(req);
+    const rFilter = buildRegionQuery(req.principal);
     const bookingFilter = buildRegionQuery(req.principal, undefined, { entityKind: 'BOOKING' });
     const labFilter = buildRegionQuery(req.principal, undefined, { entityKind: 'LAB' });
     const agentFilter = buildRegionQuery(req.principal, undefined, { entityKind: 'AGENT' });
+
+    let reportFilter: Record<string, unknown> = {};
+    let enquiryFilter: Record<string, unknown> = {};
+    let ticketFilter: Record<string, unknown> = { requesterRole: 'COLLECTION_AGENT' };
+    let patientFilter: Record<string, unknown> = {};
+    const staffFilter: Record<string, unknown> = { staffType: { $in: ['LAB_USER', 'SUPPORT_ADMIN'] } };
+
+    if (!globalAccess) {
+      const [scopedBookingNumbers, scopedCustomerIds, inquiryScope] = await Promise.all([
+        BookingModel.find(bookingFilter).distinct('bookingNumber'),
+        resolveScopedCustomerIds(req),
+        resolveInquiryRegionScope(req),
+      ]);
+      reportFilter = { bookingNumber: { $in: scopedBookingNumbers } };
+      patientFilter = { _id: { $in: scopedCustomerIds ?? [] } };
+      const myId = req.principal?.userId;
+      enquiryFilter =
+        myId && mongoose.Types.ObjectId.isValid(myId)
+          ? {
+              $or: [
+                { assignedAdminId: new mongoose.Types.ObjectId(myId) },
+                { assignedAdminId: null, city: { $in: inquiryScope.allowedCities } },
+              ],
+            }
+          : { city: { $in: inquiryScope.allowedCities } };
+      ticketFilter = {
+        requesterRole: 'COLLECTION_AGENT',
+        requesterUserId: { $in: inquiryScope.allowedAgentUserIds },
+      };
+      if (req.principal?.assignedStates?.length) {
+        staffFilter.assignedStates = { $in: req.principal.assignedStates };
+      } else if (myId && mongoose.Types.ObjectId.isValid(myId)) {
+        staffFilter._id = null;
+      }
+    }
 
     const [
       bookings,
@@ -2226,16 +2263,16 @@ adminErpExtRouter.get('/bootstrap', async (req, res, next) => {
       BookingModel.find(bookingFilter).sort({ createdAt: -1 }).limit(100).lean(),
       CollectionAgentModel.find(agentFilter).sort({ createdAt: -1 }).lean(),
       LaboratoryModel.find(labFilter).sort({ createdAt: -1 }).lean(),
-      MedicalReportModel.find().sort({ createdAt: -1 }).limit(100).lean(),
-      CallbackRequestModel.find().sort({ createdAt: -1 }).limit(100).lean(),
+      MedicalReportModel.find(reportFilter).sort({ createdAt: -1 }).limit(100).lean(),
+      CallbackRequestModel.find(rFilter).sort({ createdAt: -1 }).limit(100).lean(),
       HealthCategoryModel.find().sort({ displayOrder: 1, name: 1 }).lean(),
       TestModel.find().sort({ createdAt: -1 }).limit(200).lean(),
       HealthPackageModel.find().sort({ displayOrder: 1, createdAt: -1 }).limit(100).lean(),
-      SupportTicketModel.find().sort({ createdAt: -1 }).limit(100).lean(),
-      ContactEnquiryModel.find().sort({ createdAt: -1 }).limit(100).lean(),
-      CustomerAccountModel.find().sort({ createdAt: -1 }).limit(100).lean(),
+      SupportTicketModel.find(ticketFilter).sort({ createdAt: -1 }).limit(100).lean(),
+      ContactEnquiryModel.find(enquiryFilter).sort({ createdAt: -1 }).limit(100).lean(),
+      CustomerAccountModel.find(patientFilter).sort({ createdAt: -1 }).limit(100).lean(),
       TroubleshootingArticleModel.find().sort({ createdAt: -1 }).limit(100).lean(),
-      UserModel.find({ staffType: { $in: ['LAB_USER', 'SUPPORT_ADMIN'] } })
+      UserModel.find(staffFilter)
         .select('fullName email phone role staffType allowedSections assignedStates assignedCities status createdAt')
         .sort({ createdAt: -1 })
         .lean(),
