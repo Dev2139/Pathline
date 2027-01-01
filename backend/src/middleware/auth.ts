@@ -174,8 +174,17 @@ export function buildRegionQuery(
   }
 
   const orClauses: Array<Record<string, unknown>> = [];
+  if (principal.assignedStates.length > 0) {
+    orClauses.push({ state: { $in: principal.assignedStates } });
+  }
+  if (principal.assignedCities.length > 0) {
+    orClauses.push({ city: { $in: principal.assignedCities } });
+  }
+  if (principal.assignedPincodes.length > 0) {
+    orClauses.push({ pincode: { $in: principal.assignedPincodes } });
+  }
 
-  // Strict per-admin ownership hierarchy clauses
+  // Explicit entity ownership hierarchy clauses
   if (mongoose.Types.ObjectId.isValid(principal.userId)) {
     const adminObjId = new mongoose.Types.ObjectId(principal.userId);
     if (options?.entityKind === 'LAB') {
@@ -190,13 +199,7 @@ export function buildRegionQuery(
           },
         });
       }
-      if (Object.keys(reqFilters).length === 0) {
-        return { $or: orClauses };
-      }
-      return { $and: [{ $or: orClauses }, reqFilters] };
-    }
-
-    if (options?.entityKind === 'AGENT') {
+    } else if (options?.entityKind === 'AGENT') {
       orClauses.push({ managingAdminId: adminObjId });
       orClauses.push({ authorizedAdminIds: adminObjId });
       if (principal.assignedAgentIds.length > 0) {
@@ -208,26 +211,10 @@ export function buildRegionQuery(
           },
         });
       }
-      if (Object.keys(reqFilters).length === 0) {
-        return { $or: orClauses };
-      }
-      return { $and: [{ $or: orClauses }, reqFilters] };
-    }
-
-    if (options?.entityKind === 'BOOKING') {
-      const bookingClauses: Array<Record<string, unknown>> = [{ managingAdminId: adminObjId }];
-      const territoryOr: Array<Record<string, unknown>> = [];
-      if (principal.assignedStates.length > 0) {
-        territoryOr.push({ state: { $in: principal.assignedStates } });
-      }
-      if (principal.assignedCities.length > 0) {
-        territoryOr.push({ city: { $in: principal.assignedCities } });
-      }
-      if (principal.assignedPincodes.length > 0) {
-        territoryOr.push({ pincode: { $in: principal.assignedPincodes } });
-      }
+    } else if (options?.entityKind === 'BOOKING') {
+      orClauses.push({ managingAdminId: adminObjId });
       if (principal.assignedLaboratoryIds.length > 0) {
-        territoryOr.push({
+        orClauses.push({
           laboratoryId: {
             $in: principal.assignedLaboratoryIds
               .filter((id) => mongoose.Types.ObjectId.isValid(id))
@@ -235,28 +222,7 @@ export function buildRegionQuery(
           },
         });
       }
-      if (territoryOr.length > 0) {
-        bookingClauses.push({
-          managingAdminId: null,
-          dedicatedAgentUserId: null,
-          $or: territoryOr,
-        });
-      }
-      if (Object.keys(reqFilters).length === 0) {
-        return { $or: bookingClauses };
-      }
-      return { $and: [{ $or: bookingClauses }, reqFilters] };
     }
-  }
-
-  if (principal.assignedStates.length > 0) {
-    orClauses.push({ state: { $in: principal.assignedStates } });
-  }
-  if (principal.assignedCities.length > 0) {
-    orClauses.push({ city: { $in: principal.assignedCities } });
-  }
-  if (principal.assignedPincodes.length > 0) {
-    orClauses.push({ pincode: { $in: principal.assignedPincodes } });
   }
 
   // Empty regional assignments NEVER grant global access
@@ -264,6 +230,12 @@ export function buildRegionQuery(
     return { _id: null };
   }
 
+  if (options?.entityKind === 'BOOKING') {
+    return { ...reqFilters, $or: [
+      { dedicatedAgentUserId: null, $or: orClauses },
+      ...(mongoose.Types.ObjectId.isValid(principal.userId) ? [{ managingAdminId: new mongoose.Types.ObjectId(principal.userId) }] : []),
+    ] };
+  }
   if (Object.keys(reqFilters).length === 0) {
     return { $or: orClauses };
   }
@@ -297,10 +269,6 @@ export function isResourceInRegion(
     resource.authorizedAdminIds.some((id) => String(id) === principal.userId)
   ) {
     return true;
-  }
-  // Never allow a regional admin to access a record explicitly owned by a different admin
-  if (resource.managingAdminId && String(resource.managingAdminId) !== principal.userId) {
-    return false;
   }
   if (resource._id && (principal.assignedLaboratoryIds.includes(String(resource._id)) || principal.assignedAgentIds.includes(String(resource._id)))) {
     return true;
